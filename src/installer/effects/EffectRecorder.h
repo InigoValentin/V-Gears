@@ -25,7 +25,7 @@
 #include "installer/effects/Recording.h"
 
 /** What an effect of the game is of. */
-enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT};
+enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK};
 
 /**
  * Records effects of ff7.exe.
@@ -79,6 +79,20 @@ class EffectRecorder{
         Recording RecordEnemySkill(unsigned int effect) const;
 
         /**
+         * @return The effects of the enemy attacks that can be recorded.
+         */
+        static const std::vector<unsigned int>& GetSupportedEnemyAttacks();
+
+        /**
+         * Records the effect of an enemy attack on one target, as {@see RecordEnemySkill} does.
+         *
+         * @param[in] effect Number of the effect, as the attacks of the battle scenes have it.
+         * @return The recording.
+         * @throws std::runtime_error if it isn't supported or fails.
+         */
+        Recording RecordEnemyAttack(unsigned int effect) const;
+
+        /**
          * @return The impacts that can be recorded.
          */
         static const std::vector<unsigned int>& GetSupportedImpacts();
@@ -110,6 +124,12 @@ class EffectRecorder{
     private:
 
         Recording Record(unsigned int effect, EffectKind kind) const;
+
+        /**
+         * Records an effect, telling it that the models have a number of points. The last argument is set if it
+         * fails because it asks for too many different points.
+         */
+        Recording Record(unsigned int effect, EffectKind kind, uint16_t point_count, bool& too_many_points) const;
 
         const ExeImage& exe_;
 

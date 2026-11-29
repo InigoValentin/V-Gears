@@ -373,6 +373,9 @@ void BattleEffectInstaller::WriteRecordedEffects(){
     const std::string skill_dir = data_dir_ + "battle/effects/enemy_skill/";
     boost::filesystem::remove_all(skill_dir);
     boost::filesystem::create_directories(skill_dir);
+    const std::string attack_dir = data_dir_ + "battle/effects/enemy_attack/";
+    boost::filesystem::remove_all(attack_dir);
+    boost::filesystem::create_directories(attack_dir);
     const std::string impact_dir = data_dir_ + "battle/effects/impact/";
     boost::filesystem::remove_all(impact_dir);
     boost::filesystem::create_directories(impact_dir);
@@ -389,6 +392,11 @@ void BattleEffectInstaller::WriteRecordedEffects(){
         for (unsigned int effect : EffectRecorder::GetSupportedEnemySkills()){
             WriteRecordedEffect(
               skill_dir, "enemy skill", effect, assets, [&](){return recorder.RecordEnemySkill(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedEnemyAttacks()){
+            WriteRecordedEffect(
+              attack_dir, "enemy attack effect", effect, assets, [&](){return recorder.RecordEnemyAttack(effect);}
             );
         }
         for (unsigned int impact : EffectRecorder::GetSupportedImpacts()){

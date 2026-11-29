@@ -746,11 +746,11 @@ UiContainer.BattleFx = {
     --- Targets with a recorded effect started before the hit, and the recording.
     recorded_targets = {},
 
-    --- Gets the recorded effect of an attack that hits after it starts, nil if it has none. Those
-    -- have to start before the damage.
+    --- Gets the recorded effect of an attack that has to start before the damage, nil if it has none:
+    -- the ones that hit after they start, and the ones that go from the caster to the target.
     get_late_recording = function(self, attack)
         local recording = EffectPlayer:find(attack)
-        if recording == nil or (recording.hits[1] or 0) <= 0 then return nil end
+        if recording == nil or ((recording.hits[1] or 0) <= 0 and recording.distance == nil) then return nil end
         return recording
     end,
 

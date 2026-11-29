@@ -42,8 +42,9 @@ namespace VGears{
          * - 3: The converted data is grouped by game area, and the terrain textures of the world map are in "game".
          * - 4: The items that enemies drop or that can be stolen are right.
          * - 5: The battle models say how they die as enemies.
+         * - 6: The effects of the enemy attacks are recorded.
          */
-        const int DATA_VERSION = 5;
+        const int DATA_VERSION = 6;
 
         /**
          * Name of the file, in the installation directory.

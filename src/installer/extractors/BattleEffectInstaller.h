@@ -113,7 +113,8 @@ class BattleEffectInstaller{
          * Writes to battle/effects/magic a file for each magic spell, with its number: what the effects of ff7.exe that can be run do, tick by tick
          * (see EffectRecorder), and saves the images they use to battle/images/battle_fx. The effects of the summons
          * that can be recorded go to battle/effects/summon, and the enemy skills to
-         * battle/effects/enemy_skill and the impacts of the physical attacks to battle/effects/impact.
+         * battle/effects/enemy_skill, the ones of the enemy attacks to battle/effects/enemy_attack and the impacts of
+         * the physical attacks to battle/effects/impact.
          */
         void WriteRecordedEffects();
 

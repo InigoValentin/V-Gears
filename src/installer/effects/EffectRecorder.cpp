@@ -36,6 +36,13 @@ namespace{
     /** Table with the function of each enemy skill. */
     constexpr uint32_t ENEMY_SKILL_TABLE = 0x8F4588;
 
+    /**
+     * Table with the function of each effect of the enemy attacks (command 32). It ends where the one of the limits
+     * starts (0x8F4860).
+     */
+    constexpr uint32_t ENEMY_ATTACK_TABLE = 0x8F45E8;
+    constexpr unsigned int ENEMY_ATTACK_COUNT = (0x8F4860 - ENEMY_ATTACK_TABLE) / 4;
+
     /** Effect runtime: reset, run one tick of both callback lists. */
     constexpr uint32_t RESET = 0x5BEE36;
     constexpr uint32_t RUN_MAIN = 0x5BEF8F;
@@ -77,6 +84,7 @@ namespace{
     constexpr uint32_t ACTOR_COMMAND = 0x2B;
     constexpr uint8_t MAGIC_COMMAND = 2;
     constexpr uint8_t ENEMY_SKILL_COMMAND = 13;
+    constexpr uint8_t ENEMY_ATTACK_COMMAND = 32;
     /** The skills that use the caster are recorded with it this far from the target, and this tall. */
     constexpr int CASTER_DISTANCE = 3000;
     constexpr int CASTER_HEIGHT = 400;
@@ -238,6 +246,11 @@ namespace{
     constexpr int TARGET_SHIFT = 256;
     constexpr int POINT_SHIFT = 512;
     constexpr unsigned int MAX_POINTS = 60;
+    /**
+     * Number of points for the effects that pick more than {@see MAX_POINTS} of them, usually at random: they get
+     * fewer to choose from. The game takes the number modulo the points of the model anyway.
+     */
+    constexpr uint16_t FEW_POINTS = 48;
 
     /** Fake addresses of the loaded files. */
     constexpr uint32_t TEXTURES = X86Machine::SCRATCH + 0x1000;
@@ -273,6 +286,9 @@ namespace{
 
     /** What an effect is of. */
     using Kind = EffectKind;
+
+    /** True for what the enemies do: those effects can go from the caster to where the targets are. */
+    bool FromEnemy(Kind kind){return kind == Kind::ENEMY_SKILL || kind == Kind::ENEMY_ATTACK;}
 
     /**
      * What one run of an effect draws, with the numbers as the matrix unit has them.
@@ -334,10 +350,13 @@ namespace{
      * @param[in] extent Size of the target.
      * @param[in] shifted True to move the target and the points of its model apart.
      * @param[in] turned True to turn the camera.
+     * @param[in] directed True to put the caster away from the target.
+     * @param[in] point_count Number of points the models say they have.
+     * @param[out] too_many_points Set if it fails because it asks for more points than can be told apart.
      */
     Run RunEffect(
       const ExeImage& exe, const EffectRecorder::FileReader& files, unsigned int effect, Kind kind, int extent,
-      bool shifted, bool turned, bool directed
+      bool shifted, bool turned, bool directed, uint16_t point_count, bool& too_many_points
     ){
         const bool summon = kind == Kind::SUMMON;
         Run run;
@@ -407,7 +426,7 @@ namespace{
                 return 0u;
             }
             const unsigned int number = machine.GetArgument(1) & 0xFFFF;
-            if (kind == Kind::ENEMY_SKILL && machine.GetArgument(0) == CASTER){
+            if (FromEnemy(kind) && machine.GetArgument(0) == CASTER){
                 run.uses_caster = true;
                 if (directed){
                     const uint32_t result = machine.GetArgument(2);
@@ -419,7 +438,10 @@ namespace{
             }
             size_t known = std::find(run.points.begin(), run.points.end(), number) - run.points.begin();
             if (known == run.points.size()){
-                if (known >= MAX_POINTS) throw std::runtime_error("The effect uses too many points.");
+                if (known >= MAX_POINTS){
+                    too_many_points = true;
+                    throw std::runtime_error("The effect uses too many points.");
+                }
                 run.points.push_back(number);
             }
             const uint32_t position = machine.GetArgument(2);
@@ -766,12 +788,12 @@ namespace{
         for (unsigned int i = 0; i < ACTOR_COUNT; i ++){
             const uint32_t actor = ACTORS + i * ACTOR_SIZE;
             machine.WriteWord(actor + ACTOR_SCALE, 4096);
-            machine.WriteWord(actor + ACTOR_POINTS, FAKE_POINTS);
+            machine.WriteWord(actor + ACTOR_POINTS, point_count);
             machine.WriteWord(actor + ACTOR_EXTENT, static_cast<uint16_t>(extent));
             machine.WriteWord(actor + ACTOR_POSITION, static_cast<uint16_t>(shifted ? TARGET_SHIFT : 0));
             // The enemy skills go where the targets are, so those are also moved along z. The summons tell what
             // follows their creature by it not moving.
-            const bool moved_along = shifted && kind == Kind::ENEMY_SKILL;
+            const bool moved_along = shifted && FromEnemy(kind);
             machine.WriteWord(actor + ACTOR_POSITION + 4, static_cast<uint16_t>(moved_along ? TARGET_SHIFT : 0));
             if (directed && i == CASTER) machine.WriteWord(actor + ACTOR_POSITION + 4, CASTER_DISTANCE);
             for (unsigned int p = 0; p < MODEL_POINT_COUNT; p += 2){
@@ -800,14 +822,18 @@ namespace{
         machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_EFFECT, static_cast<uint8_t>(effect));
         machine.WriteByte(
           ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND,
-          kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_COMMAND : MAGIC_COMMAND
+          kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_COMMAND
+          : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_COMMAND : MAGIC_COMMAND
         );
         machine.WriteByte(ACTING, CASTER);
         machine.WriteWord(TARGETS, 1u << TARGET);
         // The impacts have no function of their own.
         const uint32_t function = summon ? SummonFunction(exe, effect)
           : kind == Kind::IMPACT ? 0
-          : exe.ReadDword((kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE : MAGIC_TABLE) + 4 * effect);
+          : exe.ReadDword((
+            kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE
+            : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_TABLE : MAGIC_TABLE
+          ) + 4 * effect);
         if (kind == Kind::IMPACT) machine.Call(SHOW_IMPACT, {TARGET, effect});
         else machine.Call(function, {1u << TARGET, CASTER});
 
@@ -1152,6 +1178,27 @@ Recording EffectRecorder::RecordEnemySkill(unsigned int effect) const{
     return Record(effect, Kind::ENEMY_SKILL);
 }
 
+const std::vector<unsigned int>& EffectRecorder::GetSupportedEnemyAttacks(){
+    // Not here: 52, 83, 147, 150 and 151, which read data that isn't there, 119, which draws nothing that is
+    // recorded, 143, which doesn't end, and 157, which has no function.
+    static const std::vector<unsigned int> attacks = [](){
+        std::vector<unsigned int> all;
+        for (unsigned int i = 0; i < ENEMY_ATTACK_COUNT; i ++){
+            if (i != 52 && i != 83 && i != 119 && i != 143 && i != 147 && i != 150 && i != 151 && i != 157)
+                all.push_back(i);
+        }
+        return all;
+    }();
+    return attacks;
+}
+
+Recording EffectRecorder::RecordEnemyAttack(unsigned int effect) const{
+    const std::vector<unsigned int>& supported = GetSupportedEnemyAttacks();
+    if (std::find(supported.begin(), supported.end(), effect) == supported.end())
+        throw std::runtime_error("Enemy attack effect " + std::to_string(effect) + " can't be recorded yet.");
+    return Record(effect, Kind::ENEMY_ATTACK);
+}
+
 Recording EffectRecorder::RecordSummon(unsigned int effect) const{
     const std::vector<unsigned int>& supported = GetSupportedSummons();
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
@@ -1160,6 +1207,19 @@ Recording EffectRecorder::RecordSummon(unsigned int effect) const{
 }
 
 Recording EffectRecorder::Record(unsigned int effect, Kind kind) const{
+    bool too_many_points = false;
+    try{
+        return Record(effect, kind, FAKE_POINTS, too_many_points);
+    }
+    catch (const std::runtime_error&){
+        if (!too_many_points) throw;
+    }
+    return Record(effect, kind, FEW_POINTS, too_many_points);
+}
+
+Recording EffectRecorder::Record(
+  unsigned int effect, Kind kind, uint16_t point_count, bool& too_many_points
+) const{
 
     // The effect runs with two sizes of the target, and with the target and its points moved, to know what
     // depends on each thing. All of it with two cameras, to take the camera out.
@@ -1167,14 +1227,19 @@ Recording EffectRecorder::Record(unsigned int effect, Kind kind) const{
     bool directed = false;
     for (unsigned int i = 0; i < 6; i ++){
         runs.push_back(RunEffect(
-          exe_, files_, effect, kind, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1, false
+          exe_, files_, effect, kind, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1, false,
+          point_count, too_many_points
         ));
         if (!runs.back().uses_caster) continue;
         // What goes from the caster to the target is recorded as it is, with the caster away from it: there is
         // only one setup, with both cameras.
         directed = true;
-        const Run straight = RunEffect(exe_, files_, effect, kind, FIRST_EXTENT, false, false, true);
-        const Run turned = RunEffect(exe_, files_, effect, kind, FIRST_EXTENT, false, true, true);
+        const Run straight = RunEffect(
+          exe_, files_, effect, kind, FIRST_EXTENT, false, false, true, point_count, too_many_points
+        );
+        const Run turned = RunEffect(
+          exe_, files_, effect, kind, FIRST_EXTENT, false, true, true, point_count, too_many_points
+        );
         runs = {straight, turned, straight, turned, straight, turned};
         break;
     }

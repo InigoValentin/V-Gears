@@ -19,6 +19,12 @@ EffectPlayer = {
     --- Directory of the files of the enemy skills.
     SKILL_PATH = "./game/battle/effects/enemy_skill/",
 
+    --- Directory of the files of the enemy attacks.
+    ENEMY_ATTACK_PATH = "./game/battle/effects/enemy_attack/",
+
+    --- The attacks of the battle scenes (the ones of the enemies) start at this id.
+    FIRST_ENEMY_ATTACK = 256,
+
     --- The recordings loaded, by number of the effect. False for the ones without file.
     recordings = {},
 
@@ -96,6 +102,12 @@ end
 -- @return The recording, nil if there is none.
 function EffectPlayer:find(attack)
     if attack == nil or attack.id == nil then return nil end
+    -- The attacks of the enemies have their own effects, and a negative number if they have none.
+    if attack.id >= self.FIRST_ENEMY_ATTACK then
+        local number = attack.animation ~= nil and tonumber(attack.animation.effect) or nil
+        if number == nil or number < 0 then return nil end
+        return self:load(math.floor(number), self.ENEMY_ATTACK_PATH)
+    end
     -- The attacks of the kernel under 56 are the magic spells, and the ones from 72 to 95 the enemy
     -- skills, with the number of their effect.
     local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
