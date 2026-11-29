@@ -18,6 +18,8 @@
 
 #include "installer/effects/EffectRecorder.h"
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <stdexcept>
 #include <utility>
@@ -87,6 +89,36 @@ namespace{
     constexpr uint32_t GET_TEXTURE = 0x688945;
     constexpr uint32_t GET_ANIMATION = 0x688985;
     constexpr uint32_t GET_MODEL_POINT = 0x5D2D70;
+    /** Gets the matrix of a bone: actor, bone and result. */
+    constexpr uint32_t GET_BONE = 0x429328;
+    /** The actor of the creature of a summon. */
+    constexpr uint32_t CREATURE = 3;
+    /**
+     * Queues a command for the battle, and returns it to be filled: 1 shows the creature (position at 4) and 2
+     * removes it.
+     */
+    constexpr uint32_t BATTLE_COMMAND = 0x5BFA10;
+    constexpr uint32_t SHOW_CREATURE = 1;
+    constexpr uint32_t REMOVE_CREATURE = 2;
+    constexpr uint32_t COMMAND_POSITION = 4;
+    /** The direction of the creature, or the number of the knight. */
+    constexpr uint32_t COMMAND_VALUE = 0x10;
+    constexpr uint32_t SHOW_KNIGHT = 10;
+    constexpr unsigned int KNIGHT_COUNT = 13;
+    /** The direction in which a creature faces the targets. */
+    constexpr int FACING_TARGETS = 2048;
+    constexpr uint32_t COMMAND_DATA = X86Machine::SCRATCH + 0x20000;
+    constexpr uint32_t ACTOR_YAW = 0x168;
+    /** Where the cameras of the summons put the camera, and the point it looks at. */
+    constexpr uint32_t SUMMON_CAMERA_POSITION = 0xBE3808;
+    constexpr uint32_t SUMMON_CAMERA_LOOK = 0xBEC850;
+    /** A value those never have, to know if the effect moves the camera. */
+    constexpr uint16_t NO_CAMERA = 0x7FFF;
+    /** The heights of what follows the creature are marked this much higher. */
+    constexpr int FOLLOW_MARK = 20000;
+    /** The jump table of the switch of the summons, and where each case calls its function. */
+    constexpr uint32_t SUMMON_TABLE = 0x5C1267;
+    constexpr uint32_t SUMMON_CALL = 16;
     constexpr uint32_t DRAW_SPRITE = 0x5D1F6B;
     constexpr uint32_t DRAW_MODEL = 0x5D1B14;
     constexpr uint32_t DRAW_SQUARE = 0x5D2532;
@@ -97,15 +129,76 @@ namespace{
     constexpr uint32_t SUBTRACT_SCREEN_COLOUR = 0x5BD3C6;
     constexpr uint32_t HIT = 0x5C00C8;
     constexpr uint32_t SOUND = 0x5BFF63;
+
+    /**
+     * Polygons made by the effects, as the ones of the original hardware: their corners are put on the screen by
+     * these functions (1, 1, 1, 3 and 4 points), which leave them in fixed places, and then the polygon is
+     * submitted.
+     */
+    constexpr uint32_t PROJECT_FIRST = 0x666FCD;
+    constexpr uint32_t PROJECT_SECOND = 0x667052;
+    constexpr uint32_t PROJECT_FOURTH = 0x6670D7;
+    constexpr uint32_t PROJECT_THREE = 0x66715C;
+    constexpr uint32_t PROJECT_FOUR = 0x6672BF;
+    constexpr uint32_t SUBMIT_POLYGON = 0x669EEE;
+    /** Where the corners are left on the screen, in order: four numbers each. */
+    constexpr uint32_t CORNERS[4] = {0xD80C78, 0xD80C68, 0xD80C98, 0xD80C88};
+    /** The depth of the last projected point. */
+    constexpr uint32_t DEPTH = 0xD80BDC;
+    /** Not 0 while polygons are drawn on the screen, with no projection. */
+    constexpr uint32_t SCREEN_POLYGONS = 0xD80CC0;
+    /** How the polygons that let see through are blended. */
+    constexpr uint32_t POLYGON_BLEND = 0x9029CC;
+    /**
+     * Sets something of one of the materials of the renderer: used to give textures to the polygons. Its arguments
+     * are what is set, the material and the value.
+     */
+    constexpr uint32_t SET_MATERIAL = 0x666D6A;
+    constexpr unsigned int MATERIALS = 8;
+    /** The materials of the polygons that don't let see through, and of the ones that add or average. */
+    constexpr unsigned int OPAQUE_MATERIAL = 4;
+    constexpr unsigned int ADDING_MATERIAL = 1;
+    constexpr unsigned int AVERAGE_MATERIAL = 0;
+    /** Set up the matrix of the renderer. */
+    constexpr uint32_t RENDERER_MATRIX = 0x666D40;
+    constexpr uint32_t RENDERER_ROTATION = 0x666D11;
+    constexpr uint32_t RENDERER_PROJECTION = 0x666D29;
+    /** Gets the errors of the last projection. */
+    constexpr uint32_t PROJECTION_ERRORS = 0x66750E;
     /** Loading and freeing of sounds, which use Windows. */
     constexpr uint32_t LOAD_SOUNDS = 0x73F54D;
     constexpr uint32_t FREE_SOUND = 0x73BF7B;
+    /** The sound commands that play all the sounds of a slot (see 0x5BFF63 and 0x73F5C4). */
+    constexpr uint32_t FIRST_SLOT_COMMAND = 0x21;
+    constexpr uint32_t LAST_SLOT_COMMAND = 0x23;
+    constexpr unsigned int SOUND_SLOTS = 16;
+    constexpr unsigned int SLOT_SOUNDS = 4;
+    constexpr uint32_t SOUND_COUNT = 750;
     /** Used by the shared function of some effects: they use the screen and load the files of their cameras. */
     constexpr uint32_t CLEAR_SCREEN = 0x429292;
     constexpr uint32_t LOAD_CAMERA = 0x5C0C10;
     constexpr uint32_t USE_CAMERA = 0x429308;
     /** Changes how the model of a combatant looks: it needs the model, and isn't recorded. */
     constexpr uint32_t CHANGE_MODEL_LOOK = 0x4308F1;
+    /**
+     * Gets where a point is on the screen, with the matrix of the renderer: its arguments are the point and where
+     * the screen position, a factor and the errors go.
+     */
+    constexpr uint32_t PROJECT_ON_SCREEN = 0x662D3E;
+    /** Some summons load and draw their sky with the renderer: not recorded. */
+    constexpr uint32_t LOAD_SKY = 0x67DF89;
+    constexpr uint32_t DRAW_SKY = 0x67DF6E;
+    constexpr uint32_t CREATE_SKY = 0x67E2AB;
+    /** Draw the two parts of the sky of Bahamut ZERO. */
+    constexpr uint32_t DRAW_SKY_MODEL = 0x487FC5;
+    constexpr uint32_t DRAW_SKY_POLYGONS = 0x488E12;
+    /** The memory allocator of the game: count, size, and the file and line that ask. */
+    constexpr uint32_t ALLOCATE = 0x65FA29;
+    constexpr uint32_t RELEASE = 0x65F610;
+    /** Where the allocated memory goes, in the free memory of the machine. */
+    constexpr uint32_t HEAP = X86Machine::SCRATCH + 0x40000;
+    /** Prepares something in the renderer. */
+    constexpr uint32_t PREPARE_RENDERER = 0x42989E;
 
     /** The target of the recordings: the first enemy. The caster is the first party member. */
     constexpr uint32_t TARGET = 4;
@@ -143,7 +236,22 @@ namespace{
     /** Place, in the data of an animation, of the textures of its pages. */
     constexpr uint32_t ANIMATION_TEXTURES = 0x20;
 
-    constexpr unsigned int MAX_TICKS = 900;
+    constexpr unsigned int MAX_TICKS = 2000;
+    /**
+     * The bones of the creature of a summon that an effect asks are put this high, one this much over the previous
+     * one, to know what follows each. Effects keep positions in 16 bits, so only a few fit.
+     */
+    constexpr int BONE_MARK = 12000;
+    constexpr int BONE_STEP = 400;
+    constexpr unsigned int BONE_COUNT = 48;
+    /** The models have fewer bones than this. */
+    constexpr uint32_t MAX_BONE_NUMBER = 128;
+    /**
+     * In the runs that move the target, what follows the creature is also moved up this much: that tells it apart
+     * from what is that high in the scene.
+     */
+    constexpr int CREATURE_SHIFT = 128;
+    constexpr uint32_t PROJECTED_DEPTH = 1000;
 
     /** Size of an entry of the file tables of the effects, in numbers: flags and size, and up to 4 names. */
     constexpr unsigned int TABLE_ENTRY = 5;
@@ -158,12 +266,22 @@ namespace{
             std::array<int, 9> matrix;
         };
 
+        /** A polygon, where the camera sees its corners and the matrix unit when it was drawn. */
+        struct PlacedPolygon{
+            Recording::Polygon data;
+            std::array<std::array<int, 3>, 4> corners;
+            Placed unit;
+        };
+
         Recording recording;
         /** One for each sprite and each model of the recording. */
         std::vector<Placed> sprites;
         std::vector<Placed> models;
+        std::vector<PlacedPolygon> polygons;
         /** The points of the model asked, in order. */
         std::vector<unsigned int> points;
+        /** The bones of the creature of a summon asked, in order. */
+        std::vector<unsigned int> bones;
     };
 
     /**
@@ -179,6 +297,16 @@ namespace{
     int Signed(uint16_t value){return static_cast<int16_t>(value);}
 
     /**
+     * Gets the function of a summon from the switch that calls them (0x5C0DBB): the code of every case pushes the
+     * two arguments and calls it.
+     */
+    uint32_t SummonFunction(const ExeImage& exe, unsigned int effect){
+        const uint32_t call = exe.ReadDword(SUMMON_TABLE + 4 * effect) + SUMMON_CALL;
+        if ((exe.ReadDword(call) & 0xFF) != 0xE8) throw std::runtime_error("Unsupported version of ff7.exe.");
+        return call + 5 + exe.ReadDword(call + 1);
+    }
+
+    /**
      * Runs an effect.
      *
      * @param[in] exe The executable.
@@ -188,8 +316,8 @@ namespace{
      * @param[in] turned True to turn the camera.
      */
     Run RunEffect(
-      const ExeImage& exe, const EffectRecorder::FileReader& files, unsigned int effect, int extent, bool shifted,
-      bool turned
+      const ExeImage& exe, const EffectRecorder::FileReader& files, unsigned int effect, bool summon, int extent,
+      bool shifted, bool turned
     ){
         Run run;
         Recording& recording = run.recording;
@@ -224,7 +352,9 @@ namespace{
                 // Effects ask how many frames their sprite files have, from the data of the loaded file.
                 const uint32_t index = static_cast<uint32_t>(recording.resources.size());
                 for (const std::string& name : resource.files){
-                    if (name.size() < 4 || name.compare(name.size() - 4, 4, ".SPT") != 0) continue;
+                    if (name.size() < 4 || !std::equal(name.end() - 4, name.end(), ".SPT", [](char a, char b){
+                      return std::toupper(static_cast<unsigned char>(a)) == b;
+                    })) continue;
                     const SpriteFile sprite(files(folder, name));
                     const uint32_t header = SPRITE_HEADERS + index * FILE_SIZE;
                     machine.WriteDword(ANIMATIONS + index * FILE_SIZE, header);
@@ -244,6 +374,17 @@ namespace{
         machine.Replace(GET_TEXTURE, [&](){return get_file(TEXTURES);});
         machine.Replace(GET_ANIMATION, [&](){return get_file(ANIMATIONS);});
         machine.Replace(GET_MODEL_POINT, [&](){
+            // The cameras follow the creature of a summon.
+            if (summon && machine.GetArgument(0) == CREATURE){
+                const uint32_t actor = ACTORS + CREATURE * ACTOR_SIZE;
+                const uint32_t result = machine.GetArgument(2);
+                for (unsigned int i = 0; i < 3; i ++){
+                    const int value = Signed(machine.ReadWord(actor + ACTOR_POSITION + 2 * i));
+                    const int mark = FOLLOW_MARK + (shifted ? CREATURE_SHIFT : 0);
+                    machine.WriteWord(result + 2 * i, static_cast<uint16_t>(value - (i == 1 ? mark : 0)));
+                }
+                return 0u;
+            }
             const unsigned int number = machine.GetArgument(1) & 0xFFFF;
             size_t known = std::find(run.points.begin(), run.points.end(), number) - run.points.begin();
             if (known == run.points.size()){
@@ -359,6 +500,155 @@ namespace{
             }
             return machine.GetArgument(3);
         });
+        // Instead of putting a point on the screen, keep where the camera sees it.
+        const auto project = [&](uint32_t vector, uint32_t corner){
+            const uint32_t unit = machine.ReadDword(MATRIX_UNIT);
+            for (unsigned int row = 0; row < 3; row ++){
+                double value = static_cast<int32_t>(machine.ReadDword(unit + UNIT_TRANSLATION + 4 * row));
+                for (unsigned int column = 0; column < 3; column ++){
+                    value += Signed(machine.ReadWord(unit + UNIT_ROTATION + 6 * row + 2 * column))
+                      * Signed(machine.ReadWord(vector + 2 * column)) / 4096.0;
+                }
+                machine.WriteFloat(CORNERS[corner] + 4 * row, static_cast<float>(value));
+            }
+            machine.WriteFloat(CORNERS[corner] + 12, 1.0f);
+        };
+        const auto projection = [&](std::initializer_list<unsigned int> corners){
+            const std::vector<unsigned int> list(corners);
+            return [&, list](){
+                for (unsigned int i = 0; i < list.size(); i ++) project(machine.GetArgument(i), list[i]);
+                // Some effects use the depth: any in front of the camera is good.
+                machine.WriteDword(DEPTH, PROJECTED_DEPTH);
+                return PROJECTED_DEPTH;
+            };
+        };
+        machine.Replace(PROJECT_FIRST, projection({0}));
+        machine.Replace(PROJECT_SECOND, projection({1}));
+        machine.Replace(PROJECT_FOURTH, projection({3}));
+        machine.Replace(PROJECT_THREE, projection({0, 1, 2}));
+        machine.Replace(PROJECT_FOUR, projection({0, 1, 2, 3}));
+        // The textures given to the materials.
+        std::array<int, MATERIALS> materials;
+        materials.fill(-1);
+        machine.Replace(SET_MATERIAL, [&](){
+            const uint32_t material = machine.GetArgument(1);
+            const uint32_t value = machine.GetArgument(2);
+            if (material < MATERIALS && value >= TEXTURES && value < TEXTURES + MAX_FILES * FILE_SIZE)
+                materials[material] = FileIndex(value, TEXTURES, recording);
+            return 0u;
+        });
+        machine.Replace(SUBMIT_POLYGON, [&](){
+            // The packet of the original hardware: the code is at 7.
+            const uint32_t packet = machine.GetArgument(0);
+            const uint8_t code = machine.ReadByte(packet + 7);
+            const bool polygon_code = (code & 0xE0) == 0x20;
+            // Lines between 2 points, or 3 or 4 in a row.
+            const bool line = (code & 0xE0) == 0x40;
+            const bool dot = (code & 0xFC) == 0x68;
+            // Rectangles on the screen, with or without texture, aren't recorded.
+            if ((code & 0xF8) == 0x60){
+                recording.left_out ++;
+                return 0u;
+            }
+            if (line && machine.ReadDword(SCREEN_POLYGONS) != 0){
+                recording.left_out ++;
+                return 0u;
+            }
+            if (!polygon_code && !dot && !line) throw std::runtime_error("The effect draws an unsupported shape.");
+            const bool gradient = (polygon_code || line) && (code & 0x10) != 0;
+            const bool textured = polygon_code && (code & 0x04) != 0;
+            const int blend = (code & 0x02) ? static_cast<int>(machine.ReadDword(POLYGON_BLEND) & 3) : -1;
+            if (machine.ReadDword(SCREEN_POLYGONS) != 0){
+                // Polygons on the screen are only used to colour it: record the colour of their corners.
+                std::array<unsigned int, 3> sum{};
+                const unsigned int count = gradient ? ((code & 0x08) ? 4 : 3) : 1;
+                bool uniform = true;
+                for (unsigned int i = 0; i < count; i ++){
+                    const uint32_t colour = machine.ReadDword(packet + 4 + (textured ? 12 : 8) * i) & 0xFFFFFF;
+                    uniform = uniform && colour == (machine.ReadDword(packet + 4) & 0xFFFFFF);
+                    for (unsigned int k = 0; k < 3; k ++) sum[k] += (colour >> (8 * k)) & 0xFF;
+                }
+                // The ones with a texture or that don't let see through hide the screen: they are left out.
+                // The summons also draw shapes with several colours, like beams, that cover only a part of it.
+                if (textured || blend < 0 || (summon && !uniform)){
+                    recording.left_out ++;
+                    return 0u;
+                }
+                recording.flashes.push_back({
+                  tick, static_cast<uint8_t>(sum[0] / count), static_cast<uint8_t>(sum[1] / count),
+                  static_cast<uint8_t>(sum[2] / count), static_cast<unsigned int>(blend)
+                });
+                return 0u;
+            }
+            Run::PlacedPolygon polygon{};
+            polygon.data.tick = tick;
+            const unsigned int line_points = (code & 0x08) ? ((code & 0x04) ? 4 : 3) : 2;
+            polygon.data.corners = dot ? 1 : (line ? line_points : ((code & 0x08) ? 4 : 3));
+            polygon.data.blend = blend;
+            polygon.data.texture = -1;
+            if (textured){
+                const unsigned int material = blend < 0 ? OPAQUE_MATERIAL
+                  : (blend == 0 ? AVERAGE_MATERIAL : ADDING_MATERIAL);
+                polygon.data.texture = materials[material];
+                // Without a file the texture is a copy of the screen, to distort it: not recorded.
+                if (polygon.data.texture < 0){
+                    recording.left_out ++;
+                    return 0u;
+                }
+                polygon.data.clut = machine.ReadWord(packet + 0xE);
+            }
+            // Every corner has its position (4 bytes, unused), before it its colour in the polygons with a gradient
+            // (the others have only one), and after it its place in the texture.
+            const uint32_t stride = 4 + (gradient ? 4 : 0) + (textured ? 4 : 0);
+            for (unsigned int i = 0; i < polygon.data.corners; i ++){
+                const uint32_t colour = machine.ReadDword(packet + 4 + (gradient ? stride * i : 0));
+                for (unsigned int k = 0; k < 3; k ++) polygon.data.colours[i][k] = (colour >> (8 * k)) & 0xFF;
+                if (textured){
+                    const uint32_t place = packet + 0xC + stride * i;
+                    polygon.data.uv[i] = {machine.ReadByte(place), machine.ReadByte(place + 1)};
+                }
+                for (unsigned int k = 0; k < 3; k ++)
+                    polygon.corners[i][k] = static_cast<int>(std::lround(machine.ReadFloat(CORNERS[i] + 4 * k)));
+            }
+            polygon.unit = placed();
+            if (!line){
+                run.polygons.push_back(polygon);
+                return 0u;
+            }
+            // Lines are kept one by one.
+            for (unsigned int i = 0; i + 1 < line_points; i ++){
+                Run::PlacedPolygon segment = polygon;
+                segment.data.corners = 2;
+                for (unsigned int end = 0; end < 2; end ++){
+                    segment.data.colours[end] = polygon.data.colours[i + end];
+                    segment.corners[end] = polygon.corners[i + end];
+                }
+                run.polygons.push_back(segment);
+            }
+            return 0u;
+        });
+        for (uint32_t function : {RENDERER_MATRIX, RENDERER_ROTATION, RENDERER_PROJECTION})
+            machine.Replace(function, [](){return 0u;});
+        for (uint32_t function : {LOAD_SKY, DRAW_SKY, CREATE_SKY, DRAW_SKY_MODEL, DRAW_SKY_POLYGONS}) machine.Replace(function, [](){return 0u;});
+        uint32_t heap = HEAP;
+        machine.Replace(ALLOCATE, [&](){
+            const uint64_t size = static_cast<uint64_t>(machine.GetArgument(0)) * machine.GetArgument(1);
+            const uint32_t result = heap;
+            if (size > X86Machine::SCRATCH + X86Machine::SCRATCH_SIZE - heap)
+                throw std::runtime_error("The effect uses too much memory.");
+            heap += static_cast<uint32_t>((size + 15) & ~15u);
+            return result;
+        });
+        machine.Replace(RELEASE, [](){return 0u;});
+        // There is no screen: the effects that ask get its corner.
+        machine.Replace(PROJECT_ON_SCREEN, [&](){
+            machine.WriteDword(machine.GetArgument(1), 0);
+            return PROJECTED_DEPTH;
+        });
+        machine.Replace(PROJECTION_ERRORS, [&](){
+            machine.WriteDword(machine.GetArgument(0), 0);
+            return 0u;
+        });
         const auto screen_colour = [&](unsigned int blend){
             recording.flashes.push_back({
               tick, static_cast<uint8_t>(machine.GetArgument(0)), static_cast<uint8_t>(machine.GetArgument(1)),
@@ -373,13 +663,74 @@ namespace{
             return 0u;
         });
         for (uint32_t function : {
-          LOAD_SOUNDS, FREE_SOUND, CHANGE_MODEL_LOOK, CLEAR_SCREEN, LOAD_CAMERA, USE_CAMERA
+          FREE_SOUND, CHANGE_MODEL_LOOK, CLEAR_SCREEN, LOAD_CAMERA, USE_CAMERA,
+          PREPARE_RENDERER
         })
             machine.Replace(function, [](){return 0u;});
-        machine.Replace(SOUND, [&](){
-            recording.sounds.push_back({tick, machine.GetArgument(0), machine.GetArgument(1), machine.GetArgument(2)});
+        // The sounds of the slots, loaded by the effect.
+        std::vector<std::array<uint32_t, SLOT_SOUNDS>> slots;
+        machine.Replace(LOAD_SOUNDS, [&](){
+            const uint32_t table = machine.GetArgument(0);
+            slots.clear();
+            for (unsigned int i = 0; i < SOUND_SLOTS && machine.ReadDword(table + 4 * i) != 0; i ++){
+                std::array<uint32_t, SLOT_SOUNDS> slot;
+                for (unsigned int s = 0; s < SLOT_SOUNDS; s ++)
+                    slot[s] = machine.ReadDword(machine.ReadDword(table + 4 * i) + 4 * s);
+                slots.push_back(slot);
+            }
             return 0u;
         });
+        machine.Replace(SOUND, [&](){
+            // The command, the place of the sound, and its number or the one of a slot.
+            const uint32_t command = machine.GetArgument(0);
+            const uint32_t value = machine.GetArgument(2);
+            std::vector<uint32_t> numbers = {value};
+            if (command >= FIRST_SLOT_COMMAND && command <= LAST_SLOT_COMMAND){
+                numbers.clear();
+                if (value < slots.size()) numbers.assign(slots[value].begin(), slots[value].end());
+            }
+            Recording::Sound sound{tick, {}};
+            // The game numbers the sounds from 1 (0 is none), the installed ones are named from 0.
+            for (uint32_t number : numbers)
+                if (number > 0 && number <= SOUND_COUNT) sound.ids.push_back(number - 1);
+            if (!sound.ids.empty()) recording.sounds.push_back(sound);
+            return 0u;
+        });
+
+        // What the engine is told to do with the creature of a summon.
+        bool creature_shown = false, creature_new = false, knight_new = false;
+        if (summon){
+            machine.Replace(BATTLE_COMMAND, [&](){
+                const uint32_t command = machine.GetArgument(0);
+                if (command == SHOW_CREATURE) creature_shown = creature_new = true;
+                if (command == REMOVE_CREATURE) creature_shown = false;
+                if (command == SHOW_KNIGHT) knight_new = true;
+                return COMMAND_DATA + 0x40 * (command & 0xF);
+            });
+            // A bone of the creature, as the camera sees it: not turned, and very high.
+            machine.Replace(GET_BONE, [&](){
+                const uint32_t actor = machine.GetArgument(0);
+                const uint32_t bone = machine.GetArgument(1);
+                // The bones of other actors, and the numbers that aren't of bones, are at the origin of the scene.
+                const bool known = actor == CREATURE && bone < MAX_BONE_NUMBER;
+                size_t slot = std::find(run.bones.begin(), run.bones.end(), bone) - run.bones.begin();
+                if (known && slot == run.bones.size()){
+                    if (slot >= BONE_COUNT) throw std::runtime_error("The effect uses too many bones.");
+                    run.bones.push_back(bone);
+                }
+                const uint32_t result = machine.GetArgument(2);
+                for (unsigned int i = 0; i < 9; i ++)
+                    machine.WriteWord(result + 2 * i, machine.ReadWord(CAMERA_MATRIX + 2 * i));
+                for (unsigned int i = 0; i < 3; i ++){
+                    uint32_t value = machine.ReadDword(CAMERA_MATRIX + 0x12 + 4 * i);
+                    // The cameras don't turn the vertical axis.
+                    if (i == 1 && known)
+                        value -= BONE_MARK + BONE_STEP * static_cast<uint32_t>(slot) + (shifted ? CREATURE_SHIFT : 0);
+                    machine.WriteDword(result + 0x12 + 4 * i, value);
+                }
+                return 0u;
+            });
+        }
 
         for (unsigned int i = 0; i < ACTOR_COUNT; i ++){
             const uint32_t actor = ACTORS + i * ACTOR_SIZE;
@@ -403,6 +754,11 @@ namespace{
         }
         for (unsigned int i = 0; i < 3; i ++)
             machine.WriteDword(CAMERA_MATRIX + 0x12 + 4 * i, i == 2 ? CAMERA_DISTANCE : 0);
+        // Only for the summons: some spells read where the camera is.
+        for (unsigned int i = 0; summon && i < 3; i ++){
+            machine.WriteWord(SUMMON_CAMERA_POSITION + 2 * i, NO_CAMERA);
+            machine.WriteWord(SUMMON_CAMERA_LOOK + 2 * i, NO_CAMERA);
+        }
         machine.WriteDword(RUNNING_FLAG, 1);
         machine.WriteDword(GAME_OBJECT, X86Machine::SCRATCH);
         // Some effects share a function that picks them by the action (0x5C13F4).
@@ -410,7 +766,8 @@ namespace{
         machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND, MAGIC_COMMAND);
         machine.WriteByte(ACTING, CASTER);
         machine.WriteWord(TARGETS, 1u << TARGET);
-        machine.Call(exe.ReadDword(MAGIC_TABLE + 4 * effect), {1u << TARGET, CASTER});
+        const uint32_t function = summon ? SummonFunction(exe, effect) : exe.ReadDword(MAGIC_TABLE + 4 * effect);
+        machine.Call(function, {1u << TARGET, CASTER});
 
         const auto running = [&](){
             for (unsigned int i = 0; i < MAIN_CALLBACK_COUNT; i ++)
@@ -423,6 +780,43 @@ namespace{
             if (tick >= MAX_TICKS) throw std::runtime_error("The effect doesn't end.");
             machine.Call(RUN_MAIN);
             machine.Call(RUN_SECOND);
+            if (!summon) continue;
+            const uint32_t actor = ACTORS + CREATURE * ACTOR_SIZE;
+            const auto vector = [&](uint32_t address){
+                return std::array<int, 3>{
+                  Signed(machine.ReadWord(address)), Signed(machine.ReadWord(address + 2)),
+                  Signed(machine.ReadWord(address + 4))
+                };
+            };
+            // The engine puts the creature where the command says, then the effect moves it.
+            if (creature_new){
+                const uint32_t position = COMMAND_DATA + 0x40 * SHOW_CREATURE + COMMAND_POSITION;
+                for (unsigned int i = 0; i < 3; i ++)
+                    machine.WriteWord(actor + ACTOR_POSITION + 2 * i, machine.ReadWord(position + 2 * i));
+                machine.WriteWord(
+                  actor + ACTOR_YAW, machine.ReadWord(COMMAND_DATA + 0x40 * SHOW_CREATURE + COMMAND_VALUE)
+                );
+                creature_new = false;
+            }
+            if (knight_new){
+                const unsigned int number = machine.ReadWord(COMMAND_DATA + 0x40 * SHOW_KNIGHT + COMMAND_VALUE);
+                if (number < KNIGHT_COUNT) recording.knights.push_back({tick, number});
+                knight_new = false;
+            }
+            if (creature_shown){
+                recording.creature.push_back(
+                  {
+                    tick, vector(actor + ACTOR_POSITION),
+                    Signed(machine.ReadWord(actor + ACTOR_YAW)) - FACING_TARGETS
+                  }
+                );
+            }
+            Recording::Camera camera{
+              tick, vector(SUMMON_CAMERA_POSITION), vector(SUMMON_CAMERA_LOOK), false, false
+            };
+            if (camera.position[0] != NO_CAMERA && camera.look[0] != NO_CAMERA){
+                recording.camera.push_back(camera);
+            }
         }
         recording.ticks = tick;
         return run;
@@ -439,17 +833,40 @@ namespace{
     };
 
     /**
-     * Takes the camera out of what was drawn, from the runs with both cameras.
+     * Thrown for what is drawn on the screen, wherever the camera is.
      */
-    Solved Solve(const Run::Placed& straight, const Run::Placed& turned){
+    struct OnScreen{};
+
+    /**
+     * Thrown for what is somewhere that depends on the camera in other ways.
+     */
+    struct Unplaced : std::runtime_error{
+        Unplaced(): std::runtime_error("The effect draws things in an unsupported place."){}
+    };
+
+    /**
+     * Gets where a translation of the matrix unit is in the scene, from the runs with both cameras.
+     */
+    Solved SolvePosition(const Run::Placed& straight, const Run::Placed& turned){
         // The turned camera sees the z of the scene as -x, so both positions give it and the movement along the view.
         const int z = -turned.translation[0];
         const int depth = straight.translation[2] - CAMERA_DISTANCE - z;
         const int other = turned.translation[2] - CAMERA_DISTANCE - straight.translation[0];
         if (std::abs(depth - other) > 16 || std::abs(depth) > 0x8000
-          || std::abs(straight.translation[1] - turned.translation[1]) > 2)
-            throw std::runtime_error("The effect draws things in an unsupported place.");
+          || std::abs(straight.translation[1] - turned.translation[1]) > 2){
+            // What both cameras see in the same place is fixed to the screen.
+            if (straight.translation == turned.translation) throw OnScreen();
+            throw Unplaced();
+        }
         Solved result{{straight.translation[0], straight.translation[1], z}, depth, straight.matrix, true};
+        return result;
+    }
+
+    /**
+     * Takes the camera out of what was drawn, from the runs with both cameras.
+     */
+    Solved Solve(const Run::Placed& straight, const Run::Placed& turned, unsigned int* guessed){
+        Solved result = SolvePosition(straight, turned);
         // What is turned by the camera is in the scene, what isn't faces the camera.
         bool same = true, follows = true;
         for (unsigned int row = 0; row < 3; row ++){
@@ -462,10 +879,68 @@ namespace{
                 follows = follows && std::abs(value - product) <= 4;
             }
         }
-        if (!same && !follows) throw std::runtime_error("The effect turns things in an unsupported way.");
-        result.facing = same;
+        if (!same && !follows){
+            if (guessed == nullptr) throw std::runtime_error("The effect turns things in an unsupported way.");
+            // The summons turn some things in other ways: as the first camera sees them, they face it.
+            (*guessed) ++;
+        }
+        result.facing = same || !follows;
         return result;
     }
+
+    /**
+     * A polygon without the camera.
+     */
+    struct SolvedPolygon{
+        /** Its corners, in the scene, or from the place if facing. */
+        std::array<std::array<int, 3>, 4> corners;
+        /** The place of the facing ones. */
+        Solved place;
+        bool facing;
+    };
+
+    /**
+     * Takes the camera out of a polygon, from the runs with both cameras.
+     */
+    SolvedPolygon SolveCorners(
+      const Run::PlacedPolygon& straight, const Run::PlacedPolygon& turned, unsigned int* guessed
+    ){
+        SolvedPolygon polygon{};
+        // It stays in the scene if the turned camera sees the same corners turned.
+        bool stays = true, faces = true;
+        for (unsigned int i = 0; i < straight.data.corners; i ++){
+            const std::array<int, 3>& seen = straight.corners[i];
+            polygon.corners[i] = {seen[0], seen[1], seen[2] - CAMERA_DISTANCE};
+            for (unsigned int row = 0; row < 3; row ++){
+                int expected = row == 2 ? CAMERA_DISTANCE : 0;
+                for (unsigned int column = 0; column < 3; column ++)
+                    expected += TURNED_CAMERA[3 * row + column] / 4096 * polygon.corners[i][column];
+                stays = stays && std::abs(expected - turned.corners[i][row]) <= 4;
+                // It faces the camera if both see the corners in the same places around the matrix unit.
+                faces = faces && std::abs(
+                  (seen[row] - straight.unit.translation[row])
+                  - (turned.corners[i][row] - turned.unit.translation[row])
+                ) <= 4;
+            }
+        }
+        if (stays) return polygon;
+        if (!faces){
+            if (guessed == nullptr)
+                throw std::runtime_error("The effect draws polygons that turn in an unsupported way.");
+            (*guessed) ++;
+        }
+        polygon.facing = true;
+        polygon.place = SolvePosition(straight.unit, turned.unit);
+        for (unsigned int i = 0; i < straight.data.corners; i ++)
+            for (unsigned int k = 0; k < 3; k ++)
+                polygon.corners[i][k] = straight.corners[i][k] - straight.unit.translation[k];
+        return polygon;
+    }
+
+    /**
+     * Thrown when a place can't be said from the target.
+     */
+    struct Unfit{};
 
     /**
      * A number from its values with the two sizes of the target.
@@ -473,6 +948,15 @@ namespace{
     Recording::Value Fit(int first, int second){
         const double slope = static_cast<double>(second - first) / (SECOND_EXTENT - FIRST_EXTENT);
         return {first - slope * FIRST_EXTENT, slope};
+    }
+
+    /**
+     * Gets where the source of a point asked by an effect is.
+     */
+    Recording::Place::Source PointSource(unsigned int point){
+        if (point >= FIRST_MODEL_POINT_NUMBER && point < FIRST_MODEL_POINT_NUMBER + MODEL_POINT_COUNT)
+            return {Recording::Place::Anchor::MODEL_POINT, point - FIRST_MODEL_POINT_NUMBER};
+        return {Recording::Place::Anchor::POINT, point};
     }
 
     /**
@@ -497,15 +981,8 @@ namespace{
                 return 0;
             return number;
         };
-        const auto source = [&](unsigned int number){
-            const unsigned int point = points[number - 1];
-            if (point >= FIRST_MODEL_POINT_NUMBER && point < FIRST_MODEL_POINT_NUMBER + MODEL_POINT_COUNT)
-                return Recording::Place::Source{Recording::Place::Anchor::MODEL_POINT, point - FIRST_MODEL_POINT_NUMBER};
-            return Recording::Place::Source{Recording::Place::Anchor::POINT, point};
-        };
-        const auto unsupported = [](){
-            throw std::runtime_error("The effect places things that don't follow the target.");
-        };
+        const auto source = [&](unsigned int number){return PointSource(points[number - 1]);};
+        const auto unsupported = [](){throw Unfit();};
 
         // On the ground, both coordinates must follow the same thing.
         const int x = shifted[0] - first[0], z = shifted[2] - first[2];
@@ -536,7 +1013,7 @@ EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe)
     // All the functions used must start where they do in the supported executable (push ebp; mov ebp, esp).
     for (uint32_t function : {
       RESET, RUN_MAIN, RUN_SECOND, BUILD_PATH, LOAD_FILES, GET_MODEL, GET_TEXTURE, GET_ANIMATION, GET_MODEL_POINT,
-      DRAW_SPRITE, DRAW_MODEL, DRAW_SQUARE, GET_SHARED_TEXTURE, ADD_SCREEN_COLOUR, SUBTRACT_SCREEN_COLOUR, HIT, SOUND
+      DRAW_SPRITE, DRAW_MODEL, DRAW_SQUARE, GET_SHARED_TEXTURE, SUBMIT_POLYGON, PROJECT_THREE, ADD_SCREEN_COLOUR, SUBTRACT_SCREEN_COLOUR, HIT, SOUND
     }){
         if ((exe.ReadDword(function) & 0xFFFFFF) != 0xEC8B55)
             throw std::runtime_error("Unsupported version of ff7.exe.");
@@ -545,56 +1022,229 @@ EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe)
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEffects(){
-    // Not here: the ones that draw shapes of their own (like Ice3 and Quake2), and the ones that can't run or
-    // place things in ways that aren't understood yet.
+    // Not here: Slow (20) and Ultima (52), whose shapes are all fixed to the screen, Escape (25), which only draws
+    // the screen itself, and Remove (26), which reads the pixels of its textures.
     static const std::vector<unsigned int> effects = {
       // Cure, Cure2, Cure3, Regen, Poisona, Esuna, Resist.
       0, 1, 2, 3, 4, 5, 6,
-      // Life, Life2, Sleepel, Confu.
-      7, 8, 11, 12,
-      // Silence, Berserk, Barrier, MBarrier, Reflect, Wall, Stop.
-      13, 14, 15, 16, 17, 18, 21,
-      // Fire, Fire2, Fire3, Ice, Ice2, Bolt, Bolt2, Bolt3.
-      27, 28, 29, 30, 31, 33, 34, 35,
-      // Quake, Bio, Demi, Demi2, Break, Flare, FullCure.
-      36, 39, 42, 43, 48, 50, 51
+      // Life, Life2, Mini, Toad, Sleepel, Confu.
+      7, 8, 9, 10, 11, 12,
+      // Silence, Berserk, Barrier, MBarrier, Reflect, Wall, Haste, Stop, DeBarrier, DeSpell, Death.
+      13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24,
+      // Fire, Fire2, Fire3, Ice, Ice2, Ice3, Bolt, Bolt2, Bolt3.
+      27, 28, 29, 30, 31, 32, 33, 34, 35,
+      // Quake, Quake2, Quake3, Bio, Bio2, Bio3, Demi, Demi2, Demi3.
+      36, 37, 38, 39, 40, 41, 42, 43, 44,
+      // Comet, Comet2, Freeze, Break, Tornado, Flare, FullCure, Shield.
+      45, 46, 47, 48, 49, 50, 51, 53
     };
     return effects;
+}
+
+const std::vector<unsigned int>& EffectRecorder::GetSupportedSummons(){
+    // The 16 summons, in the order of their materia (Odin is the one of Zantetsuken), then the Fat Chocobo
+    // that Choco/Mog can call and the Odin of Gungnir.
+    static const std::vector<unsigned int> summons = {
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
+    };
+    return summons;
 }
 
 Recording EffectRecorder::RecordMagic(unsigned int effect) const{
     const std::vector<unsigned int>& supported = GetSupportedEffects();
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
         throw std::runtime_error("Magic effect " + std::to_string(effect) + " can't be recorded yet.");
+    return Record(effect, false);
+}
+
+Recording EffectRecorder::RecordSummon(unsigned int effect) const{
+    const std::vector<unsigned int>& supported = GetSupportedSummons();
+    if (std::find(supported.begin(), supported.end(), effect) == supported.end())
+        throw std::runtime_error("Summon effect " + std::to_string(effect) + " can't be recorded yet.");
+    return Record(effect, true);
+}
+
+Recording EffectRecorder::Record(unsigned int effect, bool summon) const{
 
     // The effect runs with two sizes of the target, and with the target and its points moved, to know what
     // depends on each thing. All of it with two cameras, to take the camera out.
     std::vector<Run> runs;
     for (unsigned int i = 0; i < 6; i ++){
         runs.push_back(RunEffect(
-          exe_, files_, effect, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1
+          exe_, files_, effect, summon, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1
         ));
     }
     const Run& first = runs[0];
+    // If the effect doesn't draw the same things with other targets, only the first one tells where they are.
+    bool comparable = true;
     for (const Run& run : runs){
-        if (run.sprites.size() != first.sprites.size() || run.models.size() != first.models.size()
-          || run.recording.ticks != first.recording.ticks || run.points != first.points)
-            throw std::runtime_error("The effect changes with the target or the camera in an unsupported way.");
+        if (run.points != first.points || run.recording.ticks != first.recording.ticks
+          || run.sprites.size() != first.sprites.size() || run.models.size() != first.models.size()
+          || run.polygons.size() != first.polygons.size()){
+            // With another camera it must be the same.
+            if (&run == &runs[1])
+                throw std::runtime_error("The effect changes with the camera in an unsupported way.");
+            comparable = false;
+        }
     }
 
     Recording recording = first.recording;
-    const auto fit = [&](Recording::Drawing& drawing, std::vector<Run::Placed> Run::* list, size_t i){
-        std::array<Solved, 3> solved;
-        for (unsigned int s = 0; s < 3; s ++)
-            solved[s] = Solve((runs[2 * s].*list)[i], (runs[2 * s + 1].*list)[i]);
-        drawing.place = FitPlace(solved[0].position, solved[1].position, solved[2].position, first.points);
-        drawing.depth = Fit(solved[0].depth, solved[1].depth);
-        for (unsigned int m = 0; m < 9; m ++) drawing.matrix[m] = Fit(solved[0].matrix[m], solved[1].matrix[m]);
-        drawing.facing = solved[0].facing;
+    // Where to count the things that are turned in ways that can only be guessed, if that's allowed.
+    unsigned int* const guessed = summon ? &recording.approximate : nullptr;
+    // The points of the cameras that follow the creature are the ones that moved with it.
+    const std::vector<Recording::Camera>& moved = runs[4].recording.camera;
+    for (size_t i = 0; i < recording.camera.size() && i < moved.size(); i ++){
+        const auto follow = [](std::array<int, 3>& point, const std::array<int, 3>& other){
+            if (point[1] - other[1] != CREATURE_SHIFT) return false;
+            point[1] += FOLLOW_MARK;
+            return true;
+        };
+        recording.camera[i].position_follows = follow(recording.camera[i].position, moved[i].position);
+        recording.camera[i].look_follows = follow(recording.camera[i].look, moved[i].look);
+    }
+    // Where something is on a target of the first size: from its first point, or from the target.
+    const auto typical_place = [&](const std::array<int, 3>& position){
+        Recording::Place place{};
+        place.height_weight = 1;
+        std::array<int, 3> from{};
+        if (!first.points.empty()){
+            place.ground = PointSource(first.points[0]);
+            place.height = place.ground;
+            from = {0, -FIRST_EXTENT, 0};
+        }
+        for (unsigned int i = 0; i < 3; i ++) place.offset[i] = {static_cast<double>(position[i] - from[i]), 0};
+        return place;
     };
-    for (size_t i = 0; i < recording.sprites.size(); i ++) fit(recording.sprites[i], &Run::sprites, i);
-    for (size_t i = 0; i < recording.models.size(); i ++) fit(recording.models[i], &Run::models, i);
-    if (recording.sprites.empty() && recording.models.empty())
+    const auto constant = [](int value){return Recording::Value{static_cast<double>(value), 0};};
+    // Where something of a summon is when it doesn't follow the target: in the scene, or from a bone of the
+    // creature.
+    const auto scene_place = [&](const std::array<int, 3>& position, bool from_bone){
+        Recording::Place place{};
+        place.height_weight = 1;
+        place.ground = {Recording::Place::Anchor::SCENE, 0};
+        std::array<int, 3> offset = position;
+        if (from_bone && !first.bones.empty()){
+            const int nearest = (-position[1] - BONE_MARK + BONE_STEP / 2) / BONE_STEP;
+            const int slot = std::min(std::max(nearest, 0), static_cast<int>(first.bones.size()) - 1);
+            place.ground = {Recording::Place::Anchor::CREATURE_BONE, first.bones[slot]};
+            offset[1] += BONE_MARK + BONE_STEP * slot;
+        }
+        place.height = place.ground;
+        for (unsigned int i = 0; i < 3; i ++) place.offset[i] = {static_cast<double>(offset[i]), 0};
+        return place;
+    };
+    const auto still = [](const std::array<int, 3>& a, const std::array<int, 3>& b){
+        return std::abs(a[0] - b[0]) <= 8 && std::abs(a[1] - b[1]) <= 8 && std::abs(a[2] - b[2]) <= 8;
+    };
+    // The place from the positions in the three setups of the target.
+    const auto find_place = [&](
+      const std::array<int, 3>& a, const std::array<int, 3>& b, const std::array<int, 3>& c
+    ){
+        if (summon && still(a, b)){
+            if (still(a, c)) return scene_place(a, false);
+            if (still({a[0], a[1] - CREATURE_SHIFT, a[2]}, c)) return scene_place(a, true);
+        }
+        return FitPlace(a, b, c, first.points);
+    };
+
+    const auto fit = [&](Recording::Drawing& drawing, std::vector<Run::Placed> Run::* list, size_t i){
+        const Solved base = Solve((runs[0].*list)[i], (runs[1].*list)[i], guessed);
+        drawing.facing = base.facing;
+        try{
+            if (!comparable) throw Unfit();
+            std::array<Solved, 3> solved{base};
+            for (unsigned int s = 1; s < 3; s ++){
+                // The guesses are counted in the first run only.
+                unsigned int ignored = 0;
+                solved[s] = Solve(
+                  (runs[2 * s].*list)[i], (runs[2 * s + 1].*list)[i], summon ? &ignored : nullptr
+                );
+            }
+            drawing.place = find_place(solved[0].position, solved[1].position, solved[2].position);
+            drawing.depth = Fit(solved[0].depth, solved[1].depth);
+            for (unsigned int m = 0; m < 9; m ++)
+                drawing.matrix[m] = Fit(solved[0].matrix[m], solved[1].matrix[m]);
+        }
+        catch (const Unfit&){
+            drawing.place = summon ? scene_place(base.position, false) : typical_place(base.position);
+            drawing.depth = constant(base.depth);
+            for (unsigned int m = 0; m < 9; m ++) drawing.matrix[m] = constant(base.matrix[m]);
+            recording.approximate ++;
+        }
+    };
+    // What is fixed to the screen is left out.
+    const auto fit_all = [&](auto& drawings, std::vector<Run::Placed> Run::* list){
+        size_t kept = 0;
+        for (size_t i = 0; i < drawings.size(); i ++){
+            auto drawing = drawings[i];
+            try{
+                fit(drawing, list, i);
+                drawings[kept ++] = drawing;
+            }
+            catch (const OnScreen&){recording.left_out ++;}
+            // The summons have some that follow the camera.
+            catch (const Unplaced&){
+                if (!summon) throw;
+                recording.left_out ++;
+            }
+        }
+        drawings.erase(drawings.begin() + kept, drawings.end());
+    };
+    fit_all(recording.sprites, &Run::sprites);
+    fit_all(recording.models, &Run::models);
+    for (size_t i = 0; i < first.polygons.size(); i ++){
+        // What is somewhere that can't be said is left out of the summons.
+        SolvedPolygon base;
+        try{base = SolveCorners(runs[0].polygons[i], runs[1].polygons[i], guessed);}
+        catch (const OnScreen&){
+            recording.left_out ++;
+            continue;
+        }
+        catch (const Unplaced&){
+            if (!summon) throw;
+            recording.left_out ++;
+            continue;
+        }
+        Recording::Polygon polygon = first.polygons[i].data;
+        polygon.facing = base.facing;
+        const auto reference = [](const SolvedPolygon& solved){
+            return solved.facing ? solved.place.position : solved.corners[0];
+        };
+        const auto corner = [](const SolvedPolygon& solved, unsigned int v, unsigned int c){
+            return solved.corners[v][c] - (solved.facing ? 0 : solved.corners[0][c]);
+        };
+        try{
+            if (!comparable) throw Unfit();
+            std::array<SolvedPolygon, 3> solved{base};
+            for (unsigned int n = 1; n < 3; n ++){
+                unsigned int ignored = 0;
+                solved[n] = SolveCorners(
+                  runs[2 * n].polygons[i], runs[2 * n + 1].polygons[i], summon ? &ignored : nullptr
+                );
+                if (solved[n].facing != polygon.facing) throw Unfit();
+            }
+            polygon.place = find_place(reference(solved[0]), reference(solved[1]), reference(solved[2]));
+            if (polygon.facing) polygon.depth = Fit(solved[0].place.depth, solved[1].place.depth);
+            for (unsigned int v = 0; v < polygon.corners; v ++){
+                for (unsigned int c = 0; c < 3; c ++){
+                    // The corners must move together.
+                    if (std::abs(corner(solved[2], v, c) - corner(solved[0], v, c)) > 8) throw Unfit();
+                    polygon.offsets[v][c] = Fit(corner(solved[0], v, c), corner(solved[1], v, c));
+                }
+            }
+        }
+        catch (const Unfit&){
+            polygon.place = summon ? scene_place(reference(base), false) : typical_place(reference(base));
+            if (polygon.facing) polygon.depth = constant(base.place.depth);
+            for (unsigned int v = 0; v < polygon.corners; v ++)
+                for (unsigned int c = 0; c < 3; c ++) polygon.offsets[v][c] = constant(corner(base, v, c));
+            recording.approximate ++;
+        }
+        recording.polygons.push_back(polygon);
+    }
+    // The game needs to know when to apply the damage: at the end if the effect doesn't say.
+    if (recording.hits.empty() && recording.ticks > 0) recording.hits.push_back(recording.ticks - 1);
+    if (recording.sprites.empty() && recording.models.empty() && recording.polygons.empty())
         throw std::runtime_error("The effect didn't draw anything.");
     return recording;
 }

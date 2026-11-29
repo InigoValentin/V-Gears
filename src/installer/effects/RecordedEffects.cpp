@@ -18,6 +18,7 @@
 
 #include "installer/effects/RecordedEffects.h"
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <sstream>
 #include <stdexcept>
@@ -83,6 +84,8 @@ namespace{
             if (from.anchor == Anchor::POINT) out << ", " << prefix << "point = " << from.index;
             else if (from.anchor == Anchor::MODEL_POINT)
                 out << ", " << prefix << "model_point = " << from.index + 1;
+            else if (from.anchor == Anchor::SCENE) out << ", " << prefix << "scene = true";
+            else if (from.anchor == Anchor::CREATURE_BONE) out << ", " << prefix << "bone = " << from.index;
         };
         source(place.ground, "");
         // The height is written if it doesn't come from the same place.
@@ -128,6 +131,51 @@ namespace{
         if (drawing.facing) out << ", facing = true";
     }
 
+    /** Entries of a list that go in the same function of a file. */
+    constexpr size_t PART_SIZE = 1000;
+
+    /**
+     * A list of a file, with an entry in every line. Lua limits how many different numbers a function can have, so
+     * the long ones are made by several functions, written before the table of the effect.
+     */
+    class List{
+
+        public:
+
+            List(const std::string& name, const std::string& entries): name_(name), entries_(entries){}
+
+            /** Writes the functions of a long list. */
+            void WriteParts(std::ostream& out) const{
+                if (!IsLong()) return;
+                out << "local " << name_ << " = {}\n";
+                std::istringstream lines(entries_);
+                std::string line;
+                size_t count = 0;
+                while (std::getline(lines, line)){
+                    if (count % PART_SIZE == 0) out << "add(" << name_ << ", (function() return {\n";
+                    out << line << "\n";
+                    count ++;
+                    if (count % PART_SIZE == 0) out << "} end)())\n";
+                }
+                if (count % PART_SIZE != 0) out << "} end)())\n";
+            }
+
+            /** Writes the field of the table of the effect. */
+            void WriteField(std::ostream& out) const{
+                if (IsLong()) out << "    " << name_ << " = " << name_ << ",\n";
+                else out << "    " << name_ << " = {\n" << entries_ << "    },\n";
+            }
+
+            bool IsLong() const{
+                return static_cast<size_t>(std::count(entries_.begin(), entries_.end(), '\n')) > PART_SIZE;
+            }
+
+        private:
+
+            std::string name_;
+            std::string entries_;
+    };
+
     /**
      * Brightness of a colour as the game draws it: half is full brightness.
      */
@@ -138,7 +186,7 @@ namespace{
 }
 
 void RecordedEffects::WriteHeader(std::ostream& out){
-    out << "-- Battle effects recorded from ff7.exe by the installer. Generated file.\n"
+    out << "-- A battle effect recorded from ff7.exe by the installer. Generated file.\n"
         << "--\n"
         << "-- Times are in ticks, counted from 0. Every effect is recorded on one target. Positions and sizes are\n"
         << "-- in units of the original game (y goes down). A number with a field ending in _extent grows with the\n"
@@ -148,6 +196,8 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- point of its model given by point (taken modulo the number of points) or by model_point (the position\n"
         << "-- in the list of points of the model), plus offset. The height can come from somewhere else: on_ground,\n"
         << "-- or height_point or height_model_point, with height_weight for a part of the height of that point.\n"
+        << "-- In the effects of the summons the places can also be in the scene (scene: the targets are at its\n"
+        << "-- origin and z goes toward them) or from a bone of the creature (bone).\n"
         << "-- depth moves them along the view (negative is toward the camera). matrix turns and scales them (3\n"
         << "-- by 3, by rows, 4096 is 1), relative to the camera if facing (x to the right, y down, z forward) and\n"
         << "-- to the scene if not.\n"
@@ -157,14 +207,19 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- A model is one of meshes, a list of groups of triangles: vertices is a list of x, y, z, u, v, r, g, b\n"
         << "-- (u and v from 0 to 1) for every corner, and image is missing without texture. brightness goes from\n"
         << "-- 0 to 1 and u, v move the texture.\n"
-        << "-- flashes are colours put over the screen. blend: 0 average, 1 add, 2 subtract, 3 add a quarter.\n"
-        << "if Game == nil then Game = {} end\n"
-        << "if Game.RecordedEffects == nil then Game.RecordedEffects = {magic = {}} end\n";
+        << "-- polygons are dots (one corner), lines (two), triangles and squares (the triangles 0, 1, 2 and 1, 3, 2): corners\n"
+        << "-- are x, y, z from their place, colours r, g, b of every corner, uv the place of every corner in the\n"
+        << "-- image (from 0 to 1), and blend -1 is opaque. The corners of the facing ones are relative to the\n"
+        << "-- camera, from their place moved depth along the view.\n"
+        << "-- creature (summons) says where the creature is in the ticks it's shown, with yaw its turn from\n"
+        << "-- facing the targets (4096 is a whole turn), and camera where the camera is and the point it looks\n"
+        << "-- at; the heights of the ones that follow the creature are from the root of its model.\n"
+        << "-- sounds are the ones that start in a tick, by the name of the installed sounds.\n"
+        << "-- knights says when each of the knights of Knights of the Round appears.\n"
+        << "-- flashes are colours put over the screen. blend: 0 average, 1 add, 2 subtract, 3 add a quarter.\n";
 }
 
-void RecordedEffects::WriteMagic(
-  std::ostream& out, unsigned int effect, const Recording& recording, EffectAssets& assets
-){
+void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording, EffectAssets& assets){
     // The images, animations and meshes used, without repetitions, in the order they are first used.
     struct Image{std::string name; unsigned int width, height;};
     std::vector<Image> images;
@@ -228,12 +283,15 @@ void RecordedEffects::WriteMagic(
                     if (pages.size() > 1 && page < sprite.pages.size()) texture = sprite.pages[page];
                     const std::string& name = FileOf(resource(texture), ".TIM");
                     unsigned int palette = std::max(sprite.palette, 0);
+                    const EffectAssets::Texture data = assets.ReadTexture(resource(texture).folder, name);
                     if (sprite.palette < 0){
-                        const EffectAssets::Texture data = assets.ReadTexture(resource(texture).folder, name);
                         palette = std::max(
                           static_cast<int>(quad.clut >> 6) - static_cast<int>(data.palette_row), 0
                         );
                     }
+                    // Some textures have one palette and the sprites ask for others, as some polygons do: they get
+                    // the first one (assumed).
+                    if (palette >= std::max(data.palettes, 1u)) palette = 0;
                     animations << (q ? ", " : "") << "{x = " << quad.x << ", y = " << quad.y << ", w = " << quad.w
                                << ", h = " << quad.h << ", u = " << quad.u << ", v = " << quad.v << ", image = "
                                << use_image(texture, name, palette) << ", flip_x = "
@@ -302,16 +360,70 @@ void RecordedEffects::WriteMagic(
                << (model.scroll >> 8) / 256.0 << "},\n";
     }
 
-    // Each effect is made by its own function: Lua limits the constants of a function.
-    out << "Game.RecordedEffects.magic[" << effect << "] = (function() return {\n    ticks = " << recording.ticks
+    std::ostringstream polygons;
+    polygons.precision(9);
+    for (const Recording::Polygon& polygon : recording.polygons){
+        polygons << "        {tick = " << polygon.tick;
+        WritePlace(polygons, polygon.place);
+        if (polygon.facing){
+            polygons << ", facing = true, depth = " << polygon.depth.base;
+            if (polygon.depth.per_extent != 0) polygons << ", depth_extent = " << polygon.depth.per_extent;
+        }
+        const auto corners = [&](const char* name, bool per_extent){
+            polygons << ", " << name << " = {";
+            for (unsigned int v = 0; v < polygon.corners; v ++){
+                for (unsigned int i = 0; i < 3; i ++){
+                    const Recording::Value& value = polygon.offsets[v][i];
+                    polygons << (v || i ? "," : "") << (per_extent ? value.per_extent : value.base);
+                }
+            }
+            polygons << "}";
+        };
+        corners("corners", false);
+        bool grows = false;
+        for (const auto& corner : polygon.offsets)
+            for (const Recording::Value& v : corner) grows = grows || v.per_extent != 0;
+        if (grows) corners("corners_extent", true);
+        // With a texture, half is full brightness, as in the sprites.
+        const bool textured = polygon.texture >= 0;
+        if (textured){
+            const std::string& name = FileOf(resource(polygon.texture), ".TIM");
+            const EffectAssets::Texture data = assets.ReadTexture(resource(polygon.texture).folder, name);
+            const int row = static_cast<int>(polygon.clut >> 6) - static_cast<int>(data.palette_row);
+            // Some textures have one palette and the polygons ask for others: they get the first one (assumed).
+            const bool known = row >= 0 && row < static_cast<int>(data.palettes);
+            const unsigned int image = use_image(polygon.texture, name, known ? row : 0);
+            polygons << ", image = " << image << ", uv = {";
+            for (unsigned int v = 0; v < polygon.corners; v ++)
+                polygons << (v ? "," : "") << static_cast<double>(polygon.uv[v][0]) / data.width << ","
+                         << static_cast<double>(polygon.uv[v][1]) / data.height;
+            polygons << "}";
+        }
+        polygons << ", colours = {";
+        for (unsigned int v = 0; v < polygon.corners; v ++)
+            for (unsigned int i = 0; i < 3; i ++)
+                polygons << (v || i ? "," : "")
+                         << (textured ? Brightness(polygon.colours[v][i]) : polygon.colours[v][i] / 255.0);
+        polygons << "}, blend = " << polygon.blend << "},\n";
+    }
+
+    const std::array<List, 3> lists = {
+      List("sprites", sprites.str()), List("models", models.str()), List("polygons", polygons.str())
+    };
+    if (std::any_of(lists.begin(), lists.end(), [](const List& list){return list.IsLong();}))
+        out << "local function add(list, part) for _, item in ipairs(part) do list[#list + 1] = item end end\n";
+    for (const List& list : lists) list.WriteParts(out);
+    // The file returns the effect.
+    out << "return {\n    ticks = " << recording.ticks
         << ",\n    images = {\n";
     for (const Image& image : images){
         out << "        {name = " << Quote(image.name) << ", width = " << image.width << ", height = "
             << image.height << "},\n";
     }
     out << "    },\n    animations = {\n" << animations.str() << "    },\n    meshes = {\n" << meshes.str()
-        << "    },\n    sprites = {\n" << sprites.str() << "    },\n    models = {\n" << models.str()
-        << "    },\n    flashes = {\n";
+        << "    },\n";
+    for (const List& list : lists) list.WriteField(out);
+    out << "    flashes = {\n";
     for (const Recording::Flash& f : recording.flashes){
         out << "        {tick = " << f.tick << ", colour = {" << f.red / 255.0 << ", " << f.green / 255.0 << ", "
             << f.blue / 255.0 << "}, blend = " << f.blend << "},\n";
@@ -320,8 +432,35 @@ void RecordedEffects::WriteMagic(
     for (size_t i = 0; i < recording.hits.size(); i ++) out << (i ? ", " : "") << recording.hits[i];
     out << "},\n    sounds = {\n";
     for (const Recording::Sound& s : recording.sounds){
-        out << "        {tick = " << s.tick << ", command = " << s.command << ", arguments = {" << s.first
-            << ", " << s.second << "}},\n";
+        out << "        {tick = " << s.tick << ", ids = {";
+        for (size_t i = 0; i < s.ids.size(); i ++) out << (i ? ", " : "") << s.ids[i];
+        out << "}},\n";
     }
-    out << "    },\n} end)()\n";
+    out << "    },\n";
+    if (!recording.creature.empty()){
+        out << "    creature = {\n";
+        for (const Recording::Creature& c : recording.creature){
+            out << "        {tick = " << c.tick << ", position = {" << c.position[0] << ", " << c.position[1] << ", "
+                << c.position[2] << "}, yaw = " << c.yaw << "},\n";
+        }
+        out << "    },\n";
+    }
+    if (!recording.knights.empty()){
+        out << "    knights = {\n";
+        for (const Recording::Knight& k : recording.knights)
+            out << "        {tick = " << k.tick << ", number = " << k.number + 1 << "},\n";
+        out << "    },\n";
+    }
+    if (!recording.camera.empty()){
+        out << "    camera = {\n";
+        for (const Recording::Camera& c : recording.camera){
+            out << "        {tick = " << c.tick << ", position = {" << c.position[0] << ", " << c.position[1] << ", "
+                << c.position[2] << "}, look = {" << c.look[0] << ", " << c.look[1] << ", " << c.look[2] << "}";
+            if (c.position_follows) out << ", position_follows = true";
+            if (c.look_follows) out << ", look_follows = true";
+            out << "},\n";
+        }
+        out << "    },\n";
+    }
+    out << "}\n";
 }

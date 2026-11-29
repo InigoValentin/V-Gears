@@ -109,6 +109,8 @@ class X86Machine{
         void SetAx(uint16_t value);
 
         uint8_t ReadByte(uint32_t address) const;
+        float ReadFloat(uint32_t address) const;
+        void WriteFloat(uint32_t address, float value);
         uint16_t ReadWord(uint32_t address) const;
         uint32_t ReadDword(uint32_t address) const;
         std::string ReadString(uint32_t address) const;

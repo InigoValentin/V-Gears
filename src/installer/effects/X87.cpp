@@ -18,6 +18,7 @@
 
 #include "installer/effects/X87.h"
 #include <cmath>
+#include <limits>
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
@@ -185,6 +186,18 @@ void X87::Execute(X86Machine& machine){
                 break;
             case 0xDB:
                 if (reg == 0) Push(static_cast<int32_t>(machine.ReadDword(address)));
+                else if (reg == 5){
+                    // A number of 10 bytes: the bits, then the sign and the exponent.
+                    const uint16_t top = machine.ReadWord(address + 8);
+                    const int exponent = top & 0x7FFF;
+                    const uint64_t bits = read64();
+                    double value = std::ldexp(static_cast<double>(bits), exponent - 16383 - 63);
+                    if (exponent == 0x7FFF){
+                        value = (bits << 1) == 0 ? std::numeric_limits<double>::infinity()
+                          : std::numeric_limits<double>::quiet_NaN();
+                    }
+                    Push((top & 0x8000) ? -value : value);
+                }
                 else if (reg == 2 || reg == 3){
                     machine.WriteDword(address, static_cast<uint32_t>(ToInteger(Round(St(0)), 32)));
                     if (reg == 3) Pop();

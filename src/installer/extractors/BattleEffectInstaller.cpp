@@ -360,36 +360,64 @@ void BattleEffectInstaller::WriteEffectModels(){
 }
 
 void BattleEffectInstaller::WriteRecordedEffects(){
+    const std::string dir = data_dir_ + "battle/effects/magic/";
+    // The ones of a previous installation could be of spells that aren't recorded now.
+    boost::filesystem::remove_all(dir);
     auto exe_path = disk_image_.filePath("ff7.exe");
     if (exe_path == nullptr){
         std::cerr << "[WARNING] Can't record the battle effects: there is no ff7.exe." << std::endl;
         return;
     }
+    boost::filesystem::create_directories(dir);
     boost::filesystem::create_directories(data_dir_ + "battle/images/battle_fx/");
     LgpEffectAssets assets(files_, disk_image_, data_dir_ + "battle/images/");
-    std::ostringstream effects;
-    RecordedEffects::WriteHeader(effects);
+    const std::string summon_dir = data_dir_ + "battle/effects/summon/";
+    boost::filesystem::remove_all(summon_dir);
+    boost::filesystem::create_directories(summon_dir);
     try{
         const ExeImage exe(*exe_path);
         const EffectRecorder recorder(exe, [&](const std::string& folder, const std::string& name){
             return assets.ReadFile(folder, name);
         });
         for (unsigned int effect : EffectRecorder::GetSupportedEffects()){
-            // An effect that fails doesn't stop the others.
-            try{
-                RecordedEffects::WriteMagic(effects, effect, recorder.RecordMagic(effect), assets);
-            }
-            catch (const std::exception& ex){
-                std::cerr << "[WARNING] Can't record the magic effect " << effect << ": " << ex.what() << std::endl;
-            }
+            WriteRecordedEffect(
+              dir, "magic effect", effect, assets, [&](){return recorder.RecordMagic(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedSummons()){
+            WriteRecordedEffect(
+              summon_dir, "summon effect", effect, assets, [&](){return recorder.RecordSummon(effect);}
+            );
         }
     }
     catch (const std::exception& ex){
         std::cerr << "[WARNING] Can't record the battle effects: " << ex.what() << std::endl;
-        return;
     }
-    std::ofstream file(data_dir_ + "battle/effects/recorded_effects.lua");
-    file << effects.str();
+}
+
+void BattleEffectInstaller::WriteRecordedEffect(
+  const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
+  const std::function<Recording()>& record
+){
+    // An effect that fails doesn't stop the others.
+    try{
+        // It's written once it's complete, so a failure doesn't leave half a file.
+        std::ostringstream text;
+        RecordedEffects::WriteHeader(text);
+        const Recording recording = record();
+        if (recording.approximate > 0 || recording.left_out > 0){
+            std::cout << "The " << kind << " " << effect << " isn't exact: " << recording.approximate
+              << " places are approximate and " << recording.left_out << " shapes are left out." << std::endl;
+        }
+        RecordedEffects::WriteEffect(text, recording, assets);
+        std::ofstream file(dir + std::to_string(effect) + ".lua");
+        file << text.str();
+        file.close();
+        if (!file) throw std::runtime_error("Can't write its file.");
+    }
+    catch (const std::exception& ex){
+        std::cerr << "[WARNING] Can't record the " << kind << " " << effect << ": " << ex.what() << std::endl;
+    }
 }
 
 void BattleEffectInstaller::WriteBattleCameras(){

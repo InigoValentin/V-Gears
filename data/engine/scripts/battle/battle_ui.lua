@@ -5810,10 +5810,7 @@ UiContainer.BattleUi = {
                                     end
                                     if command ~= nil then table.insert(counters, {chance = chance, command = command, final = final, sneak = sneak, uses = param}) end
                                 elseif (link.id == Materia.LINK.MAGIC_COUNTER or final or sneak) and partner_def.type == 1 then
-                                    local spells = {}
-                                    for lv, id in ipairs(partner_def.magic or {}) do
-                                        if partner_level >= lv then table.insert(spells, id) end
-                                    end
+                                    local spells = Characters.get_materia_spells(partner_def, partner_level)
                                     if #spells > 0 then table.insert(counters, {chance = chance, spells = spells, final = final, sneak = sneak, uses = param}) end
                                 end
                             end
@@ -6165,6 +6162,8 @@ UiContainer.BattleUi = {
     add_spell = function(self, list, spell)
         for _, other in ipairs(list) do
             if other.id == spell.id then
+                -- The summons also keep the most times of both materia.
+                if spell.times ~= nil then other.times = math.max(other.times or 0, spell.times) end
                 for _, key in ipairs({"all", "mp_turbo", "hp_absorb", "mp_absorb", "quadra", "added_cut", "steal_as_well"}) do
                     other[key] = math.max(other[key] or 0, spell[key] or 0)
                 end
@@ -6281,38 +6280,38 @@ UiContainer.BattleUi = {
                             for l = 1, #materia.levels_ap do if materia.levels_ap[l] <= ap then level = l end end
                             local links = self:get_materia_links(equip, m)
                             if materia.type == 5 then -- Summon
-                                local summon = {
-                                    id = materia.summon,
-                                    times = materia.times[level],
-                                    all = links.all,
-                                    quadra = links.quadra,
-                                    mp_turbo = links.mp_turbo,
-                                    mp_absorb = links.mp_absorb,
-                                    hp_absorb = links.hp_absorb,
-                                    sneak_attack = 0,
-                                    final_attack = 0,
-                                    added_cut = links.added_cut,
-                                    steal_as_well = links.steal_as_well
-                                }
-                                self:add_spell(self.party[i].summon, summon)
+                                for _, given in ipairs(Characters.get_materia_summons(materia, level)) do
+                                    local summon = {
+                                        id = given.id,
+                                        times = given.times,
+                                        all = links.all,
+                                        quadra = links.quadra,
+                                        mp_turbo = links.mp_turbo,
+                                        mp_absorb = links.mp_absorb,
+                                        hp_absorb = links.hp_absorb,
+                                        sneak_attack = 0,
+                                        final_attack = 0,
+                                        added_cut = links.added_cut,
+                                        steal_as_well = links.steal_as_well
+                                    }
+                                    self:add_spell(self.party[i].summon, summon)
+                                end
                             elseif materia.type == 1 then -- Magic
-                                for lv, spell in ipairs(materia.magic) do
-                                    if level >= lv then
-                                        local magic = {
-                                            id = spell,
-                                            group = (e - 1) * 10 + m,
-                                            all = links.all,
-                                            quadra = links.quadra,
-                                            mp_turbo = links.mp_turbo,
-                                            mp_absorb = links.mp_absorb,
-                                            hp_absorb = links.hp_absorb,
-                                            sneak_attack = 0,
-                                            final_attack = 0,
-                                            added_cut = links.added_cut,
-                                            steal_as_well = links.steal_as_well
-                                        }
-                                        self:add_spell(self.party[i].magic, magic)
-                                    end
+                                for _, spell in ipairs(Characters.get_materia_spells(materia, level)) do
+                                    local magic = {
+                                        id = spell,
+                                        group = (e - 1) * 10 + m,
+                                        all = links.all,
+                                        quadra = links.quadra,
+                                        mp_turbo = links.mp_turbo,
+                                        mp_absorb = links.mp_absorb,
+                                        hp_absorb = links.hp_absorb,
+                                        sneak_attack = 0,
+                                        final_attack = 0,
+                                        added_cut = links.added_cut,
+                                        steal_as_well = links.steal_as_well
+                                    }
+                                    self:add_spell(self.party[i].magic, magic)
                                 end
                             elseif materia.type == 3 then -- Command
                                 -- Pick only the highest level command available

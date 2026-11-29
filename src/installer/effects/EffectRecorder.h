@@ -60,7 +60,24 @@ class EffectRecorder{
          */
         Recording RecordMagic(unsigned int effect) const;
 
+        /**
+         * @return The summon effects that can be recorded.
+         */
+        static const std::vector<unsigned int>& GetSupportedSummons();
+
+        /**
+         * Records the effect of a summon. Its places are in the battle scene or from its creature, which isn't
+         * part of the recording, as neither is its camera.
+         *
+         * @param[in] effect Number of the effect.
+         * @return The recording.
+         * @throws std::runtime_error if the effect isn't supported or fails.
+         */
+        Recording RecordSummon(unsigned int effect) const;
+
     private:
+
+        Recording Record(unsigned int effect, bool summon) const;
 
         const ExeImage& exe_;
 

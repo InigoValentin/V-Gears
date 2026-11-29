@@ -124,7 +124,7 @@ BOOST_AUTO_TEST_CASE(effect_sprite_file){
 BOOST_AUTO_TEST_CASE(effect_textures_and_palettes){
     FakeAssets assets;
     std::ostringstream out;
-    RecordedEffects::WriteMagic(out, 5, MakeRecording(), assets);
+    RecordedEffects::WriteEffect(out, MakeRecording(), assets);
     // Each page uses its texture, with the palette of the quad.
     const std::vector<std::string> expected = {"A0.TIM 2", "A1.TIM 3"};
     BOOST_CHECK_EQUAL_COLLECTIONS(assets.saved.begin(), assets.saved.end(), expected.begin(), expected.end());
@@ -140,8 +140,30 @@ BOOST_AUTO_TEST_CASE(effect_missing_palette){
     std::ostringstream out;
     Recording recording = MakeRecording();
     recording.sprites[0].palette = 4;
-    BOOST_CHECK_THROW(RecordedEffects::WriteMagic(out, 5, recording, assets), std::runtime_error);
-    BOOST_CHECK(out.str().empty());
+    RecordedEffects::WriteEffect(out, recording, assets);
+    // The texture has 4 palettes: a fifth one is the first one.
+    const std::vector<std::string> expected = {"A0.TIM 0", "A1.TIM 0"};
+    BOOST_CHECK_EQUAL_COLLECTIONS(assets.saved.begin(), assets.saved.end(), expected.begin(), expected.end());
+}
+
+BOOST_AUTO_TEST_CASE(effect_summon){
+    FakeAssets assets;
+    Recording recording = MakeRecording();
+    recording.sprites[0].place = {
+      {Recording::Place::Anchor::CREATURE_BONE, 5}, {Recording::Place::Anchor::CREATURE_BONE, 5}, 1, {}
+    };
+    recording.sounds = {{4, {427, 428}}};
+    recording.creature = {{14, {1, -2, 3}, 1024}};
+    recording.knights = {{165, 0}};
+    recording.camera = {{20, {1, 2, 3}, {4, 5, 6}, false, true}};
+    std::ostringstream out;
+    RecordedEffects::WriteEffect(out, recording, assets);
+    const std::string text = out.str();
+    BOOST_CHECK(text.find("tick = 0, bone = 5") != std::string::npos);
+    BOOST_CHECK(text.find("{tick = 4, ids = {427, 428}}") != std::string::npos);
+    BOOST_CHECK(text.find("{tick = 14, position = {1, -2, 3}, yaw = 1024}") != std::string::npos);
+    BOOST_CHECK(text.find("{tick = 165, number = 1}") != std::string::npos);
+    BOOST_CHECK(text.find("position = {1, 2, 3}, look = {4, 5, 6}, look_follows = true}") != std::string::npos);
 }
 
 BOOST_AUTO_TEST_CASE(effect_model){
@@ -157,7 +179,7 @@ BOOST_AUTO_TEST_CASE(effect_model){
     model.palette = -1;
     recording.models = {model, model};
     std::ostringstream out;
-    RecordedEffects::WriteMagic(out, 5, recording, assets);
+    RecordedEffects::WriteEffect(out, recording, assets);
     const std::string text = out.str();
     // The model is written once, with its size applied.
     BOOST_CHECK_EQUAL(assets.saved.size(), 1u);
@@ -180,7 +202,7 @@ BOOST_AUTO_TEST_CASE(effect_square){
     // The palette row 481 of a texture whose first one is in the row 480.
     sprite.quad = {0, -16, -16, 32, 64, 0x3A, 481 << 6, 31, 15};
     std::ostringstream out;
-    RecordedEffects::WriteMagic(out, 5, recording, assets);
+    RecordedEffects::WriteEffect(out, recording, assets);
     const std::vector<std::string> expected = {"A0.TIM 1"};
     BOOST_CHECK_EQUAL_COLLECTIONS(assets.saved.begin(), assets.saved.end(), expected.begin(), expected.end());
     BOOST_CHECK(out.str().find("{{x = -16, y = -16, w = 31, h = 15, u = 32, v = 64, image = 1, flip_x = false, flip_y = false, blend = 1}}") != std::string::npos);
@@ -193,6 +215,36 @@ BOOST_AUTO_TEST_CASE(effect_height_from_another_point){
       {Recording::Place::Anchor::POINT, 3}, {Recording::Place::Anchor::MODEL_POINT, 1}, 0.5, {}
     };
     std::ostringstream out;
-    RecordedEffects::WriteMagic(out, 5, recording, assets);
+    RecordedEffects::WriteEffect(out, recording, assets);
     BOOST_CHECK(out.str().find("point = 3, height_model_point = 2, height_weight = 0.5") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(effect_polygons){
+    FakeAssets assets;
+    Recording recording = MakeRecording();
+    recording.sprites.clear();
+    Recording::Polygon polygon{};
+    polygon.corners = 3;
+    polygon.texture = -1;
+    polygon.blend = 1;
+    polygon.offsets[1][0] = {10, 0};
+    polygon.offsets[2][1] = {0, 0.5};
+    polygon.colours[0] = {255, 0, 0};
+    Recording::Polygon textured = polygon;
+    textured.facing = true;
+    textured.depth = {-64, 0};
+    textured.texture = 0;
+    textured.clut = 482 << 6;
+    textured.uv[1] = {128, 64};
+    textured.colours[0] = {128, 64, 0};
+    recording.polygons = {polygon, textured};
+    std::ostringstream out;
+    RecordedEffects::WriteEffect(out, recording, assets);
+    const std::string text = out.str();
+    // Without texture the colours are as they are, with one half is full.
+    BOOST_CHECK(text.find("corners = {0,0,0,10,0,0,0,0,0}, corners_extent = {0,0,0,0,0,0,0,0.5,0}, colours = {1,0,0,") != std::string::npos);
+    BOOST_CHECK(text.find("facing = true, depth = -64") != std::string::npos);
+    BOOST_CHECK(text.find("image = 1, uv = {0,0,0.5,0.5,0,0}, colours = {1,0.501960784,0,") != std::string::npos);
+    const std::vector<std::string> expected = {"A0.TIM 2"};
+    BOOST_CHECK_EQUAL_COLLECTIONS(assets.saved.begin(), assets.saved.end(), expected.begin(), expected.end());
 }

@@ -18,6 +18,7 @@
 
 #include "installer/effects/X86Machine.h"
 #include <algorithm>
+#include <cstring>
 #include <sstream>
 #include <stdexcept>
 #include <x86emu.h>
@@ -228,6 +229,19 @@ std::string X86Machine::ReadString(uint32_t address) const{
         text += c;
     }
     return text;
+}
+
+float X86Machine::ReadFloat(uint32_t address) const{
+    const uint32_t bits = ReadDword(address);
+    float value;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+void X86Machine::WriteFloat(uint32_t address, float value){
+    uint32_t bits;
+    std::memcpy(&bits, &value, sizeof(bits));
+    WriteDword(address, bits);
 }
 
 void X86Machine::WriteByte(uint32_t address, uint8_t value){*Find(address, 1) = value;}

@@ -1,12 +1,21 @@
 --- Plays the battle effects recorded from the original game.
 --
--- The installer runs the code of the effects of ff7.exe and writes what they draw in every tick to
--- game/battle/effects/recorded_effects.lua (Game.RecordedEffects, the format is described there).
--- Nothing here is specific to an effect.
+-- The installer runs the code of the effects of ff7.exe and writes what they draw in every tick to a
+-- file for each effect in game/battle/effects/magic (the format is described in them). They are big, so
+-- each one is loaded the first time it's used in a battle. Nothing here is specific to an effect.
 --
 -- Sprites face the camera, models don't. Both are drawn with dynamic meshes, one for every image and
 -- blending, that are filled again every frame.
 EffectPlayer = {
+    --- Directory of the files of the magic spells.
+    PATH = "./game/battle/effects/magic/",
+
+    --- Directory of the files of the summons.
+    SUMMON_PATH = "./game/battle/effects/summon/",
+
+    --- The recordings loaded, by number of the effect. False for the ones without file.
+    recordings = {},
+
     --- Ticks per second of the effects, the ones of the original battles.
     TPS = 15,
 
@@ -25,11 +34,15 @@ EffectPlayer = {
     --- Seconds in which a sound is not played again: an effect on several targets is heard once.
     SOUND_GAP = 0.1,
 
-    --- Command of the sound system of the original that plays a sound (arguments: place, id).
-    PLAY_SOUND = 32,
-
     --- Height, in scene units, given to the shapes that lie under the floor.
     FLOOR = 0.02,
+
+    --- In the summons, how far under the floor, in scene units, a shape can be to be raised. The
+    -- ones further below, like the clouds under a creature in the sky, stay there.
+    SUMMON_RAISE_DEPTH = 1,
+
+    --- Half the size, in original units, of the dots (single pixels in the original; chosen by eye).
+    DOT = 8,
 
     --- Numbers of values in a corner of the meshes of the recordings: x, y, z, u, v, r, g, b.
     CORNER = 8,
@@ -45,17 +58,54 @@ EffectPlayer = {
     time = 0,
 }
 
+--- Gets the recording of a magic effect, loading its file if needed.
+--
+-- @param number Number of the effect.
+-- @param directory Where its file is, the one of the magic spells if not given.
+-- @return The recording, nil if there is none.
+function EffectPlayer:load(number, directory)
+    local path = (directory or self.PATH) .. tostring(number) .. ".lua"
+    local recording = self.recordings[path]
+    if recording == nil then
+        recording = false
+        local file = io.open(path, "r")
+        -- Not all the spells have one.
+        if file ~= nil then
+            file:close()
+            local chunk, message = loadfile(path)
+            local ok, result = false, message
+            if chunk ~= nil then ok, result = pcall(chunk) end
+            if ok then recording = result
+            else print("Battle effect " .. path .. ": " .. tostring(result))
+            end
+        end
+        self.recordings[path] = recording
+    end
+    return recording or nil
+end
+
 --- Gets the recording of an attack.
 --
 -- @param attack Attack data.
 -- @return The recording, nil if there is none.
 function EffectPlayer:find(attack)
-    local recorded = Game ~= nil and Game.RecordedEffects or nil
-    if recorded == nil or attack == nil or attack.id == nil then return nil end
+    if attack == nil or attack.id == nil then return nil end
     -- The attacks of the kernel under 56 are the magic spells, with the number of their effect.
-    local data = Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
+    local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
     if data == nil or attack.id > 55 or data.effect == nil then return nil end
-    return recorded.magic[data.effect]
+    return self:load(data.effect)
+end
+
+--- Gets the recording of the effect of a summon.
+--
+-- @param attack Attack data.
+-- @return The recording, nil if there is none.
+function EffectPlayer:find_summon(attack)
+    if attack == nil or attack.id == nil then return nil end
+    -- The attacks of the kernel from 56 to 71 are the summons, with the number of their effect.
+    local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
+    if data == nil or attack.id < 56 or attack.id > 71 or data.effect == nil then return nil end
+    return self:load(data.effect, self.SUMMON_PATH)
 end
 
 --- Gets the data of the model of a combatant, nil if there is none.
@@ -125,6 +175,7 @@ end
 -- @param extent Size of the target.
 -- @return X, Y and Z.
 function EffectPlayer:get_position(effect, item, extent)
+    if effect.scene ~= nil then return self:get_scene_position(effect, item) end
     local ground = self:get_anchor(effect, item.point, item.model_point)
     local ax, ay, az = ground[1], ground[2], ground[3]
     -- The height can come from somewhere else.
@@ -141,6 +192,66 @@ function EffectPlayer:get_position(effect, item, extent)
     return ax + x * self.UNIT, ay + z * self.UNIT, az - y * self.UNIT
 end
 
+--- Gets the position in the scene of what a summon draws: in its scene, or from a bone of its
+-- creature.
+--
+-- @return X, Y and Z.
+function EffectPlayer:get_scene_position(effect, item)
+    local scene, o = effect.scene, item.offset
+    local x, y, z = 0, 0, 0
+    if o ~= nil then x, y, z = o[1], o[2], o[3] end
+    -- Some follow a target, or a point of its model. There is no single one in a summon: they go to
+    -- the centre of the targets, the points half the usual size over the ground.
+    if item.scene == nil and item.bone == nil then
+        local per = item.offset_extent
+        if per ~= nil then
+            local extent = self.DEFAULT_EXTENT
+            x, y, z = x + per[1] * extent, y + per[2] * extent, z + per[3] * extent
+        end
+        if not item.on_ground and (item.point ~= nil or item.model_point ~= nil) then
+            y = y - self.DEFAULT_EXTENT / 2
+        end
+    end
+    local ax, ay, az = scene.origin[1], scene.origin[2], scene.origin[3]
+    if item.bone ~= nil then
+        local bx, by, bz = scene.get_bone(item.bone)
+        if bx ~= nil then ax, ay, az = bx, by, bz end
+    end
+    local f, l, unit = scene.forward, scene.lateral, effect.unit
+    return ax + (l[1] * x + f[1] * z) * unit, ay + (l[2] * x + f[2] * z) * unit, az - y * unit
+end
+
+--- Gets what is drawn in every tick.
+local function by_tick(list)
+    local ticks = {}
+    for _, item in ipairs(list or {}) do
+        if ticks[item.tick] == nil then ticks[item.tick] = {} end
+        table.insert(ticks[item.tick], item)
+    end
+    return ticks
+end
+
+--- Adds an effect to the ones being played.
+function EffectPlayer:start(recording, effect)
+    effect.recording = recording
+    effect.sprites, effect.models = by_tick(recording.sprites), by_tick(recording.models)
+    effect.flashes, effect.polygons = by_tick(recording.flashes), by_tick(recording.polygons)
+    effect.age, effect.next_sound, effect.anchors = 0, 1, {}
+    self.active[#self.active + 1] = effect
+end
+
+--- Starts the effect of a summon.
+--
+-- @param recording A recording, from EffectPlayer:find_summon.
+-- @param scene Where it happens: origin (where the targets are, x, y and z), forward and lateral
+-- (x and y of the directions of the z and x of the original), unit (scene units of an original
+-- one), get_bone (a function with the number of a bone of the creature that gets its position, or
+-- nil) and lift (how far up, in original units, to put the polygons of an image, by a part of its
+-- name).
+function EffectPlayer:play_scene(recording, scene)
+    self:start(recording, {scene = scene, unit = scene.unit})
+end
+
 --- Starts an effect on a target.
 --
 -- @param recording A recording, from EffectPlayer:find.
@@ -150,20 +261,10 @@ end
 function EffectPlayer:play(recording, side, index, on_hit, on_end)
     local entity = UiContainer.BattleUi:get_entity(side, index)
     if entity == nil then return false end
-    -- What is drawn in every tick.
-    local function by_tick(list)
-        local ticks = {}
-        for _, item in ipairs(list or {}) do
-            if ticks[item.tick] == nil then ticks[item.tick] = {} end
-            table.insert(ticks[item.tick], item)
-        end
-        return ticks
-    end
-    self.active[#self.active + 1] = {
-        recording = recording, sprites = by_tick(recording.sprites), models = by_tick(recording.models),
-        flashes = by_tick(recording.flashes), entity = entity, model = self:get_model(side, index),
-        age = 0, next_sound = 1, anchors = {}, on_hit = on_hit, on_end = on_end,
-    }
+    self:start(recording, {
+        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit,
+        on_end = on_end,
+    })
     return true
 end
 
@@ -173,8 +274,8 @@ function EffectPlayer:play_sounds(effect, tick)
     while list[effect.next_sound] ~= nil and list[effect.next_sound].tick <= tick do
         local sound = list[effect.next_sound]
         effect.next_sound = effect.next_sound + 1
-        if sound.command == self.PLAY_SOUND then
-            local id = tostring(sound.arguments[2])
+        for _, number in ipairs(sound.ids or {}) do
+            local id = tostring(number)
             if self.sounds[id] == nil or self.time - self.sounds[id] >= self.SOUND_GAP then
                 self.sounds[id] = self.time
                 audio_manager:play_sound(id)
@@ -188,8 +289,9 @@ end
 -- @param image An image of a recording, nil for no texture.
 function EffectPlayer:get_batch(image, blend)
     -- Added (1 and 3) or mixed with what is behind (0, and 2, which should subtract: there is no
-    -- such blending here).
+    -- such blending here). -1 is opaque.
     local mode = (blend == 1 or blend == 3) and 1 or 2
+    if blend == -1 then mode = 0 end
     local name = image ~= nil and image.name or ""
     local key = mode .. name
     if self.batches[key] == nil then
@@ -205,6 +307,37 @@ local function blending(blend)
     return blend == 3 and 0.25 or 1, blend == 0 and 0.5 or 1
 end
 
+--- Gets the position in the scene of what faces the camera or is drawn as a matrix says: its place,
+-- moved along the line from the camera.
+--
+-- @return X, Y and Z.
+function EffectPlayer:get_moved_position(effect, item, view, extent)
+    local px, py, pz = self:get_position(effect, item, extent)
+    local move = ((item.depth or 0) + (item.depth_extent or 0) * extent) * effect.unit
+    local ax, ay, az = px - view.position[1], py - view.position[2], pz - view.position[3]
+    local distance = math.sqrt(ax * ax + ay * ay + az * az)
+    if distance > 0 then
+        px, py, pz = px + ax / distance * move, py + ay / distance * move, pz + az / distance * move
+    end
+    return px, py, pz
+end
+
+--- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
+local function camera_axes(view)
+    local r, u = view.right, view.up
+    return r, {-u[1], -u[2], -u[3]},
+      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
+end
+
+--- Gets the directions in the scene of the axes of what doesn't face the camera: the ones of x, y
+-- (that goes down) and z of the original.
+local function world_axes(effect)
+    local scene = effect.scene
+    if scene == nil then return {1, 0, 0}, {0, 0, -1}, {0, 1, 0} end
+    local f, l = scene.forward, scene.lateral
+    return {l[1], l[2], 0}, {0, 0, -1}, {f[1], f[2], 0}
+end
+
 --- Gets how to turn what is drawn into the scene.
 --
 -- @param item A sprite or model of a recording.
@@ -212,26 +345,15 @@ end
 -- @return A function that gets the position in the scene of a point (x, y, z) of what is drawn.
 function EffectPlayer:get_transform(effect, item, view)
     local extent = effect.model ~= nil and effect.model.extent or self.DEFAULT_EXTENT
-    local px, py, pz = self:get_position(effect, item, extent)
-    -- Moved along the line from the camera.
-    local move = (item.depth + (item.depth_extent or 0) * extent) * self.UNIT
-    local ax, ay, az = px - view.position[1], py - view.position[2], pz - view.position[3]
-    local distance = math.sqrt(ax * ax + ay * ay + az * az)
-    if distance > 0 then
-        px, py, pz = px + ax / distance * move, py + ay / distance * move, pz + az / distance * move
-    end
+    local px, py, pz = self:get_moved_position(effect, item, view, extent)
     local m, per = {}, item.matrix_extent
     for i = 1, 9 do
-        m[i] = (item.matrix[i] + (per ~= nil and per[i] or 0) * extent) / self.FULL_SCALE * self.UNIT
+        m[i] = (item.matrix[i] + (per ~= nil and per[i] or 0) * extent) / self.FULL_SCALE * effect.unit
     end
     -- The axes of the matrix: of the camera (right, down and forward), or the ones of the scene, where
     -- the y of the original goes down and its z is the y.
-    local x_axis, y_axis, z_axis = {1, 0, 0}, {0, 0, -1}, {0, 1, 0}
-    if item.facing then
-        local r, u = view.right, view.up
-        x_axis, y_axis = r, {-u[1], -u[2], -u[3]}
-        z_axis = {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
-    end
+    local x_axis, y_axis, z_axis = world_axes(effect)
+    if item.facing then x_axis, y_axis, z_axis = camera_axes(view) end
     return function(x, y, z)
         local a = m[1] * x + m[2] * y + m[3] * z
         local b = m[4] * x + m[5] * y + m[6] * z
@@ -280,7 +402,10 @@ function EffectPlayer:draw_model(effect, draw, view)
         local list = group.vertices
         for at = 1, #list, self.CORNER do
             local _, _, z = transform(list[at], list[at + 1], list[at + 2])
-            if z > self.FLOOR then under = false break end
+            if z > self.FLOOR or (effect.scene ~= nil and z < -self.SUMMON_RAISE_DEPTH) then
+                under = false
+                break
+            end
         end
         if not under then break end
     end
@@ -299,6 +424,77 @@ function EffectPlayer:draw_model(effect, draw, view)
             end
         end
     end
+end
+
+--- Adds a polygon (or a dot, or a line) to the meshes.
+function EffectPlayer:draw_polygon(effect, polygon, view)
+    local recording = effect.recording
+    local image = polygon.image ~= nil and recording.images[polygon.image] or nil
+    local batch = self:get_batch(image, polygon.blend)
+    if batch == nil then return end
+    local extent = effect.model ~= nil and effect.model.extent or self.DEFAULT_EXTENT
+    local px, py, pz = self:get_moved_position(effect, polygon, view, extent)
+    local x_axis, y_axis, z_axis = world_axes(effect)
+    if polygon.facing then x_axis, y_axis, z_axis = camera_axes(view) end
+    local corners, per, colours, uv = polygon.corners, polygon.corners_extent, polygon.colours, polygon.uv
+    local light, alpha = blending(polygon.blend)
+    -- Some summons draw over the floor of the original what here would be hidden by it.
+    local lift = effect.scene ~= nil and effect.scene.lift or nil
+    if lift ~= nil and image ~= nil then
+        for part, height in pairs(lift) do
+            if string.find(image.name, part, 1, true) then pz = pz + height * effect.unit end
+        end
+    end
+    -- The position in the scene of a corner, from 0.
+    local function position(number)
+        local at = 3 * number
+        local x, y, z = corners[at + 1], corners[at + 2], corners[at + 3]
+        if per ~= nil then
+            x, y, z = x + per[at + 1] * extent, y + per[at + 2] * extent, z + per[at + 3] * extent
+        end
+        x, y, z = x * effect.unit, y * effect.unit, z * effect.unit
+        return px + x_axis[1] * x + y_axis[1] * y + z_axis[1] * z,
+          py + x_axis[2] * x + y_axis[2] * y + z_axis[2] * z,
+          pz + x_axis[3] * x + y_axis[3] * y + z_axis[3] * z
+    end
+    local function vertex(number, x, y, z)
+        local at = 3 * number
+        local u, v = 0, 0
+        if uv ~= nil then u, v = uv[2 * number + 1], uv[2 * number + 2] end
+        batch:add_vertex(
+          x, y, z, u, v, colours[at + 1] * light, colours[at + 2] * light, colours[at + 3] * light, alpha
+        )
+    end
+    local function corner(number) vertex(number, position(number)) end
+    if #corners == 3 then
+        -- A dot: a small square that faces the camera.
+        local x, y, z = position(0)
+        local r, up, k = view.right, view.up, self.DOT * effect.unit
+        local function at(dx, dy)
+            vertex(0, x + (r[1] * dx + up[1] * dy) * k, y + (r[2] * dx + up[2] * dy) * k,
+              z + (r[3] * dx + up[3] * dy) * k)
+        end
+        at(-1, 1) at(1, 1) at(-1, -1)
+        at(1, 1) at(1, -1) at(-1, -1)
+        return
+    end
+    if #corners == 6 then
+        -- A line: a thin strip that faces the camera.
+        local ax, ay, az = position(0)
+        local bx, by, bz = position(1)
+        local dx, dy, dz = bx - ax, by - ay, bz - az
+        local ex, ey, ez = ax - view.position[1], ay - view.position[2], az - view.position[3]
+        local sx, sy, sz = dy * ez - dz * ey, dz * ex - dx * ez, dx * ey - dy * ex
+        local length = math.sqrt(sx * sx + sy * sy + sz * sz)
+        if length <= 0 then return end
+        local k = self.DOT * effect.unit / length
+        sx, sy, sz = sx * k, sy * k, sz * k
+        vertex(0, ax + sx, ay + sy, az + sz) vertex(1, bx + sx, by + sy, bz + sz) vertex(0, ax - sx, ay - sy, az - sz)
+        vertex(1, bx + sx, by + sy, bz + sz) vertex(1, bx - sx, by - sy, bz - sz) vertex(0, ax - sx, ay - sy, az - sz)
+        return
+    end
+    corner(0) corner(1) corner(2)
+    if #corners == 12 then corner(1) corner(3) corner(2) end
 end
 
 --- Puts the colour of a flash over the screen, or removes it.
@@ -352,6 +548,7 @@ function EffectPlayer:update(dt)
         if tick < recording.ticks then
             for _, sprite in ipairs(effect.sprites[tick] or {}) do self:draw_sprite(effect, sprite, view) end
             for _, model in ipairs(effect.models[tick] or {}) do self:draw_model(effect, model, view) end
+            for _, polygon in ipairs(effect.polygons[tick] or {}) do self:draw_polygon(effect, polygon, view) end
             for _, f in ipairs(effect.flashes[tick] or {}) do flash = f end
             alive[#alive + 1] = effect
         else
@@ -376,9 +573,10 @@ function EffectPlayer:remove_meshes()
     self.batches = {}
 end
 
---- Removes every effect, without calling their functions.
+--- Removes every effect, without calling their functions, and forgets the recordings loaded: it's
+-- done when a battle starts and ends.
 function EffectPlayer:clear()
-    self.active, self.sounds = {}, {}
+    self.active, self.sounds, self.recordings = {}, {}, {}
     self:show_flash(nil)
     self:remove_meshes()
 end

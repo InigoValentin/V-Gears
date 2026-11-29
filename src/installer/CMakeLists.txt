@@ -41,6 +41,17 @@ if (UNIX) # For SUDM. TODO: Add elses?
 endif()
 
 
+# Recording the battle effects emulates the game, which takes many minutes without optimisation: those sources are
+# optimised in all the builds.
+if (NOT MSVC)
+    foreach(_effect_source EffectRecorder X86Machine X87)
+        set_source_files_properties(
+            ${PROJECT_SOURCE_DIR}/src/installer/effects/${_effect_source}.cpp PROPERTIES COMPILE_FLAGS "-O2"
+        )
+    endforeach()
+endif()
+
+
 # Generate v-gears-installer executable.
 add_executable (v-gears-installer ${INSTALLER_SOURCE_FILES} ${UIS} ${MOCS} ${RCC_SOURCES})
 target_compile_definitions(v-gears-installer PRIVATE VGEARS_INSTALLER_VERSION="${PROJECT_VERSION}")

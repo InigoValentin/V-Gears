@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 #include <OgreResourceGroupManager.h>
@@ -25,6 +26,7 @@
 #include "installer/extractors/BattleModelFiles.h"
 #include "installer/extractors/BattleModelTools.h"
 #include "installer/formats/DiskImage.h"
+#include "installer/effects/RecordedEffects.h"
 
 /**
  * Installs the assets of the battle effects: the models and sprites of magic.lgp, and the meshes
@@ -114,10 +116,25 @@ class BattleEffectInstaller{
         void WriteBattleCameras();
 
         /**
-         * Writes battle/effects/recorded_effects.lua: what the effects of ff7.exe that can be run do, tick by tick
-         * (see EffectRecorder), and saves the images they use to battle/images/battle_fx.
+         * Writes to battle/effects/magic a file for each magic spell, with its number: what the effects of ff7.exe that can be run do, tick by tick
+         * (see EffectRecorder), and saves the images they use to battle/images/battle_fx. The effects of the summons
+         * that can be recorded go to battle/effects/summon.
          */
         void WriteRecordedEffects();
+
+        /**
+         * Records an effect and writes its file, NUMBER.lua. Failures are only reported.
+         *
+         * @param[in] dir Directory of the file.
+         * @param[in] kind Name of the kind of effect, for the messages.
+         * @param[in] effect Number of the effect.
+         * @param[in] assets Files of the effects.
+         * @param[in] record Records the effect.
+         */
+        static void WriteRecordedEffect(
+          const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
+          const std::function<Recording()>& record
+        );
 
         /**
          * Reads the meshes of the battle effects that are in the data of ff7.exe (the ground of Ifrit,

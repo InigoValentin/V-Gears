@@ -71,25 +71,24 @@ class EffectAssets{
 };
 
 /**
- * Writes recorded effects as Lua, with everything needed to draw them.
+ * Writes recorded effects as Lua, one file each, with everything needed to draw them.
  */
 namespace RecordedEffects{
 
     /**
-     * Writes the start of the file.
+     * Writes the comment at the start of a file of an effect.
      *
      * @param[out] out Where to write.
      */
     void WriteHeader(std::ostream& out);
 
     /**
-     * Writes one effect, and saves the images it uses.
+     * Writes one effect, as a Lua table that the file returns, and saves the images it uses.
      *
      * @param[out] out Where to write. Nothing is written if there is an error.
-     * @param[in] effect Number of the magic effect.
      * @param[in] recording The recording.
      * @param[in,out] assets The files of the game.
      * @throws std::runtime_error if a file is missing or isn't valid.
      */
-    void WriteMagic(std::ostream& out, unsigned int effect, const Recording& recording, EffectAssets& assets);
+    void WriteEffect(std::ostream& out, const Recording& recording, EffectAssets& assets);
 }

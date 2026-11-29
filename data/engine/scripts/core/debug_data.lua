@@ -125,7 +125,7 @@ Characters[3].limit.bar = 255
 -- Summons: Choco/Mog 74, Shiva 75, Ifrit 76, Ramuh 77, Titan 78, Odin 79, Leviathan 80, Bahamut 81,
 -- Kjata 82, Alexander 83, Phoenix 84, Neo Bahamut 85, Hades 86, Typhoon 87, Bahamut ZERO 88,
 -- Knights of Round 89, Master Summon 90. They cost between 14 and 250 MP.
-Characters[0].weapon.materia[4] = {id = 75, ap = 100000} -- Shiva
+Characters[0].weapon.materia[4] = {id = 90, ap = 0} -- Master Summon: every summon, with no limit of uses
 Characters[0].weapon.materia[6] = {id = 44, ap = 0, skills = {}} -- E. Skill
 Characters[0].weapon.materia[7] = {id = 69, ap = 100000} -- Contain (mastered: Freeze, Break, Tornado, Flare)
 for i = 1, 24 do -- E. Skill list
@@ -141,7 +141,7 @@ Characters[2].weapon.materia[4] = {id = 14, ap = 130000} -- Slash-All (Flash)
 Characters[2].weapon.materia[6] = {id = 16, ap = 40000} -- Cover (100%: takes the attacks for allies with critical HP)
 Characters[2].armor.materia[4] = {id = 39, ap = 0} -- Throw (level 1; mastered it is Coin)
 Characters[3].weapon.materia[0] = {id = 39, ap = 100000} -- Throw mastered: Aerith has Coin
--- Double commands: Aerith W-Magic (with Fire and Restore to cast), Tifa W-Item, Cloud W-Summon (instead of Mega All, with Shiva).
+-- Double commands: Aerith W-Magic (with Fire and Restore to cast), Tifa W-Item, Cloud W-Summon (instead of Mega All, with Master Summon).
 Characters[3].weapon.materia[1] = {id = 19, ap = 100000} -- W-Magic
 Characters[3].armor.materia[0] = {id = 49, ap = 100000} -- Fire
 Characters[3].armor.materia[1] = {id = 53, ap = 100000}
@@ -169,6 +169,8 @@ Materia.add(44)
 Materia.add(12)
 Materia.add(15, 2000)
 Materia.add(24)
+-- Master Magic, to test all the spells: equip it from the materia menu.
+Materia.add(73)
 
 -- Where the entities of the overworld appear when it is loaded, in world units (x, z). Without this the
 -- game would use the spawn points of the story (not known yet), so they are all around the start of the
