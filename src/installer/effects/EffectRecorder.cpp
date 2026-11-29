@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <numeric>
 #include <cstdlib>
 #include <stdexcept>
 #include <utility>
@@ -32,11 +33,19 @@ namespace{
 
     /** Table with the function of each magic effect. */
     constexpr uint32_t MAGIC_TABLE = 0x8F44B0;
+    /** Table with the function of each enemy skill. */
+    constexpr uint32_t ENEMY_SKILL_TABLE = 0x8F4588;
 
     /** Effect runtime: reset, run one tick of both callback lists. */
     constexpr uint32_t RESET = 0x5BEE36;
     constexpr uint32_t RUN_MAIN = 0x5BEF8F;
     constexpr uint32_t RUN_SECOND = 0x5BF077;
+    /** The impacts have their callbacks in a third list, with its own function to run them. */
+    constexpr uint32_t RUN_IMPACTS = 0x5BF132;
+    constexpr uint32_t IMPACT_CALLBACKS = 0xBEC860;
+    constexpr unsigned int IMPACT_CALLBACK_COUNT = 60;
+    /** Shows an impact on an actor: actor and number of the impact. */
+    constexpr uint32_t SHOW_IMPACT = 0x438BA6;
     /** The callbacks only run while this isn't 0. */
     constexpr uint32_t RUNNING_FLAG = 0x99E85C;
     constexpr uint32_t MAIN_CALLBACKS = 0xBE3F08;
@@ -67,6 +76,10 @@ namespace{
     constexpr uint32_t ACTOR_EFFECT = 0x2A;
     constexpr uint32_t ACTOR_COMMAND = 0x2B;
     constexpr uint8_t MAGIC_COMMAND = 2;
+    constexpr uint8_t ENEMY_SKILL_COMMAND = 13;
+    /** The skills that use the caster are recorded with it this far from the target, and this tall. */
+    constexpr int CASTER_DISTANCE = 3000;
+    constexpr int CASTER_HEIGHT = 400;
     /** Who is acting (a byte), and the combatants it targets (a bit each). */
     constexpr uint32_t ACTING = 0xBD2820;
     constexpr uint32_t TARGETS = 0xBEE7A8;
@@ -237,6 +250,8 @@ namespace{
     constexpr uint32_t ANIMATION_TEXTURES = 0x20;
 
     constexpr unsigned int MAX_TICKS = 2000;
+    /** Number of scripts of the table of the impacts (0x7B9098). */
+    constexpr unsigned int IMPACT_COUNT = 72;
     /**
      * The bones of the creature of a summon that an effect asks are put this high, one this much over the previous
      * one, to know what follows each. Effects keep positions in 16 bits, so only a few fit.
@@ -255,6 +270,9 @@ namespace{
 
     /** Size of an entry of the file tables of the effects, in numbers: flags and size, and up to 4 names. */
     constexpr unsigned int TABLE_ENTRY = 5;
+
+    /** What an effect is of. */
+    using Kind = EffectKind;
 
     /**
      * What one run of an effect draws, with the numbers as the matrix unit has them.
@@ -282,6 +300,8 @@ namespace{
         std::vector<unsigned int> points;
         /** The bones of the creature of a summon asked, in order. */
         std::vector<unsigned int> bones;
+        /** True if the effect asked for a point of the caster. */
+        bool uses_caster = false;
     };
 
     /**
@@ -316,9 +336,10 @@ namespace{
      * @param[in] turned True to turn the camera.
      */
     Run RunEffect(
-      const ExeImage& exe, const EffectRecorder::FileReader& files, unsigned int effect, bool summon, int extent,
-      bool shifted, bool turned
+      const ExeImage& exe, const EffectRecorder::FileReader& files, unsigned int effect, Kind kind, int extent,
+      bool shifted, bool turned, bool directed
     ){
+        const bool summon = kind == Kind::SUMMON;
         Run run;
         Recording& recording = run.recording;
         unsigned int tick = 0;
@@ -386,6 +407,16 @@ namespace{
                 return 0u;
             }
             const unsigned int number = machine.GetArgument(1) & 0xFFFF;
+            if (kind == Kind::ENEMY_SKILL && machine.GetArgument(0) == CASTER){
+                run.uses_caster = true;
+                if (directed){
+                    const uint32_t result = machine.GetArgument(2);
+                    machine.WriteWord(result, 0);
+                    machine.WriteWord(result + 2, static_cast<uint16_t>(-CASTER_HEIGHT));
+                    machine.WriteWord(result + 4, CASTER_DISTANCE);
+                    return 0u;
+                }
+            }
             size_t known = std::find(run.points.begin(), run.points.end(), number) - run.points.begin();
             if (known == run.points.size()){
                 if (known >= MAX_POINTS) throw std::runtime_error("The effect uses too many points.");
@@ -738,7 +769,11 @@ namespace{
             machine.WriteWord(actor + ACTOR_POINTS, FAKE_POINTS);
             machine.WriteWord(actor + ACTOR_EXTENT, static_cast<uint16_t>(extent));
             machine.WriteWord(actor + ACTOR_POSITION, static_cast<uint16_t>(shifted ? TARGET_SHIFT : 0));
-            machine.WriteWord(actor + ACTOR_POSITION + 4, 0);
+            // The enemy skills go where the targets are, so those are also moved along z. The summons tell what
+            // follows their creature by it not moving.
+            const bool moved_along = shifted && kind == Kind::ENEMY_SKILL;
+            machine.WriteWord(actor + ACTOR_POSITION + 4, static_cast<uint16_t>(moved_along ? TARGET_SHIFT : 0));
+            if (directed && i == CASTER) machine.WriteWord(actor + ACTOR_POSITION + 4, CASTER_DISTANCE);
             for (unsigned int p = 0; p < MODEL_POINT_COUNT; p += 2){
                 // Written in pairs, from the even address before the first one.
                 const uint32_t address = actor + ACTOR_MODEL_POINTS + p;
@@ -763,23 +798,33 @@ namespace{
         machine.WriteDword(GAME_OBJECT, X86Machine::SCRATCH);
         // Some effects share a function that picks them by the action (0x5C13F4).
         machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_EFFECT, static_cast<uint8_t>(effect));
-        machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND, MAGIC_COMMAND);
+        machine.WriteByte(
+          ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND,
+          kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_COMMAND : MAGIC_COMMAND
+        );
         machine.WriteByte(ACTING, CASTER);
         machine.WriteWord(TARGETS, 1u << TARGET);
-        const uint32_t function = summon ? SummonFunction(exe, effect) : exe.ReadDword(MAGIC_TABLE + 4 * effect);
-        machine.Call(function, {1u << TARGET, CASTER});
+        // The impacts have no function of their own.
+        const uint32_t function = summon ? SummonFunction(exe, effect)
+          : kind == Kind::IMPACT ? 0
+          : exe.ReadDword((kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE : MAGIC_TABLE) + 4 * effect);
+        if (kind == Kind::IMPACT) machine.Call(SHOW_IMPACT, {TARGET, effect});
+        else machine.Call(function, {1u << TARGET, CASTER});
 
         const auto running = [&](){
             for (unsigned int i = 0; i < MAIN_CALLBACK_COUNT; i ++)
                 if (machine.ReadDword(MAIN_CALLBACKS + 4 * i) != 0) return true;
             for (unsigned int i = 0; i < SECOND_CALLBACK_COUNT; i ++)
                 if (machine.ReadDword(SECOND_CALLBACKS + 4 * i) != 0) return true;
+            for (unsigned int i = 0; kind == Kind::IMPACT && i < IMPACT_CALLBACK_COUNT; i ++)
+                if (machine.ReadDword(IMPACT_CALLBACKS + 4 * i) != 0) return true;
             return false;
         };
         for (; running(); tick ++){
             if (tick >= MAX_TICKS) throw std::runtime_error("The effect doesn't end.");
             machine.Call(RUN_MAIN);
             machine.Call(RUN_SECOND);
+            if (kind == Kind::IMPACT) machine.Call(RUN_IMPACTS);
             if (!summon) continue;
             const uint32_t actor = ACTORS + CREATURE * ACTOR_SIZE;
             const auto vector = [&](uint32_t address){
@@ -828,6 +873,8 @@ namespace{
     struct Solved{
         std::array<int, 3> position;
         int depth;
+        /** Movement to the right of the view. Only the impacts have it. */
+        int side;
         std::array<int, 9> matrix;
         bool facing;
     };
@@ -847,7 +894,20 @@ namespace{
     /**
      * Gets where a translation of the matrix unit is in the scene, from the runs with both cameras.
      */
-    Solved SolvePosition(const Run::Placed& straight, const Run::Placed& turned){
+    Solved SolvePosition(const Run::Placed& straight, const Run::Placed& turned, bool sideways){
+        if (sideways){
+            // The straight camera sees x + side and z + depth, and the turned one -z + side and x + depth.
+            const int first = straight.translation[0] - (turned.translation[2] - CAMERA_DISTANCE);
+            const int second = straight.translation[2] - CAMERA_DISTANCE + turned.translation[0];
+            const int side = (first + second) / 2;
+            const int depth = (second - first) / 2;
+            if (std::abs(straight.translation[1] - turned.translation[1]) > 2) throw Unplaced();
+            return {
+              {straight.translation[0] - side, straight.translation[1],
+               straight.translation[2] - CAMERA_DISTANCE - depth},
+              depth, side, straight.matrix, true
+            };
+        }
         // The turned camera sees the z of the scene as -x, so both positions give it and the movement along the view.
         const int z = -turned.translation[0];
         const int depth = straight.translation[2] - CAMERA_DISTANCE - z;
@@ -858,15 +918,15 @@ namespace{
             if (straight.translation == turned.translation) throw OnScreen();
             throw Unplaced();
         }
-        Solved result{{straight.translation[0], straight.translation[1], z}, depth, straight.matrix, true};
+        Solved result{{straight.translation[0], straight.translation[1], z}, depth, 0, straight.matrix, true};
         return result;
     }
 
     /**
      * Takes the camera out of what was drawn, from the runs with both cameras.
      */
-    Solved Solve(const Run::Placed& straight, const Run::Placed& turned, unsigned int* guessed){
-        Solved result = SolvePosition(straight, turned);
+    Solved Solve(const Run::Placed& straight, const Run::Placed& turned, unsigned int* guessed, bool sideways){
+        Solved result = SolvePosition(straight, turned, sideways);
         // What is turned by the camera is in the scene, what isn't faces the camera.
         bool same = true, follows = true;
         for (unsigned int row = 0; row < 3; row ++){
@@ -930,7 +990,7 @@ namespace{
             (*guessed) ++;
         }
         polygon.facing = true;
-        polygon.place = SolvePosition(straight.unit, turned.unit);
+        polygon.place = SolvePosition(straight.unit, turned.unit, false);
         for (unsigned int i = 0; i < straight.data.corners; i ++)
             for (unsigned int k = 0; k < 3; k ++)
                 polygon.corners[i][k] = straight.corners[i][k] - straight.unit.translation[k];
@@ -1012,7 +1072,7 @@ namespace{
 EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe), files_(std::move(files)){
     // All the functions used must start where they do in the supported executable (push ebp; mov ebp, esp).
     for (uint32_t function : {
-      RESET, RUN_MAIN, RUN_SECOND, BUILD_PATH, LOAD_FILES, GET_MODEL, GET_TEXTURE, GET_ANIMATION, GET_MODEL_POINT,
+      RESET, RUN_MAIN, RUN_SECOND, RUN_IMPACTS, SHOW_IMPACT, BUILD_PATH, LOAD_FILES, GET_MODEL, GET_TEXTURE, GET_ANIMATION, GET_MODEL_POINT,
       DRAW_SPRITE, DRAW_MODEL, DRAW_SQUARE, GET_SHARED_TEXTURE, SUBMIT_POLYGON, PROJECT_THREE, ADD_SCREEN_COLOUR, SUBTRACT_SCREEN_COLOUR, HIT, SOUND
     }){
         if ((exe.ReadDword(function) & 0xFFFFFF) != 0xEC8B55)
@@ -1041,6 +1101,20 @@ const std::vector<unsigned int>& EffectRecorder::GetSupportedEffects(){
     return effects;
 }
 
+const std::vector<unsigned int>& EffectRecorder::GetSupportedImpacts(){
+    static const std::vector<unsigned int> impacts = [](){
+        std::vector<unsigned int> all(IMPACT_COUNT);
+        std::iota(all.begin(), all.end(), 0u);
+        return all;
+    }();
+    return impacts;
+}
+
+Recording EffectRecorder::RecordImpact(unsigned int impact) const{
+    if (impact >= IMPACT_COUNT) throw std::runtime_error("There is no impact " + std::to_string(impact) + ".");
+    return Record(impact, Kind::IMPACT);
+}
+
 const std::vector<unsigned int>& EffectRecorder::GetSupportedSummons(){
     // The 16 summons, in the order of their materia (Odin is the one of Zantetsuken), then the Fat Chocobo
     // that Choco/Mog can call and the Odin of Gungnir.
@@ -1054,26 +1128,58 @@ Recording EffectRecorder::RecordMagic(unsigned int effect) const{
     const std::vector<unsigned int>& supported = GetSupportedEffects();
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
         throw std::runtime_error("Magic effect " + std::to_string(effect) + " can't be recorded yet.");
-    return Record(effect, false);
+    return Record(effect, Kind::MAGIC);
+}
+
+const std::vector<unsigned int>& EffectRecorder::GetSupportedEnemySkills(){
+    // Not here: Death Sentence (20) and Pandora's Box (23), which draw nothing that is recorded, and Roulette (21),
+    // which fails.
+    static const std::vector<unsigned int> skills = {
+      // Frog Song, L4 Suicide, Magic Hammer, White Wind, Big Guard, Angel Whisper, Dragon Force, Death Force.
+      0, 1, 2, 3, 4, 5, 6, 7,
+      // Flame Thrower, Laser, Matra Magic, Bad Breath, Beta, Aqualung, Trine, Magic Breath.
+      8, 9, 10, 11, 12, 13, 14, 15,
+      // ????, Goblin Punch, Chocobuckle, L5 Death, Shadow Flare.
+      16, 17, 18, 19, 22
+    };
+    return skills;
+}
+
+Recording EffectRecorder::RecordEnemySkill(unsigned int effect) const{
+    const std::vector<unsigned int>& supported = GetSupportedEnemySkills();
+    if (std::find(supported.begin(), supported.end(), effect) == supported.end())
+        throw std::runtime_error("Enemy skill " + std::to_string(effect) + " can't be recorded yet.");
+    return Record(effect, Kind::ENEMY_SKILL);
 }
 
 Recording EffectRecorder::RecordSummon(unsigned int effect) const{
     const std::vector<unsigned int>& supported = GetSupportedSummons();
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
         throw std::runtime_error("Summon effect " + std::to_string(effect) + " can't be recorded yet.");
-    return Record(effect, true);
+    return Record(effect, Kind::SUMMON);
 }
 
-Recording EffectRecorder::Record(unsigned int effect, bool summon) const{
+Recording EffectRecorder::Record(unsigned int effect, Kind kind) const{
 
     // The effect runs with two sizes of the target, and with the target and its points moved, to know what
     // depends on each thing. All of it with two cameras, to take the camera out.
     std::vector<Run> runs;
+    bool directed = false;
     for (unsigned int i = 0; i < 6; i ++){
         runs.push_back(RunEffect(
-          exe_, files_, effect, summon, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1
+          exe_, files_, effect, kind, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1, false
         ));
+        if (!runs.back().uses_caster) continue;
+        // What goes from the caster to the target is recorded as it is, with the caster away from it: there is
+        // only one setup, with both cameras.
+        directed = true;
+        const Run straight = RunEffect(exe_, files_, effect, kind, FIRST_EXTENT, false, false, true);
+        const Run turned = RunEffect(exe_, files_, effect, kind, FIRST_EXTENT, false, true, true);
+        runs = {straight, turned, straight, turned, straight, turned};
+        break;
     }
+    // Summons and the skills from the caster are placed in the scene, and not from the target.
+    const bool summon = kind == Kind::SUMMON || directed;
     const Run& first = runs[0];
     // If the effect doesn't draw the same things with other targets, only the first one tells where they are.
     bool comparable = true;
@@ -1089,6 +1195,7 @@ Recording EffectRecorder::Record(unsigned int effect, bool summon) const{
     }
 
     Recording recording = first.recording;
+    if (directed) recording.distance = CASTER_DISTANCE;
     // Where to count the things that are turned in ways that can only be guessed, if that's allowed.
     unsigned int* const guessed = summon ? &recording.approximate : nullptr;
     // The points of the cameras that follow the creature are the ones that moved with it.
@@ -1148,7 +1255,8 @@ Recording EffectRecorder::Record(unsigned int effect, bool summon) const{
     };
 
     const auto fit = [&](Recording::Drawing& drawing, std::vector<Run::Placed> Run::* list, size_t i){
-        const Solved base = Solve((runs[0].*list)[i], (runs[1].*list)[i], guessed);
+        const bool sideways = kind == Kind::IMPACT;
+        const Solved base = Solve((runs[0].*list)[i], (runs[1].*list)[i], guessed, sideways);
         drawing.facing = base.facing;
         try{
             if (!comparable) throw Unfit();
@@ -1157,17 +1265,19 @@ Recording EffectRecorder::Record(unsigned int effect, bool summon) const{
                 // The guesses are counted in the first run only.
                 unsigned int ignored = 0;
                 solved[s] = Solve(
-                  (runs[2 * s].*list)[i], (runs[2 * s + 1].*list)[i], summon ? &ignored : nullptr
+                  (runs[2 * s].*list)[i], (runs[2 * s + 1].*list)[i], summon ? &ignored : nullptr, sideways
                 );
             }
             drawing.place = find_place(solved[0].position, solved[1].position, solved[2].position);
             drawing.depth = Fit(solved[0].depth, solved[1].depth);
+            drawing.side = Fit(solved[0].side, solved[1].side);
             for (unsigned int m = 0; m < 9; m ++)
                 drawing.matrix[m] = Fit(solved[0].matrix[m], solved[1].matrix[m]);
         }
         catch (const Unfit&){
             drawing.place = summon ? scene_place(base.position, false) : typical_place(base.position);
             drawing.depth = constant(base.depth);
+            drawing.side = constant(base.side);
             for (unsigned int m = 0; m < 9; m ++) drawing.matrix[m] = constant(base.matrix[m]);
             recording.approximate ++;
         }

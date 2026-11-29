@@ -24,6 +24,9 @@
 #include "installer/effects/ExeImage.h"
 #include "installer/effects/Recording.h"
 
+/** What an effect of the game is of. */
+enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT};
+
 /**
  * Records effects of ff7.exe.
  */
@@ -61,6 +64,35 @@ class EffectRecorder{
         Recording RecordMagic(unsigned int effect) const;
 
         /**
+         * @return The enemy skills that can be recorded.
+         */
+        static const std::vector<unsigned int>& GetSupportedEnemySkills();
+
+        /**
+         * Records an enemy skill on one target. If it goes from the caster to the target, its places are in the
+         * scene, and the recording says how far from it the caster is.
+         *
+         * @param[in] effect Number of the skill.
+         * @return The recording.
+         * @throws std::runtime_error if it isn't supported or fails.
+         */
+        Recording RecordEnemySkill(unsigned int effect) const;
+
+        /**
+         * @return The impacts that can be recorded.
+         */
+        static const std::vector<unsigned int>& GetSupportedImpacts();
+
+        /**
+         * Records an impact: what is shown on a target when a physical attack hits it.
+         *
+         * @param[in] impact Number of the impact, as the weapons and the attacks have it.
+         * @return The recording.
+         * @throws std::runtime_error if there is none or it fails.
+         */
+        Recording RecordImpact(unsigned int impact) const;
+
+        /**
          * @return The summon effects that can be recorded.
          */
         static const std::vector<unsigned int>& GetSupportedSummons();
@@ -77,7 +109,7 @@ class EffectRecorder{
 
     private:
 
-        Recording Record(unsigned int effect, bool summon) const;
+        Recording Record(unsigned int effect, EffectKind kind) const;
 
         const ExeImage& exe_;
 

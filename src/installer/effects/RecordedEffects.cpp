@@ -118,6 +118,8 @@ namespace{
         WritePlace(out, drawing.place);
         out << ", depth = " << drawing.depth.base;
         if (drawing.depth.per_extent != 0) out << ", depth_extent = " << drawing.depth.per_extent;
+        if (drawing.side.base != 0) out << ", side = " << drawing.side.base;
+        if (drawing.side.per_extent != 0) out << ", side_extent = " << drawing.side.per_extent;
         const auto matrix = [&](const char* name, bool per_extent){
             out << ", " << name << " = {";
             for (unsigned int i = 0; i < 9; i ++)
@@ -198,6 +200,7 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- or height_point or height_model_point, with height_weight for a part of the height of that point.\n"
         << "-- In the effects of the summons the places can also be in the scene (scene: the targets are at its\n"
         << "-- origin and z goes toward them) or from a bone of the creature (bone).\n"
+        << "-- side moves them to the right of the view (impacts).\n"
         << "-- depth moves them along the view (negative is toward the camera). matrix turns and scales them (3\n"
         << "-- by 3, by rows, 4096 is 1), relative to the camera if facing (x to the right, y down, z forward) and\n"
         << "-- to the scene if not.\n"
@@ -215,6 +218,8 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- facing the targets (4096 is a whole turn), and camera where the camera is and the point it looks\n"
         << "-- at; the heights of the ones that follow the creature are from the root of its model.\n"
         << "-- sounds are the ones that start in a tick, by the name of the installed sounds.\n"
+        << "-- distance (enemy skills) is there if the effect goes from the caster to the target: its places are\n"
+        << "-- in the scene, with the target at the origin and the caster that far along z.\n"
         << "-- knights says when each of the knights of Knights of the Round appears.\n"
         << "-- flashes are colours put over the screen. blend: 0 average, 1 add, 2 subtract, 3 add a quarter.\n";
 }
@@ -414,8 +419,9 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
         out << "local function add(list, part) for _, item in ipairs(part) do list[#list + 1] = item end end\n";
     for (const List& list : lists) list.WriteParts(out);
     // The file returns the effect.
-    out << "return {\n    ticks = " << recording.ticks
-        << ",\n    images = {\n";
+    out << "return {\n    ticks = " << recording.ticks;
+    if (recording.distance > 0) out << ",\n    distance = " << recording.distance;
+    out << ",\n    images = {\n";
     for (const Image& image : images){
         out << "        {name = " << Quote(image.name) << ", width = " << image.width << ", height = "
             << image.height << "},\n";

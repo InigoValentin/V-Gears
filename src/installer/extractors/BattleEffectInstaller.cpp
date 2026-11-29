@@ -370,6 +370,12 @@ void BattleEffectInstaller::WriteRecordedEffects(){
     const std::string summon_dir = data_dir_ + "battle/effects/summon/";
     boost::filesystem::remove_all(summon_dir);
     boost::filesystem::create_directories(summon_dir);
+    const std::string skill_dir = data_dir_ + "battle/effects/enemy_skill/";
+    boost::filesystem::remove_all(skill_dir);
+    boost::filesystem::create_directories(skill_dir);
+    const std::string impact_dir = data_dir_ + "battle/effects/impact/";
+    boost::filesystem::remove_all(impact_dir);
+    boost::filesystem::create_directories(impact_dir);
     try{
         const ExeImage exe(*exe_path);
         const EffectRecorder recorder(exe, [&](const std::string& folder, const std::string& name){
@@ -378,6 +384,16 @@ void BattleEffectInstaller::WriteRecordedEffects(){
         for (unsigned int effect : EffectRecorder::GetSupportedEffects()){
             WriteRecordedEffect(
               dir, "magic effect", effect, assets, [&](){return recorder.RecordMagic(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedEnemySkills()){
+            WriteRecordedEffect(
+              skill_dir, "enemy skill", effect, assets, [&](){return recorder.RecordEnemySkill(effect);}
+            );
+        }
+        for (unsigned int impact : EffectRecorder::GetSupportedImpacts()){
+            WriteRecordedEffect(
+              impact_dir, "impact", impact, assets, [&](){return recorder.RecordImpact(impact);}
             );
         }
         for (unsigned int effect : EffectRecorder::GetSupportedSummons()){

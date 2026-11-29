@@ -758,7 +758,9 @@ UiContainer.BattleFx = {
     --
     -- @param on_hit Called when it hits.
     -- @param on_end Called when it has finished.
-    play_recorded = function(self, recording, target_group, targets, on_hit, on_end)
+    -- @param source The caster, a table with side and index.
+    play_recorded = function(self, recording, target_group, targets, on_hit, on_end, source)
+        local caster = source ~= nil and UiContainer.BattleUi:get_entity(source.side, source.index) or nil
         local hit, ended, count = false, false, 0
         local function land()
             if not hit then hit = true on_hit() end
@@ -771,7 +773,7 @@ UiContainer.BattleFx = {
             on_end()
         end
         for _, index in ipairs(targets or {}) do
-            if EffectPlayer:play(recording, target_group, index, land, finish) then
+            if EffectPlayer:play(recording, target_group, index, land, finish, caster) then
                 count = count + 1
                 self.recorded_targets[target_group .. ":" .. index] = recording
             end
@@ -1060,6 +1062,8 @@ UiContainer.BattleFx = {
     hit = function(self, attack, side, index, result)
         local x, y = self:get_position(side, index, self.BODY_HEIGHT)
         if x == nil then do return end end
+        -- The physical attacks only show their impact.
+        if self:impact(attack, side, index, result.critical) then return end
         local heals = result.amount < 0
         self:play_model_effect(attack, side, index, heals)
         -- The recorded effects are complete.
@@ -1067,6 +1071,38 @@ UiContainer.BattleFx = {
         if heals and attack ~= nil and attack.id ~= nil and attack.id >= 0 then
             self:heal_sparkles(x, y, self:get_power(attack))
         end
+    end,
+
+    --- Plays a sound of the attacks.
+    --
+    -- @param number Number of the sound as the original game gives it, from 1 (0 is none). The
+    -- installed ones are named from 0.
+    play_attack_sound = function(self, number)
+        number = tonumber(number)
+        if number ~= nil and number > 0 then audio_manager:play_sound(tostring(number - 1)) end
+    end,
+
+    --- Shows the impact of a physical attack on a target, with its sound.
+    --
+    -- The weapons and the attacks of the enemies say which one they have.
+    --
+    -- @param critical True for a critical hit, that can sound differently.
+    -- @return True if the attack has one.
+    impact = function(self, attack, side, index, critical)
+        local data = attack ~= nil and attack.animation or nil
+        local number = data ~= nil and tonumber(data.impact_effect) or nil
+        -- The recorded effects are complete.
+        if number == nil or EffectPlayer:find(attack) ~= nil then return false end
+        local recording = EffectPlayer:find_impact(number)
+        if recording == nil or not EffectPlayer:play(recording, side, index) then return false end
+        self:play_attack_sound(critical and data.sound_critical or data.sound)
+        return true
+    end,
+
+    --- Plays the sound of a physical attack that misses, if it has one.
+    miss = function(self, attack)
+        local data = attack ~= nil and attack.animation or nil
+        if data ~= nil then self:play_attack_sound(data.sound_miss) end
     end,
 
     --- Shows a floating text over a combatant.

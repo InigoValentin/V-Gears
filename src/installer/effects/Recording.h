@@ -88,6 +88,8 @@ struct Recording{
         Place place;
         /** Movement along the view. Negative is toward the camera. */
         Value depth;
+        /** Movement to the right of the view, in the impacts. */
+        Value side;
         /** Rotation and scale, 3 by 3, by rows: 4096 is 1. */
         std::array<Value, 9> matrix;
         /**
@@ -220,6 +222,11 @@ struct Recording{
     unsigned int approximate = 0;
     /** Number of shapes drawn on the screen that aren't recorded. */
     unsigned int left_out = 0;
+    /**
+     * For the effects that go from the caster to the target, how far from it the caster is, along the z axis. Their
+     * places are in the scene, with the target at its origin. 0 for the others.
+     */
+    unsigned int distance = 0;
     /** Number of ticks until the effect ends. */
     unsigned int ticks = 0;
     std::vector<Resource> resources;

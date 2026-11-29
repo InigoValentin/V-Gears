@@ -13,6 +13,12 @@ EffectPlayer = {
     --- Directory of the files of the summons.
     SUMMON_PATH = "./game/battle/effects/summon/",
 
+    --- Directory of the files of the impacts of the physical attacks.
+    IMPACT_PATH = "./game/battle/effects/impact/",
+
+    --- Directory of the files of the enemy skills.
+    SKILL_PATH = "./game/battle/effects/enemy_skill/",
+
     --- The recordings loaded, by number of the effect. False for the ones without file.
     recordings = {},
 
@@ -90,10 +96,13 @@ end
 -- @return The recording, nil if there is none.
 function EffectPlayer:find(attack)
     if attack == nil or attack.id == nil then return nil end
-    -- The attacks of the kernel under 56 are the magic spells, with the number of their effect.
+    -- The attacks of the kernel under 56 are the magic spells, and the ones from 72 to 95 the enemy
+    -- skills, with the number of their effect.
     local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
-    if data == nil or attack.id > 55 or data.effect == nil then return nil end
-    return self:load(data.effect)
+    if data == nil or data.effect == nil then return nil end
+    if attack.id <= 55 then return self:load(data.effect) end
+    if attack.id >= 72 and attack.id <= 95 then return self:load(data.effect, self.SKILL_PATH) end
+    return nil
 end
 
 --- Gets the recording of the effect of a summon.
@@ -106,6 +115,15 @@ function EffectPlayer:find_summon(attack)
     local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
     if data == nil or attack.id < 56 or attack.id > 71 or data.effect == nil then return nil end
     return self:load(data.effect, self.SUMMON_PATH)
+end
+
+--- Gets the recording of an impact: what is shown on a target when a physical attack hits it.
+--
+-- @param number Number of the impact, as the weapons and the attacks have it.
+-- @return The recording, nil if there is none.
+function EffectPlayer:find_impact(number)
+    if number == nil or number < 0 then return nil end
+    return self:load(number, self.IMPACT_PATH)
 end
 
 --- Gets the data of the model of a combatant, nil if there is none.
@@ -218,7 +236,31 @@ function EffectPlayer:get_scene_position(effect, item)
         if bx ~= nil then ax, ay, az = bx, by, bz end
     end
     local f, l, unit = scene.forward, scene.lateral, effect.unit
+    z = z * (scene.stretch or 1)
     return ax + (l[1] * x + f[1] * z) * unit, ay + (l[2] * x + f[2] * z) * unit, az - y * unit
+end
+
+--- Gets where an effect that goes from the caster to the target happens: a scene with its origin at
+-- the target, its z toward the caster, and stretched to reach it.
+--
+-- @param recording The recording, with the distance to the caster it was made with.
+-- @param target Entity of the target.
+-- @param source Entity of the caster, nil if unknown.
+function EffectPlayer:get_path(recording, target, source)
+    local x, y = target:get_position()
+    local length = recording.distance * self.UNIT
+    local fx, fy, distance = 0, 1, length
+    if source ~= nil then
+        local sx, sy = source:get_position()
+        local dx, dy = sx - x, sy - y
+        local d = math.sqrt(dx * dx + dy * dy)
+        -- Cast on itself, there is no direction.
+        if d > 0.01 then fx, fy, distance = dx / d, dy / d, d end
+    end
+    return {
+        origin = {x, y, 0}, forward = {fx, fy}, lateral = {fy, -fx}, stretch = distance / length,
+        get_bone = function() return nil end,
+    }
 end
 
 --- Gets what is drawn in every tick.
@@ -258,12 +300,12 @@ end
 -- @param on_hit Called when the effect hits the target.
 -- @param on_end Called when it ends.
 -- @return True if it was started. If not, the functions aren't called.
-function EffectPlayer:play(recording, side, index, on_hit, on_end)
+function EffectPlayer:play(recording, side, index, on_hit, on_end, source)
     local entity = UiContainer.BattleUi:get_entity(side, index)
     if entity == nil then return false end
     self:start(recording, {
         entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit,
-        on_end = on_end,
+        on_end = on_end, scene = recording.distance ~= nil and self:get_path(recording, entity, source) or nil,
     })
     return true
 end
@@ -318,6 +360,12 @@ function EffectPlayer:get_moved_position(effect, item, view, extent)
     local distance = math.sqrt(ax * ax + ay * ay + az * az)
     if distance > 0 then
         px, py, pz = px + ax / distance * move, py + ay / distance * move, pz + az / distance * move
+    end
+    -- Some are also moved to the right of the screen.
+    local side = ((item.side or 0) + (item.side_extent or 0) * extent) * effect.unit
+    if side ~= 0 then
+        local right = view.right
+        px, py, pz = px + right[1] * side, py + right[2] * side, pz + right[3] * side
     end
     return px, py, pz
 end

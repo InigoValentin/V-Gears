@@ -1719,7 +1719,12 @@ UiContainer.BattleUi = {
             damage = {formula = 1, modifier = 1, power = 16, accuracy = (weapon.accuracy or 100) / 255, critical = weapon.critical or 0},
             target = {short_range = weapon.target ~= nil and weapon.target.short_range or 0},
             -- Elemental materia linked in the weapon adds elements, and Added Effect adds statuses.
-            effects = effects, elements = elements, animation = {},
+            effects = effects, elements = elements,
+            -- What shows and sounds when it hits.
+            animation = {
+                impact_effect = weapon.effect, sound = weapon.sound, sound_critical = weapon.sound_critical,
+                sound_miss = weapon.sound_miss,
+            },
         }
     end,
 
@@ -4657,7 +4662,9 @@ UiContainer.BattleUi = {
                 if not ended then ended = true current.pending = current.pending - 1 end
             end
             local ok, err = pcall(function()
-                UiContainer.BattleFx:play_recorded(late, action.target_group, current.targets, land, finish)
+                UiContainer.BattleFx:play_recorded(
+                  late, action.target_group, current.targets, land, finish, {side = actor_side, index = action.actor}
+                )
             end)
             if not ok then
                 print("Battle effect: " .. tostring(err))
@@ -4999,6 +5006,7 @@ UiContainer.BattleUi = {
             if not result.hit then
                 print("Miss")
                 UiContainer.BattleFx:text(target_group, t, "Miss", UiContainer.BattleFx.COLOUR_MISS)
+                UiContainer.BattleFx:miss(attack)
             else
                 UiContainer.BattleFx:hit(attack, target_group, t, result)
                 -- Status effects of the attack.
