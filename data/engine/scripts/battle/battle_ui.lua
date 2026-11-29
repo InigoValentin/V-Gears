@@ -4642,7 +4642,30 @@ UiContainer.BattleUi = {
                 current.pending = current.pending - 1
             end
         end
-        current.pending = (summon or throw) and 2 or 1
+        -- Recorded effects that hit late start after the cast pose, like summons.
+        local late = not summon and not throw and action.attack_id ~= nil
+          and UiContainer.BattleFx:get_late_recording(attack) or nil
+        local late_started = false
+        local function start_late()
+            if late_started then do return end end
+            late_started = true
+            local landed, ended = false, false
+            local function land()
+                if not landed then landed = true self:apply_action_hit() end
+            end
+            local function finish()
+                if not ended then ended = true current.pending = current.pending - 1 end
+            end
+            local ok, err = pcall(function()
+                UiContainer.BattleFx:play_recorded(late, action.target_group, current.targets, land, finish)
+            end)
+            if not ok then
+                print("Battle effect: " .. tostring(err))
+                land()
+                finish()
+            end
+        end
+        current.pending = (summon or throw or late) and 2 or 1
         -- The aura of the caster.
         if action.attack_id ~= nil and actor_side == Battle.TargetGroup.PARTY then
             local ok, err = pcall(function()
@@ -4656,13 +4679,16 @@ UiContainer.BattleUi = {
         local played = self:play_script(
           actor_side, action.actor, script, false,
           function()
-              if summon then start_summon() elseif throw then start_throw() else self:apply_action_hit() end
+              if summon then start_summon() elseif throw then start_throw() elseif late then start_late()
+              else self:apply_action_hit()
+              end
           end,
           function()
               current.pending = current.pending - 1
               -- A script without a hit mark still ends with the summon.
               if summon then start_summon() end
               if throw then start_throw() end
+              if late then start_late() end
           end,
           current.targets[1] ~= nil and {side = action.target_group, index = current.targets[1]} or nil
         )
@@ -4674,6 +4700,9 @@ UiContainer.BattleUi = {
             elseif throw then
                 current.pending = 1
                 start_throw()
+            elseif late then
+                current.pending = 1
+                start_late()
             else
                 -- Nothing to play for the attacker: the hit lands right away.
                 current.pending = 0

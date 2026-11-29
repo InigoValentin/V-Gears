@@ -81,6 +81,9 @@ target_link_libraries(v-gears-tests
     ${ZLIB_LIBRARIES}
     Boost::unit_test_framework
 )
+if(BUILD_INSTALLER)
+    target_link_libraries(v-gears-tests ${VGEARS_X86EMU_LIBRARY})
+endif()
 add_test(NAME v-gears-tests COMMAND v-gears-tests)
 
 
@@ -92,6 +95,12 @@ add_executable(v-gears-installer-tests
     ${CMAKE_SOURCE_DIR}/src/common/DataDirectory.cpp
     ${CMAKE_SOURCE_DIR}/src/common/InstallStamp.cpp
     ${CMAKE_SOURCE_DIR}/src/common/OgrePlugins.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/effects/ExeImage.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/effects/MeshFile.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/effects/RecordedEffects.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/effects/SpriteFile.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/effects/X86Machine.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/effects/X87.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/extractors/MovieCamera.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/steps/ExternalTools.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/cli/InstallCommandLine.cpp
@@ -102,6 +111,7 @@ add_executable(v-gears-installer-tests
     ${CMAKE_SOURCE_DIR}/src/installer/steps/VideoFiles.cpp
 )
 SET_PROPERTY(TARGET v-gears-installer-tests PROPERTY FOLDER "build/v-gears-test")
-target_link_libraries(v-gears-installer-tests ${_test_qt_libs} ${Boost_LIBRARIES})
+target_link_libraries(v-gears-installer-tests ${_test_qt_libs} ${Boost_LIBRARIES} ${VGEARS_X86EMU_LIBRARY})
+target_include_directories(v-gears-installer-tests PRIVATE ${VGEARS_X86EMU_INCLUDE_DIR})
 target_compile_definitions(v-gears-installer-tests PRIVATE VGEARS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME v-gears-installer-tests COMMAND v-gears-installer-tests)

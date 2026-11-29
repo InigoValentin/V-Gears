@@ -322,6 +322,16 @@ std::tuple<float, float, float> CameraManager::ScriptProjectToUi(
     return std::make_tuple(point.x * scale, point.y * scale, point.z);
 }
 
+std::tuple<float, float, float, float, float, float, float, float, float> CameraManager::ScriptGetView(){
+    if (camera_ == nullptr) return std::make_tuple(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    const Ogre::Vector3 position = camera_->getDerivedPosition();
+    const Ogre::Vector3 right = camera_->getDerivedRight();
+    const Ogre::Vector3 up = camera_->getDerivedUp();
+    return std::make_tuple(
+      position.x, position.y, position.z, right.x, right.y, right.z, up.x, up.y, up.z
+    );
+}
+
 Ogre::Camera* CameraManager::GetCurrentCamera(){return camera_;}
 
 Ogre::Viewport* CameraManager::getViewport(){return viewport_;}

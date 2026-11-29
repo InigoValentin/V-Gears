@@ -379,7 +379,7 @@ void BattleModelInstaller::WriteModelCamera(
   File script, File skeleton, const std::string& model_name
 ){
     // The scripts of a model start with a header of 0x68 bytes, that ff7.exe copies to the data the
-    // cameras use (0x42b6a0): 16 points of the model at 0x12, the factors of the size at 0x44, two
+    // cameras use (0x42b6a0): the size at 4, 16 points of the model at 0x12, the factors of the size at 0x44, two
     // views of the model (a camera position and a point to look at) at 0x4C and the height of the point
     // the camera looks at, at 0x64.
     if (script.GetFileSize() < 0x68 || skeleton.GetFileSize() < 16) return;
@@ -389,9 +389,12 @@ void BattleModelInstaller::WriteModelCamera(
     std::ofstream file(data_dir_ + "battle/scripts/" + model_name + "_camera.lua");
     if (!file) return;
     file << "-- Data of the model for the cameras of the battles. A point is the end of the bone with the\n"
-      << "-- number of the point minus one (0 is the root).\n"
+      << "-- number of the point minus one (0 is the root). extent is the size of the model.\n"
       << "BattleModelCameras = BattleModelCameras or {}\n"
-      << "BattleModelCameras[\"" << model_name << "\"] = {\n    points = {";
+      << "BattleModelCameras[\"" << model_name << "\"] = {\n";
+    // The size of the model, at 4 (copied to the data of the combatant, 0x42b64a): the effects use it.
+    script.SetOffset(0x04);
+    file << "    extent = " << static_cast<int>(static_cast<int16_t>(script.readU16LE())) << ",\n    points = {";
     script.SetOffset(0x12);
     for (int i = 0; i < 16; i ++) file << static_cast<int>(script.readU8()) << ", ";
     file << "},\n    size = {";

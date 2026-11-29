@@ -276,7 +276,8 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<CameraManager>(
       "CameraManager",
       "set_camera", &CameraManager::ScriptSetCamera,
-      "project_to_ui", &CameraManager::ScriptProjectToUi
+      "project_to_ui", &CameraManager::ScriptProjectToUi,
+      "get_view", &CameraManager::ScriptGetView
     );
 
     // Commands for the savemap handler.

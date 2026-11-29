@@ -71,6 +71,19 @@ function EffectSpriteBatch:add_quad(c1, c2, c3, c4, u0, v0, u1, v1, colour)
     self.count = n
 end
 
+--- Adds a corner of a triangle: three of them make one.
+--
+-- @param x Position in the scene, with y and z.
+-- @param u Position in the texture, from 0 to 1, with v.
+-- @param r Colour, with g, b and a (0 to 1).
+function EffectSpriteBatch:add_vertex(x, y, z, u, v, r, g, b, a)
+    local list, n = self.list, self.count
+    list[n + 1], list[n + 2], list[n + 3] = x, y, z
+    list[n + 4], list[n + 5] = u, v
+    list[n + 6], list[n + 7], list[n + 8], list[n + 9] = r, g, b, a
+    self.count = n + 9
+end
+
 --- Adds a triangle with colours (no texture).
 --
 -- @param c1 First corner, a table with x, y, z in the scene. c2 and c3 the others.

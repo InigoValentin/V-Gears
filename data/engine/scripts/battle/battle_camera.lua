@@ -475,6 +475,8 @@ local function model_data(name)
     end
     return data or nil
 end
+--- For the effects too.
+BattleCameraController.model_data = model_data
 
 --- Describes an actor of the scene for the camera.
 --

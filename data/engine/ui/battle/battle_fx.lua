@@ -1562,13 +1562,20 @@ UiContainer.BattleFx = {
         return 1 + (level - 1) * 0.5
     end,
 
-    --- Shows the effect of a spell on a target, made from the extracted assets: the one of the
-    -- attack if there is one, or the one of its element for the damage spells.
+    --- Shows the effect of a spell on a target: the one recorded from the original game if there is
+    -- one. If not, the ones made from the extracted assets: the one of the attack, or the one of its
+    -- element for the damage spells.
     --
     -- @return True if there is an effect for the attack.
     play_model_effect = function(self, attack, side, index, heals)
         if attack == nil or attack.id == nil or attack.id < 0 then do return false end end
         if self.SUMMONS[attack.id] ~= nil then return false end
+        local recording = EffectPlayer:find(attack)
+        if recording ~= nil then
+            -- The ones that hit late are already playing when the hit lands (see play_recorded).
+            if self.recorded_targets[side .. ":" .. index] == recording then return true end
+            return EffectPlayer:play(recording, side, index)
+        end
         local effect = self.ATTACK_EFFECTS[attack.id]
         if effect == nil and not heals and (attack.damage.formula or 0) == 2
           and attack.elements ~= nil and #attack.elements > 0 then
@@ -1581,6 +1588,45 @@ UiContainer.BattleFx = {
         local ux, uy = self:get_position(side, index, self.BODY_HEIGHT)
         effect(self, x, y, z, self:get_power(attack), ux, uy)
         return true
+    end,
+
+    --- Targets with a recorded effect started before the hit, and the recording.
+    recorded_targets = {},
+
+    --- Gets the recorded effect of an attack that hits after it starts, nil if it has none. Those
+    -- have to start before the damage.
+    get_late_recording = function(self, attack)
+        local recording = EffectPlayer:find(attack)
+        if recording == nil or (recording.hits[1] or 0) <= 0 then return nil end
+        return recording
+    end,
+
+    --- Plays a recorded effect on the targets.
+    --
+    -- @param on_hit Called when it hits.
+    -- @param on_end Called when it has finished.
+    play_recorded = function(self, recording, target_group, targets, on_hit, on_end)
+        local hit, ended, count = false, false, 0
+        local function land()
+            if not hit then hit = true on_hit() end
+        end
+        local function finish()
+            count = count - 1
+            if count > 0 or ended then return end
+            ended = true
+            for _, index in ipairs(targets or {}) do self.recorded_targets[target_group .. ":" .. index] = nil end
+            on_end()
+        end
+        for _, index in ipairs(targets or {}) do
+            if EffectPlayer:play(recording, target_group, index, land, finish) then
+                count = count + 1
+                self.recorded_targets[target_group .. ":" .. index] = recording
+            end
+        end
+        if count == 0 then
+            land()
+            finish()
+        end
     end,
 
     --- Models of the thrown things (the shuriken of the effects of magic.lgp).
@@ -1804,6 +1850,8 @@ UiContainer.BattleFx = {
 
     --- Removes every effect.
     clear = function(self)
+        EffectPlayer:clear()
+        self.recorded_targets = {}
         self:clear_auras()
         self:clear_timelines()
         self:clear_pieces()
@@ -1923,6 +1971,7 @@ UiContainer.BattleFx = {
         self:update_pieces(dt)
         self:update_sprites(dt)
         self:update_auras(dt)
+        EffectPlayer:update(dt)
         for i, n in pairs(self.numbers) do
             n.age = n.age + dt
             local widget = ui_manager:get_widget("BattleFx.N" .. tostring(i))

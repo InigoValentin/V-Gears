@@ -1,0 +1,10 @@
+# Sources of this folder (see vgears_sources in src/CMakeLists.txt).
+vgears_sources(
+    EffectRecorder.cpp
+    ExeImage.cpp
+    MeshFile.cpp
+    RecordedEffects.cpp
+    SpriteFile.cpp
+    X86Machine.cpp
+    X87.cpp
+)

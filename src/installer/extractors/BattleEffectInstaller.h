@@ -114,6 +114,12 @@ class BattleEffectInstaller{
         void WriteBattleCameras();
 
         /**
+         * Writes battle/effects/recorded_effects.lua: what the effects of ff7.exe that can be run do, tick by tick
+         * (see EffectRecorder), and saves the images they use to battle/images/battle_fx.
+         */
+        void WriteRecordedEffects();
+
+        /**
          * Reads the meshes of the battle effects that are in the data of ff7.exe (the ground of Ifrit,
          * the mountain of Ramuh...) and writes them to battle/effects/effect_meshes.lua. Called by
          * {@see WriteEffectModels}.
