@@ -104,12 +104,6 @@ class BattleEffectInstaller{
         void WriteEffectSprites();
 
         /**
-         * Reads the camera scripts of the battle effects from ff7.exe and writes them to
-         * battle/effects/effect_cameras.lua. Called by {@see WriteEffectModels}.
-         */
-        void WriteEffectCameras();
-
-        /**
          * Reads the camera scripts of the battles (camdat0-2.bin) and writes them to
          * battle/battle_cameras.lua. Called by {@see WriteEffectModels}.
          */
@@ -135,13 +129,6 @@ class BattleEffectInstaller{
           const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
           const std::function<Recording()>& record
         );
-
-        /**
-         * Reads the meshes of the battle effects that are in the data of ff7.exe (the ground of Ifrit,
-         * the mountain of Ramuh...) and writes them to battle/effects/effect_meshes.lua. Called by
-         * {@see WriteEffectModels}.
-         */
-        void WriteEffectMeshes();
 
         /**
          * The disk image to extract the data from.

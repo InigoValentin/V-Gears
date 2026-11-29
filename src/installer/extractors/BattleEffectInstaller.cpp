@@ -31,8 +31,6 @@
 #include "installer/effects/RecordedEffects.h"
 #include "installer/effects/SpriteFile.h"
 #include "installer/tables/BattleCameraScripts.h"
-#include "installer/tables/ExeEffectCameras.h"
-#include "installer/tables/ExeEffectMeshes.h"
 #include "installer/formats/TexFile.h"
 #include "formats/model/HRCFileManager.h"
 #include "installer/extractors/BattleEffectInstaller.h"
@@ -353,8 +351,6 @@ void BattleEffectInstaller::WriteEffectModels(){
     }
     file << "}\n";
     WriteEffectSprites();
-    WriteEffectCameras();
-    WriteEffectMeshes();
     WriteBattleCameras();
     WriteRecordedEffects();
 }
@@ -441,45 +437,9 @@ void BattleEffectInstaller::WriteBattleCameras(){
     else std::cerr << "[WARNING] Can't read the cameras of the start of the battles from ff7.exe." << std::endl;
 }
 
-void BattleEffectInstaller::WriteEffectMeshes(){
-    // The meshes of the effects that are in the data of ff7.exe, like the ground of Ifrit and the
-    // mountain of Ramuh (see ExeEffectMeshes.h). Names are the address of the block in the executable.
-    std::map<uint32_t, ExeEffectMeshes::Mesh> meshes;
-    auto exe_path = disk_image_.filePath("ff7.exe");
-    if (exe_path == nullptr || !ExeEffectMeshes::Extract(*exe_path, meshes)){
-        std::cerr << "[WARNING] Can't read the meshes of the effects from ff7.exe." << std::endl;
-    }
-    std::ofstream file(data_dir_ + "battle/effects/effect_meshes.lua");
-    ExeEffectMeshes::WriteLua(file, meshes);
-}
-
-void BattleEffectInstaller::WriteEffectCameras(){
-    // The scripts of the cameras are in the data of ff7.exe, and are found from the code that
-    // uses them. Names are the address of the script in memory.
-    std::map<uint32_t, std::vector<int16_t>> scripts;
-    auto exe_path = disk_image_.filePath("ff7.exe");
-    if (exe_path == nullptr || !ExeEffectCameras::Extract(*exe_path, scripts)){
-        std::cerr << "[WARNING] Can't read the camera scripts of the effects from ff7.exe." << std::endl;
-    }
-    std::ofstream file(data_dir_ + "battle/effects/effect_cameras.lua");
-    file << "-- Camera scripts of the battle effects, read from ff7.exe. Game.EffectCameras[name] is a list\n"
-         << "-- of 16 bit words, with the address of the script in the executable as the name (like\n"
-         << "-- 0x8ae268). See engine/scripts/battle/effect_camera.lua for the format.\n"
-         << "Game.EffectCameras = Game.EffectCameras or {}\n";
-    for (const auto& script : scripts){
-        file << "Game.EffectCameras[\"0x" << std::hex << script.first << std::dec << "\"] = {";
-        for (size_t i = 0; i < script.second.size(); ++ i){
-            if (i % 16 == 0) file << "\n    ";
-            file << script.second[i] << ", ";
-        }
-        file << "\n}\n";
-    }
-}
-
 void BattleEffectInstaller::WriteEffectSprites(){
-    // The sprite files (.s) are lists of frames, and every frame a list of quads of a sprite sheet (see
-    // the layout below). They are written twice: all the quads one after the other (the first format,
-    // used by the Cure effect) and the frames with their quads (effect_animations.lua).
+    // The sprite files (.s) are lists of frames, and every frame a list of quads of a sprite sheet: all the quads
+    // are written one after the other, for the effects that pick them by number.
     // Textures are converted too, with the name of the effect folder as a prefix (common_ for the
     // archive root), to battle/images/battle_fx, so they can be used as images of sprites.
     const std::string key_prefix = "ff7/data/battle/";
@@ -494,13 +454,6 @@ void BattleEffectInstaller::WriteEffectSprites(){
          << "-- (ox, oy) and the flags. The names are the folder and the file, like common_iyashi.\n"
          << "-- Textures are in game/battle/images/battle_fx, like common_iyashi00.png.\n"
          << "Game.EffectSprites = Game.EffectSprites or {}\n";
-    // (The list has the quads of all the frames in order, with the position of the corner as ox, oy.)
-    std::ofstream animations(data_dir_ + "battle/effects/effect_animations.lua");
-    animations << "-- Frames of the sprite files (.SPT) of magic.lgp. Game.EffectAnimations[name] is a list of frames and\n"
-               << "-- every frame a list of quads: {x, y, u, v, w, h}, with the position of the corner and the size of the\n"
-               << "-- quad in units of 8 of the effect, and the place in the texture in pixels. The names are the folder\n"
-               << "-- and the file, like common_houden_2.\n"
-               << "Game.EffectAnimations = Game.EffectAnimations or {}\n";
     const std::string dir = output_dir_ + "temp/effects/";
     boost::filesystem::create_directories(data_dir_ + "battle/images/battle_fx/");
     for (size_t f = 0; f < files_.size(); f ++){
@@ -532,7 +485,6 @@ void BattleEffectInstaller::WriteEffectSprites(){
                 continue;
             }
             const std::string sprite_name = key + "_" + EffectSafeName(EffectStem(name));
-            // All the quads one after the other, for the effects that pick them by number.
             file << "Game.EffectSprites[\"" << sprite_name << "\"] = {\n";
             for (const SpriteFile::Frame& quads : frames){
                 for (const SpriteFile::Quad& quad : quads){
@@ -541,17 +493,6 @@ void BattleEffectInstaller::WriteEffectSprites(){
                 }
             }
             file << "}\n";
-            // The frames, with their quads.
-            animations << "Game.EffectAnimations[\"" << sprite_name << "\"] = {\n";
-            for (const SpriteFile::Frame& quads : frames){
-                animations << "    {";
-                for (size_t q = 0; q < quads.size(); ++ q){
-                    animations << (q > 0 ? ", " : "") << "{" << quads[q].x << ", " << quads[q].y << ", " << quads[q].u << ", "
-                               << quads[q].v << ", " << quads[q].w << ", " << quads[q].h << "}";
-                }
-                animations << "},\n";
-            }
-            animations << "}\n";
         }
     }
 }

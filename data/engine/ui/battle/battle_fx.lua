@@ -174,8 +174,6 @@ UiContainer.BattleFx = {
         end
         p.entity_name = name
         p.entity = entity_manager:get_entity(name)
-        -- Some meshes have no texture in the files: the original code binds one when it draws them.
-        if p.texture ~= nil then p.entity:set_texture(p.texture) end
         p.entity:set_blend(p.blend or Entity.BLEND_ADDITIVE)
         p.entity:set_model_rotation(p.rx or 0, p.ry or 0, p.rz or 0)
         p.entity:set_alpha(0)
@@ -384,40 +382,6 @@ UiContainer.BattleFx = {
         [24] = function(self, x, y, z)
             self:ground_ring("magic_dethper_light_1", 39, x, y, z, 1.6, 1.2)
         end,
-
-        -- Shiva (Diamond Dust): ice spikes of the summon over the shards of the Ice spell.
-        [57] = function(self, x, y, z, power, ux, uy)
-            self.MODEL_EFFECTS[1](self, x, y, z, 2)
-            local meshes = {"summon_siva_ice_1", "summon_siva_ice_2", "summon_siva_ice_3"}
-            local count = 6
-            for i = 1, count do
-                local angle = (i / count) * 2 * math.pi + math.random() * 0.4
-                local radius = (i == 1) and 0 or 0.35 + 0.35 * math.random()
-                local size = 0.011 + 0.004 * math.random()
-                self:spawn_piece({
-                    mesh = meshes[(i - 1) % 3 + 1],
-                    x = x + math.cos(angle) * radius, y = y + math.sin(angle) * radius, z = z,
-                    rx = 90, life = 1.4, delay = 0.08 * i,
-                    update = function(piece, u, entity)
-                        local grow = math.min(1, u / 0.3)
-                        entity:set_scale(size * (0.5 + 0.5 * grow), size * (0.2 + 0.8 * grow), size * (0.5 + 0.5 * grow))
-                        entity:set_alpha(self.fade(u, 0.15, 0.4))
-                    end,
-                })
-            end
-        end,
-
-        -- Ifrit (Hellfire): the flames of Fire with the explosion rings of the summon.
-        [58] = function(self, x, y, z, power, ux, uy)
-            self.MODEL_EFFECTS[0](self, x, y, z, 3)
-            self:ground_ring("summon_ifu_ring_1", 7, x, y, z, 1.8, 1.3)
-            self:ground_ring("summon_ifu_ring_1", 7, x, y, z, 1.2, 1.3, 0.25)
-        end,
-
-        -- Ramuh (Judgement Bolt): bolts that fall on the target.
-        [59] = function(self, x, y, z, power, ux, uy)
-            self.MODEL_EFFECTS[2](self, x, y, z, 3)
-        end,
     },
 
     --- Summons, by attack id. Everything about them comes from their recordings of the original
@@ -458,11 +422,8 @@ UiContainer.BattleFx = {
     },
 
     --- Ticks per second of the original effects. It's the one of the battle, 15 (from forum posts
-    -- about the PC version, and it makes the creature animation, 165 frames, last as long as the
-    -- creature is shown in the original code).
+    -- about the PC version).
     SUMMON_TPS = 15,
-    -- The bone of Shiva's hand where the storm gathers (a guess: change it if it's in the wrong place).
-    SIVA_HAND_BONE = 12,
 
     --- Frames per second the animations of the files are made at by the installer.
     ANIMATION_FPS = 30,
@@ -470,28 +431,10 @@ UiContainer.BattleFx = {
     --- Summons being played.
     timelines = {},
 
-    --- True if the attack is a summon with a sequence.
+    --- True if the attack is a summon that can be shown.
     has_summon = function(self, id)
         if id == nil or self.SUMMONS[id] == nil or not self.models_available then return false end
         return EffectPlayer:find_summon({id = id}) ~= nil
-    end,
-
-    --- Gets the definition of a recorded summon with the times of its recording.
-    recorded_summon = function(self, def, recording)
-        local full = {}
-        for key, value in pairs(def) do full[key] = value end
-        local creature = recording.creature or {}
-        full.appear = creature[1] ~= nil and creature[1].tick or recording.ticks
-        full.leave = creature[1] ~= nil and creature[#creature].tick + 1 or recording.ticks
-        full.hit = recording.hits[1] or recording.ticks
-        full.total = recording.ticks
-        full.recorded = true
-        full.scale = def.scale or 1
-        full.scales = {{0, full.scale}}
-        -- The recordings have their origin where the targets are, and the sequences made here work
-        -- from this far from them, toward the caster.
-        full.base = 5000
-        return full
     end,
 
     --- How far, along the y axis of the scene, the targets of a summon must be from the caster to
@@ -502,13 +445,13 @@ UiContainer.BattleFx = {
     -- not a movement.
     SUMMON_CUT = 1500,
 
-    --- Creates the camera of a recorded summon. It's used like the ones of EffectCamera: tick()
-    -- advances it a tick and get(fraction) gives where it is and the point it looks at.
+    --- Creates the camera of a summon from its recording: tick() advances it a tick and
+    -- get(fraction) gives where it is and the point it looks at, between the last two ticks.
     --
     -- @param t The summon being played.
-    recorded_camera = function(self, t, recording)
+    recorded_camera = function(self, t)
         local ticks = {}
-        for _, entry in ipairs(recording.camera or {}) do ticks[entry.tick] = entry end
+        for _, entry in ipairs(t.recording.camera or {}) do ticks[entry.tick] = entry end
         local fx = self
         local camera = {now = -1, started = false}
         function camera:tick()
@@ -516,16 +459,16 @@ UiContainer.BattleFx = {
             -- The last one stays when the effect stops moving it.
             if ticks[self.now] ~= nil then self.started, self.last = true, ticks[self.now] end
         end
-        --- Gets a point of an entry, in the space of the effect.
+        --- Gets a point of an entry, in units of the original game.
         local function point(entry, name)
             local p = entry[name]
             local y = p[2]
             -- The heights of what follows the creature are from the root of its model.
             if entry[name .. "_follows"] and t.entity ~= nil then
                 local _, _, z = t.entity:get_bone_position(0)
-                if z ~= nil then y = y - (z - t.z) / fx.MODEL_UNIT end
+                if z ~= nil then y = y - (z - t.origin.z) / fx.MODEL_UNIT end
             end
-            return {p[1], y, p[3] + (t.def.base or 0)}
+            return {p[1], y, p[3]}
         end
         function camera:get(fraction)
             local current = ticks[self.now] or self.last
@@ -542,7 +485,7 @@ UiContainer.BattleFx = {
         return camera
     end,
 
-    --- Puts the creature of a recorded summon where it is at a moment.
+    --- Puts the creature of a summon where it is at a moment.
     update_recorded_creature = function(self, t, tick)
         local now = math.floor(tick)
         local a = t.creature_ticks[now]
@@ -552,14 +495,14 @@ UiContainer.BattleFx = {
         local f = tick - now
         if math.abs(q[1] - p[1]) + math.abs(q[2] - p[2]) + math.abs(q[3] - p[3]) > self.SUMMON_CUT then f = 0 end
         local x, y, z = self:effect_to_scene(t, {
-            p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f + (t.def.base or 0)
+            p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f
         })
         t.entity:set_position(x, y, z)
         t.entity:set_rotation(t.rotation + a.yaw * 360 / 4096)
     end,
 
-    --- Plays the sequence of a summon: the creature appears, plays its animation, the effects
-    -- happen on the targets and the hit lands, at the ticks of its definition.
+    --- Plays a summon as recorded from the original game: its creature, camera, effects and
+    -- sounds, and the hit when it lands.
     --
     -- @param attack Attack data.
     -- @param side Side of the caster.
@@ -567,14 +510,19 @@ UiContainer.BattleFx = {
     -- @param target_group Side of the targets.
     -- @param targets List of indices of the targets.
     -- @param on_hit Function called when the hit lands.
-    -- @param on_done Function called when the sequence ends.
+    -- @param on_done Function called when the summon ends.
     play_summon = function(self, attack, side, actor, target_group, targets, on_hit, on_done)
-        local def = self.SUMMONS[attack.id]
-        def = self:recorded_summon(def, EffectPlayer:find_summon(attack))
-        local timeline = {
-            age = 0, def = def, on_hit = on_hit, on_done = on_done, hit_done = false,
-            target_group = target_group, targets = targets, events_done = {},
+        local recording = EffectPlayer:find_summon(attack)
+        local creature = recording.creature or {}
+        local t = {
+            age = 0, def = self.SUMMONS[attack.id], recording = recording, on_hit = on_hit, on_done = on_done,
+            hit_done = false, total = recording.ticks, hit = recording.hits[1] or recording.ticks,
+            -- The creature is there in these ticks, if there is one.
+            appear = creature[1] ~= nil and creature[1].tick or recording.ticks,
+            leave = creature[1] ~= nil and creature[#creature].tick + 1 or recording.ticks,
+            creature_ticks = {}, knights = {},
         }
+        for _, entry in ipairs(creature) do t.creature_ticks[entry.tick] = entry end
         -- The summons happen in the middle of the battlefield, whoever calls them: along its
         -- center line (x = 0, as the sides face each other along the y axis). From the caster only
         -- the side is taken.
@@ -582,8 +530,8 @@ UiContainer.BattleFx = {
         local cx, cy, cz = 0, 0, 0
         if caster ~= nil then cx, cy, cz = caster:get_position() end
         local ty, count = 0, 0
-        for _, t in ipairs(targets) do
-            local entity = UiContainer.BattleUi:get_entity(target_group, t)
+        for _, index in ipairs(targets) do
+            local entity = UiContainer.BattleUi:get_entity(target_group, index)
             if entity ~= nil then
                 local _, y = entity:get_position()
                 ty, count = ty + y, count + 1
@@ -594,53 +542,26 @@ UiContainer.BattleFx = {
         -- the targets aren't clearly on a side (side and pincer attacks), the usual one is taken.
         local forward = side == Battle.TargetGroup.PARTY and -1 or 1
         if math.abs(ty - cy) > self.SUMMON_SIDE_DISTANCE then forward = ty > cy and 1 or -1 end
-        -- The recorded ones have no place: their creature goes where the recording says.
-        local place = def.place or 0
-        timeline.x = 0
-        timeline.y = cy + (ty - cy) * place
-        timeline.z = cz
-        -- The space of the effect: the origin is `base` units from the targets, toward the caster.
-        timeline.f = {x = 0, y = forward}
+        -- The origin of the recordings is where the targets are, and their z goes toward them.
+        t.origin = {x = 0, y = ty, z = cz}
+        t.f = {x = 0, y = forward}
         -- To the right of someone looking toward the targets (with the Z axis up).
-        timeline.lateral = {x = forward, y = 0}
-        local base = (def.base or 0) * self.MODEL_UNIT
-        timeline.origin = {x = 0, y = ty - forward * base, z = cz}
-        if def.base ~= nil then timeline.x, timeline.y = timeline.origin.x, timeline.origin.y end
-        -- The camera of the effect.
-        if def.camera ~= nil and EffectCamera ~= nil then
-            local words = EffectCamera.get_script(def.camera[math.random(#def.camera)])
-            if words ~= nil then
-                timeline.camera = EffectCamera.new(words)
-                timeline.camera_tick = 0
-            end
-        end
+        t.lateral = {x = forward, y = 0}
         -- Faces the targets, as the party members do.
-        timeline.rotation = forward < 0 and 0 or 180
-        -- The effects recorded from the original game, if there are: they replace the ones made here.
-        timeline.recorded = EffectPlayer:find_summon(attack)
-        if timeline.recorded ~= nil then
-            EffectPlayer:play_scene(timeline.recorded, self:summon_scene(timeline, 0, ty, cz))
-        end
-        if timeline.recorded ~= nil then
-            timeline.knights = {}
-            timeline.camera = self:recorded_camera(timeline, timeline.recorded)
-            timeline.camera_tick = 0
-            timeline.creature_ticks = {}
-            for _, entry in ipairs(timeline.recorded.creature or {}) do
-                timeline.creature_ticks[entry.tick] = entry
-            end
-        end
-        self.timelines[#self.timelines + 1] = timeline
+        t.rotation = forward < 0 and 0 or 180
+        t.camera = self:recorded_camera(t)
+        t.camera_tick = 0
+        EffectPlayer:play_scene(recording, self:summon_scene(t))
+        self.timelines[#self.timelines + 1] = t
     end,
 
     --- Where the recorded effect of a summon happens (see EffectPlayer:play_scene).
     --
     -- @param t The summon being played.
-    -- @param x Position of the center of the targets.
-    summon_scene = function(self, t, x, y, z)
+    summon_scene = function(self, t)
         return {
-            origin = {x, y, z}, forward = {t.f.x, t.f.y}, lateral = {t.lateral.x, t.lateral.y},
-            unit = self.MODEL_UNIT, lift = t.def.polygon_lift,
+            origin = {t.origin.x, t.origin.y, t.origin.z}, forward = {t.f.x, t.f.y},
+            lateral = {t.lateral.x, t.lateral.y}, unit = self.MODEL_UNIT, lift = t.def.polygon_lift,
             get_bone = function(bone)
                 if t.entity == nil then return nil end
                 local bx, by, bz = t.entity:get_bone_position(bone)
@@ -653,7 +574,7 @@ UiContainer.BattleFx = {
 
     --- Creates the entity of the creature of a summon.
     start_creature = function(self, t)
-        local name = battle_manager:add_effect_model(t.def.mesh, t.x, t.y, t.z, t.def.scale)
+        local name = battle_manager:add_effect_model(t.def.mesh, t.origin.x, t.origin.y, t.origin.z, 1)
         if name == nil or name == "" then return end
         t.entity_name = name
         t.entity = entity_manager:get_entity(name)
@@ -663,7 +584,7 @@ UiContainer.BattleFx = {
         -- The animation has one frame per tick of the effect.
         t.entity:set_animation_speed(self.SUMMON_TPS / self.ANIMATION_FPS)
         t.animation_index = 0
-        t.animations = t.def.animations or self:model_animations(t.entity, t.def.mesh, t.def.appear)
+        t.animations = t.def.animations or self:model_animations(t.entity, t.def.mesh, t.appear)
     end,
 
     --- Gets the animations of a model, to play one after the other from a tick.
@@ -685,18 +606,15 @@ UiContainer.BattleFx = {
 
     --- Shows the knights of a summon when they appear, each one for the time of its animation.
     update_knights = function(self, t, tick)
-        for number, knight in ipairs(t.recorded.knights or {}) do
+        for number, knight in ipairs(t.recording.knights or {}) do
             local shown = t.knights[number]
             if shown == nil and tick >= knight.tick then
                 local mesh = string.format(t.def.knights, knight.number)
-                local x, y, z = self:effect_to_scene(t, {0, 0, t.def.base})
-                shown = {name = battle_manager:add_effect_model(mesh, x, y, z, t.def.scale)}
+                shown = {name = battle_manager:add_effect_model(mesh, t.origin.x, t.origin.y, t.origin.z, 1)}
                 t.knights[number] = shown
                 if shown.name ~= nil and shown.name ~= "" then
                     local entity = entity_manager:get_entity(shown.name)
                     entity:set_rotation(t.rotation)
-                    local s = t.def.scale * self.MODEL_UNIT
-                    entity:set_scale(s, s, s)
                     entity:set_animation_speed(self.SUMMON_TPS / self.ANIMATION_FPS)
                     local animations = self:model_animations(entity, mesh, knight.tick)
                     if animations[1] ~= nil then
@@ -721,74 +639,6 @@ UiContainer.BattleFx = {
         t.knights = {}
     end,
 
-    --- Draws the meshes of the data of the executable that a summon has (def.meshes), from the
-    -- tick they start to the end of their length.
-    update_meshes = function(self, t, tick)
-        if EffectMesh == nil then return end
-        t.meshes = t.meshes or {}
-        for i, def in ipairs(t.def.meshes or {}) do
-            local elapsed = tick - def.start
-            local mesh = t.meshes[i]
-            if elapsed >= 0 and elapsed < def.length then
-                if mesh == nil and not t.mesh_failed then
-                    local data = EffectMesh.get_data(def.name)
-                    if data ~= nil then mesh = EffectMesh.new(data, def) end
-                    if mesh == nil then t.mesh_failed = true else t.meshes[i] = mesh end
-                end
-                if mesh ~= nil then
-                    mesh:advance(math.floor(elapsed))
-                    local scale = def.ramp ~= nil and math.min(1, elapsed / def.ramp) or 1
-                    -- The lift moves the mesh up (original units): its lowest points are below the ground
-                    -- of the effect, and the floor of the battle would hide them (the original game
-                    -- doesn't test depth).
-                    local lift = def.lift or 0
-                    -- A transform gives the size of every axis, the rotation (degrees around X, Y and Z),
-                    -- the position (effect units) and the brightness for the time of the mesh.
-                    local sizes, rotation, offset, brightness = scale, nil, nil, 1
-                    if def.transform ~= nil then sizes, rotation, offset, brightness = def.transform(elapsed) end
-                    if def.shatter ~= nil then
-                        -- (the ice of Shiva, that breaks into its triangles)
-                        local ticks
-                        sizes, rotation, offset, brightness, ticks = def.shatter(elapsed)
-                        mesh:draw_shatter(function(x, y, z)
-                            return self:effect_to_scene(t, {x + offset[1], y + offset[2], z + offset[3]})
-                        end, sizes, brightness, rotation, ticks)
-                    else
-                    mesh:draw(function(x, y, z)
-                        if rotation ~= nil then x, y, z = EffectSprite.rotate(x, y, z, rotation[1], rotation[2], rotation[3]) end
-                        if offset ~= nil then x, y, z = x + offset[1], y + offset[2], z + offset[3] end
-                        return self:effect_to_scene(t, {x, y - lift, z})
-                    end, sizes, brightness)
-                    end
-                end
-            elseif mesh ~= nil then
-                mesh:remove()
-                t.meshes[i] = nil
-            end
-        end
-    end,
-
-    --- Removes the meshes of the executable of a summon.
-    remove_meshes = function(self, t)
-        for i, mesh in pairs(t.meshes or {}) do mesh:remove() end
-        t.meshes = {}
-    end,
-
-    --- Value of a curve made of points with straight lines between them.
-    --
-    -- @param points List of {tick, value}, in order of tick.
-    -- @param tick Where to get the value. Outside of the points, the value of the closest one.
-    curve = function(points, tick)
-        if tick <= points[1][1] then return points[1][2] end
-        for i = 2, #points do
-            if tick <= points[i][1] then
-                local a, b = points[i - 1], points[i]
-                return a[2] + (b[2] - a[2]) * (tick - a[1]) / (b[1] - a[1])
-            end
-        end
-        return points[#points][2]
-    end,
-
     --- Starts the animations of the creature whose tick has come.
     update_animations_of_creature = function(self, t, tick)
         local animations = t.animations or {}
@@ -800,20 +650,6 @@ UiContainer.BattleFx = {
                 t.entity:set_default_animation(animation.name)
                 t.entity:play_animation(animation.name)
             else t.entity:play_animation_stop(animation.name)
-            end
-        end
-    end,
-
-    --- Plays the effect of an attack on every target of a summon.
-    play_effect_on_targets = function(self, t, id)
-        local effect = self.ATTACK_EFFECTS[id]
-        if effect == nil then return end
-        for _, index in ipairs(t.targets) do
-            local entity = UiContainer.BattleUi:get_entity(t.target_group, index)
-            if entity ~= nil then
-                local x, y, z = entity:get_position()
-                local ux, uy = self:get_position(t.target_group, index, self.BODY_HEIGHT)
-                effect(self, x, y, z, 1, ux, uy)
             end
         end
     end,
@@ -831,589 +667,8 @@ UiContainer.BattleFx = {
         end
     end,
 
-    --- Factor of the size of the sparks around the targets, chosen by eye (3 was still small).
-    SPARK_SIZE = 6,
-
-    --- Sheets of sprites: the image, its size in the texture page of the original game and the sprite
-    -- file (Game.EffectAnimations).
-    SPRITE_SHEETS = {
-        smoke = {texture = "battle_fx/common_lamu01.png", width = 256, height = 256, anim = "summon_lamu_smoke_1"},
-        spark = {texture = "battle_fx/common_lamu00.png", width = 256, height = 256, anim = "summon_lamu_jo_c04"},
-        lightning = {texture = "battle_fx/common_lamu00.png", width = 256, height = 256, anim = "common_houden_2"},
-        -- Ifrit: the smoke (IFLEET03.TIM) and the flames (IFLEET00.TIM for FLAME_A to E and IFLEET01.TIM
-        -- for FLAME_F to I; every file is a frame of the flame, see the emitter ifu_flames).
-        ifu_smoke = {texture = "battle_fx/common_ifleet03.png", width = 256, height = 256, anim = "summon_ifu_smoke_1"},
-        ifu_flame_00 = {texture = "battle_fx/common_ifleet00.png", width = 256, height = 256, anim = "common_flame_a"},
-        ifu_flame_01 = {texture = "battle_fx/common_ifleet01.png", width = 256, height = 256, anim = "common_flame_f"},
-        siva_smoke = {texture = "battle_fx/common_siva03.png", width = 256, height = 256, anim = "summon_siva_smoke_1"},
-        siva_kira = {texture = "battle_fx/common_siva02.png", width = 256, height = 256, anim = "summon_siva_kira_1"},
-        -- Shiva: the snowflake (SIVA02.TIM).
-        siva_snow = {texture = "battle_fx/common_siva02.png", width = 256, height = 256, anim = "summon_siva_snow_1"},
-    },
-
-    --- A point of a mesh of the executable of a summon, in the space of the effect.
-    mesh_point = function(self, t, mesh_index, vertex)
-        local mesh = t.meshes ~= nil and t.meshes[mesh_index] or nil
-        if mesh == nil then return {0, 0, 0} end
-        return {mesh.current[vertex * 3 + 1], mesh.current[vertex * 3 + 2], mesh.current[vertex * 3 + 3]}
-    end,
-
-    --- Adds a sprite that plays the frames of a sprite file, one per tick.
-    --
-    -- @param p Table with sheet (name in SPRITE_SHEETS), frames (list of frames, from 0, one per
-    -- tick), birth (tick), pos (a position of the effect, or a function that gets it), scale (a
-    -- number, or a function of the age in ticks), angles (degrees, around X, Y and Z) and rate (degrees
-    -- of change of the angles every tick), and brightness (function of the age, from 0 to 1).
-    add_sprite = function(self, t, p)
-        t.sprites = t.sprites or {}
-        t.sprites[#t.sprites + 1] = p
-    end,
-
-    --- Draws the sprites of a summon.
-    update_sprites3d = function(self, t, tick)
-        if t.sprites == nil then return end
-        t.batches = t.batches or {}
-        local alive = {}
-        local k = self.MODEL_UNIT
-        for _, p in ipairs(t.sprites) do
-            local age = tick - p.birth
-            -- A sprite has one file and the frame to show in each tick (frames), or a file and a frame
-            -- for each tick (sequence, for the effects that change file every tick).
-            local count = p.sequence ~= nil and #p.sequence or #p.frames
-            if age >= count then
-                -- It's over.
-            else
-                alive[#alive + 1] = p
-                local step = math.floor(age) + 1
-                local sheet_name, frame_number, anim = p.sheet, nil, nil
-                if p.sequence ~= nil then
-                    local entry = p.sequence[step]
-                    sheet_name, anim, frame_number = entry.sheet, entry.anim, entry.frame or 0
-                else
-                    frame_number = p.frames[step]
-                end
-                local sheet = self.SPRITE_SHEETS[sheet_name]
-                local frames = EffectSprite.get_frames(anim or sheet.anim)
-                local frame = frames ~= nil and frames[frame_number + 1] or nil
-                if frame ~= nil and age >= 0 then
-                    local batch = t.batches[sheet_name]
-                    if batch == nil then
-                        batch = EffectSpriteBatch.new(sheet.texture, sheet.width, sheet.height, sheet.blend or 1)
-                        t.batches[sheet_name] = batch
-                    end
-                    if batch ~= nil then
-                        local pos = type(p.pos) == "function" and p.pos(age) or p.pos
-                        local scale = type(p.scale) == "function" and p.scale(age) or p.scale
-                        local scale_y = p.scale_y or scale
-                        local a = p.angles or {0, 0, 0}
-                        local r = p.rate or {0, 0, 0}
-                        local ax, ay, az = a[1] + r[1] * age, a[2] + r[2] * age, a[3] + r[3] * age
-                        local bright = p.brightness ~= nil and p.brightness(age) or 1
-                        local colour = {bright, bright, bright, sheet.alpha or 1}
-                        local corner
-                        if p.billboard and t.view ~= nil then
-                            -- Faces the camera: the corners go along the right and up of the screen
-                            -- (the y of a sprite goes down).
-                            local cx, cy, cz = self:effect_to_scene(t, pos)
-                            local right, up = t.view.right, t.view.up
-                            corner = function(x, y)
-                                local dx, dy = x * 8 * scale * k, y * 8 * scale_y * k
-                                return {cx + right[1] * dx - up[1] * dy, cy + right[2] * dx - up[2] * dy, cz + right[3] * dx - up[3] * dy}
-                            end
-                        else
-                            corner = function(x, y)
-                                local rx, ry, rz = EffectSprite.rotate(x * 8 * scale, y * 8 * scale_y, 0, ax, ay, az)
-                                local sx, sy, sz = self:effect_to_scene(t, {pos[1] + rx, pos[2] + ry, pos[3] + rz})
-                                return {sx, sy, sz}
-                            end
-                        end
-                        for _, q in ipairs(frame) do
-                            local x, y, u, v, w, h = q[1], q[2], q[3], q[4], q[5], q[6]
-                            batch:add_quad(corner(x, y), corner(x + w, y), corner(x, y + h), corner(x + w, y + h), u, v, u + w, v + h, colour)
-                        end
-                    end
-                end
-            end
-        end
-        t.sprites = alive
-        for _, batch in pairs(t.batches) do batch:flush() end
-    end,
-
-    --- Draws the flat flashes of a summon: discs of sixteen sides that face the camera, with a
-    -- radius and a colour that change every tick (see 0x59a408 and 0x59a4e0 in the executable).
-    update_flashes = function(self, t, tick)
-        if t.flashes == nil then return end
-        t.batches = t.batches or {}
-        local alive = {}
-        local batch = t.batches.flat
-        if batch == nil and #t.flashes > 0 then
-            batch = EffectSpriteBatch.new("", 1, 1, 1)
-            t.batches.flat = batch
-        end
-        local k = self.MODEL_UNIT
-        for _, f in ipairs(t.flashes) do
-            local age = tick - f.birth
-            if age < f.life then
-                alive[#alive + 1] = f
-                if age >= 0 and batch ~= nil and t.view ~= nil then
-                    local radius, colour = f.shape(age)
-                    local cx, cy, cz = self:effect_to_scene(t, f.pos)
-                    local right, up = t.view.right, t.view.up
-                    local function rim(step)
-                        local a = step * math.pi * 2 / 16
-                        local dx, dy = math.cos(a) * radius * k, math.sin(a) * radius * k
-                        return {cx + right[1] * dx + up[1] * dy, cy + right[2] * dx + up[2] * dy, cz + right[3] * dx + up[3] * dy}
-                    end
-                    for step = 0, 15 do
-                        batch:add_triangle({cx, cy, cz}, rim(step), rim(step + 1), colour)
-                    end
-                end
-            end
-        end
-        t.flashes = alive
-        if batch ~= nil then batch:flush() end
-    end,
-
-    --- Removes the sprites and flashes of a summon.
-    remove_sprites = function(self, t)
-        for _, batch in pairs(t.batches or {}) do batch:remove() end
-        t.batches, t.sprites, t.flashes = {}, {}, {}
-    end,
-
-    --- Size of the smoke of Ifrit relative to the sizes of the executable (0.125 to 0.25), chosen by eye
-    -- (the animation is drawn by 0x5d1f6b and its unit isn't known).
-    SMOKE_SIZE = 8,
-
-    --- Converts a point of the scene to the space of an effect (the opposite of effect_to_scene).
-    scene_to_effect = function(self, t, x, y, z)
-        local k = self.MODEL_UNIT
-        local dx, dy = x - t.origin.x, y - t.origin.y
-        return {(dx * t.lateral.x + dy * t.lateral.y) / k, (t.origin.z - z) / k, (dx * t.f.x + dy * t.f.y) / k}
-    end,
-
-    --- What each kind of emitter of a summon creates, every tick it works (index is 0 for the first).
-    EMITTERS = {
-        -- The first puff of smoke, at the base of the mountain (0x598907 with 15 ticks).
-        smoke_first = function(self, t, e, tick, index)
-            local frames = {}
-            for age = 0, 14 do frames[#frames + 1] = 3 - ((15 - age) % 4) end
-            self:add_sprite(t, {sheet = "smoke", frames = frames, birth = tick, scale = 4.0, pos = function() return self:mesh_point(t, 1, 27) end})
-        end,
-
-        -- A puff every tick, tilted at random (0x598d99): 3 ticks each.
-        smoke_puffs = function(self, t, e, tick, index)
-            local tilt = function() return (math.random(0, 1023) - 512) * 360 / 4096 end
-            self:add_sprite(t, {sheet = "smoke", frames = {0, 1, 2}, birth = tick, scale = 4.0,
-                                pos = function() return self:mesh_point(t, 1, 27) end, angles = {tilt(), tilt(), 0}})
-        end,
-
-        -- Eight lightnings that spin around the top of the mountain (0x59a662 and 0x59a740).
-        bolt_ring = function(self, t, e, tick, index)
-            local frames = {}
-            for age = 0, 42 do
-                local f = age % 8
-                frames[#frames + 1] = f < 4 and f or f - 4
-            end
-            for i = 0, 7 do
-                local tilt = (math.random(0, 431) - 1536) * 360 / 4096
-                local turn = (i * 512 + math.random(0, 255)) * 360 / 4096
-                self:add_sprite(t, {
-                    sheet = "lightning", frames = frames, birth = tick,
-                    pos = function() return self:mesh_point(t, 1, 27) end,
-                    scale = function(age) return age < 1 and 0 or (age < 2 and 3.5 or 7.0) end,
-                    brightness = function(age) return age < 38 and 1 or math.max(0, 1 - (age - 38) / 5) end,
-                    angles = {tilt, turn, 0}, rate = {0, 0x50 * 360 / 4096, 0},
-                })
-            end
-        end,
-
-        -- (No rotation: the meshes of the installer already have the 180 degrees around X of the P files
-        -- applied, so the raw y of -24..0 is 0..24 up. With rx = 180 it was underground and not seen.)
-        -- A column of flames at the origin (0x594b77, resource 1: FLAME_2, 1200 units tall in the game,
-        -- 50 times its raw size): it gets 2.0 to 2.45 wide and 0 to 2.7 tall in 10 ticks, then 2.5 and
-        -- 3.0 for 5 ticks while it fades.
-        flame_column = function(self, t, e, tick, index)
-            local x, y, z = self:effect_to_scene(t, {0, 0, 0})
-            local unit = self.MODEL_UNIT * 50
-            self:spawn_piece({
-                mesh = "common_flame_2", x = x, y = y, z = z, rx = 0, blend = Entity.BLEND_ADDITIVE,
-                texture = "battle_fx/summon_ifu_flame_1.png", -- FLAME_1.TIM, bound by the code of the effect
-                life = 15 / self.SUMMON_TPS,
-                update = function(piece, u, entity)
-                    local age = u * 15
-                    local wide, tall, alpha = 2.5, 3.0, 1
-                    if age < 10 then wide, tall = 2.0 + age * 0.05, age * 0.3
-                    else alpha = 1 - (age - 10) / 5
-                    end
-                    entity:set_scale(wide * unit, tall * unit, wide * unit)
-                    entity:set_alpha(alpha)
-                end,
-            })
-        end,
-
-        -- Smoke from bone 5 of the creature (0x593cb3..0x593d33 of the main callback and the particles of
-        -- 0x596d15): two puffs per tick, each with the speed of a table (-10, 0, -10) or (20, 0, -30)
-        -- and a bit of chance (-5 to +4), that lose 1/16 of the speed every tick (and the depth speed
-        -- goes 5 up), for 16 ticks, one frame of SMOKE_1 per tick.
-        ifu_smoke = function(self, t, e, tick, index)
-            if t.entity == nil then return end
-            local bx, by, bz = t.entity:get_bone_position(5)
-            local start = self:scene_to_effect(t, bx, by, bz)
-            local speeds = {{-10, 0, -10}, {20, 0, -30}}
-            for i = 1, 2 do
-                local v = {}
-                for c = 1, 3 do v[c] = speeds[i][c] + math.random(0, 9) - 5 end
-                local pos, done = {start[1], start[2], start[3]}, 0
-                local frames = {}
-                for age = 0, 15 do frames[#frames + 1] = age end
-                self:add_sprite(t, {
-                    sheet = "ifu_smoke", frames = frames, birth = tick, billboard = true,
-                    scale = (512 + math.random(0, 511)) / 4096 * self.SMOKE_SIZE,
-                    pos = function(age)
-                        while done < math.floor(age) do
-                            done = done + 1
-                            for c = 1, 3 do pos[c] = pos[c] + v[c] end
-                            v[1], v[2], v[3] = v[1] * 0.9375, v[2] * 0.9375, v[3] * 0.9375 + 5
-                        end
-                        return pos
-                    end,
-                })
-            end
-        end,
-
-        -- Spheres of light around Ifrit (0x596aee): one per tick for 5 ticks, at a random height
-        -- between 2500 and 3500, 20 ticks each. They grow wide (x and z) 1 to 4 times with the
-        -- sine of the age and fade out and in again. The size of the model is 200 for 26 of raw size.
-        ifu_dome = function(self, t, e, tick, index)
-            local base = (384 + math.random(0, 127)) / 4096
-            local x, y, z = self:effect_to_scene(t, {0, -3500 + math.random(0, 999), 0})
-            local unit = self.MODEL_UNIT * 200 / 26
-            self:spawn_piece({
-                mesh = "summon_ifu_exp_2", x = x, y = y, z = z, rx = 0, blend = Entity.BLEND_ADDITIVE,
-                life = 20 / self.SUMMON_TPS,
-                update = function(piece, u, entity)
-                    local age = u * 20
-                    local wide = base * (1 + 3 * math.sin(math.rad(age * 4.5)))
-                    entity:set_scale(wide * unit, base * unit, wide * unit)
-                    entity:set_alpha(age < 10 and (1 - age / 10) or ((age - 10) / 10))
-                end,
-            })
-        end,
-
-        -- Fire on the ground after the jet (0x595701 and 0x5957fc): three flames per tick for 6 ticks,
-        -- at random places of a field of 6000 x 10000 units around the targets. Each one shows the nine
-        -- sprite files FLAME_A to FLAME_I, one per tick, scaled 1.5 to 2.5.
-        ifu_flames = function(self, t, e, tick, index)
-            local letters = {"a", "b", "c", "d", "e", "f", "g", "h", "i"}
-            for _ = 1, 3 do
-                local sequence = {}
-                for i, letter in ipairs(letters) do
-                    sequence[i] = {sheet = i <= 5 and "ifu_flame_00" or "ifu_flame_01", anim = "common_flame_" .. letter, frame = 0}
-                end
-                self:add_sprite(t, {
-                    sequence = sequence, birth = tick, billboard = true,
-                    pos = {math.random(-3000, 2999), 0, math.random(0, 9999)},
-                    scale = (0x1800 + math.random(0, 0xfff)) / 4096, scale_y = (0x1800 + math.random(0, 0xfff)) / 4096,
-                })
-            end
-        end,
-
-        -- Shiva's snowflakes (0x58fb8b and 0x590585): one every tick, high in the air at a random place of
-        -- 6000 x 6000, that stays 100 ticks (the speed is 0 in the data) as the sprite of a snowflake.
-        siva_snow = function(self, t, e, tick, index)
-            self:add_sprite(t, {
-                sheet = "siva_snow", frames = (function() local f = {} for i = 1, 100 do f[i] = 0 end return f end)(),
-                birth = tick, billboard = true, scale = 1.0,
-                pos = (function()
-                    -- The flakes fall from 5000 up to the ground in their 100 ticks.
-                    local x, z = math.random(-3000, 2999), math.random(-3000, 2999)
-                    return function(age) return {x, -5000 + age * 50, z} end
-                end)(),
-            })
-        end,
-
-        -- Shiva's glints (0x5906c7): five per tick between ticks 105 and 164, tiny points of light for 20
-        -- ticks in a volume of 10000 x 10000 x 10000, that get brighter from 20/255 to about 180/255.
-        siva_glints = function(self, t, e, tick, index)
-            t.flashes = t.flashes or {}
-            for _ = 1, 5 do
-                t.flashes[#t.flashes + 1] = {
-                    birth = tick, life = 20,
-                    pos = {math.random(-5000, 4999), math.random(-7000, 2999), math.random(-5000, 4999)},
-                    shape = function(age)
-                        local b = ((19 - age) * 0 + age * 8 + 20) / 255
-                        return 40, {b, b, b, 1}
-                    end,
-                }
-            end
-        end,
-
-        -- Shiva's ice (0x5912bf and 0x591745): four spikes at once at the places of a table, each with a
-        -- model of ICE_1 to ISE_4 (this one doesn't exist in the files, so it isn't shown): they grow to
-        -- 1.125 times the size of the table (800) in 5 ticks, stay until tick 25 and then spin and
-        -- break for 30 ticks (here they fade while they spin).
-        siva_spikes = function(self, t, e, tick, index)
-            local spots = {{0, 3000}, {2500, 2500}, {-3000, 2000}, {4800, 1200}}
-            local models = {"summon_siva_ice_1", "summon_siva_ice_2", "summon_siva_ice_3"}
-            -- The table size (800) over the biggest coordinate of each model (110, 3 and 50 in the files).
-            local reach = {110, 3, 50}
-            for i = 1, 3 do
-                -- The first place of the table (0, 3000) is taken as the place of the targets (5000 in
-                -- front of the origin), and the others keep their distance to it.
-                -- Turned 180 degrees around the first one (as seen in the original), so the sides and the
-                -- depth of the others are the opposite ones of the table.
-                local x, y, z = self:effect_to_scene(t, {-spots[i][1], 0, 8000 - spots[i][2]})
-                local unit = self.MODEL_UNIT * 800 / reach[i]
-                self:spawn_piece({
-                    -- No turn: the model is drawn as it is (the installer already flipped it, so rx = 0).
-                    mesh = models[i], x = x, y = y, z = z, rx = 0, blend = Entity.BLEND_ADDITIVE,
-                    life = 55 / self.SUMMON_TPS,
-                    update = function(p, u, entity)
-                        local age = u * 55
-                        local size, alpha = 1.125, 1
-                        if age < 5 then size = age / 5 * 1.125
-                        elseif age >= 25 then
-                            -- The original breaks the polygons and throws them away for 30 ticks: here
-                            -- the model swells and fades.
-                            local f = (age - 25) / 30
-                            size, alpha = 1.125 * (1 + f * 0.8), 1 - f * f
-                        end
-                        entity:set_scale(size * unit, size * unit, size * unit)
-                        entity:set_alpha(alpha)
-                    end,
-                })
-            end
-        end,
-
-        -- The hand of Shiva that the storm gathers around (the original takes the position from a
-        -- bone of the model; the bone number is a guess, see SIVA_HAND_BONE).
-        siva_hand = function(self, t)
-            if t.entity == nil then return {0, -1500, 1000} end
-            local bx, by, bz = t.entity:get_bone_position(self.SIVA_HAND_BONE)
-            return self:scene_to_effect(t, bx, by, bz)
-        end,
-
-        -- The storm that gathers at the hand (0x5908a1, from tick 120): a disc of STOME_1 that grows for
-        -- 50 ticks and then 15 more while it fades (0x5909c4), and every 4 ticks (10 times) a ring of
-        -- STOME_2 with a random turn that shrinks from 3.0 to 0 in 10 ticks (0x590afe). Both models are
-        -- flat (radius 10, 3204 in the game), so they are drawn facing the targets.
-        siva_storm = function(self, t, e, tick, index)
-            local hand = self.EMITTERS.siva_hand(self, t)
-            local x, y, z = self:effect_to_scene(t, {hand[1], hand[2], hand[3] - 500})
-            local unit = self.MODEL_UNIT * 3204 / 10
-            if index == 0 then
-                self:spawn_piece({
-                    mesh = "common_stome_1", x = x, y = y, z = z, rx = 0, blend = Entity.BLEND_ADDITIVE,
-                    life = 65 / self.SUMMON_TPS,
-                    update = function(p, u, entity)
-                        local age = u * 65
-                        local size, alpha
-                        if age < 50 then size, alpha = (128 + age / 50 * 2944) / 4096, 1
-                        else
-                            local f = (age - 50) / 15
-                            size, alpha = (3072 + f * 13312) / 4096, 1 - f
-                        end
-                        entity:set_scale(size * unit, size * unit, size * unit)
-                        entity:set_alpha(alpha)
-                    end,
-                })
-            end
-            if index % 4 == 0 then
-                local turn = {math.random(0, 359), math.random(0, 359), math.random(0, 359)}
-                local sx, sy, sz = self:effect_to_scene(t, hand)
-                self:spawn_piece({
-                    mesh = "common_stome_2", x = sx, y = sy, z = sz, rx = turn[1], ry = turn[2], rz = turn[3],
-                    blend = Entity.BLEND_ADDITIVE, life = 10 / self.SUMMON_TPS,
-                    update = function(p, u, entity)
-                        local size = 3.0 * (1 - u)
-                        entity:set_scale(size * unit, size * unit, size * unit)
-                        entity:set_alpha(0.3 + 0.7 * u)
-                    end,
-                })
-            end
-        end,
-
-        -- The crystals that Shiva throws (0x590cfa and 0x590f34, from tick 170 for 30 ticks): 4 per tick, from
-        -- (0, -3000, 1000), each one in a random direction of the plane x = 0 (the velocity is a
-        -- vector of 1500-1999 units that is turned by random angles) that moves for 15 ticks, with
-        -- sparkles (KIRA_1, 0x591204) on its way. The size of the model and its direction are guesses.
-        siva_crystals = function(self, t, e, tick, index)
-            for _ = 1, 4 do
-                -- The speed of the original (1500-1999 per tick) takes them out of the screen in a moment, so
-                -- it is divided, and they go in any direction instead of only the plane x = 0, that is seen
-                -- as a column.
-                local r = (1500 + math.random(0, 499)) / 8
-                local angle = math.random() * math.pi * 2
-                local spread = math.random() * 2 - 1
-                local flat = math.sqrt(1 - spread * spread)
-                local vx, vy, vz = r * spread, r * flat * math.sin(angle), -r * flat * math.cos(angle)
-                local start = {0, -3000, 1000}
-                local function position(age) return {start[1] - vx * age, start[2] - vy * age, start[3] - vz * age} end
-                local x, y, z = self:effect_to_scene(t, start)
-                local unit = self.MODEL_UNIT * 12
-                self:spawn_piece({
-                    mesh = "common_partic_1", x = x, y = y, z = z, rx = 0, blend = Entity.BLEND_ADDITIVE,
-                    life = 15 / self.SUMMON_TPS,
-                    update = function(p, u, entity)
-                        local age = u * 15
-                        local sx, sy, sz = self:effect_to_scene(t, position(age))
-                        entity:set_position(sx, sy, sz)
-                        entity:set_scale(unit, unit, unit)
-                        entity:set_alpha(1 - u * u)
-                    end,
-                })
-                for age = 0, 14 do
-                    if math.random() < 0.625 then
-                        local p = position(age)
-                        self:add_sprite(t, {
-                            sheet = "siva_kira", frames = {0, 1, 2, 3, 4, 5, 6, 7}, birth = tick + age, billboard = true,
-                            scale = 1.5, pos = {p[1] + math.random(-100, 99), p[2] + math.random(-100, 99), p[3] + math.random(-100, 99)},
-                        })
-                    end
-                end
-            end
-        end,
-
-        -- Shiva's smoke (0x591fd3 and 0x5921e1): the 16 frames of SMOKE_1, one per tick, where the ice
-        -- appears (the exact places are a guess).
-        siva_smoke = function(self, t, e, tick, index)
-            local spots = {{0, 3000}, {2500, 2500}, {-3000, 2000}, {4800, 1200}}
-            local frames = {}
-            for i = 0, 15 do frames[#frames + 1] = i end
-            for i = 1, 3 do
-                self:add_sprite(t, {
-                    sheet = "siva_smoke", frames = frames, birth = tick, billboard = true, scale = 3.0,
-                    pos = {-spots[i][1], -300, 8000 - spots[i][2]},
-                })
-            end
-        end,
-
-        -- Shiva's spotlight (0x590781, SPOT_1 of 200 for 20 of raw size, scaled 3.0): a thin beam at the
-        -- origin that fades in for 30 ticks, stays for 50 and fades out for 20.
-        siva_spot = function(self, t, e, tick, index)
-            local x, y, z = self:effect_to_scene(t, {0, 0, 0})
-            local unit = self.MODEL_UNIT * 10 * 3
-            self:spawn_piece({
-                mesh = "common_spot_1", x = x, y = y, z = z, rx = 0, blend = Entity.BLEND_ADDITIVE,
-                life = 100 / self.SUMMON_TPS,
-                update = function(p, u, entity)
-                    local age = u * 100
-                    local alpha = age < 30 and age / 30 or (age < 80 and 1 or 1 - (age - 80) / 20)
-                    entity:set_scale(unit, unit, unit)
-                    entity:set_alpha(alpha)
-                end,
-            })
-        end,
-
-        -- The yellow flash at the base (0x59a408): a disc of radius 1600 that grows for 10 ticks (the
-        -- size goes 0.1 more every tick) and then stays at 2.0 while its colour fades in 5 ticks.
-        flash_disc = function(self, t, e, tick, index)
-            t.flashes = t.flashes or {}
-            t.flashes[#t.flashes + 1] = {
-                birth = tick, life = 15, pos = {0, 0, 0},
-                shape = function(age)
-                    if age < 10 then return 1600 * age * 2048 / 5 / 4096, {1, 1, 0, 1} end
-                    local v = ((age - 10) * -255 / 5 + 255) / 255
-                    return 1600 * 2.0, {v, v, 0, 1}
-                end,
-            }
-        end,
-
-        -- Sparks at random places in front of the mountain: two every tick (0x59ac0d and 0x59acef).
-        sparks = function(self, t, e, tick, index)
-            for _ = 1, 2 do
-                self:add_sprite(t, {
-                    sheet = "spark", frames = {0, 1, 2, 3, 4, 5}, birth = tick,
-                    -- The executable puts them all at a depth of 4096, which is a flat plane that is only
-                    -- seen well from the front: they face the camera and have some depth too.
-                    billboard = true,
-                    pos = {math.random(-1280, 1279), math.random(-960, 959), 4096 + math.random(-1500, 1500)},
-                    -- The sizes of the executable (0.25 to 1) looked too small: six times that.
-                    scale = (1024 + math.random(0, 3071)) / 4096 * self.SPARK_SIZE,
-                })
-            end
-        end,
-    },
-
-    --- Creates what the emitters of a summon have to create by this tick.
-    update_emitters = function(self, t, tick)
-        t.emitted = t.emitted or {}
-        for i, e in ipairs(t.def.emitters or {}) do
-            local last = t.emitted[i] or -1
-            local now = math.min(math.floor(tick - e.start), e.ticks - 1)
-            while last < now do
-                last = last + 1
-                self.EMITTERS[e.kind](self, t, e, e.start + last, last)
-            end
-            t.emitted[i] = last
-        end
-    end,
-
-    --- Throws one rock of a mountain: it starts at a random vertex of the mesh, with a speed that
-    -- goes outward and up, and spins (0x599bad and the code that creates it, in 0x598f74).
-    spawn_debris = function(self, t, d, source)
-        local current = source.current
-        local v = math.random(0, #current / 3 - 1)
-        local x, y, z = current[v * 3 + 1], current[v * 3 + 2], current[v * 3 + 3]
-        local r = math.random(0, 255)
-        -- The speed is in units per tick, whole numbers like in the original.
-        local function whole(n) return n >= 0 and math.floor(n) or -math.floor(-n) end
-        local vx, vy, vz = whole(x * r / 4096), -(math.random(0, 99) + 200), whole(z * r / 4096)
-        local spin = {math.random(0, 15) - 8, math.random(0, 15) - 8, math.random(0, 15) - 8}
-        local size = (1 + math.random()) * d.size * self.MODEL_UNIT
-        local sx, sy, sz = self:effect_to_scene(t, {x, y, z})
-        self:spawn_piece({
-            mesh = d.mesh, x = sx, y = sy, z = sz, blend = Entity.BLEND_NORMAL, life = d.life / self.SUMMON_TPS,
-            update = function(piece, u, entity)
-                local age = u * d.life
-                local px, py, pz = self:effect_to_scene(t, {x + vx * age, y + vy * age, z + vz * age})
-                entity:set_position(px, py, pz)
-                -- The angles go 16 units of 4096 per turn for every unit of speed, each tick.
-                local to_degrees = 16 * 360 / 4096 * age
-                entity:set_model_rotation(spin[1] * to_degrees, spin[2] * to_degrees, spin[3] * to_degrees)
-                entity:set_scale(size, size, size)
-            end,
-        })
-    end,
-
-    --- Throws the rocks of a summon (def.debris) that have to be thrown by this tick.
-    update_debris = function(self, t, tick)
-        t.debris_done = t.debris_done or {}
-        for i, d in ipairs(t.def.debris or {}) do
-            local source = t.meshes ~= nil and t.meshes[d.from] or nil
-            local last = t.debris_done[i] or -1
-            local now = math.min(math.floor(tick - d.start), d.ticks - 1)
-            if source ~= nil then
-                while last < now do
-                    last = last + 1
-                    for _ = 1, d.per_tick do self:spawn_debris(t, d, source) end
-                end
-                t.debris_done[i] = last
-            end
-        end
-    end,
-
-    --- Strength of the shakes relative to the amplitudes of the original code. It was too strong at
-    -- 1 (the amplitudes are for a screen of 320 x 240 and the camera moves instead of the image), so
-    -- it's 10% of that, chosen by eye.
-    SHAKE_SCALE = 0.1,
-
-    --- Gets how far the screen is moved by a shake at this tick, in pixels of a screen of 320 x 240,
-    -- like the original code that adds and takes the amplitude every other tick (0x5987b6).
-    shake_offset = function(self, t, tick)
-        local shake = t.def.shake
-        if shake == nil or tick < shake[1][1] then return 0 end
-        local amplitude = 0
-        for _, point in ipairs(shake) do
-            if tick >= point[1] then amplitude = point[2] end
-        end
-        if amplitude == 0 then return 0 end
-        return ((math.floor(tick - shake[1][1]) % 2 == 0) and -amplitude or 0) * self.SHAKE_SCALE
-    end,
-
-    --- Converts a point of the space of an effect (original units, y down, z toward the targets) to
-    -- the scene. The script of Shiva looks at (0, 0, 5000) at the end, the place of the targets
-    -- when the origin is 5000 units from them.
+    --- Converts a point of a recorded summon (units of the original game, y down, z toward the
+    -- targets) to the scene.
     effect_to_scene = function(self, t, p)
         local k = self.MODEL_UNIT
         return t.origin.x + (t.f.x * p[3] + t.lateral.x * p[1]) * k,
@@ -1427,7 +682,7 @@ UiContainer.BattleFx = {
         battle_manager:set_camera(index or 0)
     end,
 
-    --- Moves the camera of an effect to where its script says at this moment.
+    --- Moves the camera of a summon to where it is at this moment.
     update_camera = function(self, t, tick)
         local target = math.floor(tick)
         while t.camera_tick < target do
@@ -1438,37 +693,6 @@ UiContainer.BattleFx = {
         local cam, look = t.camera:get(tick - target)
         local cx, cy, cz = self:effect_to_scene(t, cam)
         local lx, ly, lz = self:effect_to_scene(t, look)
-        local offset = self:shake_offset(t, tick)
-        if offset ~= 0 then
-            -- The image moves by a part of the screen, so the camera moves the same part of what it
-            -- sees at the distance of the point it looks at.
-            local dx, dy, dz = lx - cx, ly - cy, lz - cz
-            local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-            local rx, ry = dy, -dx
-            local rl = math.sqrt(rx * rx + ry * ry)
-            if rl > 0.0001 and distance > 0.0001 then
-                rx, ry = rx / rl, ry / rl
-                -- Up is the right vector crossed with the direction.
-                local ux, uy, uz = ry * dz, -rx * dz, rx * dy - ry * dx
-                local ul = math.sqrt(ux * ux + uy * uy + uz * uz)
-                ux, uy, uz = ux / ul, uy / ul, uz / ul
-                local height = 0.828 * distance
-                local shift_x, shift_y = offset / 320 * height * 16 / 9, offset / 240 * height
-                local mx, my, mz = -rx * shift_x + ux * shift_y, -ry * shift_x + uy * shift_y, uz * shift_y
-                cx, cy, cz, lx, ly, lz = cx + mx, cy + my, cz + mz, lx + mx, ly + my, lz + mz
-            end
-        end
-        -- The directions of the screen, for the sprites that face the camera.
-        local vx, vy, vz = lx - cx, ly - cy, lz - cz
-        local rx, ry = vy, -vx
-        local rl = math.sqrt(rx * rx + ry * ry)
-        local vl = math.sqrt(vx * vx + vy * vy + vz * vz)
-        if rl > 0.0001 and vl > 0.0001 then
-            rx, ry = rx / rl, ry / rl
-            local ux, uy, uz = ry * vz, -rx * vz, rx * vy - ry * vx
-            local ul = math.sqrt(ux * ux + uy * uy + uz * uz)
-            t.view = {right = {rx, ry, 0}, up = {ux / ul, uy / ul, uz / ul}}
-        end
         battle_manager:set_camera_position(cx, cy, cz, lx, ly, lz)
         t.camera_used = true
     end,
@@ -1498,16 +722,15 @@ UiContainer.BattleFx = {
     end,
 
     --- Advances the summons. The hit and the end are always called, even if the creature couldn't
-    -- be shown, so the battle doesn't wait for them.
+    -- be shown, so the battle doesn't wait for them. Their effects are played by EffectPlayer.
     update_timelines = function(self, dt)
         local alive = {}
         for _, t in ipairs(self.timelines) do
             t.age = t.age + dt
             local tick = t.age * self.SUMMON_TPS
-            local def = t.def
             -- The party fades out while the summon is on and comes back when it ends.
             if t.party_faded ~= false then
-                local fade_in_start = def.total - self.PARTY_FADE_IN
+                local fade_in_start = t.total - self.PARTY_FADE_IN
                 local alpha
                 if tick < fade_in_start then alpha = math.max(0, 1 - tick / self.PARTY_FADE_OUT)
                 else alpha = math.min(1, (tick - fade_in_start) / self.PARTY_FADE_IN) end
@@ -1517,65 +740,33 @@ UiContainer.BattleFx = {
                 if ok then t.party_touched = true end
             end
             -- The creature is there from appear to leave, fading in and out.
-            if tick >= def.appear and tick < def.leave then
+            if tick >= t.appear and tick < t.leave then
                 if t.entity == nil and not t.creature_failed then
-                    pcall(self.start_creature, self, t)
+                    self:safe(t, "start", self.start_creature, self, t)
                     if t.entity == nil then t.creature_failed = true end
                 end
                 if t.entity ~= nil then
-                    local fade = math.min(1, (tick - def.appear) / 8, (def.leave - tick) / 8)
+                    local fade = math.min(1, (tick - t.appear) / 8, (t.leave - tick) / 8)
                     pcall(function() t.entity:set_alpha(fade) end)
-                    pcall(self.update_animations_of_creature, self, t, tick)
-                    if t.creature_ticks ~= nil then self:safe(t, "creature", self.update_recorded_creature, self, t, tick) end
-                    if def.height ~= nil then
-                        -- The animations lift the model by the height of its hips (root_y, in the
-                        -- units of the model), and the heights of the executable don't count that.
-                        local scale_now = def.scales ~= nil and self.curve(def.scales, tick) or def.scale
-                        local height = self.curve(def.height, tick) - (def.root_y or 0) * scale_now
-                        pcall(function() t.entity:set_position(t.x, t.y, t.z + height * self.MODEL_UNIT) end)
-                    end
-                    if def.scales ~= nil then
-                        local s = self.curve(def.scales, tick) * self.MODEL_UNIT
-                        pcall(function() t.entity:set_scale(s, s, s) end)
-                    end
+                    self:safe(t, "animations", self.update_animations_of_creature, self, t, tick)
+                    self:safe(t, "creature", self.update_recorded_creature, self, t, tick)
                 end
             elseif t.entity ~= nil then
                 battle_manager:remove_effect_model(t.entity_name)
                 t.entity, t.entity_name = nil, nil
             end
-            if t.camera ~= nil then pcall(self.update_camera, self, t, tick) end
-            if def.knights ~= nil then self:safe(t, "knights", self.update_knights, self, t, tick) end
-            -- The recorded effects already have the meshes, the sprites and the flashes.
-            if t.recorded == nil and def.meshes ~= nil then self:safe(t, "meshes", self.update_meshes, self, t, tick) end
-            if t.recorded == nil and def.debris ~= nil then self:safe(t, "debris", self.update_debris, self, t, tick) end
-            if t.recorded == nil and def.emitters ~= nil then
-                self:safe(t, "emitters", self.update_emitters, self, t, tick)
-                self:safe(t, "sprites", self.update_sprites3d, self, t, tick)
-                self:safe(t, "flashes", self.update_flashes, self, t, tick)
-            end
-            for i, event in ipairs(def.events or {}) do
-                if tick >= event.tick and not t.events_done[i] then
-                    t.events_done[i] = true
-                    -- The effects on the targets are part of the recordings. The flashes stay: they
-                    -- stand for the shapes on the screen, which aren't recorded.
-                    if event.effect ~= nil and t.recorded == nil then pcall(self.play_effect_on_targets, self, t, event.effect) end
-                    -- The recordings have their sounds.
-                    if event.sound ~= nil and t.recorded == nil then pcall(function() audio_manager:play_sound(event.sound) end) end
-                    if event.flash ~= nil then pcall(self.flash, self, event.flash.colour, event.flash.strength, event.flash.life) end
-                end
-            end
-            if not t.hit_done and tick >= def.hit then
+            self:safe(t, "camera", self.update_camera, self, t, tick)
+            if t.def.knights ~= nil then self:safe(t, "knights", self.update_knights, self, t, tick) end
+            if not t.hit_done and tick >= t.hit then
                 t.hit_done = true
                 t.on_hit()
             end
-            if tick >= def.total then
+            if tick >= t.total then
                 if t.party_touched then pcall(self.set_party_alpha, self, 1) end
                 if not t.hit_done then t.hit_done = true t.on_hit() end
                 if t.entity_name ~= nil then battle_manager:remove_effect_model(t.entity_name) end
                 pcall(self.remove_knights, self, t)
                 if t.camera_used then self:restore_camera() end
-                pcall(self.remove_meshes, self, t)
-                pcall(self.remove_sprites, self, t)
                 t.on_done()
             else
                 alive[#alive + 1] = t
@@ -1591,8 +782,6 @@ UiContainer.BattleFx = {
             if t.entity_name ~= nil then battle_manager:remove_effect_model(t.entity_name) end
             pcall(self.remove_knights, self, t)
             if t.camera_used then pcall(self.restore_camera, self) end
-            pcall(self.remove_meshes, self, t)
-            pcall(self.remove_sprites, self, t)
         end
         self.timelines = {}
     end,
