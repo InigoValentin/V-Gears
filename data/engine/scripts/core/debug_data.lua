@@ -128,12 +128,9 @@ Characters[3].limit.bar = 255
 Characters[0].weapon.materia[4] = {id = 90, ap = 0} -- Master Summon: every summon, with no limit of uses
 Characters[0].weapon.materia[6] = {id = 44, ap = 0, skills = {}} -- E. Skill
 Characters[0].weapon.materia[7] = {id = 69, ap = 100000} -- Contain (mastered: Freeze, Break, Tornado, Flare)
-for i = 1, 24 do -- E. Skill list
-    if i == 1 or i == 6 or i == 9 or i == 13 or i == 14 or i == 15 or i == 23 or i == 24 then
-        Characters[0].weapon.materia[6].skills[i] = true
-    else
-        Characters[0].weapon.materia[6].skills[i] = false
-    end
+-- E. Skill list: every enemy skill, in the order of the materia (Frog Song 1 to Pandora's Box 24).
+for i = 1, 24 do
+    Characters[0].weapon.materia[6].skills[i] = true
 end
 Characters[2].weapon.materia[2] = {id = 77, ap = 100000} -- Ramuh
 Characters[2].weapon.materia[3] = {id = 40, ap = 0} -- Morph, instead of Choco/Mog (74)

@@ -1006,6 +1006,7 @@ UiContainer.BattleFx = {
     --- Removes every effect.
     clear = function(self)
         EffectPlayer:clear()
+        DeathEffect:clear()
         self.recorded_targets = {}
         self:clear_auras()
         self:clear_timelines()
@@ -1163,6 +1164,7 @@ UiContainer.BattleFx = {
         self:update_sprites(dt)
         self:update_auras(dt)
         EffectPlayer:update(dt)
+        DeathEffect:update(dt)
         for i, n in pairs(self.numbers) do
             n.age = n.age + dt
             local widget = ui_manager:get_widget("BattleFx.N" .. tostring(i))

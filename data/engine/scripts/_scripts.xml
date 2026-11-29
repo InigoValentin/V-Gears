@@ -38,6 +38,7 @@
     <script file="engine/scripts/battle/battle_camera.lua" />
     <script file="engine/scripts/battle/effect_sprite.lua" />
     <script file="engine/scripts/battle/effect_recorded.lua" />
+    <script file="engine/scripts/battle/effect_death.lua" />
     <script file="engine/scripts/menu/menu_helpers.lua" />
     <script file="engine/scripts/menu/menu_lib.lua" />
 

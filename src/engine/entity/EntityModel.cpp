@@ -20,6 +20,7 @@
 #include <OgreSubEntity.h>
 #include <OgreBone.h>
 #include <OgreSkeletonInstance.h>
+#include <OgreMatrix3.h>
 #include <OgreMaterialManager.h>
 #include <OgreResourceGroupManager.h>
 #include <OgreTechnique.h>
@@ -104,6 +105,7 @@ Ogre::MaterialPtr EntityModel::OwnMaterial(Ogre::SubEntity* sub_entity){
         Ogre::MaterialPtr own = Ogre::MaterialManager::getSingleton().getByName(own_name, material->getGroup());
         if (own == nullptr) own = material->clone(own_name);
         own_materials_.push_back(own_name);
+        original_materials_.emplace_back(sub_entity, material);
         sub_entity->setMaterial(own);
         material = own;
     }
@@ -261,6 +263,16 @@ static Ogre::TexturePtr GetWhiteTexture(){
 void EntityModel::ScriptSetAlpha(const float alpha){
     if (blend_ == BLEND_NORMAL) return;
     const float a = std::max(0.0f, std::min(1.0f, alpha));
+    // In the additive blend the brightness is the opacity.
+    ApplyColour(blend_ == BLEND_ADDITIVE ? Ogre::ColourValue(a, a, a) : Ogre::ColourValue(1.0f, 1.0f, 1.0f, a));
+}
+
+void EntityModel::ScriptSetTint(const float r, const float g, const float b){
+    if (blend_ != BLEND_ADDITIVE) return;
+    ApplyColour(Ogre::ColourValue(r, g, b));
+}
+
+void EntityModel::ApplyColour(const Ogre::ColourValue& colour){
     std::vector<Ogre::Entity*> entities {model_};
     if (attached_model_ != nullptr) entities.push_back(attached_model_);
     for (Ogre::Entity* entity : entities)
@@ -278,12 +290,12 @@ void EntityModel::ScriptSetAlpha(const float alpha){
                         // The colour is added, so less brightness is less opacity.
                         unit->setColourOperationEx(
                           Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL,
-                          Ogre::ColourValue::White, Ogre::ColourValue(a, a, a)
+                          Ogre::ColourValue::White, colour
                         );
                     }
                     else{
                         unit->setAlphaOperation(
-                          Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1.0f, a
+                          Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1.0f, colour.a
                         );
                     }
                 }
@@ -303,12 +315,59 @@ void EntityModel::ReleaseResources(){
         if (material != nullptr) manager.remove(material);
     }
     own_materials_.clear();
+    original_materials_.clear();
+}
+
+void EntityModel::ScriptTwistBones(const float x, const float y, const float z){
+    Ogre::SkeletonInstance* skeleton = model_->getSkeleton();
+    if (skeleton == nullptr) return;
+    if (twisted_bones_.empty()){
+        // Take the pose the animations give now, and stop them: the bones are set by hand from here.
+        skeleton->setAnimationState(*model_->getAllAnimationStates());
+        for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i){
+            Ogre::Bone* bone = skeleton->getBone(i);
+            twisted_bones_.push_back(bone->getInitialOrientation().Inverse() * bone->getOrientation());
+        }
+        for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i)
+            skeleton->getBone(i)->setManuallyControlled(true);
+        if (animation_current_ != nullptr) animation_current_->setEnabled(false);
+    }
+    for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i){
+        Ogre::Bone* bone = skeleton->getBone(i);
+        Ogre::Matrix3 matrix;
+        twisted_bones_[i].ToRotationMatrix(matrix);
+        // The animations are loaded as Z(-y) * X(-x) * Y(-z) from their angles (see AFile).
+        Ogre::Radian yaw, pitch, roll;
+        matrix.ToEulerAnglesZXY(yaw, pitch, roll);
+        matrix.FromEulerAnglesZXY(
+          yaw - Ogre::Radian(Ogre::Degree(y)), pitch - Ogre::Radian(Ogre::Degree(x)),
+          roll - Ogre::Radian(Ogre::Degree(z))
+        );
+        bone->setOrientation(bone->getInitialOrientation() * Ogre::Quaternion(matrix));
+    }
+}
+
+void EntityModel::ScriptResetLook(){
+    for (auto& original : original_materials_) original.first->setMaterial(original.second);
+    ReleaseResources();
+    blend_ = Entity::BLEND_NORMAL;
+    if (twisted_bones_.empty()) return;
+    Ogre::SkeletonInstance* skeleton = model_->getSkeleton();
+    for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i){
+        Ogre::Bone* bone = skeleton->getBone(i);
+        bone->setManuallyControlled(false);
+        bone->reset();
+    }
+    twisted_bones_.clear();
+    if (animation_current_ != nullptr) animation_current_->setEnabled(true);
 }
 
 void EntityModel::PlayAnimation(
   const Ogre::String& animation, Entity::AnimationState state,
   Entity::AnimationPlayType play_type, const float start, const float end
 ){
+    // Twisted bones don't follow any animation.
+    if (!twisted_bones_.empty()) return;
     if (animation_current_ != nullptr) animation_current_->setEnabled(false);
     if (
       model_->getAllAnimationStates() != nullptr
@@ -389,7 +448,7 @@ bool EntityModel::HasAnimation(const Ogre::String& animation) const{
 }
 
 void EntityModel::UpdateAnimation(const float delta){
-    if (animation_current_ != nullptr){
+    if (animation_current_ != nullptr && twisted_bones_.empty()){
         if (animation_hold_ > 0.0f){
             animation_hold_ -= delta;
             if (animation_hold_ > 0.0f) return;

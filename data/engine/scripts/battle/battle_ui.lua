@@ -99,7 +99,7 @@ BattleAnimations.DEFAULT_ACTION_TIME = 0.6
 --- Distance, in battle units, party members run when escaping from a battle.
 BattleAnimations.ESCAPE_DISTANCE = 40
 
---- Seconds an enemy takes to disappear after dying.
+--- Seconds an enemy without a death effect takes to disappear after dying.
 BattleAnimations.ENEMY_DEATH_TIME = 0.5
 
 --- Shortest time, in seconds, a single frame animation is shown.
@@ -1314,6 +1314,8 @@ UiContainer.BattleUi = {
             -- Nothing else advances once the battle is over, but animations (victory poses) go on.
             self:update_animations(now)
             UiContainer.BattleFx:update(now)
+            self:update_deaths()
+            self:update_hides(now)
             local ok, err = pcall(BattleCameraController.update, BattleCameraController, now - self.last_tick_time)
             if not ok then print("Battle camera: " .. tostring(err)) BattleCameraController:reset() end
             self.last_tick_time = now
@@ -1342,6 +1344,7 @@ UiContainer.BattleUi = {
         if self:update_escape(now, delta) then return end
         self:update_animations(now)
         UiContainer.BattleFx:update(now)
+        self:update_deaths()
         self:update_hides(now)
         self:update_delayed_calls(now)
         self:update_row_moves(now)
@@ -3668,7 +3671,8 @@ UiContainer.BattleUi = {
                 enemy.dead = true
                 enemy.status = {}
                 enemy.held = nil
-                -- The model is hidden once the death animation ends, see update_action.
+                -- Its death effect hasn't started, see start_enemy_death.
+                enemy.death_pending = true
             end
         end
     end,
@@ -4737,6 +4741,16 @@ UiContainer.BattleUi = {
             self:update_name_colours()
         else
             combatant.stats.hp = 1
+            -- It may be dying, or waiting to disappear.
+            combatant.death_pending = false
+            DeathEffect:cancel(index)
+            for i = #self.pending_hides, 1, -1 do
+                local hide = self.pending_hides[i]
+                if hide.index == index then
+                    table.remove(self.pending_hides, i)
+                    if hide.on_done ~= nil then hide.on_done() end
+                end
+            end
             battle_manager:set_enemy_visible(index - 1, true)
         end
         self:update_near_death(side, index)
@@ -5070,10 +5084,15 @@ UiContainer.BattleUi = {
                 if not played then current.pending = current.pending - 1 end
             end
             if dead and target_group == Battle.TargetGroup.ENEMIES then
-                -- Enemies have no death animation: they disappear a moment after dying.
-                table.insert(self.pending_hides, {side = target_group, index = t, time = timer:get_game_time_total() + BattleAnimations.ENEMY_DEATH_TIME})
+                -- As in the original, the enemy reacts to the hit and then its death effect shows.
+                local enemy = self.enemies[t]
+                enemy.death_pending = false
                 current.pending = current.pending + 1
-                self.pending_hides[#self.pending_hides].on_done = function() current.pending = current.pending - 1 end
+                local function die()
+                    local function done() current.pending = current.pending - 1 end
+                    if enemy.dead then self:start_enemy_death(t, done) else done() end
+                end
+                if not self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, die) then die() end
             end
         end
     end,
@@ -5119,6 +5138,31 @@ UiContainer.BattleUi = {
         self.current_action = nil
         self.action_executing = false
         self:check_battle_end()
+    end,
+
+    --- Shows the death of an enemy, with the effect of its model.
+    --
+    -- The ones without effect (and the models installed before they had it) disappear after a moment.
+    --
+    -- @param index Index of the enemy.
+    -- @param on_done Called when the enemy is gone, or nil.
+    start_enemy_death = function(self, index, on_done)
+        local model = EffectPlayer:get_model(Battle.TargetGroup.ENEMIES, index)
+        if model ~= nil and DeathEffect:start(index, model.death, on_done) then return end
+        table.insert(self.pending_hides, {
+            side = Battle.TargetGroup.ENEMIES, index = index, on_done = on_done,
+            time = timer:get_game_time_total() + BattleAnimations.ENEMY_DEATH_TIME,
+        })
+    end,
+
+    --- Starts the deaths of the enemies that didn't die from a hit (poison, scripts...).
+    update_deaths = function(self)
+        for i = 1, #self.enemies do
+            if self.enemies[i].death_pending then
+                self.enemies[i].death_pending = false
+                if self.enemies[i].dead then self:start_enemy_death(i) end
+            end
+        end
     end,
 
     --- Hides the enemies whose death time is over.
