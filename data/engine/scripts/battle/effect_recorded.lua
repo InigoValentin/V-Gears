@@ -28,6 +28,9 @@ EffectPlayer = {
     --- Command of the sound system of the original that plays a sound (arguments: place, id).
     PLAY_SOUND = 32,
 
+    --- Height, in scene units, given to the shapes that lie under the floor.
+    FLOOR = 0.02,
+
     --- Numbers of values in a corner of the meshes of the recordings: x, y, z, u, v, r, g, b.
     CORNER = 8,
 
@@ -85,15 +88,16 @@ function EffectPlayer:get_point(effect, number)
     return x, y, z + self.DEFAULT_HEIGHT
 end
 
---- Gets the place in the scene of what is drawn: the target or a point of its model.
+--- Gets a place of the target in the scene: its position on the ground, or a point of its model.
 --
--- @param item A sprite or model of a recording.
+-- @param number Number of the point.
+-- @param model_point Position of the point in the list of the model, instead of its number. Without
+-- both, the target.
 -- @return A table with x, y and z.
-function EffectPlayer:get_anchor(effect, item)
-    local number = item.point
-    if item.model_point ~= nil then
+function EffectPlayer:get_anchor(effect, number, model_point)
+    if model_point ~= nil then
         local points = effect.model ~= nil and effect.model.points or nil
-        number = points ~= nil and points[item.model_point] or nil
+        number = points ~= nil and points[model_point] or nil
         -- Without data of the model, the middle of its body.
         if number == nil then number = -1 end
     end
@@ -117,17 +121,17 @@ end
 
 --- Gets the position in the scene of what is drawn.
 --
+-- @param item A sprite or model of a recording.
 -- @param extent Size of the target.
 -- @return X, Y and Z.
 function EffectPlayer:get_position(effect, item, extent)
-    local anchor = self:get_anchor(effect, item)
-    local ax, ay, az = anchor[1], anchor[2], anchor[3]
-    -- Coordinates of a point that come from the target instead. The y of the original is the height.
-    if item.target_x or item.target_y or item.target_z then
-        local target = self:get_anchor(effect, {})
-        if item.target_x then ax = target[1] end
-        if item.target_z then ay = target[2] end
-        if item.target_y then az = target[3] end
+    local ground = self:get_anchor(effect, item.point, item.model_point)
+    local ax, ay, az = ground[1], ground[2], ground[3]
+    -- The height can come from somewhere else.
+    if item.on_ground then az = 0
+    elseif item.height_point ~= nil or item.height_model_point ~= nil then
+        az = self:get_anchor(effect, item.height_point, item.height_model_point)[3]
+          * (item.height_weight or 1)
     end
     local x, y, z = 0, 0, 0
     if item.offset ~= nil then x, y, z = item.offset[1], item.offset[2], item.offset[3] end
@@ -268,13 +272,26 @@ function EffectPlayer:draw_model(effect, draw, view)
     local transform = self:get_transform(effect, draw, view)
     local light, alpha = blending(draw.blend)
     light = light * draw.brightness
-    for _, group in ipairs(recording.meshes[draw.mesh]) do
+    local mesh = recording.meshes[draw.mesh]
+    -- The original draws the floor first, and what is under it shows over it (like the cracks of
+    -- Quake). Here the floor would hide it: what is all under the floor is put on top of it.
+    local under = true
+    for _, group in ipairs(mesh) do
+        local list = group.vertices
+        for at = 1, #list, self.CORNER do
+            local _, _, z = transform(list[at], list[at + 1], list[at + 2])
+            if z > self.FLOOR then under = false break end
+        end
+        if not under then break end
+    end
+    for _, group in ipairs(mesh) do
         local image = group.image ~= nil and recording.images[group.image] or nil
         local batch = self:get_batch(image, draw.blend)
         if batch ~= nil then
             local list = group.vertices
             for at = 1, #list, self.CORNER do
                 local x, y, z = transform(list[at], list[at + 1], list[at + 2])
+                if under then z = self.FLOOR end
                 batch:add_vertex(
                   x, y, z, list[at + 3] + draw.u, list[at + 4] + draw.v,
                   list[at + 5] * light, list[at + 6] * light, list[at + 7] * light, alpha

@@ -1909,6 +1909,8 @@ UiContainer.BattleFx = {
         if x == nil then do return end end
         local heals = result.amount < 0
         self:play_model_effect(attack, side, index, heals)
+        -- The recorded effects are complete.
+        if EffectPlayer:find(attack) ~= nil then return end
         if heals and attack ~= nil and attack.id ~= nil and attack.id >= 0 then
             self:heal_sparkles(x, y, self:get_power(attack))
         end

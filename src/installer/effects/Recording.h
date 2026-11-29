@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "installer/effects/SpriteFile.h"
 
 /**
  * What an effect does, tick by tick, on one target.
@@ -54,21 +55,24 @@ struct Recording{
      */
     struct Place{
         enum class Anchor{
-            /** The position of the target, on the ground. */
+            /** The position of the target. Its height is the one of the ground. */
             TARGET,
             /** The point index of the model of the target, modulo the number of points. */
             POINT,
             /** The point that the model of the target has at the position index of its list for the cameras. */
             MODEL_POINT
         };
-        Anchor anchor;
-        unsigned int index;
-        /**
-         * With a point, the axes that don't come from it but from the target: x and z from its position, and y from
-         * the ground. Effects often take only some coordinates of a point.
-         */
-        std::array<bool, 3> from_target;
-        /** From the anchor. */
+        struct Source{
+            Anchor anchor;
+            unsigned int index;
+        };
+        /** Where the position on the ground (x and z) comes from. */
+        Source ground;
+        /** Where the height (y) comes from. */
+        Source height;
+        /** Part of the height of that point used: 0.5 is halfway between the ground and the point. */
+        double height_weight;
+        /** From there. */
         std::array<Value, 3> offset;
     };
 
@@ -93,7 +97,11 @@ struct Recording{
      * A sprite drawn in a tick.
      */
     struct Sprite : Drawing{
-        /** Index of the resource with the frames. */
+        /** True if it's one quad given by the effect, with no sprite file. */
+        bool square;
+        /** The quad of a square. */
+        SpriteFile::Quad quad;
+        /** Index of the resource with the frames, if it isn't a square. */
         unsigned int animation;
         /** Index of the resource with the texture. */
         unsigned int texture;

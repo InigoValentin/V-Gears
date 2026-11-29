@@ -61,6 +61,13 @@ namespace{
     constexpr uint32_t ACTORS = 0xBD2820;
     constexpr uint32_t ACTOR_SIZE = 0x1AEC;
     constexpr unsigned int ACTOR_COUNT = 10;
+    /** The action of a combatant: the command (2 is magic) and the number of its effect. */
+    constexpr uint32_t ACTOR_EFFECT = 0x2A;
+    constexpr uint32_t ACTOR_COMMAND = 0x2B;
+    constexpr uint8_t MAGIC_COMMAND = 2;
+    /** Who is acting (a byte), and the combatants it targets (a bit each). */
+    constexpr uint32_t ACTING = 0xBD2820;
+    constexpr uint32_t TARGETS = 0xBEE7A8;
     /** Scale of the combatant, number of points of its model, and its size. */
     constexpr uint32_t ACTOR_SCALE = 0x0E;
     constexpr uint32_t ACTOR_POINTS = 0x18;
@@ -82,10 +89,23 @@ namespace{
     constexpr uint32_t GET_MODEL_POINT = 0x5D2D70;
     constexpr uint32_t DRAW_SPRITE = 0x5D1F6B;
     constexpr uint32_t DRAW_MODEL = 0x5D1B14;
+    constexpr uint32_t DRAW_SQUARE = 0x5D2532;
+    /** Gets one of the textures that are loaded for all the effects, by number from 1 (0x428470). */
+    constexpr uint32_t GET_SHARED_TEXTURE = 0x428470;
+    constexpr unsigned int SHARED_TEXTURES = 3;
     constexpr uint32_t ADD_SCREEN_COLOUR = 0x5BD3A6;
     constexpr uint32_t SUBTRACT_SCREEN_COLOUR = 0x5BD3C6;
     constexpr uint32_t HIT = 0x5C00C8;
     constexpr uint32_t SOUND = 0x5BFF63;
+    /** Loading and freeing of sounds, which use Windows. */
+    constexpr uint32_t LOAD_SOUNDS = 0x73F54D;
+    constexpr uint32_t FREE_SOUND = 0x73BF7B;
+    /** Used by the shared function of some effects: they use the screen and load the files of their cameras. */
+    constexpr uint32_t CLEAR_SCREEN = 0x429292;
+    constexpr uint32_t LOAD_CAMERA = 0x5C0C10;
+    constexpr uint32_t USE_CAMERA = 0x429308;
+    /** Changes how the model of a combatant looks: it needs the model, and isn't recorded. */
+    constexpr uint32_t CHANGE_MODEL_LOOK = 0x4308F1;
 
     /** The target of the recordings: the first enemy. The caster is the first party member. */
     constexpr uint32_t TARGET = 4;
@@ -168,7 +188,7 @@ namespace{
      * @param[in] turned True to turn the camera.
      */
     Run RunEffect(
-      const ExeImage& exe, const EffectRecorder::FileReader& files, uint32_t function, int extent, bool shifted,
+      const ExeImage& exe, const EffectRecorder::FileReader& files, unsigned int effect, int extent, bool shifted,
       bool turned
     ){
         Run run;
@@ -231,9 +251,11 @@ namespace{
                 run.points.push_back(number);
             }
             const uint32_t position = machine.GetArgument(2);
-            const int value = shifted ? POINT_SHIFT * static_cast<int>(known + 1) : 0;
+            const int shift = shifted ? POINT_SHIFT * static_cast<int>(known + 1) : 0;
+            // The points are over the ground, as high as the size of the target: some effects divide by their
+            // height.
             for (unsigned int i = 0; i < 3; i ++)
-                machine.WriteWord(position + 2 * i, static_cast<uint16_t>(value));
+                machine.WriteWord(position + 2 * i, static_cast<uint16_t>(shift - (i == 1 ? extent : 0)));
             return 0u;
         });
         // The camera is the identity or a quarter turn, and what is drawn is where the matrix unit says.
@@ -299,6 +321,44 @@ namespace{
             }
             return machine.GetArgument(3);
         });
+        machine.Replace(GET_SHARED_TEXTURE, [&](){
+            const uint32_t number = machine.GetArgument(0);
+            if (number < 1 || number > SHARED_TEXTURES)
+                throw std::runtime_error("The effect uses an unknown shared texture.");
+            // The ones loaded in the battles (0x428740), added to the files of the effect when first used.
+            const std::string name = "SEFFECT" + std::to_string(number) + ".TIM";
+            uint32_t index = 0;
+            while (index < recording.resources.size() && recording.resources[index].files != std::vector<std::string>{name})
+                index ++;
+            if (index == recording.resources.size()){
+                if (index >= MAX_FILES) throw std::runtime_error("Too many files.");
+                recording.resources.push_back({"", {name}, 0});
+            }
+            return TEXTURES + index * FILE_SIZE;
+        });
+        machine.Replace(DRAW_SQUARE, [&](){
+            // x, y (units of 8), u, v, w, h (bytes), colour, texture page, palette and texture.
+            const uint32_t description = machine.GetArgument(0);
+            const uint32_t texture = machine.ReadDword(description + 0x10);
+            if (texture != 0){
+                Recording::Sprite sprite{};
+                sprite.tick = tick;
+                sprite.square = true;
+                sprite.texture = FileIndex(texture, TEXTURES, recording);
+                sprite.palette = -1;
+                const uint32_t corner = machine.ReadDword(description + 4);
+                sprite.quad = {
+                  0, Signed(machine.ReadWord(description)), Signed(machine.ReadWord(description + 2)),
+                  static_cast<int>(corner & 0xFF), static_cast<int>((corner >> 8) & 0xFF),
+                  machine.ReadWord(description + 0xC), machine.ReadWord(description + 0xE),
+                  static_cast<int>((corner >> 16) & 0xFF), static_cast<int>(corner >> 24)
+                };
+                sprite.colour = machine.ReadDword(description + 8);
+                recording.sprites.push_back(sprite);
+                run.sprites.push_back(placed());
+            }
+            return machine.GetArgument(3);
+        });
         const auto screen_colour = [&](unsigned int blend){
             recording.flashes.push_back({
               tick, static_cast<uint8_t>(machine.GetArgument(0)), static_cast<uint8_t>(machine.GetArgument(1)),
@@ -312,6 +372,10 @@ namespace{
             recording.hits.push_back(tick);
             return 0u;
         });
+        for (uint32_t function : {
+          LOAD_SOUNDS, FREE_SOUND, CHANGE_MODEL_LOOK, CLEAR_SCREEN, LOAD_CAMERA, USE_CAMERA
+        })
+            machine.Replace(function, [](){return 0u;});
         machine.Replace(SOUND, [&](){
             recording.sounds.push_back({tick, machine.GetArgument(0), machine.GetArgument(1), machine.GetArgument(2)});
             return 0u;
@@ -341,7 +405,12 @@ namespace{
             machine.WriteDword(CAMERA_MATRIX + 0x12 + 4 * i, i == 2 ? CAMERA_DISTANCE : 0);
         machine.WriteDword(RUNNING_FLAG, 1);
         machine.WriteDword(GAME_OBJECT, X86Machine::SCRATCH);
-        machine.Call(function, {1u << TARGET, CASTER});
+        // Some effects share a function that picks them by the action (0x5C13F4).
+        machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_EFFECT, static_cast<uint8_t>(effect));
+        machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND, MAGIC_COMMAND);
+        machine.WriteByte(ACTING, CASTER);
+        machine.WriteWord(TARGETS, 1u << TARGET);
+        machine.Call(exe.ReadDword(MAGIC_TABLE + 4 * effect), {1u << TARGET, CASTER});
 
         const auto running = [&](){
             for (unsigned int i = 0; i < MAIN_CALLBACK_COUNT; i ++)
@@ -418,34 +487,47 @@ namespace{
       const std::array<int, 3>& first, const std::array<int, 3>& second, const std::array<int, 3>& shifted,
       const std::vector<unsigned int>& points
     ){
-        Recording::Place place{Recording::Place::Anchor::TARGET, 0, {}, {}};
-        // The point that each axis follows, from 1. 0 for the target.
-        std::array<unsigned int, 3> follows{};
-        unsigned int point = 0;
-        for (unsigned int i = 0; i < 3; i ++){
-            place.offset[i] = Fit(first[i], second[i]);
-            const int moved = shifted[i] - first[i];
-            // The target is only moved on the ground: its height is the one of the ground.
-            if (std::abs(moved - (i == 1 ? 0 : TARGET_SHIFT)) <= 8) continue;
+        Recording::Place place{};
+        place.height_weight = 1;
+        for (unsigned int i = 0; i < 3; i ++) place.offset[i] = Fit(first[i], second[i]);
+        // The number from 1 of the point moved a distance, 0 if there is none.
+        const auto point_moved = [&](int moved) -> unsigned int{
             const int number = (moved + POINT_SHIFT / 2) / POINT_SHIFT;
             if (number <= 0 || std::abs(moved - number * POINT_SHIFT) > 8 || static_cast<size_t>(number) > points.size())
-                throw std::runtime_error("The effect places things that don't follow the target.");
-            follows[i] = number;
-            if (point != 0 && point != follows[i])
-                throw std::runtime_error("The effect places things between several points.");
-            point = follows[i];
+                return 0;
+            return number;
+        };
+        const auto source = [&](unsigned int number){
+            const unsigned int point = points[number - 1];
+            if (point >= FIRST_MODEL_POINT_NUMBER && point < FIRST_MODEL_POINT_NUMBER + MODEL_POINT_COUNT)
+                return Recording::Place::Source{Recording::Place::Anchor::MODEL_POINT, point - FIRST_MODEL_POINT_NUMBER};
+            return Recording::Place::Source{Recording::Place::Anchor::POINT, point};
+        };
+        const auto unsupported = [](){
+            throw std::runtime_error("The effect places things that don't follow the target.");
+        };
+
+        // On the ground, both coordinates must follow the same thing.
+        const int x = shifted[0] - first[0], z = shifted[2] - first[2];
+        if (std::abs(x - z) > 8) unsupported();
+        if (std::abs(x - TARGET_SHIFT) > 8){
+            const unsigned int number = point_moved(x);
+            if (number == 0) unsupported();
+            place.ground = source(number);
         }
-        if (point == 0) return place;
-        for (unsigned int i = 0; i < 3; i ++) place.from_target[i] = follows[i] == 0;
-        const unsigned int number = points[point - 1];
-        if (number >= FIRST_MODEL_POINT_NUMBER && number < FIRST_MODEL_POINT_NUMBER + MODEL_POINT_COUNT){
-            place.anchor = Recording::Place::Anchor::MODEL_POINT;
-            place.index = number - FIRST_MODEL_POINT_NUMBER;
+
+        // The height is the one of the ground, of a point, or between both.
+        const int y = shifted[1] - first[1];
+        if (std::abs(y) <= 8) return place;
+        const unsigned int number = point_moved(y);
+        if (number != 0) place.height = source(number);
+        else if (points.size() == 1 && y > 0 && y < POINT_SHIFT){
+            place.height = source(1);
+            place.height_weight = static_cast<double>(y) / POINT_SHIFT;
         }
-        else{
-            place.anchor = Recording::Place::Anchor::POINT;
-            place.index = number;
-        }
+        else unsupported();
+        // Where a point is isn't part of the offset: the first runs have it at the size of the target over the ground.
+        place.offset[1].per_extent += place.height_weight;
         return place;
     }
 }
@@ -454,7 +536,7 @@ EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe)
     // All the functions used must start where they do in the supported executable (push ebp; mov ebp, esp).
     for (uint32_t function : {
       RESET, RUN_MAIN, RUN_SECOND, BUILD_PATH, LOAD_FILES, GET_MODEL, GET_TEXTURE, GET_ANIMATION, GET_MODEL_POINT,
-      DRAW_SPRITE, DRAW_MODEL, ADD_SCREEN_COLOUR, SUBTRACT_SCREEN_COLOUR, HIT, SOUND
+      DRAW_SPRITE, DRAW_MODEL, DRAW_SQUARE, GET_SHARED_TEXTURE, ADD_SCREEN_COLOUR, SUBTRACT_SCREEN_COLOUR, HIT, SOUND
     }){
         if ((exe.ReadDword(function) & 0xFFFFFF) != 0xEC8B55)
             throw std::runtime_error("Unsupported version of ff7.exe.");
@@ -463,8 +545,20 @@ EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe)
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEffects(){
-    // The spells of Fire, Ice and Bolt, but Ice3 (32), which draws shapes of its own.
-    static const std::vector<unsigned int> effects = {27, 28, 29, 30, 31, 33, 34, 35};
+    // Not here: the ones that draw shapes of their own (like Ice3 and Quake2), and the ones that can't run or
+    // place things in ways that aren't understood yet.
+    static const std::vector<unsigned int> effects = {
+      // Cure, Cure2, Cure3, Regen, Poisona, Esuna, Resist.
+      0, 1, 2, 3, 4, 5, 6,
+      // Life, Life2, Sleepel, Confu.
+      7, 8, 11, 12,
+      // Silence, Berserk, Barrier, MBarrier, Reflect, Wall, Stop.
+      13, 14, 15, 16, 17, 18, 21,
+      // Fire, Fire2, Fire3, Ice, Ice2, Bolt, Bolt2, Bolt3.
+      27, 28, 29, 30, 31, 33, 34, 35,
+      // Quake, Bio, Demi, Demi2, Break, Flare, FullCure.
+      36, 39, 42, 43, 48, 50, 51
+    };
     return effects;
 }
 
@@ -475,11 +569,10 @@ Recording EffectRecorder::RecordMagic(unsigned int effect) const{
 
     // The effect runs with two sizes of the target, and with the target and its points moved, to know what
     // depends on each thing. All of it with two cameras, to take the camera out.
-    const uint32_t function = exe_.ReadDword(MAGIC_TABLE + 4 * effect);
     std::vector<Run> runs;
     for (unsigned int i = 0; i < 6; i ++){
         runs.push_back(RunEffect(
-          exe_, files_, function, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1
+          exe_, files_, effect, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1
         ));
     }
     const Run& first = runs[0];

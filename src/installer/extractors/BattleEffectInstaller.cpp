@@ -20,6 +20,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <list>
 #include <map>
 #include <set>
 #include <cctype>
@@ -90,10 +91,11 @@ class LgpEffectAssets : public EffectAssets{
 
         /**
          * @param[in] files The files of magic.lgp.
+         * @param[in] disk_image The disk, for the textures that are out of the archive.
          * @param[in] image_dir The directory of the battle images.
          */
-        LgpEffectAssets(std::vector<LgpEntry>& files, const std::string& image_dir):
-          files_(files), image_dir_(image_dir)
+        LgpEffectAssets(std::vector<LgpEntry>& files, DiskImage& disk_image, const std::string& image_dir):
+          files_(files), disk_image_(disk_image), image_dir_(image_dir)
         {}
 
         std::vector<uint8_t> ReadFile(const std::string& folder, const std::string& name) override{
@@ -148,8 +150,13 @@ class LgpEffectAssets : public EffectAssets{
                 if (entry.folder == PREFIX + lower) return entry;
                 if (entry.folder.empty()) root = &entry;
             }
-            if (root == nullptr) throw std::runtime_error("The file " + name + " is not in magic.lgp.");
-            return *root;
+            if (root != nullptr) return *root;
+            // The textures shared by the effects are files of the disk, next to the archive.
+            for (LgpEntry& entry : disk_files_) if (entry.name == name) return entry;
+            const auto path = disk_image_.filePath("data/battle/" + name);
+            if (path == nullptr) throw std::runtime_error("The file " + name + " is not in magic.lgp.");
+            disk_files_.push_back({File(*path), name, ""});
+            return disk_files_.back();
         }
 
         TexFile Open(LgpEntry& entry){
@@ -160,6 +167,11 @@ class LgpEffectAssets : public EffectAssets{
         }
 
         std::vector<LgpEntry>& files_;
+
+        DiskImage& disk_image_;
+
+        /** The files read from the disk. A list, so they stay where they are. */
+        std::list<LgpEntry> disk_files_;
 
         std::string image_dir_;
 };
@@ -354,7 +366,7 @@ void BattleEffectInstaller::WriteRecordedEffects(){
         return;
     }
     boost::filesystem::create_directories(data_dir_ + "battle/images/battle_fx/");
-    LgpEffectAssets assets(files_, data_dir_ + "battle/images/");
+    LgpEffectAssets assets(files_, disk_image_, data_dir_ + "battle/images/");
     std::ostringstream effects;
     RecordedEffects::WriteHeader(effects);
     try{

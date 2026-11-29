@@ -90,7 +90,7 @@ namespace{
         sprite.pages = {0, 1};
         sprite.palette = -1;
         sprite.frame = 9;
-        sprite.place = {Recording::Place::Anchor::POINT, 3, {}, {}};
+        sprite.place = {{Recording::Place::Anchor::POINT, 3}, {Recording::Place::Anchor::POINT, 3}, 1, {}};
         sprite.depth = {0, -1};
         sprite.matrix[0] = {4096, 0};
         sprite.facing = true;
@@ -150,7 +150,7 @@ BOOST_AUTO_TEST_CASE(effect_model){
     recording.sprites.clear();
     Recording::Model model{};
     model.resource = 2;
-    model.place = {Recording::Place::Anchor::MODEL_POINT, 0, {false, true, false}, {}};
+    model.place = {{Recording::Place::Anchor::MODEL_POINT, 0}, {Recording::Place::Anchor::TARGET, 0}, 1, {}};
     model.matrix[0] = {0, 16};
     model.brightness = 128;
     model.page = 0x20;
@@ -162,10 +162,37 @@ BOOST_AUTO_TEST_CASE(effect_model){
     // The model is written once, with its size applied.
     BOOST_CHECK_EQUAL(assets.saved.size(), 1u);
     BOOST_CHECK(text.find("vertices = {0,0,0,0,0,1,0.501960784,0,25,0,0,0.5,0,") != std::string::npos);
-    BOOST_CHECK(text.find("model_point = 1, target_y = true, depth = 0, matrix = {0, ") != std::string::npos);
+    BOOST_CHECK(text.find("model_point = 1, on_ground = true, depth = 0, matrix = {0, ") != std::string::npos);
     BOOST_CHECK(text.find("matrix_extent = {16, ") != std::string::npos);
     BOOST_CHECK(text.find("brightness = 0.501960784, blend = 1") != std::string::npos);
     std::vector<uint8_t> truncated = MakeMesh();
     truncated.pop_back();
     BOOST_CHECK_THROW(MeshFile{truncated}, std::runtime_error);
+}
+
+BOOST_AUTO_TEST_CASE(effect_square){
+    FakeAssets assets;
+    Recording recording = MakeRecording();
+    Recording::Sprite& sprite = recording.sprites[0];
+    sprite.square = true;
+    sprite.pages = {};
+    sprite.frame = 0;
+    // The palette row 481 of a texture whose first one is in the row 480.
+    sprite.quad = {0, -16, -16, 32, 64, 0x3A, 481 << 6, 31, 15};
+    std::ostringstream out;
+    RecordedEffects::WriteMagic(out, 5, recording, assets);
+    const std::vector<std::string> expected = {"A0.TIM 1"};
+    BOOST_CHECK_EQUAL_COLLECTIONS(assets.saved.begin(), assets.saved.end(), expected.begin(), expected.end());
+    BOOST_CHECK(out.str().find("{{x = -16, y = -16, w = 31, h = 15, u = 32, v = 64, image = 1, flip_x = false, flip_y = false, blend = 1}}") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(effect_height_from_another_point){
+    FakeAssets assets;
+    Recording recording = MakeRecording();
+    recording.sprites[0].place = {
+      {Recording::Place::Anchor::POINT, 3}, {Recording::Place::Anchor::MODEL_POINT, 1}, 0.5, {}
+    };
+    std::ostringstream out;
+    RecordedEffects::WriteMagic(out, 5, recording, assets);
+    BOOST_CHECK(out.str().find("point = 3, height_model_point = 2, height_weight = 0.5") != std::string::npos);
 }

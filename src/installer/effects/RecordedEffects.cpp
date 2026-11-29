@@ -78,12 +78,22 @@ namespace{
      * Writes where something is, as fields of a table.
      */
     void WritePlace(std::ostream& out, const Recording::Place& place){
-        if (place.anchor == Recording::Place::Anchor::POINT) out << ", point = " << place.index;
-        else if (place.anchor == Recording::Place::Anchor::MODEL_POINT)
-            out << ", model_point = " << place.index + 1;
-        const char* const axes[] = {"target_x", "target_y", "target_z"};
-        for (unsigned int i = 0; i < 3; i ++)
-            if (place.from_target[i]) out << ", " << axes[i] << " = true";
+        using Anchor = Recording::Place::Anchor;
+        const auto source = [&](const Recording::Place::Source& from, const std::string& prefix){
+            if (from.anchor == Anchor::POINT) out << ", " << prefix << "point = " << from.index;
+            else if (from.anchor == Anchor::MODEL_POINT)
+                out << ", " << prefix << "model_point = " << from.index + 1;
+        };
+        source(place.ground, "");
+        // The height is written if it doesn't come from the same place.
+        if (place.height.anchor != place.ground.anchor || place.height.index != place.ground.index
+          || place.height_weight != 1){
+            if (place.height.anchor == Anchor::TARGET) out << ", on_ground = true";
+            else{
+                source(place.height, "height_");
+                if (place.height_weight != 1) out << ", height_weight = " << place.height_weight;
+            }
+        }
         const auto list = [&](const char* name, bool per_extent){
             bool used = false;
             for (const Recording::Value& v : place.offset) used = used || (per_extent ? v.per_extent : v.base) != 0;
@@ -136,8 +146,8 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "--\n"
         << "-- sprites and models say what is drawn in every tick. Their place is the position of the target, or the\n"
         << "-- point of its model given by point (taken modulo the number of points) or by model_point (the position\n"
-        << "-- in the list of points of the model), plus offset. With a point, target_x, target_y and target_z say\n"
-        << "-- that this coordinate comes from the target instead: x and z from its position, y from the ground.\n"
+        << "-- in the list of points of the model), plus offset. The height can come from somewhere else: on_ground,\n"
+        << "-- or height_point or height_model_point, with height_weight for a part of the height of that point.\n"
         << "-- depth moves them along the view (negative is toward the camera). matrix turns and scales them (3\n"
         << "-- by 3, by rows, 4096 is 1), relative to the camera if facing (x to the right, y down, z forward) and\n"
         << "-- to the scene if not.\n"
@@ -160,7 +170,8 @@ void RecordedEffects::WriteMagic(
     std::vector<Image> images;
     std::map<std::tuple<unsigned int, std::string, unsigned int>, unsigned int> image_index;
     // An animation is drawn differently with other textures or palettes.
-    using Key = std::tuple<unsigned int, unsigned int, std::vector<unsigned int>, int>;
+    // The last element is the quad of the squares, empty for the sprite files.
+    using Key = std::tuple<unsigned int, unsigned int, std::vector<unsigned int>, int, std::vector<int>>;
     std::map<Key, std::pair<unsigned int, size_t>> animation_index;
     std::map<std::tuple<unsigned int, bool, unsigned int>, unsigned int> mesh_index;
     std::ostringstream animations, meshes, sprites, models;
@@ -188,19 +199,31 @@ void RecordedEffects::WriteMagic(
     };
 
     for (const Recording::Sprite& sprite : recording.sprites){
-        const Key key{sprite.animation, sprite.texture, sprite.pages, sprite.palette};
+        std::vector<int> square;
+        if (sprite.square){
+            const SpriteFile::Quad& q = sprite.quad;
+            square = {q.x, q.y, q.u, q.v, q.w, q.h, q.page, q.clut};
+        }
+        const Key key{sprite.square ? 0 : sprite.animation, sprite.texture, sprite.pages, sprite.palette, square};
         auto known = animation_index.find(key);
         if (known == animation_index.end()){
-            const Recording::Resource& source = resource(sprite.animation);
-            const SpriteFile file(assets.ReadFile(source.folder, FileOf(source, ".SPT")));
+            // The frames of the sprite file, or the only one of a square.
+            std::vector<SpriteFile::Frame> frames;
+            std::vector<uint16_t> pages;
+            if (sprite.square) frames = {{sprite.quad}};
+            else{
+                const Recording::Resource& source = resource(sprite.animation);
+                const SpriteFile file(assets.ReadFile(source.folder, FileOf(source, ".SPT")));
+                frames = file.GetFrames();
+                pages = file.GetPages();
+            }
             animations << "        {\n";
-            for (const SpriteFile::Frame& frame : file.GetFrames()){
+            for (const SpriteFile::Frame& frame : frames){
                 animations << "            {";
                 for (size_t q = 0; q < frame.size(); q ++){
                     const SpriteFile::Quad& quad = frame[q];
                     // A file with one texture page uses the texture of the effect. With more, each page has its own.
                     unsigned int texture = sprite.texture;
-                    const std::vector<uint16_t>& pages = file.GetPages();
                     const size_t page = std::find(pages.begin(), pages.end(), quad.page) - pages.begin();
                     if (pages.size() > 1 && page < sprite.pages.size()) texture = sprite.pages[page];
                     const std::string& name = FileOf(resource(texture), ".TIM");
@@ -222,7 +245,7 @@ void RecordedEffects::WriteMagic(
             }
             animations << "        },\n";
             known = animation_index.emplace(
-              key, std::make_pair(static_cast<unsigned int>(animation_index.size()) + 1, file.GetFrames().size())
+              key, std::make_pair(static_cast<unsigned int>(animation_index.size()) + 1, frames.size())
             ).first;
         }
         // The game draws the last frame for the numbers past it.
@@ -279,7 +302,8 @@ void RecordedEffects::WriteMagic(
                << (model.scroll >> 8) / 256.0 << "},\n";
     }
 
-    out << "Game.RecordedEffects.magic[" << effect << "] = {\n    ticks = " << recording.ticks
+    // Each effect is made by its own function: Lua limits the constants of a function.
+    out << "Game.RecordedEffects.magic[" << effect << "] = (function() return {\n    ticks = " << recording.ticks
         << ",\n    images = {\n";
     for (const Image& image : images){
         out << "        {name = " << Quote(image.name) << ", width = " << image.width << ", height = "
@@ -299,5 +323,5 @@ void RecordedEffects::WriteMagic(
         out << "        {tick = " << s.tick << ", command = " << s.command << ", arguments = {" << s.first
             << ", " << s.second << "}},\n";
     }
-    out << "    },\n}\n";
+    out << "    },\n} end)()\n";
 }

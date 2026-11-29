@@ -180,6 +180,7 @@ void X87::Execute(X86Machine& machine){
                     write64(BitCast<uint64_t>(St(0)));
                     if (reg == 3) Pop();
                 }
+                else if (reg == 7) machine.WriteWord(address, static_cast<uint16_t>(condition_ | (top_ << 11)));
                 else unsupported();
                 break;
             case 0xDB:
