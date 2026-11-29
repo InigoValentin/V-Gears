@@ -216,8 +216,9 @@ UiContainer.BattleFx = {
         return 1
     end,
 
-    --- Effects with meshes by the element of the attack. Each one gets the position of the target
-    -- in the scene and the strength of the spell (1 for the basic ones).
+    --- Effects with meshes by the element of the attack, for the damage attacks without a recording.
+    -- Each one gets the position of the target in the scene and the strength of the spell (1 for the
+    -- basic ones).
     MODEL_EFFECTS = {
         -- Fire: columns of flames that grow around the target.
         [0] = function(self, x, y, z, power)
@@ -283,75 +284,12 @@ UiContainer.BattleFx = {
                 })
             end
         end,
-
     },
 
-    --- Spawns a sphere made of two copies of the half-sphere mesh of the barriers, that grows
-    -- around the target, holds and fades out.
-    --
-    -- @param mesh Mesh name (radius 10 in the original units).
-    -- @param radius Final radius in scene units.
-    barrier_sphere = function(self, mesh, x, y, z, radius, life)
-        for _, rx in ipairs({90, -90}) do
-            self:spawn_piece({
-                mesh = mesh, x = x, y = y, z = z + 0.9, rx = rx, life = life,
-                update = function(piece, u, entity)
-                    local s = radius / 10 * (0.7 + 0.3 * math.min(1, u / 0.3))
-                    entity:set_scale(s, s, s)
-                    entity:set_alpha(self.fade(u, 0.15, 0.5) * 0.8)
-                end,
-            })
-        end
-    end,
-
-    --- Spawns a flat ring on the ground that expands and fades out.
-    --
-    -- @param mesh Mesh name.
-    -- @param mesh_radius Radius of the mesh in the original units.
-    -- @param radius Final radius in scene units.
-    ground_ring = function(self, mesh, mesh_radius, x, y, z, radius, life, delay)
-        self:spawn_piece({
-            mesh = mesh, x = x, y = y, z = z + 0.05, rx = 90, life = life, delay = delay or 0,
-            update = function(piece, u, entity)
-                local s = radius / mesh_radius * (0.3 + 0.7 * math.min(1, u / 0.5))
-                entity:set_scale(s, s, s)
-                entity:set_alpha(self.fade(u, 0.15, 0.5))
-            end,
-        })
-    end,
-
-    --- Effects of specific attacks, by attack id (the position in Game.Attacks). They are used
-    -- before the ones by element. Each one gets the position of the target and a flag that is
-    -- true when it's the first target of the attack. The ones that have sprites, instead of
-    -- meshes, get the position in the UI too.
+    --- Effects of specific attacks, by attack id (the position in Game.Attacks), for the spells that
+    -- aren't recorded from the original game. They are used before the ones by element. Each one gets
+    -- the position of the target in the scene.
     ATTACK_EFFECTS = {
-        -- Regen: green sparkles that keep rising around the target.
-        [3] = function(self, x, y, z, power, ux, uy)
-            for i = 1, 16 do
-                self:spawn_sprite({
-                    sheet = "sparkle", x = ux + (math.random() - 0.5) * 70, y = uy + 25 - math.random() * 30,
-                    size = 10 + 8 * math.random(), life = 0.7 + 0.4 * math.random(), delay = math.random() * 1.2,
-                    vy = -35 - 25 * math.random(), tint = {0.4, 1, 0.5},
-                })
-            end
-        end,
-
-        -- Barrier: a sphere of light around the target.
-        [15] = function(self, x, y, z) self:barrier_sphere("common_bari_m", x, y, z, 1.1, 1.3) end,
-
-        -- MBarrier: the same with its own mesh.
-        [16] = function(self, x, y, z) self:barrier_sphere("magic_mbaria_jo_mba", x, y, z, 1.1, 1.3) end,
-
-        -- Reflect and Wall: both barriers at the same time.
-        [17] = function(self, x, y, z)
-            self:barrier_sphere("common_bari_m", x, y, z, 1.2, 1.5)
-            self:ground_ring("magic_stop_stop_1", 9, x, y, z, 1.3, 1.2)
-        end,
-        [18] = function(self, x, y, z)
-            self:barrier_sphere("common_bari_m", x, y, z, 1.1, 1.5)
-            self:barrier_sphere("magic_mbaria_jo_mba", x, y, z, 1.3, 1.5)
-        end,
-
         -- Slow: a pair of needles that fall on the target.
         [20] = function(self, x, y, z)
             for i = 1, 3 do
@@ -365,22 +303,6 @@ UiContainer.BattleFx = {
                     end,
                 })
             end
-        end,
-
-        -- Stop: rings that close on the target.
-        [21] = function(self, x, y, z)
-            self:ground_ring("magic_stop_stop_1", 9, x, y, z, 1.4, 1.1)
-            self:ground_ring("magic_stop_stop_2", 9, x, y, z, 1.0, 1.1, 0.2)
-        end,
-
-        -- DeBarrier: a big circle of light on the ground.
-        [22] = function(self, x, y, z)
-            self:ground_ring("magic_debaria_light_1", 39, x, y, z, 1.6, 1.2)
-        end,
-
-        -- Death: the same kind of circle.
-        [24] = function(self, x, y, z)
-            self:ground_ring("magic_dethper_light_1", 39, x, y, z, 1.6, 1.2)
         end,
     },
 
@@ -817,8 +739,7 @@ UiContainer.BattleFx = {
         local entity = UiContainer.BattleUi:get_entity(side, index)
         if entity == nil then return false end
         local x, y, z = entity:get_position()
-        local ux, uy = self:get_position(side, index, self.BODY_HEIGHT)
-        effect(self, x, y, z, self:get_power(attack), ux, uy)
+        effect(self, x, y, z, self:get_power(attack))
         return true
     end,
 
