@@ -1307,12 +1307,29 @@ UiContainer.BattleUi = {
         self.window_state = "wait"
     end,
 
+    --- Shows the time left of a timed battle, and ends the battle when there is none.
+    update_countdown = function(self)
+        local widget = ui_manager:get_widget("BattleUi.Container.Countdown")
+        local timed = Battle.has_mode(Battle.Mode.TIMED)
+        local seconds = timed and timer:get_timer() or 0
+        widget:set_visible(seconds > 0)
+        if seconds > 0 then
+            self.timed_started = true
+            ui_manager:get_widget("BattleUi.Container.Countdown.Time"):set_text(
+                string.format("%02d:%02d", math.floor(seconds / 60), seconds % 60)
+            )
+        elseif timed and self.timed_started and self.ending ~= true and self.action_executing ~= true then
+            self:check_battle_end()
+        end
+    end,
+
     --- Handles a time tick.
     --
     -- Increases the ATBs of party and enemies. If one of them gets filled, it shows tha command
     -- window
     tick = function(self)
         if System:is_paused() == true then do return end end
+        self:update_countdown()
         local now = timer:get_game_time_total()
         if self.ending == true then
             -- Nothing else advances once the battle is over, but animations (victory poses) go on.
@@ -1599,7 +1616,7 @@ UiContainer.BattleUi = {
         local item = Game.Items[item_id]
         if item == nil then return nil end
         return {
-            id = -2, item = true, name = item.name, mp = 0, reflectable = false,
+            id = -2, item = true, item_id = item_id, name = item.name, mp = 0, reflectable = false,
             damage = {
                 formula = item.dmg_formula, modifier = item.dmg_modifier, power = item.power,
                 accuracy = 1, restore = item.restore,
@@ -1952,7 +1969,7 @@ UiContainer.BattleUi = {
         elseif address == 0x20E0 then return self:ai_mask(Battle.TargetGroup.PARTY, false) + self:ai_mask(Battle.TargetGroup.ENEMIES, false)
         elseif address == 0x2020 then return battle_manager:get_layout()
         elseif address == 0x2140 then return battle_manager:get_formation_id()
-        elseif address == 0x2000 then return 0
+        elseif address == 0x2000 then return self.ai_last_command or 0
         elseif address == 0x2008 or address == 0x2150 then return self.ai_last_action or 0
         elseif address == 0x2120 then return self.ai_last_elements or 0
         elseif address == 0x2010 then return self.ai_membank or 0
@@ -2198,6 +2215,9 @@ UiContainer.BattleUi = {
         return true
     end,
 
+    --- Number of the command of the items, as the enemy scripts see it.
+    AI_ITEM_COMMAND = 4,
+
     --- Prepares the AI of the battle: clears the variables and runs the initialization scripts.
     ai_setup = function(self)
         BattleAI.reset()
@@ -2208,6 +2228,7 @@ UiContainer.BattleUi = {
         self.ai_end_battle = false
         self.ai_end_flags = 0
         self.ai_last_action = 0
+        self.ai_last_command = 0
         self.ai_last_elements = 0
         for i = 1, #self.enemies do self:ai_run(self:ai_actor_of(Battle.TargetGroup.ENEMIES, i), BattleAI.SLOT.INIT) end
     end,
@@ -2241,6 +2262,11 @@ UiContainer.BattleUi = {
         enemy.ai_prev_attacker = attacker
         if formula == 1 then enemy.ai_prev_physical = attacker else enemy.ai_prev_magical = attacker end
         self.ai_last_action = attack.id >= 0 and attack.id or 0
+        -- The command and the item: the Chocobos look for the greens that they are given.
+        self.ai_last_command = 0
+        if attack.item_id ~= nil then
+            self.ai_last_command, self.ai_last_action = self.AI_ITEM_COMMAND, attack.item_id
+        end
         local elements = 0
         for _, element in ipairs(attack.elements or {}) do elements = elements + 2 ^ element end
         self.ai_last_elements = elements

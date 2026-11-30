@@ -263,7 +263,10 @@ void ScriptManager::InitBinds(){
       "stop_music", &AudioManager::MusicStop,
       "is_music_playing", &AudioManager::ScriptIsMusicPlaying,
       "set_music_volume", &AudioManager::ScriptSetMusicVolume,
-      "set_sound_volume", &AudioManager::ScriptSetSoundVolume
+      "set_sound_volume", &AudioManager::ScriptSetSoundVolume,
+      "play_loop_sound", &AudioManager::ScriptPlayLoopSound,
+      "stop_loop_sound", &AudioManager::ScriptStopLoopSound,
+      "set_music_scale", &AudioManager::ScriptSetMusicScale
     );
 
     // Commands for the input manager (controller settings).

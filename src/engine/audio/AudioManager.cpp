@@ -36,7 +36,7 @@ int AudioManager::channel_buffer_size_ = 96 * 1024;
 
 AudioManager::AudioManager():
   initialized_(false), thread_continue_(true), update_mutex_(), music_(&update_mutex_),
-  battle_music_(&update_mutex_), fx_(&update_mutex_), movie_(&update_mutex_)
+  battle_music_(&update_mutex_), fx_(&update_mutex_), movie_(&update_mutex_), loop_fx_(&update_mutex_)
 {
     al_device_ = alcOpenDevice(nullptr);
     if (al_device_ != nullptr){
@@ -222,7 +222,8 @@ void AudioManager::ScriptPlaySounds(
 void AudioManager::ScriptSetMusicVolume(const float volume){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
-    music_.SetGain(volume);
+    music_volume_ = volume;
+    music_.SetGain(volume * music_scale_);
     battle_music_.SetGain(volume);
     // The audio of the movies follows the music volume.
     movie_.SetGain(volume);
@@ -232,6 +233,32 @@ void AudioManager::ScriptSetSoundVolume(const float volume){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
     fx_.SetGain(volume);
+    loop_fx_.SetGain(volume);
+}
+
+void AudioManager::ScriptSetMusicScale(const float scale){
+    if (!initialized_) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    music_scale_ = std::max(0.0f, std::min(1.0f, scale));
+    music_.SetGain(music_volume_ * music_scale_);
+}
+
+void AudioManager::ScriptPlayLoopSound(const char* name){
+    if (!initialized_) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    AudioManager::Sound* fx = GetSound(Ogre::String(name));
+    if (fx == nullptr){
+        LOG_ERROR("No sound found with name \"" + Ogre::String(name) + "\".");
+        return;
+    }
+    loop_fx_.SetLoop(0);
+    loop_fx_.Play(fx->file);
+}
+
+void AudioManager::ScriptStopLoopSound(){
+    if (!initialized_) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    loop_fx_.Stop();
 }
 
 void AudioManager::MusicStop(){
@@ -312,6 +339,7 @@ void AudioManager::UpdateField(){
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
     music_.Update();
     fx_.Update();
+    loop_fx_.Update();
     movie_.Update();
 }
 

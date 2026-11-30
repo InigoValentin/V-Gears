@@ -199,6 +199,7 @@ UiContainer.MainMenu = UiContainer.Menu.new{
             and MenuSettings.available == true
             and button == Config.ACTIONS.MENU and event == "Press"
         then
+            if WorldEvents and WorldEvents.menu_button() then return end
             UiContainer.play_sound("Back")
             script:request_end_sync(Script.UI, "MainMenu", "show", 0)
         end

@@ -213,6 +213,25 @@ Battle.has_mode = function(flag)
     return math.floor(battle_manager:get_mode() / flag) % 2 == 1
 end
 
+--- Gives the battle that is starting a time limit, as the scripts of the world map do with one of the
+-- Emerald Weapon. The fields set theirs with their own timer and mode.
+-- @param seconds The time limit.
+Battle.start_countdown = function(seconds)
+    Battle.countdown = {mode = battle_manager:get_mode()}
+    if not Battle.has_mode(Battle.Mode.TIMED) then
+        battle_manager:set_mode(Battle.countdown.mode + Battle.Mode.TIMED)
+    end
+    timer:set_timer(seconds)
+end
+
+--- Removes the countdown of a battle that ends.
+Battle.end_countdown = function()
+    if not Battle.countdown then return end
+    battle_manager:set_mode(Battle.countdown.mode)
+    Battle.countdown = nil
+    timer:set_timer(0)
+end
+
 --- Starts a battle.
 --
 -- @param id Battle ID.
@@ -254,6 +273,7 @@ end
 
 --- Ends a battle.
 Battle.finish = function()
+    Battle.end_countdown()
     battle_manager:end_battle()
     -- Random encounters give control back to the player.
     if Encounter.active then

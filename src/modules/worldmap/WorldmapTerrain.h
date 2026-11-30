@@ -44,6 +44,8 @@ namespace VGears {
         int mesh_y;
         /// Region of the triangle, 0-31: the area of the map. The encounters use 0-15.
         uint8 region;
+        /// True if there are Chocobo tracks.
+        bool chocobo_tracks;
     };
 
     /**
@@ -130,7 +132,46 @@ namespace VGears {
              */
             Ogre::Vector3 GetCenter() const;
 
+            /**
+             * Tells if the loaded map wraps around: leaving it by a side is entering it by the other one.
+             * Only the overworld (WM0) does.
+             */
+            bool Wraps() const;
+
+            /**
+             * Gets the position of the map that is the same place as another one.
+             *
+             * @param[in] position A position, maybe outside of the map.
+             * @return The position inside of the map. The same one if the map doesn't wrap.
+             */
+            Ogre::Vector3 Wrap(const Ogre::Vector3& position) const;
+
+            /**
+             * Gets the copy of a position that is the closest to another one: the map repeats in every
+             * direction, and the things are put where they are seen from there.
+             *
+             * @param[in] position A position.
+             * @param[in] reference The position to be close to.
+             * @return The copy. The same position if the map doesn't wrap.
+             */
+            Ogre::Vector3 NearestCopy(const Ogre::Vector3& position, const Ogre::Vector3& reference) const;
+
+            /**
+             * Moves each block of the terrain to its copy closest to a position, so the other side of the
+             * world is seen past an edge.
+             *
+             * @param[in] focus The position that the camera looks at.
+             */
+            void ShowAround(const Ogre::Vector3& focus);
+
         private:
+
+            /// The surfaces of a block of the map.
+            struct BlockNode{
+                Ogre::SceneNode* node;
+                /// Center of the block in its place of the map.
+                Ogre::Vector3 center;
+            };
 
             /**
              * Groups the triangles by the cell of a grid they touch, so the search of the triangle under a
@@ -148,6 +189,10 @@ namespace VGears {
             int terrain_grid_rows_ = 0;
             Ogre::SceneManager* scene_manager_ = nullptr;
             Ogre::SceneNode* world_map_node_ = nullptr;
+            std::vector<BlockNode> block_nodes_;
+            /// Width and depth of a map that wraps around, 0 if it doesn't.
+            float period_x_ = 0.0f;
+            float period_z_ = 0.0f;
             /// Size of the map in blocks.
             size_t grid_width_ = 9;
             size_t grid_height_ = 7;

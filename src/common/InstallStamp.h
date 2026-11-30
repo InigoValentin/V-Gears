@@ -51,8 +51,12 @@ namespace VGears{
          * - 10: The world map has the names of its areas and its texts, and its scripts keep the calls between
          *   entities, the distances and the parameters of the windows. The default track of the world map is
          *   the right one.
+         * - 11: The world map scripts keep the parameters of the calls of the heights, the camera, the effects,
+         *   the points and the music.
+         * - 12: The world map scripts name the calls that surface the submarine, load the map again, place the
+         *   Midgar Zolom and detach an entity.
          */
-        const int DATA_VERSION = 10;
+        const int DATA_VERSION = 12;
 
         /**
          * Name of the file, in the installation directory.

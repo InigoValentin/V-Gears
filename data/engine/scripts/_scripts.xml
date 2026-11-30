@@ -35,6 +35,9 @@
     <script file="engine/scripts/world/world_save.lua" />
     <script file="engine/scripts/world/script_stubs.lua" />
     <script file="engine/scripts/world/world_events.lua" />
+    <script file="engine/scripts/world/world_chocobo.lua" />
+    <script file="engine/scripts/world/world_zolom.lua" />
+    <script file="engine/scripts/world/world_yuffie.lua" />
     <script file="engine/scripts/battle/battle_ai.lua" />
     <script file="engine/scripts/battle/battle_ai_vm.lua" />
     <script file="engine/scripts/battle/battle_camera.lua" />

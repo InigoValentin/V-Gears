@@ -89,6 +89,15 @@ namespace VGears {
         return GetWorldMapTerrainName(walkability_type);
     }
 
+    std::string WorldmapModule::GetTerrainTypeAt(const float x, const float z) const{
+        Ogre::Vector3 surface;
+        uint8 walkability_type = 0;
+        if (!FindWalkableSurface(Ogre::Vector3(x, 0.0f, z), surface, false, false, &walkability_type)){
+            return "";
+        }
+        return GetWorldMapTerrainName(walkability_type);
+    }
+
     int WorldmapModule::GetTerrainTriangleUnderEntity(const char* entity_name) const{
         if (entity_name == nullptr) return -1;
         const ::Entity* entity = EntityManager::getSingleton().GetEntity(entity_name);

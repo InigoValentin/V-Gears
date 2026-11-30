@@ -55,6 +55,30 @@ namespace VGears {
             }
             encounter_records_.push_back(data);
         }
+        yuffie_battles_.clear();
+        for (
+          TiXmlElement* yuffie = handle.FirstChildElement("world_encounters")
+            .FirstChildElement("yuffie").ToElement();
+          yuffie != nullptr; yuffie = yuffie->NextSiblingElement("yuffie")
+        ){
+            int level = 0;
+            int battle = 0;
+            yuffie->QueryIntAttribute("level", &level);
+            yuffie->QueryIntAttribute("battle", &battle);
+            yuffie_battles_.push_back(std::make_pair(level, battle));
+        }
+        chocobo_ratings_.clear();
+        for (
+          TiXmlElement* chocobo = handle.FirstChildElement("world_encounters")
+            .FirstChildElement("chocobo").ToElement();
+          chocobo != nullptr; chocobo = chocobo->NextSiblingElement("chocobo")
+        ){
+            int battle = 0;
+            int rating = 0;
+            chocobo->QueryIntAttribute("battle", &battle);
+            chocobo->QueryIntAttribute("rating", &rating);
+            chocobo_ratings_[battle] = rating;
+        }
         LOG_TRIVIAL("World map encounters loaded: " + std::to_string(encounter_records_.size()));
     }
 
@@ -94,7 +118,41 @@ namespace VGears {
         return battle;
     }
 
-    void WorldmapEncounters::Update(const float delta_time, const TerrainTriangle& triangle){
+    int WorldmapEncounters::RollChocoboBattle(const Record& record) const{
+        if (chocobo_lure_ <= 0) return -1;
+        // ff7.exe (0x75da39): the roll is smaller the more the materia attracts them, and it is compared with
+        // the words 11 to 14 added up, as the standard battles are.
+        const int roll = ((std::rand() % 256) << 12) / chocobo_lure_;
+        int sum = 0;
+        for (unsigned int i = 10; i < 14; ++ i){
+            sum += record.words[i];
+            if (sum > roll) return record.words[i] & 0x3FF;
+        }
+        return -1;
+    }
+
+    void WorldmapEncounters::SetChocoboLure(const int lure){chocobo_lure_ = lure;}
+
+    int WorldmapEncounters::RollYuffieBattle(const int region, const int terrain) const{
+        // The chance of each region, of 256 (table of ff7.exe at 0x95F5A0).
+        static const int CHANCES[16] = {0, 0, 32, 0, 0, 64, 0, 64, 255, 0, 128, 0, 128, 0, 0, 128};
+        static const int FOREST = 1;
+        static const int JUNGLE = 25;
+        if (yuffie_level_ <= 0 || yuffie_battles_.empty()) return -1;
+        if (std::rand() % 256 >= CHANCES[region]) return -1;
+        if (terrain != FOREST && terrain != JUNGLE) return -1;
+        // The first battle whose level isn't under the one of Cloud, or the last one. The one of the jungle
+        // is the next battle.
+        size_t entry = 0;
+        while (entry + 1 < yuffie_battles_.size() && yuffie_level_ > yuffie_battles_[entry].first) ++ entry;
+        return yuffie_battles_[entry].second + (terrain == JUNGLE ? 1 : 0);
+    }
+
+    void WorldmapEncounters::SetYuffieLevel(const int level){yuffie_level_ = level;}
+
+    void WorldmapEncounters::Update(
+      const float delta_time, const TerrainTriangle& triangle, const bool on_foot
+    ){
         if (encounters_locked_ || encounter_records_.size() < 64) return;
         // The original game checks every 16 frames of walking, at 30 frames per second.
         encounter_frames_ += delta_time * 30.0f;
@@ -130,7 +188,27 @@ namespace VGears {
             );
         }
         if (check >= (encounter_accumulator_ >> 8) || !record.enabled) return;
+        // Yuffie comes first, and doesn't start the count of the chance again (0x75D951).
+        const int yuffie = RollYuffieBattle(region, triangle.walkability_type);
+        if (yuffie >= 0){
+            encounter_last_battle_ = yuffie;
+            LOG_TRIVIAL("World encounter with Yuffie: battle " + std::to_string(yuffie));
+            ScriptManager::getSingleton().RunString("WorldYuffie.encounter(" + std::to_string(yuffie) + ")");
+            return;
+        }
         encounter_accumulator_ = 0;
+        if (on_foot && triangle.chocobo_tracks){
+            const int chocobo = RollChocoboBattle(record);
+            const auto rating = chocobo_ratings_.find(chocobo);
+            if (rating != chocobo_ratings_.end()){
+                encounter_last_battle_ = chocobo;
+                LOG_TRIVIAL("World Chocobo encounter: battle " + std::to_string(chocobo));
+                ScriptManager::getSingleton().RunString(
+                  "WorldChocobo.encounter(" + std::to_string(chocobo) + ", " + std::to_string(rating->second) + ")"
+                );
+                return;
+            }
+        }
         const int battle = RollBattle(record);
         if (battle < 0) return;
         encounter_last_battle_ = battle;

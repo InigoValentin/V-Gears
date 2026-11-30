@@ -8,7 +8,7 @@ the underwater and snow maps the entities of the overworld are saved too, as the
 surface. The story and the vehicles that exist are in the data banks, saved as in a field.
 
 Where the vehicles are is also kept while the player is in a field (WorldSave.kept), and saved in every game,
-as settings "kept_<name>_...". The view of the camera and the snow poles are saved with a game of the world.
+as settings "kept_<name>_...". So are the weapons that move, as ff7.exe keeps them. The view of the camera and the snow poles are saved with a game of the world.
 ]]
 
 WorldSave = WorldSave or {}
@@ -68,35 +68,58 @@ local function load_entity(slot, name, prefix, overworld)
     )
 end
 
---- Where the vehicles were left in the overworld, by name: {x, z, direction}.
+--- Where the vehicles were left in the overworld, by name: {x, y, z, direction}. The weapons are
+-- "weapon_<type>".
 WorldSave.kept = WorldSave.kept or {}
 
---- Keeps where the vehicles are, when the player leaves the world map.
+--- The types of the weapons whose place is kept: Diamond, Ultimate and Ruby. ff7.exe has one place for the
+-- three in its saved game (the table at 0x95F540), and none for the Emerald one.
+WorldSave.WEAPON_TYPES = {10, 11, 29}
+
+--- All the names that WorldSave.kept can have.
+local function kept_names()
+    local names = {}
+    for _, name in ipairs(WorldSave.entities) do names[#names + 1] = name end
+    for _, model_type in ipairs(WorldSave.WEAPON_TYPES) do names[#names + 1] = "weapon_" .. model_type end
+    return names
+end
+
+--- Keeps where an entity of the overworld is.
+local function keep(key, entity_name, overworld)
+    local found, x, y, z, direction, flags = world_map_module:get_entity_state(entity_name, overworld)
+    if not found then return end
+    -- One that isn't visible isn't anywhere: the story hasn't given it, or it is gone.
+    if flags % 2 == 1 then WorldSave.kept[key] = {x = x, y = y, z = z, direction = direction}
+    else WorldSave.kept[key] = nil end
+end
+
+--- Keeps where the vehicles and the weapons are, when the player leaves the world map.
 WorldSave.keep_vehicles = function()
     if not world_map_module:is_active() then return end
     local overworld = world_map_module:get_map_id() ~= 0
     for _, name in ipairs(WorldSave.entities) do
-        if name ~= "Cloud" then
-            local found, x, _, z, direction, flags =
-                world_map_module:get_entity_state("WorldMap" .. name, overworld)
-            if found then
-                -- One that isn't visible isn't anywhere: the story hasn't given it, or it is gone.
-                if flags % 2 == 1 then WorldSave.kept[name] = {x = x, z = z, direction = direction}
-                else WorldSave.kept[name] = nil end
-            end
+        if name ~= "Cloud" then keep(name, "WorldMap" .. name, overworld) end
+    end
+    local situation = WorldVM and WorldVM.get_situation(0)
+    local set = situation and WorldMapModels.situations[situation]
+    for _, model_type in ipairs(WorldSave.WEAPON_TYPES) do
+        local model = set and WorldMapModels.models[set[model_type]]
+        if model then
+            keep("weapon_" .. model_type, "WorldMap" .. model.name .. "_" .. model_type, overworld)
         end
     end
 end
 
 --- Writes the kept positions to the current savemap.
 WorldSave.write_kept = function()
-    for _, name in ipairs(WorldSave.entities) do
+    for _, name in ipairs(kept_names()) do
         local kept = WorldSave.kept[name]
         local key = "kept_" .. name
         if kept then
             savemap_manager:set_setting(key .. "_x", math.floor(kept.x * SCALE + 0.5))
             savemap_manager:set_setting(key .. "_z", math.floor(kept.z * SCALE + 0.5))
             savemap_manager:set_setting(key .. "_direction", kept.direction)
+            if kept.y then savemap_manager:set_setting(key .. "_y", math.floor(kept.y * SCALE + 0.5)) end
         end
     end
 end
@@ -105,11 +128,13 @@ end
 -- @param slot The slot (0-15).
 WorldSave.read_kept = function(slot)
     WorldSave.kept = {}
-    for _, name in ipairs(WorldSave.entities) do
+    for _, name in ipairs(kept_names()) do
         local key = "kept_" .. name
         if savemap_manager:is_slot_setting_set(slot, key .. "_x") then
             WorldSave.kept[name] = {
                 x = savemap_manager:get_slot_setting(slot, key .. "_x") / SCALE,
+                y = savemap_manager:is_slot_setting_set(slot, key .. "_y")
+                    and savemap_manager:get_slot_setting(slot, key .. "_y") / SCALE or nil,
                 z = savemap_manager:get_slot_setting(slot, key .. "_z") / SCALE,
                 direction = savemap_manager:get_slot_setting(slot, key .. "_direction"),
             }

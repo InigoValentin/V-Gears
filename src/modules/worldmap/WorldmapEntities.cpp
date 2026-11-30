@@ -135,11 +135,14 @@ namespace VGears {
             + Ogre::StringConverter::toString(spawn_position.z)
         );
 
+        // The entity keeps the name of Cloud whoever leads the party. Cloud has the model of the fields, the
+        // others the ones of the world, which have the same size and their feet at the origin.
         player_entity_ = EntityManager::getSingleton().AddWorldMapEntity(
-          "WorldMapCloud", "cloud.mesh", spawn_position, Ogre::Degree(0),
-          Ogre::Vector3::UNIT_SCALE, "FIELD_MODELS"
+          "WorldMapCloud", leader_ == 0 ? "cloud.mesh" : GetLeaderWorldMesh(), spawn_position, Ogre::Degree(0),
+          Ogre::Vector3::UNIT_SCALE, leader_ == 0 ? "FIELD_MODELS" : "WORLD_MODELS"
         );
         if (player_entity_ == nullptr) return;
+        world_entities_.push_back("WorldMapCloud");
 
         // Cloud's bounds without animations. The bounds in the mesh can't be used for sizing: the
         // installer enlarges them with the animations' movement, so the model is not culled.
@@ -161,18 +164,16 @@ namespace VGears {
             );
             // Only solid entities can interact with the vehicles.
             player_entity_->SetSolid(true);
-            player_height_offset_ = -bounds.getMinimum().y * scale;
+            player_height_offset_ = leader_ == 0 ? -bounds.getMinimum().y * scale : 0.0f;
             spawn_position.y += player_height_offset_;
             player_entity_->SetPosition(spawn_position);
             Ogre::AnimationStateSet* animations
               = player_entity_->GetModel()->getAllAnimationStates();
-            if (animations == nullptr || !animations->hasAnimationState("Walk")){
-                LogManager::getSingleton().logMessage(
-                  "Cloud model has no Walk animation state."
-                );
+            if (animations == nullptr){
+                LogManager::getSingleton().logMessage("The model of the player has no animations.");
             }
             EntityManager::getSingleton().ScriptSetPlayerEntity("WorldMapCloud");
-            player_entity_->PlayAnimationContinue("Idle");
+            PlayPlayerAnimation(false);
             // Vehicles and companions are only placed in the overworld.
             if (map_id_ == 0){
                 CreateCompanionModels();
@@ -185,6 +186,24 @@ namespace VGears {
             }
             UpdateCamera(0, true);
         }
+    }
+
+    void WorldmapModule::SetLeader(const int leader){leader_ = leader == 1 || leader == 2 ? leader : 0;}
+
+    Ogre::String WorldmapModule::GetLeaderWorldMesh() const{
+        // The models of Cloud, Tifa and Cid on the world map (types 0 to 2).
+        return leader_ == 1 ? "dlb.mesh" : (leader_ == 2 ? "ata.mesh" : "bbe.mesh");
+    }
+
+    void WorldmapModule::PlayPlayerAnimation(const bool walking){
+        if (player_entity_ == nullptr) return;
+        if (leader_ == 0){
+            player_entity_->PlayAnimationContinue(walking ? "Walk" : "Idle");
+            return;
+        }
+        // The first animation of the world models is standing, the second one walking.
+        const Ogre::String name = player_entity_->GetAnimationName(walking ? 1 : 0);
+        if (!name.empty()) player_entity_->PlayAnimationContinue(name);
     }
 
     void WorldmapModule::AddWorldModel(
@@ -216,6 +235,7 @@ namespace VGears {
             return;
         }
         if (entity == nullptr) return;
+        world_entities_.push_back("WorldMap" + name);
 
         const Ogre::Vector3 bounds_size = entity->GetModel()->getBoundingBox().getSize();
         const Ogre::Real largest_dimension = std::max(
@@ -324,7 +344,7 @@ namespace VGears {
             // the Chocobo: with the same scale, position and heading, Cloud sits on its back.
             const Ogre::Vector3 size = chocobo_entity_->GetModel()->getBoundingBox().getSize();
             AddWorldModel(
-              "ChocoboRider", "bbe.mesh", chocobo_entity_->GetPosition(), 1.0f,
+              "ChocoboRider", GetLeaderWorldMesh(), chocobo_entity_->GetPosition(), 1.0f,
               Ogre::Quaternion::IDENTITY, 0.0f, false,
               space * 0.14f / std::max(size.x, std::max(size.y, size.z))
             );
@@ -439,6 +459,13 @@ namespace VGears {
         const Ogre::Radian heading(Ogre::Degree(direction * 360.0f / 256.0f));
         static_cast<EntityModel*>(entity)->GetModel()->getParentSceneNode()->getParentSceneNode()
           ->setOrientation(Ogre::Quaternion(heading, Ogre::Vector3::UNIT_Y));
+        // The flight keeps its own heading, and would turn the vehicle back.
+        if (entity == flight_entity_) flight_heading_ = heading.valueRadians();
+    }
+
+    void WorldmapModule::MarkScriptedMove(const ::Entity* entity){
+        // Only the one that the player controls walks while a script moves it.
+        if (entity == EntityManager::getSingleton().ScriptGetPlayerEntity()) scripted_move_timer_ = 0.1f;
     }
 
     bool WorldmapModule::MoveEntity(const char* entity_name, const float x, const float z){
@@ -447,6 +474,12 @@ namespace VGears {
         if (entity == nullptr) return false;
         const Ogre::Vector3 position = entity->GetPosition();
         const Ogre::Vector3 target = position + Ogre::Vector3(x, 0.0f, z);
+        // The ones at a height of the world don't follow the ground.
+        if (absolute_height_entities_.count(entity_name) != 0){
+            entity->SetPosition(target);
+            MarkScriptedMove(entity);
+            return true;
+        }
         Ogre::Vector3 surface;
         if (!FindWalkableSurface(target, surface, false, false)) return false;
         Ogre::Vector3 current_surface;
@@ -454,7 +487,7 @@ namespace VGears {
             surface.y += position.y - current_surface.y;
         }
         entity->SetPosition(surface);
-        scripted_move_timer_ = 0.1f;
+        MarkScriptedMove(entity);
         return true;
     }
 

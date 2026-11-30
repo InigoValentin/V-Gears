@@ -13,6 +13,8 @@ local speed = {
     -- The Highwind and the submarine (in WM2 and when diving) when they move forward.
     highwind = BASE * 2,
     submarine = BASE * 1.2,
+    -- The Midgar Zolom: faster than walking, slower than a Chocobo.
+    zolom = BASE * 1.25,
 }
 
 -- The camera that the module had: 2.7 units from the vehicle, 33.7 degrees over the ground (the offset
@@ -30,7 +32,12 @@ WorldMapSettings = {
     scene_speed_unit = 30 / 4096,
     --- Frames of the scene scripts for each second. The distance does not depend on it (it is for each frame, in
     -- the exe), only how long the waits and the movement take. 15 is what the user remembers of the original.
-    scene_fps = 15,
+    scene_fps = 30,
+
+    --- The fog of the overworld, of the colour of the horizon of the sky: the distances from the camera, in
+    -- world units, where it begins and where it hides everything. A mesh of the map is 2 units, and the world
+    -- is repeated up to 24 units away at least, so a longer one shows its far end. finish 0 for no fog.
+    fog = {start = 8, finish = 24},
 
     --- Camera: distance to the vehicle (world units) and angle over the ground (degrees), by vehicle.
     -- submarine_underwater is the submarine in WM2 and submarine the one that floats in WM0.

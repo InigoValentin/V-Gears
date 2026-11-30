@@ -223,6 +223,46 @@ void WorldKernelCallInstruction::ProcessInst(
         case 0x330: func = Call(stack, "SetActiveEntity", 1); break;
         // Waits for the end of the last function that was run in another entity.
         case 0x334: func = "WaitForFunction();"; break;
+        // The height of the active entity over the ground, and the speed at which it sinks (the offset
+        // loses it each frame of a Wait).
+        case 0x30b: func = Call(stack, "SetActiveEntityHeightOffset", 1); break;
+        case 0x30a: func = Call(stack, "SetActiveEntitySinkSpeed", 1); break;
+        // The height of the active entity, which then doesn't follow the ground, and its vertical speed.
+        case 0x34f: func = Call(stack, "SetActiveEntityHeight", 1); break;
+        case 0x33a: func = Call(stack, "SetActiveEntityVerticalSpeed", 1); break;
+        // The camera: its view, if scripts move it, and how much it turns, tilts and zooms each frame.
+        case 0x319: func = Call(stack, "SetCameraView", 1); break;
+        case 0x31c: func = Call(stack, "SetCameraMode", 1); break;
+        case 0x31f: func = Call(stack, "SetCameraTurnSpeed", 1); break;
+        case 0x329: func = Call(stack, "SetCameraTiltSpeed", 1); break;
+        case 0x32a: func = Call(stack, "SetCameraZoomSpeed", 1); break;
+        case 0x32f: func = Call(stack, "SetCameraAngle", 1); break;
+        // An effect on the active entity.
+        case 0x34a: func = Call(stack, "PlayEntityEffect", 1); break;
+        // Starts and stops an effect that follows the active entity, in a slot.
+        case 0x34d: func = Call(stack, "StartEntityTrail", 3); break;
+        case 0x34e: func = Call(stack, "StopEntityTrail", 1); break;
+        // The light of the active point: near it, it colours the world and the sky.
+        case 0x313: func = Call(stack, "SetPointAmbientColor", 3); break;
+        case 0x314: func = Call(stack, "SetPointRadius", 2); break;
+        case 0x315: func = Call(stack, "SetPointSkyTopColor", 3); break;
+        case 0x316: func = Call(stack, "SetPointSkyHorizonColor", 3); break;
+        case 0x351: func = Call(stack, "SetMusicVolume", 1); break;
+        case 0x352: func = Call(stack, "SetScreenShake", 1); break;
+        // Puts the player back where it was saved (after getting off a Chocobo).
+        case 0x353: func = "RestorePlayerPosition();"; break;
+        // The active entity becomes the one of the player.
+        case 0x302: func = "SetPlayerEntity();"; break;
+        // Puts the Midgar Zolom in the swamp.
+        case 0x320: func = "PlaceZolom();"; break;
+        // The active entity stops reacting to the world, in the scenes that carry it away.
+        case 0x339: func = "DetachActiveEntity();"; break;
+        // The submarine goes up to the surface.
+        case 0x33c: func = "SurfaceSubmarine();"; break;
+        // The world is loaded again as if it were entered by a record of FIELD.TBL.
+        case 0x33d: func = Call(stack, "ReloadWorldMap", 1); break;
+        // The time limit of the next battle, in seconds.
+        case 0x355: func = Call(stack, "SetBattleParameter", 1); break;
         default: func = "kernel_unknown_" + AddressValue(opcode_).GetString() + "();"; break;
     }
     code_gen->AddOutputLine(func);

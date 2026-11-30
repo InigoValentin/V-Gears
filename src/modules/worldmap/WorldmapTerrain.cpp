@@ -40,15 +40,54 @@ namespace VGears {
     }
 
     void WorldmapTerrain::Clear(){
-        if (world_map_node_ != nullptr && scene_manager_ != nullptr){
-            // Destroy the surfaces. The node is kept and reused.
-            while (world_map_node_->numAttachedObjects() > 0){
-                Ogre::MovableObject* object = world_map_node_->detachObject(static_cast<unsigned short>(0));
-                scene_manager_->destroyMovableObject(object);
+        if (scene_manager_ != nullptr){
+            // Destroy the surfaces and the nodes of the blocks. The node of the map is kept and reused.
+            for (const BlockNode& block : block_nodes_){
+                while (block.node->numAttachedObjects() > 0){
+                    Ogre::MovableObject* object = block.node->detachObject(static_cast<unsigned short>(0));
+                    scene_manager_->destroyMovableObject(object);
+                }
+                scene_manager_->destroySceneNode(block.node);
             }
         }
+        block_nodes_.clear();
         triangles_.clear();
         terrain_grid_.clear();
+        period_x_ = 0.0f;
+        period_z_ = 0.0f;
+    }
+
+    bool WorldmapTerrain::Wraps() const{return period_x_ > 0.0f;}
+
+    Ogre::Vector3 WorldmapTerrain::Wrap(const Ogre::Vector3& position) const{
+        Ogre::Vector3 wrapped = position;
+        if (!Wraps()) return wrapped;
+        // Not with fmod, which would change a little the positions that are inside.
+        while (wrapped.x < 0.0f) wrapped.x += period_x_;
+        while (wrapped.x >= period_x_) wrapped.x -= period_x_;
+        while (wrapped.z < 0.0f) wrapped.z += period_z_;
+        while (wrapped.z >= period_z_) wrapped.z -= period_z_;
+        return wrapped;
+    }
+
+    Ogre::Vector3 WorldmapTerrain::NearestCopy(
+      const Ogre::Vector3& position, const Ogre::Vector3& reference
+    ) const{
+        Ogre::Vector3 copy = position;
+        if (!Wraps()) return copy;
+        while (copy.x - reference.x > period_x_ * 0.5f) copy.x -= period_x_;
+        while (reference.x - copy.x > period_x_ * 0.5f) copy.x += period_x_;
+        while (copy.z - reference.z > period_z_ * 0.5f) copy.z -= period_z_;
+        while (reference.z - copy.z > period_z_ * 0.5f) copy.z += period_z_;
+        return copy;
+    }
+
+    void WorldmapTerrain::ShowAround(const Ogre::Vector3& focus){
+        if (!Wraps()) return;
+        for (const BlockNode& block : block_nodes_){
+            const Ogre::Vector3 offset = NearestCopy(block.center, focus) - block.center;
+            if (block.node->getPosition() != offset) block.node->setPosition(offset);
+        }
     }
 
     void WorldmapTerrain::SetVisible(const bool visible){
@@ -105,6 +144,11 @@ namespace VGears {
         const size_t base_block_count = map_id == 0
           ? std::min(blocks.size(), size_t(63)) : blocks.size();
         const float space = From16BitFixedPoint(8182);
+        // The overworld wraps around: it is 36 meshes wide and 28 deep.
+        if (map_id == 0){
+            period_x_ = space * 4 * grid_width_;
+            period_z_ = space * 4 * grid_height_;
+        }
         std::set<uint16> unavailable_texture_ids;
         unsigned int manual_index = 0;
 
@@ -156,6 +200,8 @@ namespace VGears {
                     terrain_triangle.mesh_y = static_cast<int>(map_y * 4 + mesh_y);
                     // The 5 lower bits of the location are the region (the area of the map).
                     terrain_triangle.region = triangle.Location & 0x1F;
+                    // And the highest one says that there are Chocobo tracks.
+                    terrain_triangle.chocobo_tracks = (triangle.Location & 0x40) != 0;
                     triangles_.push_back(terrain_triangle);
 
                     if (unavailable_texture_ids.find(triangle.TextureInfo)
@@ -231,9 +277,14 @@ namespace VGears {
                     );
                 }
             }
+            // A node for each block, to move it to the other side of a map that wraps around.
+            SceneNode* block_node = world_map_node_->createChildSceneNode();
+            block_nodes_.push_back(
+              {block_node, Ogre::Vector3((map_x * 4 + 2) * space, 0.0f, (map_y * 4 + 2) * space)}
+            );
             for (const auto& texture_object : texture_objects){
                 texture_object.second->end();
-                world_map_node_->attachObject(texture_object.second);
+                block_node->attachObject(texture_object.second);
             }
         }
 
@@ -290,9 +341,12 @@ namespace VGears {
     }
 
     bool WorldmapTerrain::FindSurface(
-      const Ogre::Vector3& position, Ogre::Vector3& surface, bool grass_only,
+      const Ogre::Vector3& requested, Ogre::Vector3& surface, bool grass_only,
       const WalkableCheck& check, uint8* walkability_type, size_t* triangle_index
     ) const{
+        // A position past an edge of a map that wraps around is searched at the other side. The surface
+        // that is given back is at the requested place.
+        const Ogre::Vector3 position = Wrap(requested);
         bool found = false;
         Ogre::Real closest_height_distance = std::numeric_limits<Ogre::Real>::max();
         // Only the triangles of the cell of the position (the index is in ascending order, so the result
@@ -336,7 +390,7 @@ namespace VGears {
             if (height_distance >= closest_height_distance) continue;
             closest_height_distance = height_distance;
             found = !check || check(triangle, height);
-            surface = Ogre::Vector3(position.x, height, position.z);
+            surface = Ogre::Vector3(requested.x, height, requested.z);
             if (walkability_type != nullptr) *walkability_type = triangle.walkability_type;
             if (triangle_index != nullptr) *triangle_index = i;
         }

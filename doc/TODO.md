@@ -101,88 +101,83 @@ It takes most of the time of the battle parts (about 25 minutes in a debug build
 emulator on one core, several times for each effect. It is a separate part (`battle-effects`) so the rest can be
 installed without it. To try: an optimized build (not measured), and recording several effects in parallel.
 
-## World map: the Ruby Weapon stays after a battle that is not won
+## World map: what is kept
 
-Found testing in the game: after ending the battle with the Ruby Weapon with the debug key `K`, its model is still
-on the map but nothing happens when the player flies into it. It should either be gone (defeated) or be possible to
-fight again. Not fixed yet.
-
-The cause, from the code: a battle ended with `K` is neither won nor escaped, so the defeated flag (bit 987) is not
-set and the model is right to stay, but `WorldEvents.battle_ended` holds the script that started the battle until
-the map is loaded again, so that it doesn't start the same battle at once. The same happens with the Emerald Weapon
-(bit 988). The battle itself can't be escaped, and there is no game over, so this only happens with the debug key.
-To decide: what should happen after a battle that is lost, and let the script run again once the player has moved
-away.
-
-## World map: the positions of the vehicles
-
-They are kept when entering a field and saved in every game (`WorldSave.kept`), unless a script places them. The
-original keeps them in variables that have not been looked for: a vehicle left at the entrance of a place is not
-solid until the map is loaded again, and the height of the Highwind is not kept (it is on the ground).
-
-## World map: what a saved game doesn't keep
-
-- The color of the chocobo, which the module doesn't have either.
-- Where the Emerald Weapon is and the route that it swims: they are chosen again each time the map is loaded. What
-  ff7.exe keeps of it has not been checked.
-
-## World map: scripts that don't run
-
-`world_events.lua` runs the functions of the scripts as ff7.exe does. It starts the inits of the player, of some
-vehicles and of the Emerald Weapon, the functions of the triangles, boarding and leaving the vehicles, the loop of
-the Highwind, of the submarine of WM2 and of the Ruby and Emerald Weapons, and what all those call. Not started
-yet:
-
-- The loops of the other weapons (function 2 of the types 10, 11 and 28), so the Ultimate and Diamond Weapons can't
-  be fought. They need the vertical movement of the entities (0x30A, 0x30B, 0x33A and 0x34F) and others.
-- Touching an entity (function 3), which needs the collisions of the entities (0x758B43).
-- The Midgar Zolom, which ff7.exe handles itself: it calls the system function 7 (battle 469). The init branch
-  after that battle puts the player at a side of the swamp if the party escaped, which is not applied, and the
-  value that says the side (special 11) is not given to the scripts. The special 9 is not given either.
-- The init of the Highwind (type 3), which is a scene with camera calls, and the system functions 6 (it enters
-  the Highwind: which button starts it has to be checked) and 8.
+The vehicles and the Diamond, Ultimate and Ruby Weapons stay where they were left, between fields and in saved
+games, unless a script places them. ff7.exe keeps them in six places of its saved game (0x75C28B, the table at
+0x95F540), which some share: the Buggy with the Highwind, the Tiny Bronco with one of the Chocobos and the three
+weapons with each other. Here each one has its own. The Emerald Weapon isn't kept, as in the original.
 
 ## World map: battles started by the scripts (what is missing)
 
 `TriggerBattle` ends the events and starts the battle. After it the events start again, and the weapons that don't
-exist any more are removed (the enemy scripts record it in the game variables).
+exist any more are removed (the enemy scripts record it in the game variables). A weapon that is still there waits
+until the player moves away.
 
 - Winning against a weapon has only been checked in a simulation, not in the game.
 - The enemy scripts read and write the game variables by one byte of offset (the first 256 bytes). This was checked
   with the scripts of the Ruby, Emerald and Ultimate Weapons only. It affects the battles of the fields too.
 - There is no game over, so a lost battle goes back to the map.
-- The Ruby Weapon doesn't rise from the sand, and the effects and the screen shake before the battles are missing.
-- The Emerald Weapon swims at the height of the seabed where it started, and its distance to the submarine doesn't
-  count the depth. The call before one of its battles (0x355) is not decoded.
+- When the time of the battle with the Emerald Weapon runs out, it ends without results, as there is no game over.
+- An enemy that starts a battle with no health doesn't end it. It only happens with test data: the Ultimate Weapon
+  has the health that its first battle, in Mideel, saves (bytes 91 to 93 of the game variables, the highest first).
 
-## World map: stubbed script functions
+## World map: catching a Chocobo
 
-`SetMeteorTexture`, `SetChocoboType`, `SetSubmarineColor` and the animations (`PlayAnimation` does nothing: the
-module plays the walking one while a script moves the player). `FadeIn`, `FadeOut` and `PlaySoundEffect` only work
-in events, without the speed of the fades, and the sound ids are not checked. The distances of the scripts don't
-count the height.
+The battle doesn't end when the Chocobo is the only enemy left (found testing in the game). Because of it, riding
+the caught Chocobo, getting off it and using it in the stables have not been tested.
 
-## World map: unknown kernel calls
+## World map: wrapping around
 
-The decompiled scripts call `kernel_unknown_0x<opcode>` functions, all stubs. By what the handlers in ff7.exe
-(jump table at 0x75bfb9, kernel dispatcher 0x75b14c) do: 0x30A, 0x30B, 0x33A and 0x34F move an entity up and
-down; 0x319, 0x31C, 0x31F, 0x329, 0x32A and 0x32F look like the camera of the scenes; 0x313 to 0x316, 0x34D
-and 0x34E set the colors of the points; 0x34A is an effect on an entity; 0x351 the volume of the music and
-0x352 shakes the screen; 0x302 sets the entity of the player; 0x353 puts the player at a saved position (after
-getting off a Chocobo). Their parameters have to be added to the decompiler (`WorldKernelCallInstruction`).
+The overworld wraps around (`WorldmapModule::WrapWorld`): the active entity is kept inside of the map, and the
+blocks of the terrain, the entities and the particles are put at their copies closest to it. So the world is seen
+up to half of its size in each direction (18 meshes to the sides, 14 up and down). The underwater and snow maps
+don't wrap; whether the snow map does in the original has not been checked.
 
-## World map: features not implemented
+The fog that fades the far land into the sky (`WorldMapSettings.fog`) is not the original one: its distances were
+chosen by eye.
 
-- The chocobo tracks, the capture of chocobos, the minimap and the sky: no code was found for them.
-- The jumps on and off the Chocobo (animations of Cloud's world model), and the Highwind going down into the
-  northern cave.
-- The player is always Cloud, also on the Chocobo, whoever leads the party.
-- The battle music while riding a Chocobo and the sound of the Buggy.
+## World map: open points from testing
 
-## World map: values to check in the game
+- Yuffie can still be found after she joins, until the player enters a field and leaves it. The cause is not known.
+  The test had the bit that makes her available in `WorldMapDebug.variables`, which are written again every time
+  the map is loaded.
+- The Diamond Weapon walks further than the user expects. Its speeds, directions and counts are the ones of its
+  script, and ff7.exe ignores the terrain for them: it reaches the beach after about 1:41 and stops on a hillside
+  after 2:14, at the mesh (22.8, 14.3). Where the original stops has to be compared.
+- The clock of the timed battles was made wider after its last digit was cut off. Not checked since.
 
-The textures of WM2 and WM3 looked wrong in an earlier test (not checked since), and the scale of the models
-that the scripts place was tuned by eye.
+## World map: estimates and values not compared with the original
+
+- The Midgar Zolom: its speed (`WorldMapSettings.speed.zolom`) and how close it has to get. Its wake uses the
+  frames of ff7.exe (0x74cadc), but the palette of the sheet and the blending are guesses. How often the count that
+  keeps it away after its battle (system function 8) goes down is not known: once a frame is assumed.
+- The particles of the effects and trails: they are moved as ff7.exe does (0x75309d). The effects that the scripts
+  don't use are not in the list. The ones that depend on the entity flying take the Highwind as the only one that
+  does. The beams of the Ultimate Weapon come out of the bone of its model that is furthest ahead.
+- The lights of the points: the sky takes their colours, and the whole picture is multiplied by their ambient
+  colour, which is not how ff7.exe lights the world. How much of it they change (half) is an estimate.
+- The sky: the colours of its top and horizon are the ones that ff7.exe starts with, how they spread is a guess, and
+  so are the place and size of the Meteor and how much the clouds let be seen through them.
+- The map over the screen: its sizes and transparency are not the original ones, it only marks the player and where
+  the camera looks, and the second image of the game (`midlmap2`) is not used.
+- The camera of the scripts: the tilt is read as an angle over the ground, and the sense of the turns and angles
+  has not been compared with the original. The scenes that only show the view travelling (view 10) hide the
+  Highwind, which is not known to be how ff7.exe does it.
+- The distance to wait after a battle (`WorldEvents.rearm_distance`).
+- Walking into the Diamond Weapon and the rock: the shapes are the ones of ff7.exe, but their models don't stop
+  the player on foot here, so the player walks into them.
+- The Underwater materia may have to remove the time limit of the battle with the Emerald Weapon. The scripts only
+  set it if a flag (983) isn't set, and what sets it has not been found.
+- The distances of the scripts count the height under the sea only, as how the height of the Highwind compares
+  with the one of ff7.exe is not known.
+- The scale of the models that the scripts place was tuned by eye.
+
+## World map: not tested in the game
+
+- The submarine surfacing by itself the first time, and the world loading again after the Ultimate Weapon falls.
+- Winning against a weapon (see above).
+- The textures of WM2 and WM3, which looked wrong in an earlier test.
 
 ## World map: drawing of the terrain
 
@@ -198,16 +193,13 @@ When the player leaves sichi he appears where he entered (the exit script puts h
 
 The scenes after jundoc1a (record 36) and shpin_3 (record 37) work: `WorldVM.start_scene` in `world_vm.lua` runs the
 function of the Warship (type 8) as a script of the entity, with `Wait`, speed and direction (the speed is
-`speed / 8192` of a mesh each frame, from ff7.exe; the scripts run at 15 frames per second, which is what the user
-remembers of the original). Not done:
+`speed / 8192` of a mesh each frame, from ff7.exe, which draws the world map at 30 frames per second, 0x741EBC).
+Not done:
 
-- `PlaySoundEffect(381)` at the start is a stub (the sound id is not mapped to an audio file).
-- `kernel_unknown_0x319`, `0x31C`, `0x31F`, `0x329`, `0x32A` and `0x32F` are stubs: they may be camera moves, fades or
-  sound state, and the original may use them to frame the ship or fade out at the end. They can be decoded from the
-  jump table at 0x75bfb9 of ff7.exe (kernel dispatcher 0x75b14c).
+- The scene is not run by `world_events.lua`, so its sound, camera and other calls do nothing.
 - The records 38 and 39 also have a Warship scene in `world_function_64`; it is not known which fields lead to them and they
   were not tested. The last move of record 37 (direction 176, facing 48) is a plain move without turning.
-- The vehicles may run at 15 frames per second as well (their speeds were tuned by eye).
+- The speeds of the vehicles that the player drives were tuned by eye.
 
 ## Field: black corners of diagonal backgrounds (mds5_3)
 
@@ -220,6 +212,12 @@ reach the unpainted corners.
 Not known: whether the original game shows the same black corner. It was left as it is. If it needs a fix,
 shrink the camera range of such fields so the screen never shows the empty tiles, but that would differ
 from the original camera. Other fields with diagonal art may be affected too.
+
+## Field: sound numbers may be off by one
+
+ff7.exe plays the entry of `audio.fmt` before the number that it is given (0x73B9DE), and the installed sounds are
+named by their entry. The world map scripts take it into account; the field scripts pass their number as it is.
+Not checked for the field opcodes, nor in the game.
 
 ## Field: palette animations that are not implemented
 
