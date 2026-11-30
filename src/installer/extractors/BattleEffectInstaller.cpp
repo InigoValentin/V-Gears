@@ -352,7 +352,6 @@ void BattleEffectInstaller::WriteEffectModels(){
     file << "}\n";
     WriteEffectSprites();
     WriteBattleCameras();
-    WriteRecordedEffects();
 }
 
 void BattleEffectInstaller::WriteRecordedEffects(){
@@ -376,6 +375,9 @@ void BattleEffectInstaller::WriteRecordedEffects(){
     const std::string attack_dir = data_dir_ + "battle/effects/enemy_attack/";
     boost::filesystem::remove_all(attack_dir);
     boost::filesystem::create_directories(attack_dir);
+    const std::string limit_dir = data_dir_ + "battle/effects/limit/";
+    boost::filesystem::remove_all(limit_dir);
+    boost::filesystem::create_directories(limit_dir);
     const std::string impact_dir = data_dir_ + "battle/effects/impact/";
     boost::filesystem::remove_all(impact_dir);
     boost::filesystem::create_directories(impact_dir);
@@ -397,6 +399,11 @@ void BattleEffectInstaller::WriteRecordedEffects(){
         for (unsigned int effect : EffectRecorder::GetSupportedEnemyAttacks()){
             WriteRecordedEffect(
               attack_dir, "enemy attack effect", effect, assets, [&](){return recorder.RecordEnemyAttack(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedLimits()){
+            WriteRecordedEffect(
+              limit_dir, "limit effect", effect, assets, [&](){return recorder.RecordLimit(effect);}
             );
         }
         for (unsigned int impact : EffectRecorder::GetSupportedImpacts()){

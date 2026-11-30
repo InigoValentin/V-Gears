@@ -354,6 +354,12 @@ std::string BattleManager::ScriptCreateDynamicMesh(const char* texture, const in
             pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
             pass->setDepthWriteEnabled(false);
             break;
+        case 3:
+            // What is drawn is taken from what is behind, so a black background shows nothing.
+            pass->setSceneBlending(Ogre::SBF_SOURCE_ALPHA, Ogre::SBF_ONE);
+            pass->setSceneBlendingOperation(Ogre::SBO_REVERSE_SUBTRACT);
+            pass->setDepthWriteEnabled(false);
+            break;
         default:
             pass->setSceneBlending(Ogre::SBT_REPLACE);
             pass->setDepthWriteEnabled(true);

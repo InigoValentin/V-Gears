@@ -21,7 +21,7 @@ namespace InstallRules{
         InstallOptions o;
         switch (preset){
             case InstallPreset::EVERYTHING:
-                o.battle_data = o.battle_models = o.kernel = o.images = o.sounds = o.music = true;
+                o.battle_data = o.battle_models = o.battle_effects = o.kernel = o.images = o.sounds = o.music = true;
                 o.fields = o.field_models = o.wm = o.wm_models = true;
                 o.videos = videos_available;
                 break;
@@ -32,7 +32,7 @@ namespace InstallRules{
                 o.wm = o.wm_models = true;
                 break;
             case InstallPreset::BATTLE:
-                o.kernel = o.battle_data = o.battle_models = true;
+                o.kernel = o.battle_data = o.battle_models = o.battle_effects = true;
                 break;
             case InstallPreset::MEDIA:
                 o.images = o.sounds = o.music = true;
@@ -47,7 +47,7 @@ namespace InstallRules{
 
     InstallOptions Selectable(const InstallOptions& options){
         InstallOptions s;
-        s.battle_data = s.battle_models = s.kernel = s.images = s.sounds = s.music = s.videos = true;
+        s.battle_data = s.battle_models = s.battle_effects = s.kernel = s.images = s.sounds = s.music = s.videos = true;
         s.fields = s.wm = true;
         s.field_models = options.fields;
         s.wm_models = options.wm;
@@ -105,6 +105,7 @@ namespace InstallRules{
             installed += 220;
             temp += 225;
         }
+        if (o.battle_effects) installed += 390;
         if (o.images) installed += 2;
         if (o.sounds) installed += 100;
         if (o.music) installed += 130;

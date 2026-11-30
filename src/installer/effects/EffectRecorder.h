@@ -25,7 +25,7 @@
 #include "installer/effects/Recording.h"
 
 /** What an effect of the game is of. */
-enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK};
+enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK, LIMIT};
 
 /**
  * Records effects of ff7.exe.
@@ -91,6 +91,20 @@ class EffectRecorder{
          * @throws std::runtime_error if it isn't supported or fails.
          */
         Recording RecordEnemyAttack(unsigned int effect) const;
+
+        /**
+         * @return The effects of the limit breaks that can be recorded.
+         */
+        static const std::vector<unsigned int>& GetSupportedLimits();
+
+        /**
+         * Records the effect of a limit break on one target, as {@see RecordEnemySkill} does.
+         *
+         * @param[in] effect Number of the effect, as the attacks of the kernel have it.
+         * @return The recording.
+         * @throws std::runtime_error if it isn't supported or fails.
+         */
+        Recording RecordLimit(unsigned int effect) const;
 
         /**
          * @return The impacts that can be recorded.

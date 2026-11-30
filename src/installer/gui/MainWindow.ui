@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>720</width>
-    <height>705</height>
+    <height>725</height>
    </rect>
   </property>
   <property name="minimumSize">
@@ -26,7 +26,7 @@
        <property name="minimumSize">
         <size>
          <width>698</width>
-         <height>630</height>
+         <height>650</height>
         </size>
        </property>
        <layout class="QVBoxLayout" name="verticalLayout_3">
@@ -224,13 +224,13 @@
           <property name="minimumSize">
            <size>
             <width>680</width>
-            <height>210</height>
+            <height>230</height>
            </size>
           </property>
           <property name="maximumSize">
            <size>
             <width>16777215</width>
-            <height>210</height>
+            <height>230</height>
            </size>
           </property>
           <property name="title">
@@ -299,7 +299,7 @@
             </item>
             <item>
              <property name="text">
-              <string>Battle data and models</string>
+              <string>Battle data</string>
              </property>
             </item>
             <item>
@@ -380,7 +380,7 @@
            <property name="geometry">
             <rect>
              <x>10</x>
-             <y>80</y>
+             <y>100</y>
              <width>130</width>
              <height>20</height>
             </rect>
@@ -402,7 +402,7 @@
            <property name="geometry">
             <rect>
              <x>10</x>
-             <y>100</y>
+             <y>120</y>
              <width>130</width>
              <height>20</height>
             </rect>
@@ -424,7 +424,7 @@
            <property name="geometry">
             <rect>
              <x>360</x>
-             <y>100</y>
+             <y>120</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -455,7 +455,7 @@
            <property name="geometry">
             <rect>
              <x>150</x>
-             <y>120</y>
+             <y>140</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -486,7 +486,7 @@
            <property name="geometry">
             <rect>
              <x>10</x>
-             <y>140</y>
+             <y>160</y>
              <width>130</width>
              <height>20</height>
             </rect>
@@ -508,7 +508,7 @@
            <property name="geometry">
             <rect>
              <x>10</x>
-             <y>160</y>
+             <y>180</y>
              <width>130</width>
              <height>20</height>
             </rect>
@@ -530,7 +530,7 @@
            <property name="geometry">
             <rect>
              <x>10</x>
-             <y>180</y>
+             <y>200</y>
              <width>130</width>
              <height>20</height>
             </rect>
@@ -552,7 +552,7 @@
            <property name="geometry">
             <rect>
              <x>360</x>
-             <y>180</y>
+             <y>200</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -583,7 +583,7 @@
            <property name="geometry">
             <rect>
              <x>150</x>
-             <y>160</y>
+             <y>180</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -617,7 +617,7 @@
            <property name="geometry">
             <rect>
              <x>150</x>
-             <y>100</y>
+             <y>120</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -675,11 +675,42 @@
             <bool>true</bool>
            </property>
           </widget>
+          <widget class="QCheckBox" name="chk_battle_effects">
+           <property name="geometry">
+            <rect>
+             <x>150</x>
+             <y>80</y>
+             <width>200</width>
+             <height>20</height>
+            </rect>
+           </property>
+           <property name="minimumSize">
+            <size>
+             <width>200</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>200</width>
+             <height>20</height>
+            </size>
+           </property>
+           <property name="toolTip">
+            <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;b&gt;Extract battle effects.&lt;/b&gt;&lt;br&gt;&lt;br&gt;Checked records the effects of spells, summons, limits and attacks from ff7.exe. This takes much longer than the rest of the battle data.&lt;/body&gt;&lt;/html&gt;</string>
+           </property>
+            <property name="text">
+             <string>Extract battle effects</string>
+           </property>
+           <property name="checked">
+            <bool>true</bool>
+           </property>
+          </widget>
           <widget class="QCheckBox" name="chk_wm_models">
            <property name="geometry">
             <rect>
              <x>360</x>
-             <y>160</y>
+             <y>180</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -710,7 +741,7 @@
            <property name="geometry">
             <rect>
              <x>150</x>
-             <y>180</y>
+             <y>200</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -741,7 +772,7 @@
            <property name="geometry">
             <rect>
              <x>150</x>
-             <y>140</y>
+             <y>160</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -772,7 +803,7 @@
            <property name="geometry">
             <rect>
              <x>150</x>
-             <y>80</y>
+             <y>100</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -803,7 +834,7 @@
            <property name="geometry">
             <rect>
              <x>360</x>
-             <y>140</y>
+             <y>160</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -834,7 +865,7 @@
            <property name="geometry">
             <rect>
              <x>360</x>
-             <y>120</y>
+             <y>140</y>
              <width>200</width>
              <height>20</height>
             </rect>
@@ -1128,6 +1159,7 @@
   <tabstop>chk_advanced_options</tabstop>
   <tabstop>chk_battle_data</tabstop>
   <tabstop>chk_battle_models</tabstop>
+  <tabstop>chk_battle_effects</tabstop>
   <tabstop>chk_kernel</tabstop>
   <tabstop>chk_images</tabstop>
   <tabstop>chk_sounds</tabstop>

@@ -55,8 +55,8 @@ Characters[0].stats.mp.max = 400
 Characters[0].stats.mp.current = 400
 Characters[0].armor.id = 268
 -- The slots of this armor are linked in pairs: 0-1, 2-3, 4-5 and 6-7. Fire (0) is paired with MP
--- Absorb, Ice (2) with MP Turbo, Restore (4) with Quadra Magic, and Lightning (6) with nothing. Contain (4 spells) is in the weapon. Before, Lightning (6) was with Contain, which
--- is not a support materia (so nothing). All is not equipped any more. Slots of the weapon, which has
+-- Absorb, Ice (2) with MP Turbo, Restore (4) with Quadra Magic, and Throw (6) with Master Magic (not
+-- a support materia, so nothing). Contain (4 spells) is in the weapon. All is not equipped any more. Slots of the weapon, which has
 -- one pair (0-1): Double Cut with Steal as well (his Attack steals too).
 Characters[0].armor.materia = {
     [0] = {id = 49, ap = 100000},  -- Fire
@@ -66,6 +66,7 @@ Characters[0].armor.materia = {
     [4] = {id = 53, ap = 100000},  -- Restore
     [5] = {id = 35, ap = 200000},  -- Quadra Magic
     [6] = {id = 39, ap = 100000},  -- Throw mastered: Coin (Tifa has Throw level 1)
+    [7] = {id = 73, ap = 0},  -- Master Magic: every spell
 }
 -- Attack commands to test: Double Cut gives 2x-Cut (AP below 100000) or 4x-Cut (100000 or more), and Slash-All
 -- gives Slash-All (AP below 130000) or Flash (130000 or more). Cloud has Double Cut (4x-Cut) paired with Steal
@@ -166,8 +167,6 @@ Materia.add(44)
 Materia.add(12)
 Materia.add(15, 2000)
 Materia.add(24)
--- Master Magic, to test all the spells: equip it from the materia menu.
-Materia.add(73)
 
 -- Where the entities of the overworld appear when it is loaded, in world units (x, z). Without this the
 -- game would use the spawn points of the story (not known yet), so they are all around the start of the

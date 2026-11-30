@@ -43,6 +43,57 @@ Not done yet (kernel data in ff7.exe, ids 170-176, see `get_special_limit` in `b
 - Vincent's transformations (additional effect 3 with modifiers 0 to 3): they change the model, the
   stats and the commands during the battle.
 
+## Battle: attacks that do no damage yet
+
+The Chocobuckle and Time Damage attacks (formula 6, modifiers 9 and 11) read counters of the savegame (escapes
+and play time), and do no damage (see `calculate_attack` in `battle_ui.lua`).
+
+## Battle: effects that are missing
+
+The installer records the effects from ff7.exe (`EffectRecorder`, the lists `GetSupported...` say why each one
+is left out). Without an effect:
+
+- Magic: Slow, Ultima, Escape and Remove.
+- Enemy skills: Death Sentence, Roulette and Pandora's Box.
+- Limits: Blade Beam, Finishing Touch, Satellite Beam, Ungarmax, the ones of Tifa, Stardust Ray (a file is
+  missing), the Cait Sith slots and the Vincent transformations.
+- Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
+
+## Battle: effects that are not exact
+
+- Tail Laser starts too low. It ends where it should, and a simulation of the player outside the game shows the
+  start raised to the point of the model, so the cause is not known.
+- The shapes that are fixed to the screen are left out (for example in Demi3 and Freeze), and some effects have
+  approximate places. The installer says which ones.
+- The summons have small problems in their animations. When the creature changes animation is guessed.
+- Barrier, MBarrier, Reflect, Wall and Shield look a bit too big, and Death Force has something odd in its
+  animation.
+- Set by hand, not as ff7.exe does it:
+  - Omnislash goes to the target of each hit. In the original the effect moves the user (limit effect 6, from
+    0x46b97b) relative to its own place, and how that combines with the animations is not worked out.
+  - The fireball of Big Shot and Mindblow follows the gun arm of Barret.
+  - The model and the animations of the chocobo of Chocobuckle.
+  - Which spells and enemy skills are turned when cast on the party (`TURNING_SPELLS` and `TURNING_SKILLS`).
+  - The enemies that escape or blow themselves up are known by the name or the effect of the attack. In the
+    original, escaping is the additional effect 27 of the attack. That an enemy that blows itself up gives
+    rewards is not checked in ff7.exe.
+
+## Battle: not checked in the game
+
+- Enemy attacks: only Search Scope and Tail Laser were checked. Whirlsand, Snowstorm, Cold Breath, Rolling Fire,
+  Glass Shatter, Suicide Drop and Throw are expected to look wrong or weak.
+- Deaths of enemies: the one that flattens (Tonberry), by poison, in a second battle and of a revived enemy.
+- Impacts: gloves, guns, critical hits, misses and the ones of the enemies.
+- Limits of Cid, Yuffie and Cait Sith's Dice, and the higher levels of the other characters.
+- The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
+  the status timers.
+
+## Installer: recording the battle effects is slow
+
+It takes most of the time of the battle parts (about 25 minutes in a debug build), because ff7.exe runs in an x86
+emulator on one core, several times for each effect. It is a separate part (`battle-effects`) so the rest can be
+installed without it. To try: an optimized build (not measured), and recording several effects in parallel.
+
 ## World map: culling of the terrain geometry
 
 The terrain of WM0 is built as one `ManualObject` per texture for the whole map (`WorldmapTerrain::Load`), so

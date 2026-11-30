@@ -43,8 +43,13 @@ namespace VGears{
          * - 4: The items that enemies drop or that can be stolen are right.
          * - 5: The battle models say how they die as enemies.
          * - 6: The effects of the enemy attacks are recorded.
+         * - 7: The effects of the limit breaks are recorded.
+         * - 8: The movement of the battle animations goes forward, and the beams and what forms at the caster
+         *   are recorded in their places.
+         * - 9: The battle animations turn the whole model as the original ones do, and the effects say where
+         *   the caster forms what it sends.
          */
-        const int DATA_VERSION = 6;
+        const int DATA_VERSION = 9;
 
         /**
          * Name of the file, in the installation directory.

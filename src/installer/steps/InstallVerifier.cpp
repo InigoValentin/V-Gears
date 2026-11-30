@@ -196,6 +196,10 @@ VerifyResult VerifyInstallation(
     check.File(battle_models, "game/battle/models/scenes.xml");
     check.Files(battle_models, "game/battle/models", ".mesh", 1);
 
+    const std::string battle_effects = "Battle effects";
+    check.Files(battle_effects, "game/battle/effects/magic", ".lua", 40);
+    check.Files(battle_effects, "game/battle/effects/summon", ".lua", 1);
+
     const std::string fields = "Field maps";
     check.File(fields, "game/field/maps/_fields.xml");
     check.File(fields, "game/field/maps/md1stin/map.xml");

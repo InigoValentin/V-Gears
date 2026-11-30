@@ -227,6 +227,12 @@ struct Recording{
      * places are in the scene, with the target at its origin. 0 for the others.
      */
     unsigned int distance = 0;
+    /**
+     * For those, the first point of the model of the caster they ask, -1 if none: what is at the caster is there. A
+     * point of the list of the model if {@see caster_model_point}, a number of point if not.
+     */
+    int caster_point = -1;
+    bool caster_model_point = false;
     /** Number of ticks until the effect ends. */
     unsigned int ticks = 0;
     std::vector<Resource> resources;

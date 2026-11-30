@@ -142,6 +142,10 @@ BattleAnimations.get_scripts = function(model)
                     table.insert(steps, {type = "move", distance = tonumber(args:match("^%s*(-?%d+)")) or 0})
                 elseif fn == "return_position" then
                     table.insert(steps, {type = "return"})
+                elseif fn == "set_wait" and tonumber(args) ~= nil then
+                    table.insert(steps, {type = "wait", frames = tonumber(args)})
+                elseif fn == "exectute_aditional_effect" then
+                    table.insert(steps, {type = "effect"})
                 elseif (fn == "set_camera" or fn == "set_formation_camera") and tonumber(args) ~= nil
                   -- Some models have scripts that are not real ones (they don't end).
                   and body:find("return 0", 1, true) then
@@ -1343,6 +1347,7 @@ UiContainer.BattleUi = {
         self.last_tick_time = now
         if self:update_escape(now, delta) then return end
         self:update_animations(now)
+        self:update_following()
         UiContainer.BattleFx:update(now)
         self:update_deaths()
         self:update_hides(now)
@@ -1662,6 +1667,8 @@ UiContainer.BattleUi = {
                 damage.power = self.LIMIT_FALLBACK_POWER
                 limit.damage = damage
                 limit.name = kernel.name
+                -- Its effect is the one of the technique.
+                limit.id = action.attack_id
                 return limit
             end
         end
@@ -2966,6 +2973,10 @@ UiContainer.BattleUi = {
         local index = action.actor
         self:use_limit(action)
         self:show_message(Game.Attacks[action.attack_id].name, true)
+        local aura_ok, aura_error = pcall(function()
+            UiContainer.BattleFx:start_aura(1, Battle.TargetGroup.PARTY, index)
+        end)
+        if not aura_ok then print("Battle aura: " .. tostring(aura_error)) end
         -- The effect is not a normal hit.
         current.hit_done = true
         current.pending = 1
@@ -3029,13 +3040,37 @@ UiContainer.BattleUi = {
                 end
             end
         end
+        -- With a recorded effect, the limit applies when it hits.
+        local recording = EffectPlayer:find({id = action.attack_id})
+        local started = false
+        local function start()
+            if recording == nil then apply() return end
+            if started then return end
+            started = true
+            current.pending = current.pending + 1
+            local ended = false
+            local function finish()
+                if not ended then ended = true current.pending = current.pending - 1 end
+            end
+            local ok, err = pcall(function()
+                UiContainer.BattleFx:play_recorded(
+                  recording, action.target_group, current.targets, apply, finish,
+                  {side = Battle.TargetGroup.PARTY, index = index}
+                )
+            end)
+            if not ok then
+                print("Battle effect: " .. tostring(err))
+                apply()
+                finish()
+            end
+        end
         local played = self:play_script(
           Battle.TargetGroup.PARTY, index, self:get_script_number(Battle.TargetGroup.PARTY, index, "magic"), false,
-          apply, function() apply() current.pending = current.pending - 1 end, nil
+          start, function() start() current.pending = current.pending - 1 end, nil
         )
         if not played then
-            apply()
             current.pending = 0
+            start()
         end
         self:update_action(timer:get_game_time_total())
     end,
@@ -3740,7 +3775,7 @@ UiContainer.BattleUi = {
         local gil, exp, ap = 0, 0, 0
         local items = {}
         for i = 1, #self.enemies do
-            if self:is_defeated(i) then
+            if self:is_defeated(i) and not self.enemies[i].gone then
                 gil = gil + self.enemies[i].money
                 exp = exp + self.enemies[i].exp
                 ap = ap + self.enemies[i].ap
@@ -3976,6 +4011,9 @@ UiContainer.BattleUi = {
         return BattleAnimations.player[type .. "_script"]
     end,
 
+    --- Frames per second of the waits of the animation scripts.
+    SCRIPT_FPS = 15,
+
     --- Starts playing an animation script on a combatant.
     --
     -- Animations are played one after the other. If the script marks the moment an attack hits,
@@ -3989,6 +4027,9 @@ UiContainer.BattleUi = {
     -- @param target Combatant to run to, as {side = ..., index = ...}, or nil.
     -- @return True if there was something to play.
     play_script = function(self, side, index, script, stay, on_hit, on_done, target)
+        -- Only for this script, even if there is nothing to play.
+        local on_effect = self.next_effect_start
+        self.next_effect_start = nil
         if script == nil then return false end
         -- Scripts can be given as a list of steps too, for animations that are not in the files.
         local steps = script
@@ -4015,6 +4056,7 @@ UiContainer.BattleUi = {
         self.animation_queues[key] = {
             side = side, index = index, steps = steps, step = 1, time = timer:get_game_time_total(),
             stay = stay, on_hit = on_hit, on_done = on_done, target = target, home = home, tag = tag,
+            on_effect = on_effect,
         }
         return true
     end,
@@ -4072,6 +4114,11 @@ UiContainer.BattleUi = {
                         q.time = q.time + duration
                     elseif step.type == "hit" then
                         if q.on_hit ~= nil then q.on_hit() end
+                    -- Only the limits use these for now.
+                    elseif step.type == "wait" then
+                        if q.on_effect ~= nil then q.time = q.time + step.frames / self.SCRIPT_FPS end
+                    elseif step.type == "effect" then
+                        if q.on_effect ~= nil then q.on_effect() end
                     elseif step.type == "camera" or step.type == "view" then
                         -- Nothing replaces the camera of the victory.
                         if self.ending ~= true then
@@ -4487,6 +4534,18 @@ UiContainer.BattleUi = {
             self:update_action(timer:get_game_time_total())
             return
         end
+        -- What revives shows its effect on a living target too, though it does nothing to it.
+        current.wasted = nil
+        if revives and #current.targets == 0 then
+            local chosen = action.target_list or (action.target_index ~= nil and {action.target_index}) or {}
+            for _, t in ipairs(chosen) do
+                if target_list[t] ~= nil and not target_list[t].dead then
+                    current.wasted = current.wasted or {}
+                    current.wasted[t] = true
+                    table.insert(current.targets, t)
+                end
+            end
+        end
         -- Limits that are not attacks.
         if actor_side == Battle.TargetGroup.PARTY and action.limit ~= nil and self:get_special_limit(action.attack_id) ~= nil then
             self:start_action_camera(actor_side, action, attack, current.targets)
@@ -4510,16 +4569,19 @@ UiContainer.BattleUi = {
                 local steps = BattleAnimations.get_scripts(self:get_model_name(Battle.TargetGroup.PARTY, action.actor))[limit_script]
                 local entity = self:get_entity(Battle.TargetGroup.PARTY, action.actor)
                 local prefix = battle_manager:get_party_animation_prefix(action.actor - 1)
-                local marked, span = {}, 0
+                local marked, span, last_length = {}, 0, 0
                 for _, step in ipairs(steps) do
                     if step.type == "anim" and step.number >= 44 and step.number <= 51 then
                         if span == 0 then table.insert(marked, {type = "hit"}) end
                         local name = string.format("%s_%s_%02d", prefix, limit_tag, step.number - 44)
                         local length = entity ~= nil and entity:get_animation_length(name) or 0
-                        span = span + math.max(length / BattleAnimations.SPEED, BattleAnimations.MIN_FRAME_TIME)
+                        last_length = math.max(length / BattleAnimations.SPEED, BattleAnimations.MIN_FRAME_TIME)
+                        span = span + last_length
                     end
                     table.insert(marked, step)
                 end
+                -- The last animation of the ones that go from target to target is the way back.
+                if self.FOLLOW_LIMITS[action.attack_id] then span = span - last_length end
                 current.limit_span = span
                 limit_script = marked
             end
@@ -4654,20 +4716,24 @@ UiContainer.BattleUi = {
         -- Recorded effects that hit late start after the cast pose, like summons.
         local late = not summon and not throw and action.attack_id ~= nil
           and UiContainer.BattleFx:get_late_recording(attack) or nil
-        local late_started = false
+        local late_started, landed = false, false
+        local function land()
+            if not landed then landed = true self:apply_action_hit() end
+        end
         local function start_late()
             if late_started then do return end end
             late_started = true
-            local landed, ended = false, false
-            local function land()
-                if not landed then landed = true self:apply_action_hit() end
-            end
+            local ended = false
             local function finish()
                 if not ended then ended = true current.pending = current.pending - 1 end
             end
             local ok, err = pcall(function()
+                -- The user of a limit may have run to the target: the effect goes from its place.
+                local queue = self.animation_queues[tostring(actor_side) .. "_" .. tostring(action.actor)]
+                local home = queue ~= nil and queue.home or nil
                 UiContainer.BattleFx:play_recorded(
-                  late, action.target_group, current.targets, land, finish, {side = actor_side, index = action.actor}
+                  late, action.target_group, current.targets, land, finish,
+                  {side = actor_side, index = action.actor, position = home, attack_id = action.attack_id}
                 )
             end)
             if not ok then
@@ -4687,10 +4753,17 @@ UiContainer.BattleUi = {
         end
         -- The camera of what is used (summons have their own).
         if not summon then self:start_action_camera(actor_side, action, attack, current.targets) end
+        -- The hit mark of the script. The hits of a limit that hits several times don't wait for the effect.
+        local function reach_late()
+            start_late()
+            if action.limit ~= nil and (attack.hits or 1) > 1 then land() end
+        end
+        -- The effects of the limits start where their scripts say, with the animations.
+        if late ~= nil and action.limit ~= nil then self.next_effect_start = start_late end
         local played = self:play_script(
           actor_side, action.actor, script, false,
           function()
-              if summon then start_summon() elseif throw then start_throw() elseif late then start_late()
+              if summon then start_summon() elseif throw then start_throw() elseif late then reach_late()
               else self:apply_action_hit()
               end
           end,
@@ -4699,7 +4772,7 @@ UiContainer.BattleUi = {
               -- A script without a hit mark still ends with the summon.
               if summon then start_summon() end
               if throw then start_throw() end
-              if late then start_late() end
+              if late then reach_late() end
           end,
           current.targets[1] ~= nil and {side = action.target_group, index = current.targets[1]} or nil
         )
@@ -4713,7 +4786,7 @@ UiContainer.BattleUi = {
                 start_throw()
             elseif late then
                 current.pending = 1
-                start_late()
+                reach_late()
             else
                 -- Nothing to play for the attacker: the hit lands right away.
                 current.pending = 0
@@ -4803,18 +4876,33 @@ UiContainer.BattleUi = {
             -- Spread over the animation of the limit, if it is known.
             local delay = (current.limit_span or 0) > 0 and current.limit_span / hits or self.LIMIT_HIT_DELAY
             current.pending = current.pending + 1
+            -- The enemies defeated stay until the limit is over (see update_action).
+            current.fallen = {}
             local function one()
                 number = number + 1
-                local target = nil
-                if random then target = self:random_living(Battle.TargetGroup.ENEMIES) end
+                local target, fallen = nil, false
+                if random and number <= hits then
+                    target = self:random_living(Battle.TargetGroup.ENEMIES)
+                    -- Without anyone left, the rest of the hits go to the ones that are still there.
+                    if target == nil then
+                        local list = {}
+                        for t in pairs(current.fallen) do list[#list + 1] = t end
+                        table.sort(list)
+                        if #list > 0 then target, fallen = list[math.random(1, #list)], true end
+                    end
+                end
                 if number > hits or (random and target == nil) then
+                    self:stop_following(current)
                     current.pending = current.pending - 1
                     return
                 end
+                if random and self.FOLLOW_LIMITS[action.attack_id] then self:follow_target(current, action, target) end
                 local saved = current.targets
                 if random then current.targets = {target} end
                 self.ai_counter_count = 0
-                self:apply_hit_pass(current, action, attack, number)
+                if fallen then self:hit_fallen(current, action, attack, target)
+                else self:apply_hit_pass(current, action, attack, number)
+                end
                 current.targets = saved
                 table.insert(self.delayed_calls, {time = timer:get_game_time_total() + delay, call = one})
             end
@@ -4993,6 +5081,17 @@ UiContainer.BattleUi = {
                 end
             end
         end
+        if current.wasted ~= nil then
+            local others = {}
+            for _, t in ipairs(targets) do
+                if current.wasted[t] and not self:get_combatant(action.target_group, t).dead then
+                    UiContainer.BattleFx:play_model_effect(attack, action.target_group, t, true)
+                    UiContainer.BattleFx:text(action.target_group, t, "Miss", UiContainer.BattleFx.COLOUR_MISS)
+                else others[#others + 1] = t
+                end
+            end
+            targets = others
+        end
         for _, t0 in ipairs(targets) do
             local target_group = action.target_group
             local t = t0
@@ -5066,7 +5165,12 @@ UiContainer.BattleUi = {
             end
             -- Only damage makes the target react.
             local reaction = nil
-            if dead then reaction = "death"
+            local held = dead and target_group == Battle.TargetGroup.ENEMIES and current.fallen ~= nil
+            if held then
+                current.fallen[t] = true
+                self.enemies[t].death_pending = false
+                self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, nil)
+            elseif dead then reaction = "death"
             elseif result.hit and result.amount > 0 and not result.mp then reaction = "hurt"
             end
             if reaction ~= nil then
@@ -5083,7 +5187,7 @@ UiContainer.BattleUi = {
                 end
                 if not played then current.pending = current.pending - 1 end
             end
-            if dead and target_group == Battle.TargetGroup.ENEMIES then
+            if dead and not held and target_group == Battle.TargetGroup.ENEMIES then
                 -- As in the original, the enemy reacts to the hit and then its death effect shows.
                 local enemy = self.enemies[t]
                 enemy.death_pending = false
@@ -5097,6 +5201,71 @@ UiContainer.BattleUi = {
         end
     end,
 
+    --- Limits whose user goes to the target of each hit (Omnislash). In ff7.exe their effect moves the user, this
+    -- is done by hand.
+    FOLLOW_LIMITS = {[134] = true},
+
+    --- Distance in front of the target where the user of those limits is.
+    FOLLOW_DISTANCE = 2.5,
+
+    --- Makes the user of a limit, and its effect, go to a target.
+    follow_target = function(self, current, action, target)
+        local entity = self:get_entity(current.side, action.actor)
+        local queue = self.animation_queues[tostring(current.side) .. "_" .. tostring(action.actor)]
+        if entity == nil then return end
+        if current.follow == nil then
+            local home = queue ~= nil and queue.home or nil
+            if home == nil then
+                local x, y, z = entity:get_position()
+                home = {x = x, y = y, z = z}
+            end
+            current.follow = {actor = action.actor, side = current.side, home = home, rotation = entity:get_rotation()}
+        end
+        current.follow.target = target
+        self:update_following()
+    end,
+
+    --- Keeps the user of a limit in front of its target, whatever its animation moves it. Called every frame.
+    update_following = function(self)
+        local follow = self.current_action ~= nil and self.current_action.follow or nil
+        if follow == nil then return end
+        local entity = self:get_entity(follow.side, follow.actor)
+        local target = self:get_entity(Battle.TargetGroup.ENEMIES, follow.target)
+        if entity == nil or target == nil then return end
+        local tx, ty = target:get_position()
+        local dx, dy = follow.home.x - tx, follow.home.y - ty
+        local length = math.sqrt(dx * dx + dy * dy)
+        if length <= 0 then return end
+        -- The animation moves the root of the model away from the position of the entity.
+        local x, y, z = entity:get_position()
+        local rx, ry = entity:get_bone_position(0)
+        if rx == nil or (rx == 0 and ry == 0) then rx, ry = x, y end
+        self:face_direction(entity, -dx, -dy)
+        local px, py = tx + dx / length * self.FOLLOW_DISTANCE, ty + dy / length * self.FOLLOW_DISTANCE
+        entity:set_position(px - (rx - x), py - (ry - y), z)
+        UiContainer.BattleFx:follow_limit(px, py)
+    end,
+
+    --- Takes the user of a limit back to its place.
+    stop_following = function(self, current)
+        local follow = current.follow
+        if follow == nil then return end
+        current.follow = nil
+        UiContainer.BattleFx:follow_limit(follow.home.x, follow.home.y)
+        local entity = self:get_entity(follow.side, follow.actor)
+        if entity == nil then return end
+        entity:set_position(follow.home.x, follow.home.y, follow.home.z)
+        entity:set_rotation(follow.rotation)
+    end,
+
+    --- A hit on an enemy that a limit has already defeated: it is only shown.
+    hit_fallen = function(self, current, action, attack, target)
+        local group = Battle.TargetGroup.ENEMIES
+        local result = self:calculate_attack(attack, current.side, action.actor, group, target, 1)
+        if result.hit then UiContainer.BattleFx:hit(attack, group, target, result) end
+        self:play_script(group, target, BattleAnimations.enemy.hurt_script, false, nil, nil)
+    end,
+
     --- Finishes the action being executed once all its animations are over.
     update_action = function(self, now)
         local current = self.current_action
@@ -5104,6 +5273,19 @@ UiContainer.BattleUi = {
         -- If the script didn't mark a hit, it lands when the attacker finishes.
         if current.hit_done == false and current.pending <= 0 then self:apply_action_hit() end
         if current.hit_done == false or current.pending > 0 then do return end end
+
+        -- The enemies defeated by a limit that hits several times die now.
+        if current.fallen ~= nil and next(current.fallen) ~= nil then
+            local fallen = current.fallen
+            current.fallen = {}
+            for t in pairs(fallen) do
+                if self.enemies[t].dead then
+                    current.pending = current.pending + 1
+                    self:start_enemy_death(t, function() current.pending = current.pending - 1 end)
+                end
+            end
+            if current.pending > 0 then return end
+        end
 
         local action = current.action
         -- Reset the actor ATB so it starts filling again.
@@ -5135,9 +5317,46 @@ UiContainer.BattleUi = {
         if action.final_attack and current.side == Battle.TargetGroup.PARTY then
             self:play_script(current.side, action.actor, self:get_script_number(current.side, action.actor, "death"), true, nil, nil)
         end
+        if current.side == Battle.TargetGroup.ENEMIES then
+            self:leave_battle(action.actor, self:get_action_attack(action))
+        end
         self.current_action = nil
         self.action_executing = false
         self:check_battle_end()
+    end,
+
+    --- Effect of the attacks with which an enemy blows itself up.
+    SELF_DESTRUCT_EFFECT = 28,
+
+    --- Type of death of the ones that blow themselves up.
+    SELF_DESTRUCT_DEATH = 1,
+
+    --- Removes an enemy from the battle if it has just fled or blown itself up. The first gives no rewards.
+    --
+    -- TODO: In ff7.exe this is done by the effect of the attack, here it is known by its name or number.
+    --
+    -- @param index Index of the enemy.
+    -- @param attack The attack it has used.
+    leave_battle = function(self, index, attack)
+        local enemy = self.enemies[index]
+        if enemy == nil or enemy.dead or attack == nil then return end
+        local flees = attack.name == "Escape"
+        local effect = attack.animation ~= nil and tonumber(attack.animation.effect) or nil
+        if not flees and effect ~= self.SELF_DESTRUCT_EFFECT then return end
+        enemy.stats.hp = 0
+        enemy.dead = true
+        enemy.status = {}
+        enemy.held = nil
+        enemy.death_pending = false
+        if flees then
+            -- No rewards for the ones that get away.
+            enemy.gone = true
+            battle_manager:set_enemy_visible(index - 1, false)
+        -- One that blows itself up dies like the machines (opcode 0xC3 of its animation script, 0x421414).
+        elseif not DeathEffect:start(index, self.SELF_DESTRUCT_DEATH, nil) then
+            battle_manager:set_enemy_visible(index - 1, false)
+        end
+        print(enemy.name .. (flees and " escapes" or " is destroyed"))
     end,
 
     --- Shows the death of an enemy, with the effect of its model.

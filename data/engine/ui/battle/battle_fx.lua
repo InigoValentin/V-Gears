@@ -726,6 +726,8 @@ UiContainer.BattleFx = {
         if self.SUMMONS[attack.id] ~= nil then return false end
         local recording = EffectPlayer:find(attack)
         if recording ~= nil then
+            -- The limits started with their action.
+            if recording.once then return true end
             -- The ones that hit late are already playing when the hit lands (see play_recorded).
             if self.recorded_targets[side .. ":" .. index] == recording then return true end
             return EffectPlayer:play(recording, side, index)
@@ -747,20 +749,48 @@ UiContainer.BattleFx = {
     recorded_targets = {},
 
     --- Gets the recorded effect of an attack that has to start before the damage, nil if it has none:
-    -- the ones that hit after they start, and the ones that go from the caster to the target.
+    -- the ones that hit after they start, the ones that go from the caster to the target and the limits.
     get_late_recording = function(self, attack)
         local recording = EffectPlayer:find(attack)
         if recording == nil or ((recording.hits[1] or 0) <= 0 and recording.distance == nil) then return nil end
         return recording
     end,
 
+    --- Moves the effects of the limit being played to where its user is.
+    follow_limit = function(self, x, y)
+        EffectPlayer:follow_caster(x, y)
+    end,
+
+    --- Limits whose effect forms at the weapon of their user (Big Shot and Mindblow), and where their recordings
+    -- have it along z. This is set by hand: ff7.exe places it from the root of the body.
+    WEAPON_LIMITS = {[135] = 2820, [137] = 2820},
+
+    --- Gets the body of a caster for an effect, nil if unknown.
+    get_caster_body = function(self, source)
+        local ui = UiContainer.BattleUi
+        local entity = source ~= nil and ui:get_entity(source.side, source.index) or nil
+        if entity == nil then return nil end
+        local body = {entity = entity, model = EffectPlayer:get_model(source.side, source.index)}
+        local along = self.WEAPON_LIMITS[source.attack_id or -1]
+        if along ~= nil and source.side == Battle.TargetGroup.PARTY then
+            body.bone = ui.WEAPON_BONES[string.sub(ui:get_model_name(source.side, source.index), 1, 2)]
+            body.along = along
+        end
+        return body
+    end,
+
     --- Plays a recorded effect on the targets.
     --
     -- @param on_hit Called when it hits.
     -- @param on_end Called when it has finished.
-    -- @param source The caster, a table with side and index.
+    -- @param source The caster, a table with side, index, attack_id and, if it isn't where its entity is,
+    -- position (x and y).
     play_recorded = function(self, recording, target_group, targets, on_hit, on_end, source)
         local caster = source ~= nil and UiContainer.BattleUi:get_entity(source.side, source.index) or nil
+        local home = source ~= nil and source.position or nil
+        if caster ~= nil and home ~= nil then
+            caster = {get_position = function() return home.x, home.y, home.z end}
+        end
         local hit, ended, count = false, false, 0
         local function land()
             if not hit then hit = true on_hit() end
@@ -772,8 +802,19 @@ UiContainer.BattleFx = {
             for _, index in ipairs(targets or {}) do self.recorded_targets[target_group .. ":" .. index] = nil end
             on_end()
         end
+        local body = self:get_caster_body(source)
         for _, index in ipairs(targets or {}) do
-            if EffectPlayer:play(recording, target_group, index, land, finish, caster) then
+            local from = caster
+            -- A limit on the side of its user is placed as if the user were in front of the target.
+            local target = UiContainer.BattleUi:get_entity(target_group, index)
+            if recording.once and target ~= nil and source ~= nil and source.side == target_group then
+                local x, y, z = target:get_position()
+                local ahead = (target_group == Battle.TargetGroup.PARTY and -1 or 1) * recording.distance * EffectPlayer.UNIT
+                from = {get_position = function() return x, y + ahead, z end}
+            end
+            -- A user that isn't where the effect comes from doesn't move it.
+            local own = from == caster and body or nil
+            if EffectPlayer:play(recording, target_group, index, land, finish, from, own) then
                 count = count + 1
                 self.recorded_targets[target_group .. ":" .. index] = recording
             end

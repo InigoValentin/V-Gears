@@ -22,6 +22,16 @@ EffectPlayer = {
     --- Directory of the files of the enemy attacks.
     ENEMY_ATTACK_PATH = "./game/battle/effects/enemy_attack/",
 
+    --- Directory of the files of the limit breaks.
+    LIMIT_PATH = "./game/battle/effects/limit/",
+
+    --- Ids of the kernel attacks of the limit breaks: Tifa's data and the ones of Cait Sith and
+    -- Vincent, and then the techniques.
+    FIRST_LIMIT_DATA = 98,
+    END_LIMIT_DATA = 122,
+    FIRST_LIMIT = 128,
+    LAST_LIMIT = 183,
+
     --- The attacks of the battle scenes (the ones of the enemies) start at this id.
     FIRST_ENEMY_ATTACK = 256,
 
@@ -102,6 +112,40 @@ end
 -- @return The recording, nil if there is none.
 function EffectPlayer:find(attack)
     if attack == nil or attack.id == nil then return nil end
+    local recording = self:find_recording(attack)
+    if recording ~= nil and attack.id < self.FIRST_ENEMY_ATTACK then
+        local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
+        local effect = data ~= nil and data.effect or nil
+        if attack.id <= 55 then recording.turns = self.TURNING_SPELLS[effect]
+        elseif attack.id >= 72 and attack.id <= 95 then recording.turns = self.TURNING_SKILLS[effect]
+        end
+    end
+    if recording ~= nil then recording.creature_def = self.CREATURES[attack.id] end
+    return recording
+end
+
+--- Creatures that some effects show, by attack ID: Chocobuckle. The effect says where it is in every tick. The
+-- model (a chocobo of the battles) and its animations are chosen by hand: scale is the one of the enemy models
+-- over the one of the effect models, and every animation plays again and again from its tick.
+EffectPlayer.CREATURES = {
+    [90] = {
+        mesh = "enemies/nb_chocobo", scale = 1 / 255 / 0.0032,
+        animations = {{tick = 0, name = "nb_00"}, {tick = 15, name = "nb_03"}, {tick = 55, name = "nb_04"}},
+    },
+}
+
+--- Effects that go the way the target faces: they are recorded on an enemy, and on the party they are turned half
+-- a turn. "shapes" turns their models and polygons, "all" the sprites too. The spells are Silence, Barrier,
+-- MBarrier, Reflect, Wall, Stop, DeBarrier and Death, and the enemy skills Magic Hammer and Big Guard: the ones
+-- whose recordings change with the way the target faces.
+EffectPlayer.TURNING_SPELLS = {
+    [13] = "shapes", [15] = "shapes", [16] = "shapes", [17] = "shapes", [18] = "shapes", [21] = "shapes",
+    [22] = "shapes", [24] = "all",
+}
+EffectPlayer.TURNING_SKILLS = {[2] = "shapes", [4] = "shapes"}
+
+--- Gets the recording of an attack, see {@see EffectPlayer:find}.
+function EffectPlayer:find_recording(attack)
     -- The attacks of the enemies have their own effects, and a negative number if they have none.
     if attack.id >= self.FIRST_ENEMY_ATTACK then
         local number = attack.animation ~= nil and tonumber(attack.animation.effect) or nil
@@ -114,6 +158,13 @@ function EffectPlayer:find(attack)
     if data == nil or data.effect == nil then return nil end
     if attack.id <= 55 then return self:load(data.effect) end
     if attack.id >= 72 and attack.id <= 95 then return self:load(data.effect, self.SKILL_PATH) end
+    local data_of_limit = attack.id >= self.FIRST_LIMIT_DATA and attack.id < self.END_LIMIT_DATA
+    if data_of_limit or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
+        local recording = self:load(data.effect, self.LIMIT_PATH)
+        -- A limit shows its effect once, when it starts, however many times it hits.
+        if recording ~= nil then recording.once = true end
+        return recording
+    end
     return nil
 end
 
@@ -199,6 +250,60 @@ function EffectPlayer:get_anchor(effect, number, model_point)
     return anchor
 end
 
+--- Gets how far what is at the caster has to be moved to be on its body, in an effect from the caster to the
+-- target: what the recording has at the caster goes to the point of its model that the original uses, or to the
+-- bone given.
+--
+-- @return A table with x, y, z (the movement) and length (the position along z where all of it applies), nil if
+-- there is nothing to move.
+function EffectPlayer:get_lift(effect)
+    local body, scene, recording = effect.body, effect.scene, effect.recording
+    if body == nil or scene == nil or recording.distance == nil then return nil end
+    -- Where it was recorded: on the ground the caster stands on, and in front of it.
+    local x, y, z, length
+    local lengths = body.model ~= nil and body.model.lengths or nil
+    if body.bone ~= nil then
+        if lengths == nil or lengths[body.bone] == nil then return nil end
+        x, y, z = body.entity:get_bone_end(body.bone, lengths[body.bone])
+        length = body.along
+    else
+        local number = recording.caster_point
+        if recording.caster_model_point ~= nil then
+            local points = body.model ~= nil and body.model.points or nil
+            number = points ~= nil and points[recording.caster_model_point] or nil
+        end
+        if number == nil or lengths == nil then return nil end
+        x, y, z = self:get_point({entity = body.entity, model = body.model}, number)
+        length = recording.distance
+    end
+    -- All zeros if there is no such bone.
+    if x == nil or (x == 0 and y == 0 and z == 0) then return nil end
+    local k = length * (scene.stretch or 1) * effect.unit
+    local nx, ny = scene.origin[1] + scene.forward[1] * k, scene.origin[2] + scene.forward[2] * k
+    return {x = x - nx, y = y - ny, z = z - self.CASTER_HEIGHT * effect.unit, length = length}
+end
+
+--- Height of the points of the caster in the recordings, in units of the original.
+EffectPlayer.CASTER_HEIGHT = 400
+
+--- Moves a position by the part of the movement to the body of the caster that applies at z of the recording: all
+-- at the caster, nothing at the target.
+local function lifted(effect, z, x, y, height)
+    local lift = effect.lift
+    if lift == nil then return x, y, height end
+    local weight = math.max(0, math.min(1, z / lift.length))
+    return x + lift.x * weight, y + lift.y * weight, height + lift.z * weight
+end
+
+--- Moves a position in the scene toward the body of the caster, as much as its place between the target and the
+-- caster says: for the things that reach from one to the other, like the beams, only their start moves all the way.
+function EffectPlayer:lift_position(effect, x, y, z)
+    local scene = effect.scene
+    local along = ((x - scene.origin[1]) * scene.forward[1] + (y - scene.origin[2]) * scene.forward[2])
+      / ((scene.stretch or 1) * effect.unit)
+    return lifted(effect, along, x, y, z)
+end
+
 --- Gets the position in the scene of what is drawn.
 --
 -- @param item A sprite or model of a recording.
@@ -218,6 +323,7 @@ function EffectPlayer:get_position(effect, item, extent)
     if item.offset ~= nil then x, y, z = item.offset[1], item.offset[2], item.offset[3] end
     local per = item.offset_extent
     if per ~= nil then x, y, z = x + per[1] * extent, y + per[2] * extent, z + per[3] * extent end
+    if effect.turned then x, z = -x, -z end
     -- The y of the original goes down, and its z is the y of the scene.
     return ax + x * self.UNIT, ay + z * self.UNIT, az - y * self.UNIT
 end
@@ -248,8 +354,12 @@ function EffectPlayer:get_scene_position(effect, item)
         if bx ~= nil then ax, ay, az = bx, by, bz end
     end
     local f, l, unit = scene.forward, scene.lateral, effect.unit
+    local along = z
     z = z * (scene.stretch or 1)
-    return ax + (l[1] * x + f[1] * z) * unit, ay + (l[2] * x + f[2] * z) * unit, az - y * unit
+    local px, py, pz = ax + (l[1] * x + f[1] * z) * unit, ay + (l[2] * x + f[2] * z) * unit, az - y * unit
+    -- The polygons that are in the scene move each corner by itself.
+    if effect.corners_lifted then return px, py, pz end
+    return lifted(effect, along, px, py, pz)
 end
 
 --- Gets where an effect that goes from the caster to the target happens: a scene with its origin at
@@ -291,6 +401,10 @@ function EffectPlayer:start(recording, effect)
     effect.sprites, effect.models = by_tick(recording.sprites), by_tick(recording.models)
     effect.flashes, effect.polygons = by_tick(recording.flashes), by_tick(recording.polygons)
     effect.age, effect.next_sound, effect.anchors = 0, 1, {}
+    if recording.creature_def ~= nil and effect.scene ~= nil and recording.creature ~= nil then
+        effect.creature_ticks = {}
+        for _, state in ipairs(recording.creature) do effect.creature_ticks[state.tick] = state end
+    end
     self.active[#self.active + 1] = effect
 end
 
@@ -311,13 +425,16 @@ end
 -- @param recording A recording, from EffectPlayer:find.
 -- @param on_hit Called when the effect hits the target.
 -- @param on_end Called when it ends.
+-- @param body The body of the caster, for the effects that come from it: entity, model (its data) and, for the
+-- ones that come from a bone, bone and along (where the recording has it, along z).
 -- @return True if it was started. If not, the functions aren't called.
-function EffectPlayer:play(recording, side, index, on_hit, on_end, source)
+function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body)
     local entity = UiContainer.BattleUi:get_entity(side, index)
     if entity == nil then return false end
     self:start(recording, {
         entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit,
         on_end = on_end, scene = recording.distance ~= nil and self:get_path(recording, entity, source) or nil,
+        body = body, turns = side == Battle.TargetGroup.PARTY and recording.turns or nil, source = source,
     })
     return true
 end
@@ -342,9 +459,10 @@ end
 --
 -- @param image An image of a recording, nil for no texture.
 function EffectPlayer:get_batch(image, blend)
-    -- Added (1 and 3) or mixed with what is behind (0, and 2, which should subtract: there is no
-    -- such blending here). -1 is opaque.
-    local mode = (blend == 1 or blend == 3) and 1 or 2
+    -- Added (1 and 3), subtracted from what is behind (2) or mixed with it (0). -1 is opaque.
+    local mode = 2
+    if blend == 1 or blend == 3 then mode = 1 end
+    if blend == 2 then mode = 3 end
     if blend == -1 then mode = 0 end
     local name = image ~= nil and image.name or ""
     local key = mode .. name
@@ -393,7 +511,10 @@ end
 -- (that goes down) and z of the original.
 local function world_axes(effect)
     local scene = effect.scene
-    if scene == nil then return {1, 0, 0}, {0, 0, -1}, {0, 1, 0} end
+    if scene == nil then
+        if effect.turned then return {-1, 0, 0}, {0, 0, -1}, {0, -1, 0} end
+        return {1, 0, 0}, {0, 0, -1}, {0, 1, 0}
+    end
     local f, l = scene.forward, scene.lateral
     return {l[1], l[2], 0}, {0, 0, -1}, {f[1], f[2], 0}
 end
@@ -451,7 +572,15 @@ end
 --- Adds the triangles of a model to the meshes.
 function EffectPlayer:draw_model(effect, draw, view)
     local recording = effect.recording
+    -- The models that are in the scene move each vertex by itself.
+    local per_vertex = effect.lift ~= nil and effect.scene ~= nil and not draw.facing
+    effect.corners_lifted = per_vertex
     local transform = self:get_transform(effect, draw, view)
+    effect.corners_lifted = false
+    if per_vertex then
+        local placed = transform
+        transform = function(x, y, z) return self:lift_position(effect, placed(x, y, z)) end
+    end
     local light, alpha = blending(draw.blend)
     light = light * draw.brightness
     local mesh = recording.meshes[draw.mesh]
@@ -493,7 +622,10 @@ function EffectPlayer:draw_polygon(effect, polygon, view)
     local batch = self:get_batch(image, polygon.blend)
     if batch == nil then return end
     local extent = effect.model ~= nil and effect.model.extent or self.DEFAULT_EXTENT
+    local in_scene = effect.scene ~= nil and not polygon.facing
+    effect.corners_lifted = in_scene
     local px, py, pz = self:get_moved_position(effect, polygon, view, extent)
+    effect.corners_lifted = false
     local x_axis, y_axis, z_axis = world_axes(effect)
     if polygon.facing then x_axis, y_axis, z_axis = camera_axes(view) end
     local corners, per, colours, uv = polygon.corners, polygon.corners_extent, polygon.colours, polygon.uv
@@ -512,10 +644,13 @@ function EffectPlayer:draw_polygon(effect, polygon, view)
         if per ~= nil then
             x, y, z = x + per[at + 1] * extent, y + per[at + 2] * extent, z + per[at + 3] * extent
         end
+        local along = z + (polygon.offset ~= nil and polygon.offset[3] or 0)
         x, y, z = x * effect.unit, y * effect.unit, z * effect.unit
-        return px + x_axis[1] * x + y_axis[1] * y + z_axis[1] * z,
-          py + x_axis[2] * x + y_axis[2] * y + z_axis[2] * z,
-          pz + x_axis[3] * x + y_axis[3] * y + z_axis[3] * z
+        local sx = px + x_axis[1] * x + y_axis[1] * y + z_axis[1] * z
+        local sy = py + x_axis[2] * x + y_axis[2] * y + z_axis[2] * z
+        local sz = pz + x_axis[3] * x + y_axis[3] * y + z_axis[3] * z
+        if in_scene then return lifted(effect, along, sx, sy, sz) end
+        return sx, sy, sz
     end
     local function vertex(number, x, y, z)
         local at = 3 * number
@@ -587,6 +722,62 @@ local function hit(effect)
     if on_hit ~= nil then on_hit() end
 end
 
+--- Moves the effects of the limits being played to where their user is: for the ones drawn around it, like
+-- Omnislash.
+--
+-- @param x Position of the user, with y.
+function EffectPlayer:follow_caster(x, y)
+    for _, effect in ipairs(self.active) do
+        local scene, distance = effect.scene, effect.recording.distance
+        if effect.recording.once and scene ~= nil and distance ~= nil then
+            -- The scene has the user that far from its origin, toward its forward direction.
+            local length = distance * (scene.stretch or 1) * effect.unit
+            scene.origin = {x - scene.forward[1] * length, y - scene.forward[2] * length, 0}
+            -- What was moved to the body of the user stays like that.
+            effect.body = nil
+        end
+    end
+end
+
+--- Shows the creature of an effect in a tick, or removes it.
+function EffectPlayer:update_creature(effect, tick)
+    local def, state = effect.recording.creature_def, effect.creature_ticks[tick]
+    if state == nil then
+        self:remove_creature(effect)
+        return
+    end
+    effect.corners_lifted = true
+    local x, y, z = self:get_scene_position(effect, {scene = true, offset = state.position})
+    effect.corners_lifted = false
+    if effect.creature == nil then
+        local name = battle_manager:add_effect_model(def.mesh, x, y, z, def.scale)
+        if name == nil or name == "" then return end
+        effect.creature = {name = name, entity = entity_manager:get_entity(name)}
+    end
+    local creature = effect.creature
+    if creature.entity == nil then return end
+    creature.entity:set_position(x, y, z)
+    -- It faces the target when its turn in the recording is half a turn from facing the targets.
+    local forward = effect.scene.forward
+    local turn = (state.yaw + 2048) * 360 / 4096
+    creature.entity:set_rotation((math.deg(math.atan2(-forward[1], forward[2])) + turn) % 360)
+    local animation = nil
+    for _, entry in ipairs(def.animations) do if tick >= entry.tick then animation = entry.name end end
+    local length = animation ~= nil and creature.entity:get_animation_length(animation) or 0
+    if length > 0 and (creature.animation ~= animation or self.time >= creature.again) then
+        creature.entity:set_default_animation(animation)
+        creature.entity:play_animation(animation)
+        creature.animation, creature.again = animation, self.time + math.max(length, 0.1)
+    end
+end
+
+--- Removes the creature of an effect.
+function EffectPlayer:remove_creature(effect)
+    if effect.creature == nil then return end
+    battle_manager:remove_effect_model(effect.creature.name)
+    effect.creature = nil
+end
+
 --- Advances and draws the effects.
 --
 -- @param dt Seconds since the last time.
@@ -605,13 +796,25 @@ function EffectPlayer:update(dt)
         self:play_sounds(effect, tick)
         local hit_tick = recording.hits[1] or 0
         if tick >= hit_tick or tick >= recording.ticks then hit(effect) end
+        -- The caster moves until the hit, then what comes from it stays where it was.
+        if effect.body ~= nil and (effect.lift == nil or tick < hit_tick) then effect.lift = self:get_lift(effect) end
         if tick < recording.ticks then
+            effect.turned = effect.turns == "all"
             for _, sprite in ipairs(effect.sprites[tick] or {}) do self:draw_sprite(effect, sprite, view) end
+            effect.turned = effect.turns ~= nil
             for _, model in ipairs(effect.models[tick] or {}) do self:draw_model(effect, model, view) end
             for _, polygon in ipairs(effect.polygons[tick] or {}) do self:draw_polygon(effect, polygon, view) end
             for _, f in ipairs(effect.flashes[tick] or {}) do flash = f end
+            if effect.creature_ticks ~= nil then
+                local ok, err = pcall(self.update_creature, self, effect, tick)
+                if not ok then
+                    print("Effect creature: " .. tostring(err))
+                    effect.creature_ticks = nil
+                end
+            end
             alive[#alive + 1] = effect
         else
+            self:remove_creature(effect)
             finished[#finished + 1] = effect
         end
         effect.age = effect.age + dt
@@ -636,6 +839,7 @@ end
 --- Removes every effect, without calling their functions, and forgets the recordings loaded: it's
 -- done when a battle starts and ends.
 function EffectPlayer:clear()
+    for _, effect in ipairs(self.active) do pcall(self.remove_creature, self, effect) end
     self.active, self.sounds, self.recordings = {}, {}, {}
     self:show_flash(nil)
     self:remove_meshes()

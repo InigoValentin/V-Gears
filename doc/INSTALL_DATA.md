@@ -33,7 +33,7 @@ Either way, everything is installed to the directory the game reads (`~/.v-gears
 - **The ISO image of the install disk** of the PC version of the game. The installer reads the image directly: there is nothing to extract by hand. The disks of the PlayStation versions are not supported.
 - **The ISO images of the PC game disks 1, 2 and 3**, only if you want the videos (see [Extract the videos](#extract-the-videos)).
 - **FFmpeg and TiMidity**, for the sound effects, the music and the videos (see [FFmpeg and TiMidity](#ffmpeg-and-timidity)).
-- **Free disk space:** a full installation uses about 1 GB. While installing, the installer needs about 3 GB plus the size of the ISO, and it checks that the space is there before it starts.
+- **Free disk space:** a full installation uses about 1.5 GB, without the videos. While installing, the installer needs about 3 GB plus the size of the ISO, and it checks that the space is there before it starts.
 
 ### FFmpeg and TiMidity
 
@@ -94,7 +94,7 @@ The converted data in `game/` is grouped by the part of the game that uses it:
 |---|---|
 | `kernel/` | Items, materia, characters, the initial savemap and the rest of the kernel data. |
 | `field/` | `maps/` and `models/`. |
-| `battle/` | `enemies/`, `attacks/`, `formations/`, `models/`, `effects/` (the data of the spell effects), `images/` (their textures) and `scripts/` (the scripts of the models). |
+| `battle/` | `enemies/`, `attacks/`, `formations/`, `models/`, `effects/` (the data of the battle effects), `images/` (their textures) and `scripts/` (the scripts of the models). |
 | `world/` | `maps/`, `textures/` (the terrain), `models/`, `scripts/` and the encounters. |
 | `ui/` | `images/` and `fonts/`. |
 | `audio/` | `music/` and `sounds/`. |
@@ -223,7 +223,8 @@ The window and the command line don't share settings: the command line doesn't u
 | Extract world map data | `world-map` | The world map. | the field maps, installed now or before |
 | Extract world map 3D models | `world-map-models` | The models of the world map. | `world-map` |
 | Extract battle data | `battle-data` | The battle scenes, enemies, formations, attacks and encounters. | |
-| Extract battle models | `battle-models` | The battle models and animations, and the spell effects. | |
+| Extract battle models | `battle-models` | The battle models and animations, and the meshes, textures and sprites of the effects. | |
+| Extract battle effects | `battle-effects` | The effects of the spells, summons, enemy skills and attacks, limits and impacts, recorded from `ff7.exe`. It takes much longer than the other battle parts. | |
 | Extract images | `images` | The images of the menus and the windows. | |
 | Extract sound effects | `sounds` | The sound effects. | FFmpeg |
 | Extract music tracks | `music` | The music. | FFmpeg and TiMidity |
@@ -240,11 +241,11 @@ A part can't be chosen without what it needs. In the window its option is disabl
 | Everything | `everything` | All of them. |
 | Field maps and models | `fields` | `kernel`, `fields`, `field-models` |
 | World map only | `world-map` | `world-map`, `world-map-models` |
-| Battle data and models | `battle` | `kernel`, `battle-data`, `battle-models` |
+| Battle data | `battle` | `kernel`, `battle-data`, `battle-models`, `battle-effects` |
 | Media only (images, sounds, music, videos) | `media` | `images`, `sounds`, `music` |
 | Custom | `custom` | None: choose them yourself. |
 
-In the window the options can only be changed by hand with *Custom*. In the command line, `--with` and `--without` change any preset. For a later installation it's useful to install only what you need, for example only the fields, which is a few minutes faster.
+In the window the options can only be changed by hand with *Custom*. In the command line, `--with` and `--without` change any preset. For a later installation it's useful to install only what you need: for example, leaving out the battle effects saves most of the time of a battle installation.
 
 The world map scripts need the field maps. To install only the world map, install the fields first, or together with it.
 
@@ -293,9 +294,15 @@ The engine can't decode the original AVI files (Duck TrueMotion 2 codec), so the
 
 ## Battle data
 
-The battle installation extracts the battle scenes, the enemy and formation data, the attacks, the field and world map encounter tables, and the battle models and animations. It also extracts the visual assets of the spell effects (`magic.lgp`): the meshes and textures of the effects and the sprite lists, which the battle scripts use to recreate the original spell effects. If you installed before these were added, run the installer again with the battle parts selected (the *Battle data and models* preset, or `--preset battle`) to get them.
+The battle installation has three parts, that can be installed separately:
 
-<!-- TODO(review): list of spells with effects (currently the Fire, Ice, Bolt and Cure families) and the reinstall requirement should be re-checked against the current state of battle_fx.lua. -->
+- **Battle data** (`battle-data`): the battle scenes, the enemy and formation data, the attacks, and the field and world map encounter tables.
+- **Battle models** (`battle-models`): the models and animations of the battles, the scripts that play them, the cameras, and the meshes, textures and sprites of the effects (`magic.lgp`).
+- **Battle effects** (`battle-effects`): the effects of the spells, summons, enemy skills, enemy attacks, limit breaks and physical hits. The installer runs the code of each one in `ff7.exe`, in an x86 emulator, and writes down what it draws and sounds.
+
+Recording the effects is by far the slowest step of the installation (about 25 minutes with a debug build of the installer), so leave it out to reinstall the other battle parts quickly. To get all three, select the *Battle data* preset in the window, or use `--preset battle`.
+
+While recording, the log says which effects aren't exact, and warns about the few that can't be recorded. Both are expected: see [TODO](TODO.md#battle-effects-that-are-missing) for what is missing.
 
 ## Verify an installation
 
@@ -315,6 +322,7 @@ The game checks the same record when it starts, and writes a warning if the data
 
 - **The installation can't start.** The installer lists what is wrong. The most common problems are an ISO that isn't the PC install disk, a directory without enough free space, and missing Ogre plugins.
 - **The sounds or the music are missing.** FFmpeg or TiMidity were not found or didn't work. Install them and run the installer again with only the sound effects and the music.
+- **The battles have no effects.** The *battle effects* part wasn't installed, or the log says that they can't be recorded: the installer needs the `ff7.exe` of the install disk, and only knows the one of the supported PC version. `--verify` reports missing effects.
 - **Warnings and errors in the log.** Some fields and models are skipped by known limitations of the converter, and some original files are dummies. A few dozen warnings and errors are normal. The full log is in `logs/installer.log`, and the log of Ogre in `logs/ogre.log`.
 - **Old or wrong files after reinstalling.** Install again with **Clean install** (`--clean`).
 - **The game says the data must be installed again.** The last installation didn't finish, or some parts were installed by an older installer. Run `v-gears-installer --verify` to see which, and install them again.

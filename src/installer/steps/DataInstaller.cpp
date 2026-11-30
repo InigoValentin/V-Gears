@@ -54,6 +54,8 @@ DataInstaller::DataInstaller(
     step_weight_[BATTLE_MODELS_CONVERT] = 2;
     step_weight_[SPELL_MODELS_CONVERT] = 2;
     step_weight_[EFFECT_MODELS_CONVERT] = 2;
+    // It takes most of the time of the battle parts.
+    step_weight_[BATTLE_EFFECTS] = 30;
     step_weight_[MEDIA_IMAGES] = 3;
     step_weight_[MEDIA_SOUNDS] = 8;
     step_weight_[MEDIA_MUSICS] = 9;
@@ -87,7 +89,8 @@ const char* DataInstaller::StepGroup(int state){
     if (state >= MEDIA_SOUNDS_INIT && state < MEDIA_MUSICS_INIT) return "Sounds";
     if (state == MEDIA_IMAGES) return "Images";
     if (state >= KERNEL_PRICES && state < MEDIA_IMAGES) return "Kernel data";
-    if (state >= SPELL_MODELS_INIT && state < KERNEL_PRICES) return "Spell models";
+    if (state == BATTLE_EFFECTS) return "Battle effects";
+    if (state >= SPELL_MODELS_INIT && state < BATTLE_EFFECTS) return "Spell models";
     if (state >= BATTLE_MODELS_INIT && state < SPELL_MODELS_INIT) return "Battle models";
     if (state >= BATTLE_SCENES_INIT && state < BATTLE_MODELS_INIT) return "Battle data";
     if (state == CLEAN) return "Cleanup";
@@ -110,7 +113,8 @@ float DataInstaller::Progress(){
     if (installation_state_ < BATTLE_SCENES_INIT) PreparationStep();
     else if (installation_state_ < BATTLE_MODELS_INIT) BattleDataStep();
     else if (installation_state_ < SPELL_MODELS_INIT) BattleModelStep();
-    else if (installation_state_ < KERNEL_PRICES) SpellModelStep();
+    else if (installation_state_ < BATTLE_EFFECTS) SpellModelStep();
+    else if (installation_state_ < KERNEL_PRICES) BattleEffectStep();
     else if (installation_state_ < MEDIA_IMAGES) KernelStep();
     else if (installation_state_ < MEDIA_SOUNDS_INIT) ImageStep();
     else if (installation_state_ < MEDIA_MUSICS_INIT) SoundStep();
@@ -211,7 +215,7 @@ void DataInstaller::BattleModelStep(){
         case BATTLE_MODELS_INIT:
             // The spell and effect models are part of the battle models.
             if (!options_.battle_models){
-                Skip("battle models", KERNEL_PRICES);
+                Skip("battle models", BATTLE_EFFECTS);
                 break;
             }
             Say("Extracting battle models...");
@@ -268,9 +272,19 @@ void DataInstaller::SpellModelStep(){
             cur_substep_ = battle_installer_->ConvertEffectModel();
             if (cur_substep_ >= substeps_){
                 battle_installer_->WriteEffectModels();
-                installation_state_ = KERNEL_PRICES;
+                installation_state_ = BATTLE_EFFECTS;
             }
     }
+}
+
+void DataInstaller::BattleEffectStep(){
+    if (!options_.battle_effects){
+        Skip("battle effects", KERNEL_PRICES);
+        return;
+    }
+    Say("Recording battle effects, this takes a long time...");
+    battle_installer_->WriteRecordedEffects();
+    installation_state_ = KERNEL_PRICES;
 }
 
 void DataInstaller::KernelStep(){

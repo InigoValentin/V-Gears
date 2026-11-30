@@ -61,6 +61,12 @@ unsigned int BattleDataInstaller::ConvertEffectModel(){return effects_.ConvertEf
 
 void BattleDataInstaller::WriteEffectModels(){effects_.WriteEffectModels();}
 
+void BattleDataInstaller::WriteRecordedEffects(){
+    // The files of magic.lgp are already read if the models were installed.
+    if (magic_files_.empty()) spells_.InitializeSpellModels();
+    effects_.WriteRecordedEffects();
+}
+
 void BattleDataInstaller::WriteEnemies(){scenes_.WriteEnemies();}
 
 void BattleDataInstaller::WriteAttacks(){scenes_.WriteAttacks();}

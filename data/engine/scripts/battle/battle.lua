@@ -120,8 +120,10 @@ end
 
 --- Can the battle camera move by itself? (Camera angle: Auto in the config menu.)
 --
--- TODO: The battle camera doesn't move during the battle yet. When it does, the movements of the
--- camera (attacks, magic, summons) must only happen if this returns true.
+-- Only the cameras of the actions check it (see BattleCameraController:start).
+--
+-- TODO: The cameras of the summons, of the animation scripts, of the start of the battle and of the victory move
+-- even if this returns false. Check which of them the original game keeps still.
 Battle.is_camera_auto = function()
     return MenuSettings.config == nil or MenuSettings.config.camera ~= 2
 end

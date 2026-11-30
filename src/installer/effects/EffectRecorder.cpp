@@ -43,6 +43,10 @@ namespace{
     constexpr uint32_t ENEMY_ATTACK_TABLE = 0x8F45E8;
     constexpr unsigned int ENEMY_ATTACK_COUNT = (0x8F4860 - ENEMY_ATTACK_TABLE) / 4;
 
+    /** Table with the function of each effect of the limit breaks (command 20). */
+    constexpr uint32_t LIMIT_TABLE = 0x8F4860;
+    constexpr unsigned int LIMIT_COUNT = 80;
+
     /** Effect runtime: reset, run one tick of both callback lists. */
     constexpr uint32_t RESET = 0x5BEE36;
     constexpr uint32_t RUN_MAIN = 0x5BEF8F;
@@ -85,6 +89,7 @@ namespace{
     constexpr uint8_t MAGIC_COMMAND = 2;
     constexpr uint8_t ENEMY_SKILL_COMMAND = 13;
     constexpr uint8_t ENEMY_ATTACK_COMMAND = 32;
+    constexpr uint8_t LIMIT_COMMAND = 20;
     /** The skills that use the caster are recorded with it this far from the target, and this tall. */
     constexpr int CASTER_DISTANCE = 3000;
     constexpr int CASTER_HEIGHT = 400;
@@ -137,6 +142,14 @@ namespace{
     constexpr uint16_t NO_CAMERA = 0x7FFF;
     /** The heights of what follows the creature are marked this much higher. */
     constexpr int FOLLOW_MARK = 20000;
+    /**
+     * The matrix of the root of every actor: its rotation (9 numbers of 2 bytes) and, at 0x12, its position (3 of
+     * 4 bytes). Some effects place things with it, like what is formed at the weapon of the caster.
+     */
+    constexpr uint32_t ACTOR_MATRICES = 0xBD24E0;
+    constexpr uint32_t ACTOR_MATRIX_SIZE = 0x40;
+    /** The enemy skill that shows a creature. */
+    constexpr unsigned int CHOCOBUCKLE = 18;
     /** The jump table of the switch of the summons, and where each case calls its function. */
     constexpr uint32_t SUMMON_TABLE = 0x5C1267;
     constexpr uint32_t SUMMON_CALL = 16;
@@ -168,6 +181,13 @@ namespace{
     constexpr uint32_t DEPTH = 0xD80BDC;
     /** Not 0 while polygons are drawn on the screen, with no projection. */
     constexpr uint32_t SCREEN_POLYGONS = 0xD80CC0;
+    /**
+     * The depth of every corner of a polygon on the screen, and the number that divides its position (0x666A17).
+     * The flag is not 0 while every corner has its own.
+     */
+    constexpr uint32_t CORNER_DEPTHS[4] = {0xD80CC4, 0xD80CC8, 0xD80CCC, 0xD80CD0};
+    constexpr uint32_t CORNER_DIVISORS[4] = {0x9029B8, 0x9029BC, 0x9029C0, 0x9029C4};
+    constexpr uint32_t DEPTH_PER_CORNER = 0xD80CD4;
     /** How the polygons that let see through are blended. */
     constexpr uint32_t POLYGON_BLEND = 0x9029CC;
     /**
@@ -287,8 +307,10 @@ namespace{
     /** What an effect is of. */
     using Kind = EffectKind;
 
-    /** True for what the enemies do: those effects can go from the caster to where the targets are. */
-    bool FromEnemy(Kind kind){return kind == Kind::ENEMY_SKILL || kind == Kind::ENEMY_ATTACK;}
+    /** True for the kinds whose effects can go from the caster to where the targets are. */
+    bool CanBeDirected(Kind kind){
+        return kind == Kind::ENEMY_SKILL || kind == Kind::ENEMY_ATTACK || kind == Kind::LIMIT;
+    }
 
     /**
      * What one run of an effect draws, with the numbers as the matrix unit has them.
@@ -318,6 +340,8 @@ namespace{
         std::vector<unsigned int> bones;
         /** True if the effect asked for a point of the caster. */
         bool uses_caster = false;
+        /** The first point of the caster it asked, -1 if none. */
+        int caster_point = -1;
     };
 
     /**
@@ -426,8 +450,9 @@ namespace{
                 return 0u;
             }
             const unsigned int number = machine.GetArgument(1) & 0xFFFF;
-            if (FromEnemy(kind) && machine.GetArgument(0) == CASTER){
+            if (CanBeDirected(kind) && machine.GetArgument(0) == CASTER){
                 run.uses_caster = true;
+                if (run.caster_point < 0) run.caster_point = static_cast<int>(number);
                 if (directed){
                     const uint32_t result = machine.GetArgument(2);
                     machine.WriteWord(result, 0);
@@ -611,7 +636,18 @@ namespace{
             const bool gradient = (polygon_code || line) && (code & 0x10) != 0;
             const bool textured = polygon_code && (code & 0x04) != 0;
             const int blend = (code & 0x02) ? static_cast<int>(machine.ReadDword(POLYGON_BLEND) & 3) : -1;
-            if (machine.ReadDword(SCREEN_POLYGONS) != 0){
+            const bool on_screen = machine.ReadDword(SCREEN_POLYGONS) != 0;
+            const bool corner_depths = machine.ReadDword(DEPTH_PER_CORNER) != 0;
+            // Cleared to know if the next polygon is given its depths too.
+            machine.WriteDword(DEPTH_PER_CORNER, 0);
+            // Some effects project their points themselves and make polygons on the screen with them and their
+            // depths, like beams. They are where the points are: the depths are the ones of the projection.
+            bool projected = on_screen && corner_depths && polygon_code;
+            for (unsigned int i = 0; projected && i < ((code & 0x08) ? 4u : 3u); i ++){
+                projected = machine.ReadFloat(CORNER_DIVISORS[i]) == 1.0f
+                  && machine.ReadFloat(CORNER_DEPTHS[i]) > CAMERA_DISTANCE / 2;
+            }
+            if (on_screen && !projected){
                 // Polygons on the screen are only used to colour it: record the colour of their corners.
                 std::array<unsigned int, 3> sum{};
                 const unsigned int count = gradient ? ((code & 0x08) ? 4 : 3) : 1;
@@ -660,8 +696,17 @@ namespace{
                     const uint32_t place = packet + 0xC + stride * i;
                     polygon.data.uv[i] = {machine.ReadByte(place), machine.ReadByte(place + 1)};
                 }
-                for (unsigned int k = 0; k < 3; k ++)
-                    polygon.corners[i][k] = static_cast<int>(std::lround(machine.ReadFloat(CORNERS[i] + 4 * k)));
+                if (projected){
+                    const uint32_t position = packet + 8 + stride * i;
+                    polygon.corners[i] = {
+                      Signed(machine.ReadWord(position)), Signed(machine.ReadWord(position + 2)),
+                      static_cast<int>(std::lround(machine.ReadFloat(CORNER_DEPTHS[i])))
+                    };
+                }
+                else{
+                    for (unsigned int k = 0; k < 3; k ++)
+                        polygon.corners[i][k] = static_cast<int>(std::lround(machine.ReadFloat(CORNERS[i] + 4 * k)));
+                }
             }
             polygon.unit = placed();
             if (!line){
@@ -750,9 +795,10 @@ namespace{
             return 0u;
         });
 
-        // What the engine is told to do with the creature of a summon.
+        // What the engine is told to do with the creature of a summon, or of the skill that shows one.
         bool creature_shown = false, creature_new = false, knight_new = false;
-        if (summon){
+        const bool has_creature = summon || (kind == Kind::ENEMY_SKILL && effect == CHOCOBUCKLE);
+        if (has_creature){
             machine.Replace(BATTLE_COMMAND, [&](){
                 const uint32_t command = machine.GetArgument(0);
                 if (command == SHOW_CREATURE) creature_shown = creature_new = true;
@@ -760,6 +806,8 @@ namespace{
                 if (command == SHOW_KNIGHT) knight_new = true;
                 return COMMAND_DATA + 0x40 * (command & 0xF);
             });
+        }
+        if (summon){
             // A bone of the creature, as the camera sees it: not turned, and very high.
             machine.Replace(GET_BONE, [&](){
                 const uint32_t actor = machine.GetArgument(0);
@@ -793,7 +841,7 @@ namespace{
             machine.WriteWord(actor + ACTOR_POSITION, static_cast<uint16_t>(shifted ? TARGET_SHIFT : 0));
             // The enemy skills go where the targets are, so those are also moved along z. The summons tell what
             // follows their creature by it not moving.
-            const bool moved_along = shifted && FromEnemy(kind);
+            const bool moved_along = shifted && CanBeDirected(kind);
             machine.WriteWord(actor + ACTOR_POSITION + 4, static_cast<uint16_t>(moved_along ? TARGET_SHIFT : 0));
             if (directed && i == CASTER) machine.WriteWord(actor + ACTOR_POSITION + 4, CASTER_DISTANCE);
             for (unsigned int p = 0; p < MODEL_POINT_COUNT; p += 2){
@@ -811,6 +859,28 @@ namespace{
         }
         for (unsigned int i = 0; i < 3; i ++)
             machine.WriteDword(CAMERA_MATRIX + 0x12 + 4 * i, i == 2 ? CAMERA_DISTANCE : 0);
+        // The matrices of the actors are seen by the camera, like the ones of the original. The caster and the
+        // target of the directed effects face each other: the models face -z, and the target is turned half a turn.
+        for (uint32_t actor : {CASTER, TARGET}){
+            if (!directed) break;
+            const uint32_t matrix = ACTOR_MATRICES + actor * ACTOR_MATRIX_SIZE;
+            const int turn = actor == TARGET ? -1 : 1;
+            const int distance = actor == CASTER ? CASTER_DISTANCE : 0;
+            for (unsigned int row = 0; row < 3; row ++){
+                // The root of the caster is as high as its points (the cameras don't turn the vertical axis).
+                int position = row == 2 ? CAMERA_DISTANCE : (row == 1 && actor == CASTER ? -CASTER_HEIGHT : 0);
+                for (unsigned int column = 0; column < 3; column ++){
+                    const int camera = turned ? TURNED_CAMERA[3 * row + column] : (row == column ? 4096 : 0);
+                    // Only x and z change with the half turn.
+                    const int value = column == 1 ? camera : camera * turn;
+                    machine.WriteWord(matrix + 6 * row + 2 * column, static_cast<uint16_t>(value));
+                    if (column == 2) position += camera / 4096 * distance;
+                }
+                machine.WriteDword(matrix + 0x12 + 4 * row, static_cast<uint32_t>(position));
+            }
+        }
+        // The target is an enemy, that faces the party: some effects send things the way it faces.
+        if (!summon) machine.WriteWord(ACTORS + TARGET * ACTOR_SIZE + ACTOR_YAW, FACING_TARGETS);
         // Only for the summons: some spells read where the camera is.
         for (unsigned int i = 0; summon && i < 3; i ++){
             machine.WriteWord(SUMMON_CAMERA_POSITION + 2 * i, NO_CAMERA);
@@ -823,7 +893,8 @@ namespace{
         machine.WriteByte(
           ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND,
           kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_COMMAND
-          : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_COMMAND : MAGIC_COMMAND
+          : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_COMMAND
+          : kind == Kind::LIMIT ? LIMIT_COMMAND : MAGIC_COMMAND
         );
         machine.WriteByte(ACTING, CASTER);
         machine.WriteWord(TARGETS, 1u << TARGET);
@@ -832,7 +903,8 @@ namespace{
           : kind == Kind::IMPACT ? 0
           : exe.ReadDword((
             kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE
-            : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_TABLE : MAGIC_TABLE
+            : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_TABLE
+            : kind == Kind::LIMIT ? LIMIT_TABLE : MAGIC_TABLE
           ) + 4 * effect);
         if (kind == Kind::IMPACT) machine.Call(SHOW_IMPACT, {TARGET, effect});
         else machine.Call(function, {1u << TARGET, CASTER});
@@ -851,7 +923,7 @@ namespace{
             machine.Call(RUN_MAIN);
             machine.Call(RUN_SECOND);
             if (kind == Kind::IMPACT) machine.Call(RUN_IMPACTS);
-            if (!summon) continue;
+            if (!has_creature) continue;
             const uint32_t actor = ACTORS + CREATURE * ACTOR_SIZE;
             const auto vector = [&](uint32_t address){
                 return std::array<int, 3>{
@@ -882,6 +954,7 @@ namespace{
                   }
                 );
             }
+            if (!summon) continue;
             Recording::Camera camera{
               tick, vector(SUMMON_CAMERA_POSITION), vector(SUMMON_CAMERA_LOOK), false, false
             };
@@ -1199,6 +1272,32 @@ Recording EffectRecorder::RecordEnemyAttack(unsigned int effect) const{
     return Record(effect, Kind::ENEMY_ATTACK);
 }
 
+const std::vector<unsigned int>& EffectRecorder::GetSupportedLimits(){
+    // Not here: Blade Beam (2), Tifa's (21), 56 and 79, which draw nothing that is recorded, Finishing Touch (5),
+    // Ungarmax (12), 69, 77 and 78, which don't end, Satellite Beam (11), which fails, and 22 to 27 and 43 to 48,
+    // which have no function.
+    static const std::vector<unsigned int> limits = {
+      // Cloud, Barret.
+      0, 1, 3, 4, 6, 7, 8, 9, 10, 13,
+      // Aerith.
+      14, 15, 16, 17, 18, 19, 20,
+      // Cid, Red XIII, Cait Sith's Dice.
+      28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+      // Yuffie.
+      49, 50, 51, 52, 53, 54, 55,
+      // The ones of the Cait Sith's slots and Vincent's transformations, and others.
+      57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 70, 71, 72, 73, 74, 75, 76
+    };
+    return limits;
+}
+
+Recording EffectRecorder::RecordLimit(unsigned int effect) const{
+    const std::vector<unsigned int>& supported = GetSupportedLimits();
+    if (std::find(supported.begin(), supported.end(), effect) == supported.end())
+        throw std::runtime_error("Limit effect " + std::to_string(effect) + " can't be recorded yet.");
+    return Record(effect, Kind::LIMIT);
+}
+
 Recording EffectRecorder::RecordSummon(unsigned int effect) const{
     const std::vector<unsigned int>& supported = GetSupportedSummons();
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
@@ -1230,7 +1329,8 @@ Recording EffectRecorder::Record(
           exe_, files_, effect, kind, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1, false,
           point_count, too_many_points
         ));
-        if (!runs.back().uses_caster) continue;
+        // The limits are done by the caster, and many read where it is without asking for its points.
+        if (!runs.back().uses_caster && kind != Kind::LIMIT) continue;
         // What goes from the caster to the target is recorded as it is, with the caster away from it: there is
         // only one setup, with both cameras.
         directed = true;
@@ -1260,7 +1360,14 @@ Recording EffectRecorder::Record(
     }
 
     Recording recording = first.recording;
-    if (directed) recording.distance = CASTER_DISTANCE;
+    if (directed){
+        recording.distance = CASTER_DISTANCE;
+        if (first.caster_point >= 0){
+            const Recording::Place::Source source = PointSource(static_cast<unsigned int>(first.caster_point));
+            recording.caster_model_point = source.anchor == Recording::Place::Anchor::MODEL_POINT;
+            recording.caster_point = static_cast<int>(source.index);
+        }
+    }
     // Where to count the things that are turned in ways that can only be guessed, if that's allowed.
     unsigned int* const guessed = summon ? &recording.approximate : nullptr;
     // The points of the cameras that follow the creature are the ones that moved with it.

@@ -74,6 +74,15 @@ class BattleEffectInstaller{
          */
         void WriteEffectModels();
 
+        /**
+         * Writes to battle/effects/magic a file for each magic spell, with its number: what the effects of ff7.exe that can be run do, tick by tick
+         * (see EffectRecorder), and saves the images they use to battle/images/battle_fx. The effects of the summons
+         * that can be recorded go to battle/effects/summon, and the enemy skills to
+         * battle/effects/enemy_skill, the ones of the enemy attacks to battle/effects/enemy_attack, the ones of the
+         * limit breaks to battle/effects/limit and the impacts of the physical attacks to battle/effects/impact.
+         */
+        void WriteRecordedEffects();
+
     private:
 
         /**
@@ -108,15 +117,6 @@ class BattleEffectInstaller{
          * battle/battle_cameras.lua. Called by {@see WriteEffectModels}.
          */
         void WriteBattleCameras();
-
-        /**
-         * Writes to battle/effects/magic a file for each magic spell, with its number: what the effects of ff7.exe that can be run do, tick by tick
-         * (see EffectRecorder), and saves the images they use to battle/images/battle_fx. The effects of the summons
-         * that can be recorded go to battle/effects/summon, and the enemy skills to
-         * battle/effects/enemy_skill, the ones of the enemy attacks to battle/effects/enemy_attack and the impacts of
-         * the physical attacks to battle/effects/impact.
-         */
-        void WriteRecordedEffects();
 
         /**
          * Records an effect and writes its file, NUMBER.lua. Failures are only reported.

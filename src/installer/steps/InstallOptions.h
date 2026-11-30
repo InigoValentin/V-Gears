@@ -25,6 +25,7 @@
 struct InstallOptions{
     bool battle_data = false;
     bool battle_models = false;
+    bool battle_effects = false;
     bool kernel = false;
     bool images = false;
     bool sounds = false;

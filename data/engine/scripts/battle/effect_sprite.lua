@@ -8,7 +8,7 @@ EffectSpriteBatch.__index = EffectSpriteBatch
 -- @param texture Name of the image.
 -- @param width Width of the texture of the original game, in pixels.
 -- @param height Height of the texture.
--- @param blend 1 for additive, 2 for alpha blending, 0 for opaque.
+-- @param blend 1 for additive, 2 for alpha blending, 3 for subtractive, 0 for opaque.
 function EffectSpriteBatch.new(texture, width, height, blend)
     local name = battle_manager:create_dynamic_mesh(texture, blend or 1)
     if name == nil or name == "" then return nil end

@@ -219,7 +219,8 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- at; the heights of the ones that follow the creature are from the root of its model.\n"
         << "-- sounds are the ones that start in a tick, by the name of the installed sounds.\n"
         << "-- distance (enemy skills) is there if the effect goes from the caster to the target: its places are\n"
-        << "-- in the scene, with the target at the origin and the caster that far along z.\n"
+        << "-- in the scene, with the target at the origin and the caster that far along z. caster_point (or\n"
+        << "-- caster_model_point) is the point of the model of the caster where what is there comes from.\n"
         << "-- knights says when each of the knights of Knights of the Round appears.\n"
         << "-- flashes are colours put over the screen. blend: 0 average, 1 add, 2 subtract, 3 add a quarter.\n";
 }
@@ -421,6 +422,10 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
     // The file returns the effect.
     out << "return {\n    ticks = " << recording.ticks;
     if (recording.distance > 0) out << ",\n    distance = " << recording.distance;
+    if (recording.caster_point >= 0){
+        out << ",\n    " << (recording.caster_model_point ? "caster_model_point = " : "caster_point = ")
+          << recording.caster_point;
+    }
     out << ",\n    images = {\n";
     for (const Image& image : images){
         out << "        {name = " << Quote(image.name) << ", width = " << image.width << ", height = "
