@@ -483,6 +483,21 @@ WorldVM.scan_init = function()
     return types, position
 end
 
+--- What exists in the overworld after a battle: the init function of the map runs as it does when
+-- ff7.exe loads the world again then (ReadSpecial(5) is not 0, and 10 says if the party escaped).
+-- @param escaped True if the party escaped.
+-- @return The types, as scan_init.
+WorldVM.scan_after_battle = function(escaped)
+    local specials = System.WorldMap.specials
+    local entered_from, flag = specials[5], specials[10]
+    specials[5] = 1
+    specials[10] = escaped and 1 or 0
+    local types = WorldVM.scan_init()
+    System.WorldMap.specials[5] = entered_from
+    System.WorldMap.specials[10] = flag
+    return types
+end
+
 --- The position that a field exit gives in the world map.
 -- The exit saves x, y (world units of the exit, 16 bits) by the name of its spawn point.
 -- @param name Spawn point name given by the field.

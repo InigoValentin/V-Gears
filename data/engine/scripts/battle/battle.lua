@@ -246,6 +246,8 @@ Encounter.start = function(id)
     -- The player can't walk during the battle.
     player_lock(true)
     Encounter.active = true
+    Battle.won = false
+    Battle.escaped = false
     Battle.pending_id = id
     script:request(Script.UI, "Fade", "battle_transition", 0)
 end
@@ -263,6 +265,8 @@ Battle.finish = function()
     Battle.locked_by_transition = false
     -- Not "request_end_sync": this can be called from the battle tick, which can't yield.
     script:request(Script.UI, "BattleUi", "hide", 0)
+    -- A battle started by the scripts of the world map: they go on.
+    if WorldEvents then WorldEvents.battle_ended(Battle.won, Battle.escaped) end
     return 0
 end
 

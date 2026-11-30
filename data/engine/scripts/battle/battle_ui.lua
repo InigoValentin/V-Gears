@@ -1527,6 +1527,7 @@ UiContainer.BattleUi = {
         self:update_escape_pose(now)
         if self.escape_progress >= 1 + 4 * difficulty then
             print("Escaped from the battle.")
+            Battle.escaped = true
             self:start_escape()
             return true
         end
@@ -2116,8 +2117,12 @@ UiContainer.BattleUi = {
             ui:show_message(text)
         end
         function host:memory_bank(write, offset)
-            -- Access to the game memory banks: the value at 0x2010 is stored there, or read from
-            -- there. TODO: Map the offsets to the variables of the game.
+            -- Access to the game variables (the same addresses as Read and Write of the world map):
+            -- the value at 0x2010 is stored there, or read from there. The bosses keep here, for
+            -- example, that they have been defeated.
+            if write then Write(offset, math.floor(ui.ai_membank or 0) % 256)
+            else ui.ai_membank = Read(offset)
+            end
         end
         function host:action(owner, kind, id) ui:ai_action(owner, kind, id) end
         self.ai_host = host
@@ -3920,6 +3925,7 @@ UiContainer.BattleUi = {
         self.command_queue = {}
         if not enemies_alive and party_alive then
             print("Battle won.")
+            Battle.won = true
             if not Battle.has_mode(Battle.Mode.NO_VICTORY_MUSIC) then
                 audio_manager:play_music_once(BattleMusic.victory)
             end

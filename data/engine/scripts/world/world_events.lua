@@ -12,7 +12,10 @@ that wait, show windows and move entities, the way the script machine of ff7.exe
 The functions of an entity that the game starts: 0 when it is created, 2 all the time, 3 when
 another one touches it, 4 when the player presses the button next to it (the scripts of the vehicles
 board them there, with EnterVehicle) and 5 after the player gets off. Not all of them are started:
-see WorldEvents.init_types and WorldEvents.loop_types, and 3 never is.
+see WorldEvents.init_types, WorldEvents.loop_types and WorldEvents.entity_loops, and 3 never is.
+
+A script that starts a battle (TriggerBattle) ends all the events, like in the original, which loads the
+world map again after the battle. WorldEvents.battle_ended starts them again.
 
 The placement of the entities when the map starts is not done here, but in world_vm.lua.
 ]]
@@ -20,14 +23,27 @@ The placement of the entities when the map starts is not done here, but in world
 WorldEvents = WorldEvents or {}
 
 --- Types of entity whose init (function 0) is run: Cloud, Tifa and Cid, the Chocobo, the Tiny Bronco,
--- the Buggy and the submarine. They show the instructions the first time. The ones of other types
--- are scenes that can't run yet.
-WorldEvents.init_types = {[0] = true, [1] = true, [2] = true, [4] = true, [5] = true, [6] = true, [13] = true}
+-- the Buggy and the submarine, which show the instructions the first time, and the Emerald Weapon,
+-- which chooses where it starts and the route that it swims. The ones of other types are scenes that
+-- can't run yet.
+WorldEvents.init_types = {
+    [0] = true, [1] = true, [2] = true, [4] = true, [5] = true, [6] = true, [13] = true, [30] = true,
+}
+
+--- Types of entity that their init places (the other ones are placed by world_vm.lua).
+local PLACED_BY_INIT = {[30] = true}
 
 --- Types of entity whose function 2 runs all the time while the player controls them, by map: the
--- Highwind (the places of the story that it goes to) and the submarine of WM2. The other ones are
--- the weapons, which need things that are not implemented.
+-- Highwind (the places of the story that it goes to) and the submarine of WM2.
 WorldEvents.loop_types = {[0] = {[3] = true}, [1] = {[13] = true}}
+
+--- Types of entity whose function 2 runs all the time, by map: the Ruby Weapon, which waits for the
+-- player to come close, and the Emerald Weapon, which swims until the submarine runs into it. The other
+-- weapons need things that are not implemented. They start when all the inits have run.
+WorldEvents.entity_loops = {[0] = {[29] = true}, [1] = {[30] = true}}
+
+--- The entities that go away when a battle changes what exists: the weapons.
+local WEAPON_TYPES = {10, 11, 29, 30}
 
 --- Names of the entities of the player and the vehicles, by type.
 local ENTITY_NAMES = {
@@ -193,7 +209,40 @@ WorldEvents.start = function(map_id, situation, types)
     end
     table.sort(WorldEvents.pending_inits)
     WorldEvents.init_running = nil
+    WorldEvents.pending_battle = nil
+    WorldEvents.battle = nil
+    -- The loops that don't run until the map is loaded again.
+    WorldEvents.held_loops = {}
     WorldEvents.running = true
+end
+
+--- A battle has ended. If a script of the world map started it, the entities that the story doesn't
+-- have any more (a defeated weapon) are removed, and the events start again.
+-- @param won True if the enemies were defeated.
+-- @param escaped True if the party escaped.
+WorldEvents.battle_ended = function(won, escaped)
+    local battle = WorldEvents.battle
+    if not battle then return end
+    WorldEvents.battle = nil
+    local before = WorldVM.loaded_types or {}
+    local types = WorldVM.scan_after_battle(escaped) or before
+    local set = WorldMapModels.situations[battle.situation]
+    for _, model_type in ipairs(WEAPON_TYPES) do
+        local model = set and WorldMapModels.models[set[model_type]]
+        if before[model_type] and not types[model_type] and model then
+            local entity = entity_manager:get_entity("WorldMap" .. model.name .. "_" .. model_type)
+            if entity ~= nil then
+                entity:set_visible(false)
+                entity:set_solid(false)
+                entity:set_talkable(false)
+            end
+        end
+    end
+    WorldVM.loaded_types = types
+    WorldEvents.start(battle.map_id, battle.situation, types)
+    -- Without a victory the one that started the battle would start it again at once: the original
+    -- has a game over there, or moves away.
+    if not won and battle.type ~= "system" then WorldEvents.held_loops[battle.type] = true end
 end
 
 --- Starts the next init, when the one before has ended.
@@ -297,6 +346,30 @@ local function remember_position()
     WorldEvents.previous = {name = player:get_name(), x = x, z = z}
 end
 
+--- Starts the function 2 of the entities that run it on their own.
+local function start_entity_loops()
+    if #WorldEvents.pending_inits > 0 then return end
+    for model_type in pairs(WorldEvents.entity_loops[WorldEvents.map_id] or {}) do
+        local thread = WorldEvents.threads[model_type]
+        if thread and #thread.stack == 0 and not WorldEvents.held_loops[model_type] then
+            if start_function(thread, entity_function(model_type, 2), 0) then
+                thread.stack[#thread.stack].is_loop = true
+            end
+        end
+    end
+end
+
+--- Ends the events and starts the battle that a script asked for.
+local function start_battle()
+    local battle = WorldEvents.pending_battle
+    WorldEvents.pending_battle = nil
+    battle.map_id = WorldEvents.map_id
+    battle.situation = WorldEvents.situation
+    WorldEvents.stop()
+    WorldEvents.battle = battle
+    Encounter.start(battle.id)
+end
+
 --- If a thread has something to do besides its function 2.
 local function is_busy(thread)
     for _, frame in ipairs(thread.stack) do
@@ -317,7 +390,9 @@ WorldEvents.tick = function()
     if WorldEvents.control_locked then player_lock(true) end
     start_next_init()
     start_loop()
+    start_entity_loops()
     run_thread(WorldEvents.system)
+    if WorldEvents.pending_battle then return start_battle() end
     if not WorldEvents.running then return end
     local order = {}
     for model_type in pairs(WorldEvents.threads) do order[#order + 1] = model_type end
@@ -326,6 +401,7 @@ WorldEvents.tick = function()
         local thread = WorldEvents.threads and WorldEvents.threads[model_type]
         if thread then
             run_thread(thread)
+            if WorldEvents.pending_battle then return start_battle() end
             if not WorldEvents.running then return end
         end
     end
@@ -384,6 +460,13 @@ define("Wait", function()
 end)
 
 define("LoadModel", function() return 0 end)
+
+define("TriggerBattle", function(id)
+    WorldEvents.pending_battle = {id = id, type = WorldEvents.current.type}
+    -- The function doesn't go on: the events end when the battle starts.
+    coroutine.yield()
+    return 0
+end)
 
 define("SetActiveEntity", function(model_type)
     local thread = WorldEvents.threads[model_type]
@@ -508,7 +591,7 @@ end)
 define("SetActiveEntityMeshCoordinatesInMesh", function(x, y)
     local thread = active()
     -- world_vm.lua places the entities when the map starts (and keeps the positions of a saved game).
-    if WorldEvents.current.is_init or not thread.mesh_x then return 0 end
+    if (WorldEvents.current.is_init and not PLACED_BY_INIT[thread.type]) or not thread.mesh_x then return 0 end
     local entity, name = entity_of(thread)
     if entity == nil then return 0 end
     local current_x, _, current_z = entity:get_position()
@@ -606,6 +689,16 @@ define("TurnToPoint", function(index)
     local point = WorldVM.points and WorldVM.points[index]
     if point and point.x then face(point.x, point.z) end
     return 0
+end)
+
+--- The direction from the active entity to a point, in 256 parts of a turn (the operator 0x1B of the
+-- scripts, that ff7.exe computes as TurnToPoint does).
+define("UnknownFunction1B", function(index)
+    local point = WorldVM.points and WorldVM.points[index]
+    local entity = entity_of(active())
+    if entity == nil or not (point and point.x) then return 0 end
+    local x, _, z = entity:get_position()
+    return math.floor(math.atan2(point.x - x, point.z - z) * 256 / (2 * math.pi) + 0.5) % 256
 end)
 
 --- Moves an entity to a position, over the ground.
