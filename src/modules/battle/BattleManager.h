@@ -328,7 +328,8 @@ class BattleManager :
          * @param[in] texture Image to put on the triangles, a name of a resource (like
          * effects/common_rock_c.png in the battle models, or battle_fx/common_graund.png in the
          * images). Empty for no texture.
-         * @param[in] blend 0 for opaque triangles, 1 for additive blending and 2 for alpha blending.
+         * @param[in] blend 0 for opaque triangles, 1 for additive blending, 2 for alpha blending and 3 for
+         * subtractive blending.
          * @return Name of the mesh, empty if it couldn't be created.
          */
         std::string ScriptCreateDynamicMesh(const char* texture, const int blend);

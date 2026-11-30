@@ -630,6 +630,7 @@ add_subdirectory(modules)
 # The folders of the installer. Its target is defined later, in installer/CMakeLists.txt.
 add_subdirectory(installer/cli)
 add_subdirectory(installer/decompiler)
+add_subdirectory(installer/effects)
 add_subdirectory(installer/extractors)
 add_subdirectory(installer/formats)
 add_subdirectory(installer/gui)
@@ -701,6 +702,9 @@ set(VGEARS_OGRE_PLUGIN_DIR "${_vgears_default_plugin_dir}" CACHE PATH "Directory
 message(STATUS "Ogre plugin directory: ${VGEARS_OGRE_PLUGIN_DIR}")
 
 add_library(libvgears STATIC ${VGEARS_SOURCE_FILES})
+if(BUILD_INSTALLER)
+    target_include_directories(libvgears PRIVATE ${VGEARS_X86EMU_INCLUDE_DIR})
+endif()
 target_sources(libvgears PRIVATE installer/extractors/SfxDump.c)
 # Ensure generated ui headers are created before compiling libvgears
 if(DEFINED _GENERATED_UI_TARGET)

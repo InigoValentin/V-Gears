@@ -157,6 +157,11 @@ class BattleDataInstaller{
         void WriteEffectModels();
 
         /**
+         * Records the battle effects from ff7.exe. It doesn't need the other battle parts, and takes a long time.
+         */
+        void WriteRecordedEffects();
+
+        /**
          * Writes enemy data to files.
          */
         void WriteEnemies();

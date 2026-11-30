@@ -98,6 +98,7 @@ namespace InstallCommandLine{
           {"world-map-models", "World map 3D models (needs world-map)", &InstallOptions::wm_models},
           {"battle-data", "Battle scenes", &InstallOptions::battle_data},
           {"battle-models", "Battle 3D models", &InstallOptions::battle_models},
+          {"battle-effects", "Battle effects, recorded from ff7.exe (slow)", &InstallOptions::battle_effects},
           {"images", "Images", &InstallOptions::images},
           {"sounds", "Sound effects (needs FFmpeg)", &InstallOptions::sounds},
           {"music", "Music (needs TiMidity and FFmpeg)", &InstallOptions::music},

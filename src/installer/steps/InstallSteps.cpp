@@ -375,6 +375,7 @@ namespace InstallSteps{
         DataInstaller::AdvancedOptions advanced;
         advanced.battle_data = options.battle_data;
         advanced.battle_models = options.battle_models;
+        advanced.battle_effects = options.battle_effects;
         advanced.kernel = options.kernel;
         advanced.images = options.images;
         advanced.sounds = options.sounds;

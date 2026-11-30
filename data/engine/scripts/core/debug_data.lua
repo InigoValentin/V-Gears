@@ -55,8 +55,8 @@ Characters[0].stats.mp.max = 400
 Characters[0].stats.mp.current = 400
 Characters[0].armor.id = 268
 -- The slots of this armor are linked in pairs: 0-1, 2-3, 4-5 and 6-7. Fire (0) is paired with MP
--- Absorb, Ice (2) with MP Turbo, Restore (4) with Quadra Magic, and Lightning (6) with nothing. Contain (4 spells) is in the weapon. Before, Lightning (6) was with Contain, which
--- is not a support materia (so nothing). All is not equipped any more. Slots of the weapon, which has
+-- Absorb, Ice (2) with MP Turbo, Restore (4) with Quadra Magic, and Throw (6) with Master Magic (not
+-- a support materia, so nothing). Contain (4 spells) is in the weapon. All is not equipped any more. Slots of the weapon, which has
 -- one pair (0-1): Double Cut with Steal as well (his Attack steals too).
 Characters[0].armor.materia = {
     [0] = {id = 49, ap = 100000},  -- Fire
@@ -66,6 +66,7 @@ Characters[0].armor.materia = {
     [4] = {id = 53, ap = 100000},  -- Restore
     [5] = {id = 35, ap = 200000},  -- Quadra Magic
     [6] = {id = 39, ap = 100000},  -- Throw mastered: Coin (Tifa has Throw level 1)
+    [7] = {id = 73, ap = 0},  -- Master Magic: every spell
 }
 -- Attack commands to test: Double Cut gives 2x-Cut (AP below 100000) or 4x-Cut (100000 or more), and Slash-All
 -- gives Slash-All (AP below 130000) or Flash (130000 or more). Cloud has Double Cut (4x-Cut) paired with Steal
@@ -125,15 +126,12 @@ Characters[3].limit.bar = 255
 -- Summons: Choco/Mog 74, Shiva 75, Ifrit 76, Ramuh 77, Titan 78, Odin 79, Leviathan 80, Bahamut 81,
 -- Kjata 82, Alexander 83, Phoenix 84, Neo Bahamut 85, Hades 86, Typhoon 87, Bahamut ZERO 88,
 -- Knights of Round 89, Master Summon 90. They cost between 14 and 250 MP.
-Characters[0].weapon.materia[4] = {id = 75, ap = 100000} -- Shiva
+Characters[0].weapon.materia[4] = {id = 90, ap = 0} -- Master Summon: every summon, with no limit of uses
 Characters[0].weapon.materia[6] = {id = 44, ap = 0, skills = {}} -- E. Skill
 Characters[0].weapon.materia[7] = {id = 69, ap = 100000} -- Contain (mastered: Freeze, Break, Tornado, Flare)
-for i = 1, 24 do -- E. Skill list
-    if i == 1 or i == 6 or i == 9 or i == 13 or i == 14 or i == 15 or i == 23 or i == 24 then
-        Characters[0].weapon.materia[6].skills[i] = true
-    else
-        Characters[0].weapon.materia[6].skills[i] = false
-    end
+-- E. Skill list: every enemy skill, in the order of the materia (Frog Song 1 to Pandora's Box 24).
+for i = 1, 24 do
+    Characters[0].weapon.materia[6].skills[i] = true
 end
 Characters[2].weapon.materia[2] = {id = 77, ap = 100000} -- Ramuh
 Characters[2].weapon.materia[3] = {id = 40, ap = 0} -- Morph, instead of Choco/Mog (74)
@@ -141,7 +139,7 @@ Characters[2].weapon.materia[4] = {id = 14, ap = 130000} -- Slash-All (Flash)
 Characters[2].weapon.materia[6] = {id = 16, ap = 40000} -- Cover (100%: takes the attacks for allies with critical HP)
 Characters[2].armor.materia[4] = {id = 39, ap = 0} -- Throw (level 1; mastered it is Coin)
 Characters[3].weapon.materia[0] = {id = 39, ap = 100000} -- Throw mastered: Aerith has Coin
--- Double commands: Aerith W-Magic (with Fire and Restore to cast), Tifa W-Item, Cloud W-Summon (instead of Mega All, with Shiva).
+-- Double commands: Aerith W-Magic (with Fire and Restore to cast), Tifa W-Item, Cloud W-Summon (instead of Mega All, with Master Summon).
 Characters[3].weapon.materia[1] = {id = 19, ap = 100000} -- W-Magic
 Characters[3].armor.materia[0] = {id = 49, ap = 100000} -- Fire
 Characters[3].armor.materia[1] = {id = 53, ap = 100000}

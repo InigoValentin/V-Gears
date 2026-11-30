@@ -859,7 +859,8 @@ UiContainer.MateriaMenu = {
                 ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_visible(true)
                 attack_index = attack_index + 1
             end
-        elseif materia.type == Materia.TYPE.SUMMON then
+        -- Master Summon has too many to show them: its description says what it does.
+        elseif materia.type == Materia.TYPE.SUMMON and Game.Attacks[materia.summon] ~= nil then
             ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_colour(1, 1, 1)
             ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_text(Game.Attacks[materia.summon].name)
             ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_visible(true)

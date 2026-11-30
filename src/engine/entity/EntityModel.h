@@ -73,6 +73,12 @@ class EntityModel : public Entity{
 
         virtual void ScriptSetTexture(const char* texture);
 
+        virtual void ScriptSetTint(const float r, const float g, const float b);
+
+        virtual void ScriptTwistBones(const float x, const float y, const float z);
+
+        virtual void ScriptResetLook();
+
         virtual std::tuple<float, float, float> ScriptGetBonePosition(const int bone);
 
         virtual std::tuple<float, float, float> ScriptGetBoneEnd(const int bone, const float length);
@@ -146,6 +152,12 @@ class EntityModel : public Entity{
         Ogre::MaterialPtr OwnMaterial(Ogre::SubEntity* sub_entity);
 
         /**
+         * Sets the alpha of the model in the alpha blend, or the colour it's multiplied by in the
+         * additive one.
+         */
+        void ApplyColour(const Ogre::ColourValue& colour);
+
+        /**
          * Constructor.
          */
         EntityModel();
@@ -182,5 +194,16 @@ class EntityModel : public Entity{
          * Materials created to give this model its own blending, so they are removed with it.
          */
         std::vector<Ogre::String> own_materials_;
+
+        /**
+         * The parts that have a material of their own, with the one they had before.
+         */
+        std::vector<std::pair<Ogre::SubEntity*, Ogre::MaterialPtr>> original_materials_;
+
+        /**
+         * Rotations of the bones, without their initial ones, when {@see ScriptTwistBones} was first
+         * called. Empty if the bones aren't twisted.
+         */
+        std::vector<Ogre::Quaternion> twisted_bones_;
 };
 

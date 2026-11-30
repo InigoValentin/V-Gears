@@ -369,6 +369,33 @@ class Entity{
         virtual void ScriptSetAlpha(const float alpha){}
 
         /**
+         * Multiplies the colours of the model by a colour. Only for the additive blend, and it replaces
+         * the brightness set with {@see ScriptSetAlpha}.
+         *
+         * @param[in] r Red between 0 and 1.
+         * @param[in] g Green between 0 and 1.
+         * @param[in] b Blue between 0 and 1.
+         */
+        virtual void ScriptSetTint(const float r, const float g, const float b){}
+
+        /**
+         * Adds the same turn to every bone of the skeleton, over the pose the model has the first time
+         * it's called. The animation stays stopped until {@see ScriptResetLook}. The angles are the ones
+         * of the battle animations of the original game.
+         *
+         * @param[in] x Degrees added to the X angle of every bone.
+         * @param[in] y Degrees added to the Y (vertical) angle.
+         * @param[in] z Degrees added to the Z angle.
+         */
+        virtual void ScriptTwistBones(const float x, const float y, const float z){}
+
+        /**
+         * Undoes {@see ScriptSetBlend}, {@see ScriptSetAlpha}, {@see ScriptSetTint},
+         * {@see ScriptSetTexture} and {@see ScriptTwistBones}.
+         */
+        virtual void ScriptResetLook(){}
+
+        /**
          * Puts an image on the model, for the effect meshes that have no texture in the files because
          * the code of the original effect chooses it. Call it before {@see ScriptSetAlpha}.
          *

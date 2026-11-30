@@ -196,6 +196,16 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
         void SetBattleCameraUpright(const Ogre::Vector3 position, const Ogre::Vector3 look_at);
 
         /**
+         * Gets where the camera is and its directions in the scene, for the things that face it.
+         *
+         * Called from scripts.
+         *
+         * @return X, Y and Z of the position, of the direction to the right of the screen and of the direction to
+         * the top of it. All zeros if there is no camera.
+         */
+        std::tuple<float, float, float, float, float, float, float, float, float> ScriptGetView();
+
+        /**
          * Projects a point of the scene into the coordinates of the UI.
          *
          * To be called from Lua scripts. UI units are the ones used by the UI widgets: 720 units

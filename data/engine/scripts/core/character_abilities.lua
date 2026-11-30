@@ -22,6 +22,79 @@ end
 --- See get_materia_level, the stats need it too.
 Characters.get_materia_level = get_materia_level
 
+--- Sub type of the Master Magic materia (the others of magic have 9).
+Characters.MASTER_MAGIC_SUB_TYPE = 10
+
+--- Most spells a magic materia can give.
+local MATERIA_SPELLS = 6
+
+--- Gets the spells a magic materia gives at a level.
+--
+-- The spells of a materia are listed by the level that gives them, and not all the levels give one
+-- (the Full Cure materia gives its spell at the second). Master Magic has no list: it gives all the
+-- spells of the other magic materia.
+--
+-- @param materia Definition of the materia (an entry of Game.Materia).
+-- @param level Level of the materia.
+-- @return List of attack IDs, empty if it isn't a magic materia.
+Characters.get_materia_spells = function(materia, level)
+    local spells = {}
+    if materia.type ~= Materia.TYPE.MAGIC then return spells end
+    if materia.sub_type == Characters.MASTER_MAGIC_SUB_TYPE then
+        local seen = {}
+        for _, other in pairs(Game.Materia) do
+            if other.type == Materia.TYPE.MAGIC and other.magic ~= nil then
+                for position = 1, MATERIA_SPELLS do
+                    local spell = other.magic[position]
+                    if spell ~= nil and not seen[spell] then
+                        seen[spell] = true
+                        spells[#spells + 1] = spell
+                    end
+                end
+            end
+        end
+        table.sort(spells)
+        return spells
+    end
+    for position = 1, MATERIA_SPELLS do
+        local spell = materia.magic ~= nil and materia.magic[position] or nil
+        if spell ~= nil and level >= position then spells[#spells + 1] = spell end
+    end
+    return spells
+end
+
+--- Sub type of the Master Summon materia (the others of summons have 11).
+Characters.MASTER_SUMMON_SUB_TYPE = 12
+
+--- Gets the summons a summon materia gives at a level, and how many times each can be used.
+--
+-- Master Summon has no summon of its own: it gives the ones of all the other summon materia, with
+-- its times.
+--
+-- @param materia Definition of the materia (an entry of Game.Materia).
+-- @param level Level of the materia.
+-- @return List of tables {id = attack ID, times = times it can be used per battle (255 is no
+-- limit)}, sorted by attack ID. Empty if it isn't a summon materia.
+Characters.get_materia_summons = function(materia, level)
+    local summons = {}
+    if materia.type ~= Materia.TYPE.SUMMON or level <= 0 then return summons end
+    local times = materia.times[level] or 1
+    if materia.sub_type ~= Characters.MASTER_SUMMON_SUB_TYPE then
+        if materia.summon ~= nil then summons[1] = {id = materia.summon, times = times} end
+        return summons
+    end
+    local seen = {}
+    for _, other in pairs(Game.Materia) do
+        if other.type == Materia.TYPE.SUMMON and other.sub_type ~= Characters.MASTER_SUMMON_SUB_TYPE
+          and other.summon ~= nil and not seen[other.summon] then
+            seen[other.summon] = true
+            summons[#summons + 1] = {id = other.summon, times = times}
+        end
+    end
+    table.sort(summons, function(a, b) return a.id < b.id end)
+    return summons
+end
+
 --- Gets the magic, summons and enemy skills a character can use with the materia that is equipped.
 --
 -- Every ability is listed once, even if more than one materia gives it.
@@ -50,25 +123,25 @@ Characters.get_abilities = function(char_id)
             local materia = (equipped ~= nil) and Game.Materia[equipped.id] or nil
             if materia ~= nil then
                 local level = get_materia_level(materia, equipped.ap or 0)
-                if materia.type == Materia.TYPE.MAGIC and materia.magic ~= nil then
+                if materia.type == Materia.TYPE.MAGIC then
                     local group = {}
-                    for spell_level, spell in ipairs(materia.magic) do
-                        if level >= spell_level and not magic_seen[spell] then
+                    for _, spell in ipairs(Characters.get_materia_spells(materia, level)) do
+                        if not magic_seen[spell] then
                             magic_seen[spell] = true
                             result.magic[#result.magic + 1] = spell
                             group[#group + 1] = spell
                         end
                     end
                     if #group > 0 then result.magic_groups[#result.magic_groups + 1] = group end
-                elseif materia.type == Materia.TYPE.SUMMON and materia.summon ~= nil and level > 0 then
-                    local times = materia.times[level] or 1
-                    local existing = summon_by_id[materia.summon]
-                    if existing == nil then
-                        existing = { id = materia.summon, times = times }
-                        summon_by_id[materia.summon] = existing
-                        result.summon[#result.summon + 1] = existing
-                    elseif times > existing.times then
-                        existing.times = times
+                elseif materia.type == Materia.TYPE.SUMMON then
+                    for _, summon in ipairs(Characters.get_materia_summons(materia, level)) do
+                        local existing = summon_by_id[summon.id]
+                        if existing == nil then
+                            summon_by_id[summon.id] = summon
+                            result.summon[#result.summon + 1] = summon
+                        elseif summon.times > existing.times then
+                            existing.times = summon.times
+                        end
                     end
                 elseif materia.type == Materia.TYPE.COMMAND and materia.command ~= nil then
                     for _, command in ipairs(materia.command) do

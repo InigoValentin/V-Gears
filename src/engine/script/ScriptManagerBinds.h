@@ -137,6 +137,9 @@ void ScriptManager::InitBinds(){
       "set_blend", &Entity::ScriptSetBlend,
       "set_alpha", &Entity::ScriptSetAlpha,
       "set_texture", &Entity::ScriptSetTexture,
+      "set_tint", &Entity::ScriptSetTint,
+      "twist_bones", &Entity::ScriptTwistBones,
+      "reset_look", &Entity::ScriptResetLook,
       "get_bone_position", &Entity::ScriptGetBonePosition,
       "get_bone_end", &Entity::ScriptGetBoneEnd,
       "attach_model", sol::overload(
@@ -276,7 +279,8 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<CameraManager>(
       "CameraManager",
       "set_camera", &CameraManager::ScriptSetCamera,
-      "project_to_ui", &CameraManager::ScriptProjectToUi
+      "project_to_ui", &CameraManager::ScriptProjectToUi,
+      "get_view", &CameraManager::ScriptGetView
     );
 
     // Commands for the savemap handler.
