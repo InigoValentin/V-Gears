@@ -163,7 +163,7 @@ void MusicInstaller::WriteMusicsIndex(){
             case 9:
                 xml_music->SetAttribute("default", "boss");
                 break;
-            case 13:
+            case 12:
                 xml_music->SetAttribute("default", "world_map");
                 break;
             case 43:

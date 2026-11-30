@@ -49,6 +49,7 @@ namespace VGears {
       highwind_entity_(nullptr),
       buggy_entity_(nullptr),
       chocobo_entity_(nullptr),
+      chocobo_rider_(nullptr),
       submarine_entity_(nullptr),
       tiny_bronco_entity_(nullptr),
       current_vehicle_(VehicleType::ON_FOOT),
@@ -86,6 +87,14 @@ namespace VGears {
     bool WorldmapModule::frameStarted(const Ogre::FrameEvent& event){
         if (!initialized_ || player_entity_ == nullptr || paused_for_battle_) return true;
         const Ogre::Real delta_time = event.timeSinceLastFrame;
+        // A menu or the pause screen is open: nothing moves and there are no battles. The buttons used
+        // in it must not count when it closes.
+        if (EntityManager::getSingleton().IsPaused()){
+            InputManager& input = InputManager::getSingleton();
+            cancel_was_pressed_ = input.IsGameEventPressed("CANCEL");
+            confirm_was_pressed_ = input.IsGameEventPressed("CONFIRM");
+            return true;
+        }
         AnimateWorldMapTextures(delta_time);
 
         // Diving or surfacing: the submarine moves by itself and the screen fades.
@@ -122,7 +131,10 @@ namespace VGears {
         flight_entity_ = nullptr;
 
         UpdateCameraRotation(delta_time);
-        const bool is_walking = UpdateWalking(active_entity, active_model, delta_time);
+        // A script can move the entity while the player can't.
+        const bool scripted_move = scripted_move_timer_ > 0.0f;
+        scripted_move_timer_ -= delta_time;
+        const bool is_walking = UpdateWalking(active_entity, active_model, delta_time) || scripted_move;
 
         // The submarine of WM2 has no walking animations.
         if (current_vehicle_ == VehicleType::ON_FOOT && map_id_ != 1){
@@ -169,7 +181,10 @@ namespace VGears {
             cancel_was_pressed_ = true;
             if (SurfaceToOverworld(submarine_entity_)) return true;
         }
-        if (vehicle_active && cancel_pressed && !cancel_was_pressed_){
+        if (
+          vehicle_active && cancel_pressed && !cancel_was_pressed_
+          && !EntityManager::getSingleton().IsPlayerLocked()
+        ){
             ScriptManager::getSingleton().ScriptRequest(
               ScriptManager::ENTITY, active_entity->GetName().c_str(), "unboard", 0
             );
@@ -405,11 +420,6 @@ namespace VGears {
         camera_yaw_ = 0;
         EntityManager::getSingleton().SetWorldModule();
         DialogsManager::getSingleton().SetWorldModule();
-        terrain_.Load(Root::getSingleton().getSceneManager("Scene"), map_id_);
-        const Ogre::Vector3 center = terrain_.GetCenter();
-        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
-        camera->setPosition(Ogre::Vector3(center.x, 80.0f, center.z + 90.0f));
-        camera->lookAt(Ogre::Vector3(center.x, 0.0f, center.z));
         // Underwater (WM2): everything fades to black with the distance to the camera.
         if (map_id_ == 1){
             Root::getSingleton().getSceneManager("Scene")->setFog(
@@ -437,9 +447,16 @@ namespace VGears {
           "world_map_module:set_spawn(name, point[1], point[2]) end end"
         );
         // The positions that the scripts give to the vehicles, for the story (debug ones have priority).
+        terrain_progress_ = 0;
         ScriptManager::getSingleton().RunString(
           "if WorldVM then WorldVM.prepare(" + std::to_string(map_id_) + ") end"
         );
+        // The scripts have said the progress of the story, which the terrain depends on.
+        terrain_.Load(Root::getSingleton().getSceneManager("Scene"), map_id_, terrain_progress_);
+        const Ogre::Vector3 center = terrain_.GetCenter();
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera->setPosition(Ogre::Vector3(center.x, 80.0f, center.z + 90.0f));
+        camera->lookAt(Ogre::Vector3(center.x, 0.0f, center.z));
         CreatePlayer();
         // The models that the scripts place (scenery).
         ScriptManager::getSingleton().RunString(
@@ -461,6 +478,7 @@ namespace VGears {
         highwind_entity_ = nullptr;
         buggy_entity_ = nullptr;
         chocobo_entity_ = nullptr;
+        chocobo_rider_ = nullptr;
         submarine_entity_ = nullptr;
         tiny_bronco_entity_ = nullptr;
         current_vehicle_ = VehicleType::ON_FOOT;

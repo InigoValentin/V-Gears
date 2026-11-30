@@ -21,9 +21,11 @@
 #include <OgreResourceGroupManager.h>
 #include "common/TypeDefine.h"
 #include "installer/formats/DiskImage.h"
+#include "WorldAreaNameInstaller.h"
 #include "WorldEncounterInstaller.h"
 #include "WorldModelInstaller.h"
 #include "WorldScriptInstaller.h"
+#include "WorldTextInstaller.h"
 
 /**
  * The world map data installer.
@@ -58,7 +60,7 @@ class WorldInstaller{
         void InstallMaps();
 
         /**
-         * Exports the scripts of the world maps and the random encounters.
+         * Exports the scripts of the world maps, the random encounters and the names of the areas.
          *
          * @param[in] field_names The names of the fields, by ID.
          * @param[in] field_scale_factors The scale factors of the fields.
@@ -121,4 +123,14 @@ class WorldInstaller{
          * Converts the models.
          */
         WorldModelInstaller model_installer_;
+
+        /**
+         * Writes the names of the areas.
+         */
+        WorldAreaNameInstaller area_name_installer_;
+
+        /**
+         * Writes the texts of the windows of the world map.
+         */
+        WorldTextInstaller text_installer_;
 };

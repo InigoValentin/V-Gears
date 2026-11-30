@@ -35,7 +35,9 @@
     <script file="engine/scripts/world/world_settings.lua" />
     <script file="engine/scripts/world/world_music.lua" />
     <script file="engine/scripts/world/world_vm.lua" />
+    <script file="engine/scripts/world/world_save.lua" />
     <script file="engine/scripts/world/script_stubs.lua" />
+    <script file="engine/scripts/world/world_events.lua" />
     <script file="engine/scripts/battle/battle_ai.lua" />
     <script file="engine/scripts/battle/battle_ai_vm.lua" />
     <script file="engine/scripts/battle/battle_camera.lua" />
@@ -50,4 +52,5 @@
 
     <system_script name="MapChanger" />
     <system_script name="WorldMap" />
+    <system_script name="WorldEvents" />
 </scripts>

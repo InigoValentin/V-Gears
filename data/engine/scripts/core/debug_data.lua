@@ -170,18 +170,20 @@ Materia.add(12)
 Materia.add(15, 2000)
 Materia.add(24)
 
--- Where the entities of the overworld appear when it is loaded, in world units (x, z). Without this the
--- game would use the spawn points of the story (not known yet), so they are all around the start of the
--- test map, near Kalm. Remove an entry to use the default of that entity.
+-- Test spawns of the entities of the overworld, in world units (x, z), all around the start of the test
+-- map, near Kalm. An entity with a spawn here always exists, even if the story hasn't given it yet, and
+-- appears there (when the world is entered from a field, where its scripts say, if they do). Without
+-- this the story decides which vehicles exist and the scripts where they are; the ones that the scripts
+-- don't place use the default spawn of the module. Uncomment to test, all of them or only some.
 WorldMapDebug = WorldMapDebug or {}
-WorldMapDebug.spawn = {
-    Cloud = {42.0, 36.5},
-    Chocobo = {42.5, 37.5},
-    Highwind = {43.0, 36.5},
-    Buggy = {42.0, 36.0},
-    Submarine = {41.5, 36.5},
-    TinyBronco = {42.0, 37.37},
-}
+--WorldMapDebug.spawn = {
+--    Cloud = {42.0, 36.5},
+--    Chocobo = {42.5, 37.5},
+--    Highwind = {43.0, 36.5},
+--    Buggy = {42.0, 36.0},
+--    Submarine = {41.5, 36.5},
+--    TinyBronco = {42.0, 37.37},
+--}
 
 -- Story of the overworld, for testing the models that depend on it. Without anything here the game
 -- takes the situation (the set of models of the map, 0 to 12) from the story, like the original does:

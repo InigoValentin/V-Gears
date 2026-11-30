@@ -200,6 +200,13 @@ class Manager{
          */
         void ScriptSetPaused(const bool paused);
 
+        /**
+         * Checks if the game is paused.
+         *
+         * @return True if it is paused.
+         */
+        bool IsPaused() const;
+
     protected:
 
         /**

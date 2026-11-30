@@ -61,6 +61,14 @@ namespace VGears {
              */
             void PlacePole(const PoleCreator& create);
 
+            /**
+             * Gets the name of the entity of a pole.
+             *
+             * @param[in] index Index of the pole, the oldest one is 0.
+             * @return The name, empty if there is no such pole.
+             */
+            std::string GetPoleName(const int index) const;
+
         private:
 
             /// Seconds until the next automatic turn of the camera.

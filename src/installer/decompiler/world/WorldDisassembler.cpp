@@ -157,13 +157,13 @@ void WorldDisassembler::DoDisassemble(){
                     case 0x019:
                         ParseOpcode(
                           opcode, "push distance from active entity to entity by model id",
-                          new WorldKernelCallInstruction(), 2, ""
+                          new WorldSubStackInstruction(), 2, ""
                         );
                         break;
                     case 0x018:
                         ParseOpcode(
                           opcode, "push distance from active entity to light",
-                          new WorldKernelCallInstruction(), 2, ""
+                          new WorldSubStackInstruction(), 2, ""
                         );
                         break;
 

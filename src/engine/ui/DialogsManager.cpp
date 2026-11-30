@@ -381,6 +381,11 @@ int DialogsManager::GetCursor(const char* d_name) const{
     return messages_[id]->cursor_row_selected;
 }
 
+bool DialogsManager::IsClosed(const char* d_name) const{
+    const int id = GetMessageId(d_name);
+    return id == -1 || messages_[id]->state == MS_CLOSED;
+}
+
 void DialogsManager::ShowMessage(
   const int id, const int x, const int y, const int width, const int height
 ){

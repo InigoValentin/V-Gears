@@ -31,8 +31,10 @@ vgears_sources(
     SpellModelInstaller.cpp
     WindowFonts.cpp
     WorldArchive.cpp
+    WorldAreaNameInstaller.cpp
     WorldEncounterInstaller.cpp
     WorldInstaller.cpp
     WorldModelInstaller.cpp
     WorldScriptInstaller.cpp
+    WorldTextInstaller.cpp
 )

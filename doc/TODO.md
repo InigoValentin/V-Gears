@@ -43,19 +43,60 @@ Not done yet (kernel data in ff7.exe, ids 170-176, see `get_special_limit` in `b
 - Vincent's transformations (additional effect 3 with modifiers 0 to 3): they change the model, the
   stats and the commands during the battle.
 
-## World map: culling of the terrain geometry
+## World map: the positions of the vehicles
 
-The terrain of WM0 is built as one `ManualObject` per texture for the whole map (`WorldmapTerrain::Load`), so
-its bounding box is the whole map and Ogre never culls it: every frame draws all of its ~142,000
-triangles in ~320 batches, however little of it the camera sees. With the entity debug off it runs at
-about 110-140 fps in the tests. The search of the triangle under a position was the bigger problem and
-is solved (spatial grid, `WorldmapTerrain::BuildIndex`).
+They are kept when entering a field and saved in every game (`WorldSave.kept`), unless a script places them. The
+original keeps them in variables that have not been looked for: a vehicle left at the entrance of a place is not
+solid until the map is loaded again, and the height of the Highwind is not kept (it is on the ground).
 
-Not planned for now. If it is needed: build the geometry per block or mesh (one object per mesh and
-texture), so the frustum culling skips the ones that are out of view, and measure the number of batches
-afterwards, because it can grow. Loading and unloading blocks around the player is the next step after
-that, but the whole map fits in memory, so it should only be for the load time. The 6 alternate blocks of
-WM0 (story shapes) are not loaded now and would have to be handled.
+## World map: what a saved game doesn't keep
+
+The color of the chocobo, which the module doesn't have either.
+
+## World map: events that don't run
+
+`world_events.lua` runs the functions of the scripts as ff7.exe does. It starts the inits of the player and some
+vehicles, the functions of the triangles, boarding and leaving the vehicles, the loop of the Highwind and of the
+submarine of WM2, and what all those call. Not started yet:
+
+- The loops of the weapons (function 2 of the types 10, 11, 29, 30 and 28) and touching an entity (function 3,
+  which needs the collisions of the entities, 0x758B43). They need the battles (`TriggerBattle`), the vertical
+  movement of the entities (0x30A, 0x30B, 0x33A and 0x34F) and others.
+- The init of the Highwind (type 3), which is a scene with camera calls, and the system functions 6 (it enters
+  the Highwind: which button starts it has to be checked), 7 and 8.
+
+## World map: stubbed script functions
+
+`TriggerBattle`, `SetMeteorTexture`, `SetChocoboType`, `SetSubmarineColor` and the animations (`PlayAnimation`
+does nothing: the module plays the walking one while a script moves the player, so there are no jumps onto the
+vehicles). `FadeIn`, `FadeOut` and `PlaySoundEffect` only work in events, without the speed of the fades, and
+the sound ids are not checked. The distances of the scripts don't count the height.
+
+## World map: unknown kernel calls
+
+The decompiled scripts call `kernel_unknown_0x<opcode>` functions, all stubs. By what the handlers in ff7.exe
+(jump table at 0x75bfb9, kernel dispatcher 0x75b14c) do: 0x30A, 0x30B, 0x33A and 0x34F move an entity up and
+down; 0x319, 0x31C, 0x31F, 0x329, 0x32A and 0x32F look like the camera of the scenes; 0x313 to 0x316, 0x34D
+and 0x34E set the colors of the points; 0x34A is an effect on an entity; 0x351 the volume of the music and
+0x352 shakes the screen; 0x302 sets the entity of the player; 0x353 puts the player at a saved position (after
+getting off a Chocobo). Their parameters have to be added to the decompiler (`WorldKernelCallInstruction`).
+
+## World map: features not implemented
+
+No code was found for the chocobo tracks and the capture of chocobos, the minimap, or the sky.
+
+The jumps on and off the Chocobo (animations of Cloud's world model) are not played.
+
+## World map: values to check in the game
+
+The textures of WM2 and WM3 looked wrong in an earlier test (not checked since), and the scale of the models
+that the scripts place was tuned by eye.
+
+## World map: drawing of the terrain
+
+The terrain is built as one `ManualObject` per texture and block, so the blocks out of view are not drawn. The
+frame rate and the number of batches have to be measured. Loading and unloading blocks around the player would
+only be for the load time: the whole map fits in memory.
 
 ## Field: black corners of diagonal backgrounds (mds5_3)
 

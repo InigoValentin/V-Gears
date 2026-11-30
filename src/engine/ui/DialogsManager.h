@@ -435,6 +435,14 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         int GetCursor(const char* d_name) const;
 
         /**
+         * Checks if a dialog is closed, for the scripts that can't wait for it (see Sync).
+         *
+         * @param[in] d_name Dialog name.
+         * @return True if it's closed or it doesn't exist.
+         */
+        bool IsClosed(const char* d_name) const;
+
+        /**
          * Sets the map name from a text ID.
          *
          * @param[in] text_id The ID of the text to set as map name.

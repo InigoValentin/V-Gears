@@ -38,6 +38,14 @@ void TextHandler::LoadFieldText(const std::string file_name){
     texts.LoadTexts();
 }
 
+void TextHandler::LoadWorldTexts(){
+    float width = 0.0f;
+    float height = 0.0f;
+    if (GetDialog("world_0", width, height) != NULL) return;
+    XmlTextFile texts("./game/world/texts.xml");
+    texts.LoadTexts();
+}
+
 void TextHandler::SetLanguage(const Ogre::String& language){
     language_ = language;
     UnloadTexts();

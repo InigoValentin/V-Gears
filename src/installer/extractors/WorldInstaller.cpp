@@ -20,7 +20,8 @@ WorldInstaller::WorldInstaller(
   const DiskImage& disk_image, const std::string output_dir, Ogre::ResourceGroupManager* res_mgr
 ):
   disk_image_(disk_image), data_dir_(output_dir + "game/"), script_installer_(data_dir_),
-  encounter_installer_(data_dir_), model_installer_(output_dir, data_dir_, res_mgr)
+  encounter_installer_(data_dir_), model_installer_(output_dir, data_dir_, res_mgr),
+  area_name_installer_(data_dir_), text_installer_(data_dir_)
 {}
 
 WorldInstaller::~WorldInstaller(){}
@@ -48,6 +49,11 @@ bool WorldInstaller::GenerateScripts(
     for (const VGears::LGPArchive::FileEntry& entry : archive.Entries()){
         if (WorldArchive::LowerName(entry) == "enc_w.bin")
             encounter_installer_.Install(archive.Read(entry));
+        else if (WorldArchive::LowerName(entry) == "mes"){
+            const std::vector<u8> messages = archive.Read(entry);
+            area_name_installer_.Install(messages);
+            text_installer_.Install(messages);
+        }
     }
     return script_installer_.Install(
       archive, field_names, field_scale_factors, converted_fields, error_message

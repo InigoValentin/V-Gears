@@ -212,9 +212,12 @@ VerifyResult VerifyInstallation(
     // V-Gears data folder.
     for (const char* file : {"wm0.lua", "wm2.lua", "wm3.lua"})
         check.File(world, std::string("game/world/scripts/") + file);
-    for (const char* file : {"triangle_triggers.lua", "vehicles.lua", "script_stubs.lua"})
-        check.File(world, std::string("engine/scripts/world/") + file);
+    for (const char* file : {
+      "triangle_triggers.lua", "vehicles.lua", "script_stubs.lua", "world_events.lua", "world_save.lua"
+    }) check.File(world, std::string("engine/scripts/world/") + file);
     check.File(world, "game/world/world_encounters.xml");
+    check.File(world, "game/world/texts.xml");
+    check.File(world, "game/world/scripts/world_area_names.lua");
     check.Files(world, "game/world/textures", ".tex", 1);
 
     const std::string world_models = "World map models";

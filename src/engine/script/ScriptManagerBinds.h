@@ -427,7 +427,8 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<TextHandler>(
       "TextHandler",
       "set_character_name", &TextHandler::SetCharacterName,
-      "set_party", &TextHandler::SetParty
+      "set_party", &TextHandler::SetParty,
+      "load_world_texts", &TextHandler::LoadWorldTexts
     );
 
     // Dialog commands
@@ -445,6 +446,7 @@ void ScriptManager::InitBinds(){
       "set_clickable", &DialogsManager::SetClickable,
       "set_cursor", &DialogsManager::SetCursor,
       "get_cursor", &DialogsManager::GetCursor,
+      "is_closed", &DialogsManager::IsClosed,
       "set_map_name", &DialogsManager::ScriptSetMapName,
       "get_map_name", &DialogsManager::GetMapName
     );
