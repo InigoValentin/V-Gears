@@ -100,6 +100,26 @@ class TexFile{
           unsigned int w1, unsigned int w2, unsigned int h, unsigned int palette = 0
         );
 
+        /**
+         * @return The width of the image, in pixels.
+         */
+        unsigned int GetWidth() const{return width_;}
+
+        /**
+         * @return The height of the image, in pixels.
+         */
+        unsigned int GetHeight() const{return height_;}
+
+        /**
+         * @return The number of palettes, 0 if the image doesn't have any.
+         */
+        unsigned int GetPaletteCount() const{return has_palette_ == 0 ? 0 : palette_count_;}
+
+        /**
+         * @return The row of the first palette in the video memory of the original game.
+         */
+        unsigned int GetPaletteRow() const{return unknown_7_;}
+
     private:
 
         /**

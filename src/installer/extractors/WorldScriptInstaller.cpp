@@ -205,6 +205,13 @@ void WorldScriptInstaller::WriteEntityFunctions(
     // The type of the entity is in the bits 8 to 13 of the type of the function, and the event in
     // the low byte.
     script << "System.WorldMap.entity_functions = {}\n";
+    // The functions of the system (the type is their number) run on their own.
+    script << "System.WorldMap.system_functions = {}\n";
+    for (size_t index = 0; index < generated.size(); ++ index){
+        uint16 type = 0;
+        if (!FunctionType(event_data, generated, index, 0, type)) continue;
+        script << "System.WorldMap.system_functions[" << type << "] = " << index << "\n";
+    }
     for (size_t index = 0; index < generated.size(); ++ index){
         uint16 type = 0;
         if (!FunctionType(event_data, generated, index, 1, type)) continue;

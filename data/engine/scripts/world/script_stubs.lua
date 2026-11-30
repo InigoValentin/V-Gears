@@ -63,7 +63,7 @@ local stubbed_functions = {
     "WaitForMessageAcknowledge", "SetWindowDimensions", "SetWindowMessage", "SetWindowParameters",
     "SetControlLock", "PlaySoundEffect", "EnterVehicle", "FadeOut", "FadeIn",
     "SetSubmarineColor", "SetChocoboType", "SetWorldProgress", "SetMeteorTexture", "Unknown333",
-    "Unknown_AKAO", "SetBattleLock", "TriggerBattle", "UnknownFunction1B",
+    "SetWorldMusic", "Unknown_AKAO", "SetBattleLock", "TriggerBattle", "UnknownFunction1B",
 }
 for _, name in ipairs(stubbed_functions) do
     if rawget(_G, name) == nil then

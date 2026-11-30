@@ -1,5 +1,80 @@
 # Changelog
 
+## Unreleased
+
+Changes since 0.5.0. The effects of the battles are now the ones of the original game: the installer runs their code in `ff7.exe` and records what they draw. The world map runs much more of its original scripts, and the game can be saved on it.
+
+**The game data has to be installed again.**
+
+### Installer
+
+**Battle effects**
+- The effects of ff7.exe are run in an x86 emulator and recorded to `game/battle/effects`: 50 of the 54 magic spells, the 16 summons (with their creatures, cameras and sounds), 21 of the 24 enemy skills, 148 effects of the enemy attacks, 57 limit break effects and 72 impacts of the physical attacks. What is missing or not exact is listed in the TODO.
+- New part **Extract battle effects** (`battle-effects`) to install them. Recording them takes much longer than the rest of the battle data, so it can be left out.
+- The preset *Battle data and models* is now called *Battle data*, and includes the new part.
+- `--verify` reports missing battle effects.
+
+**World map**
+- The names of the areas and the texts of the world map are installed.
+- The world map scripts are converted with the calls between entities, the distances, the parameters of the windows and the functions of the system.
+- The main track of the world map is the right one.
+- `--verify` reports the new world map files if they are missing.
+
+**Converted data**
+- Fixed the animations of the battle models: the movement of the whole model went backward and its rotation was lost, so runs, charges and spins went or faced the wrong way.
+- The battle models say how big they are and how they die as enemies.
+- The weapons have the sounds of their hits, critical hits and misses.
+- Fixed the model of the tentacle of Ruby Weapon, which was saved with a name that the game didn't find.
+
+### Battle
+
+**Effects**
+- Spells, summons, enemy skills, enemy attacks, limits and physical hits show the recorded effects, which replace the ones made by hand.
+- Effects can subtract colour from the scene (smoke and gravity), and the ones that go from the caster to the target start at the caster.
+- Chocobuckle shows its chocobo.
+- Enemies die with the effect of their model: they turn red and fade, and some twist, rise, flatten or shake with white flashes.
+
+**Limit breaks**
+- The limit animations pause and start their effect where their scripts say, and every limit shows the aura.
+- Omnislash goes to the target of each hit.
+- Limits that hit several times keep the defeated enemies until they are over.
+
+**Rules**
+- Life, Life2 and Angel Whisper play on living targets, which they miss.
+- Enemies that escape leave the battle without giving rewards, and the ones that blow themselves up die and give them.
+- Master Magic gives all the spells, and Master Summon all the summons.
+
+**Enemy scripts**
+- Enemy scripts read and write the game variables, in battles started anywhere. Defeated bosses, such as the weapons, are recorded this way.
+
+### World map
+
+**Saving**
+- The game can be saved and loaded on the world map, with the player, the vehicles, the camera and the poles of the snow map.
+- The vehicles stay where they were left after visiting a field, also in saved games.
+- The main menu and the save slots show the name of the area.
+
+**Events**
+- The scripts of the player and the vehicles run: messages, questions and instructions, locks of the controls, fades and waits.
+- Vehicles are boarded and left as their scripts say, and the entrances to places depend on the vehicle.
+- Leaving a field can put the player in a vehicle, as in the original.
+- Landing the Highwind on the northern crater goes down into the cave, and the Gold Saucer pushes the Highwind back.
+- Scripts can start battles, after which the events go on and the defeated weapons are gone.
+- Ruby Weapon starts its battle when the Highwind comes close, and Emerald Weapon swims under the sea until the submarine runs into it.
+
+**Map**
+- The terrain changes as the story advances.
+- The music follows the rules of the original: by story, vehicle and map.
+- Only the parts of the terrain that are in view are drawn.
+- Cloud is seen riding the Chocobo.
+
+What is still missing is listed in the TODO.
+
+### Build and documentation
+
+- Building the installer needs libx86emu (`libx86emu-dev`).
+- Updated the data installation guide and the TODO.
+
 ## 0.5.0
 
 Changes since 0.4.0. Most of the work is in the data installer and in reorganizing the code, with the bugs found along the way.

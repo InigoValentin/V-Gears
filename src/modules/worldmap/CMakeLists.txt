@@ -6,6 +6,7 @@ vgears_sources(
     WorldmapEntities.cpp
     WorldmapModule.cpp
     WorldmapSnow.cpp
+    WorldmapState.cpp
     WorldmapSubmarine.cpp
     WorldmapTerrain.cpp
     WorldmapTextures.cpp

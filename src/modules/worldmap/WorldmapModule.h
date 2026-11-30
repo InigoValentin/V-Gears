@@ -20,6 +20,7 @@
 #include <OgreVector3.h>
 #include <map>
 #include <set>
+#include <tuple>
 #include <vector>
 #include "common/TypeDefine.h"
 #include "engine/WorldMapInterface.h"
@@ -175,6 +176,114 @@ namespace VGears {
             /// The direction of the game (0 to 255) that a model faces, 0 if it doesn't exist.
             int GetModelHeading(const char* entity_name);
 
+            /**
+             * Sets the progress of the story, which the init script of the map gives and the shape of the
+             * terrain depends on. Only before the terrain is loaded.
+             *
+             * @param[in] progress 0 to 4.
+             */
+            void SetTerrainProgress(const int progress);
+
+            /// Rotation of the camera around the active entity, in radians.
+            float GetCameraYaw() const;
+            /// Sets the rotation of the camera around the active entity, in radians.
+            void SetCameraYaw(const float yaw);
+            /**
+             * Gets the name of the entity of a snow pole.
+             *
+             * @param[in] index Index of the pole, the oldest one is 0.
+             * @return The name, empty if there is no such pole.
+             */
+            std::string GetSnowPoleName(const int index) const;
+            /// Places a snow pole in a position of the map.
+            void PlaceSnowPoleAt(const float x, const float z);
+
+            /**
+             * Gets the script ID of the terrain triangle under an entity.
+             *
+             * @param[in] entity_name Name of the entity.
+             * @return The ID (3 to 7 are the ones with a function), 0 if there is none.
+             */
+            int GetTriangleFunctionUnderEntity(const char* entity_name) const;
+
+            /**
+             * Moves an entity over the terrain for a script of the world, whatever terrain it is.
+             * It keeps its height over the ground.
+             *
+             * @param[in] entity_name Name of the entity.
+             * @param[in] x Distance in X.
+             * @param[in] z Distance in Z.
+             * @return True if it was moved, false if there is no entity or no terrain there.
+             */
+            bool MoveEntity(const char* entity_name, const float x, const float z);
+
+            /**
+             * Checks if the events of the world have to wait: a menu is open or a battle is going on.
+             *
+             * @return True if they have to.
+             */
+            bool IsEventPaused() const;
+
+            /**
+             * Checks if the world map is the module that is running (a battle on it counts).
+             *
+             * @return True if it is.
+             */
+            bool IsActive() const;
+
+            /**
+             * Retrieves the loaded map.
+             *
+             * @return 0 for WM0, 1 for WM2, 2 for WM3, -1 if there is none.
+             */
+            int GetMapId() const;
+
+            /**
+             * Retrieves the region (area of the map) under the entity that the player controls.
+             *
+             * @return The region, -1 if it is unknown.
+             */
+            int GetRegion() const;
+
+            /**
+             * Checks if the state of the world can be saved now: not in a battle, a dive, a surfacing or
+             * a scripted scene.
+             *
+             * @return True if it can.
+             */
+            bool CanSave() const;
+
+            /**
+             * Retrieves what a saved game keeps of an entity.
+             *
+             * @param[in] entity_name Name of the entity, like "WorldMapCloud".
+             * @param[in] overworld True for the state that an entity of WM0 has while another map is
+             * loaded, false for the entity of the loaded map.
+             * @return If it was found, x, y, z, direction (0 to 255) and flags (1 visible, 2 solid, 4
+             * talkable).
+             */
+            std::tuple<bool, float, float, float, int, int> GetEntityState(
+              const char* entity_name, const bool overworld
+            ) const;
+
+            /**
+             * Sets what a saved game keeps of an entity (see GetEntityState).
+             */
+            void SetEntityState(
+              const char* entity_name, const bool overworld, const float x, const float y, const float z,
+              const int direction, const int flags
+            );
+
+            /**
+             * Forgets the state of the entities of WM0 that is kept while another map is loaded.
+             */
+            void ClearOverworldState();
+
+            /**
+             * Puts the camera behind the entity that the player controls, without moving to it.
+             */
+            void SnapCamera();
+
         private:
 
             void DestroyWorldMap();
@@ -297,6 +406,14 @@ namespace VGears {
             void UpdateVehicleAnimations(const bool moving);
 
             /**
+             * Shows Cloud on the Chocobo while it's ridden, moving with it.
+             *
+             * @param[in] active_entity The entity that the player controls.
+             * @param[in] moving True if it's moving.
+             */
+            void UpdateChocoboRider(const ::Entity* active_entity, const bool moving);
+
+            /**
              * Takes the submarine from WM0 to WM2, if it is over deep water inside the underwater
              * map. It keeps the position and the heading.
              *
@@ -369,11 +486,20 @@ namespace VGears {
             /// What is special in the snow map (WM3).
             WorldmapSnow snow_;
             bool paused_for_battle_;
+            /// Progress of the story that the terrain is loaded for.
+            int terrain_progress_ = 0;
+            /// Seconds that the walking animation goes on after a script has moved the entity.
+            float scripted_move_timer_ = 0.0f;
 
             EntityModel* player_entity_;
             EntityModel* highwind_entity_;
             EntityModel* buggy_entity_;
             EntityModel* chocobo_entity_;
+
+            /**
+             * Cloud on the back of the Chocobo, only visible while it's being ridden.
+             */
+            EntityModel* chocobo_rider_;
             EntityModel* submarine_entity_;
             EntityModel* tiny_bronco_entity_;
             VehicleType current_vehicle_;
@@ -397,10 +523,6 @@ namespace VGears {
             bool frame_listener_attached_;
             bool cancel_was_pressed_;
             bool confirm_was_pressed_;
-            /// True while the function of a triangle is triggered by the landing of the Highwind.
-            bool landing_trigger_ = false;
-            /// Triangle of the northern cave that the Highwind has just landed on (a trigger waiting).
-            const TerrainTriangle* landing_after_unboard_ = nullptr;
             /// Seconds since the music was checked, and the vehicle it was checked with.
             float music_timer_ = 1.0f;
             VehicleType music_vehicle_ = VehicleType::ON_FOOT;

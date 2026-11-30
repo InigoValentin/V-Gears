@@ -50,6 +50,11 @@ UiContainer.MainMenu = UiContainer.Menu.new{
             script:request_end_sync(Script.UI, "PhsMenu", "show", 0)
         end,
         [ENTRY.SAVE] = function(self)
+            -- Not during a dive or a scripted scene of the world map.
+            if world_map_module:is_active() and not world_map_module:can_save() then
+                UiContainer.play_sound("Error")
+                return
+            end
             UiContainer.SaveMenu.operation = "save"
             script:request_end_sync(Script.UI, "SaveMenu", "show", 0)
         end,
@@ -245,7 +250,9 @@ UiContainer.MainMenu = UiContainer.Menu.new{
         -- TODO: Set portraits of the correct char
 
         ui_manager:get_widget("MainMenu.Container.Menu.SaveText"):set_colour(0.4, 0.4, 0.4)
-        ui_manager:get_widget("MainMenu.Container.Location.Text"):set_text(System["MapChanger"].location_name)
+        ui_manager:get_widget("MainMenu.Container.Location.Text"):set_text(
+            world_map_module:is_active() and WorldSave.get_location_name() or System["MapChanger"].location_name
+        )
         ui_manager:get_widget("MainMenu.Container.TimeGil.Gil"):set_text(UiContainer.format_money(Inventory.money))
 
         local location = ui_manager:get_widget("MainMenu.Container.Location")

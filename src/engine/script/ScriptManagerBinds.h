@@ -137,6 +137,9 @@ void ScriptManager::InitBinds(){
       "set_blend", &Entity::ScriptSetBlend,
       "set_alpha", &Entity::ScriptSetAlpha,
       "set_texture", &Entity::ScriptSetTexture,
+      "set_tint", &Entity::ScriptSetTint,
+      "twist_bones", &Entity::ScriptTwistBones,
+      "reset_look", &Entity::ScriptResetLook,
       "get_bone_position", &Entity::ScriptGetBonePosition,
       "get_bone_end", &Entity::ScriptGetBoneEnd,
       "attach_model", sol::overload(
@@ -276,7 +279,8 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<CameraManager>(
       "CameraManager",
       "set_camera", &CameraManager::ScriptSetCamera,
-      "project_to_ui", &CameraManager::ScriptProjectToUi
+      "project_to_ui", &CameraManager::ScriptProjectToUi,
+      "get_view", &CameraManager::ScriptGetView
     );
 
     // Commands for the savemap handler.
@@ -427,7 +431,8 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<TextHandler>(
       "TextHandler",
       "set_character_name", &TextHandler::SetCharacterName,
-      "set_party", &TextHandler::SetParty
+      "set_party", &TextHandler::SetParty,
+      "load_world_texts", &TextHandler::LoadWorldTexts
     );
 
     // Dialog commands
@@ -445,6 +450,7 @@ void ScriptManager::InitBinds(){
       "set_clickable", &DialogsManager::SetClickable,
       "set_cursor", &DialogsManager::SetCursor,
       "get_cursor", &DialogsManager::GetCursor,
+      "is_closed", &DialogsManager::IsClosed,
       "set_map_name", &DialogsManager::ScriptSetMapName,
       "get_map_name", &DialogsManager::GetMapName
     );

@@ -49,6 +49,11 @@ class TextHandler : public Ogre::Singleton<TextHandler>{
         void LoadFieldText(const std::string field_name);
 
         /**
+         * Loads the texts of the windows of the world map, if they are not loaded.
+         */
+        void LoadWorldTexts();
+
+        /**
          * Sets the language for texts.
          *
          * @param[in] language Language identifier. Must be the name of one of the folders in the

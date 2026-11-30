@@ -379,7 +379,7 @@ void BattleModelInstaller::WriteModelCamera(
   File script, File skeleton, const std::string& model_name
 ){
     // The scripts of a model start with a header of 0x68 bytes, that ff7.exe copies to the data the
-    // cameras use (0x42b6a0): 16 points of the model at 0x12, the factors of the size at 0x44, two
+    // cameras use (0x42b6a0): how it dies in the low 6 bits of the byte at 2, the size at 4, 16 points of the model at 0x12, the factors of the size at 0x44, two
     // views of the model (a camera position and a point to look at) at 0x4C and the height of the point
     // the camera looks at, at 0x64.
     if (script.GetFileSize() < 0x68 || skeleton.GetFileSize() < 16) return;
@@ -389,9 +389,17 @@ void BattleModelInstaller::WriteModelCamera(
     std::ofstream file(data_dir_ + "battle/scripts/" + model_name + "_camera.lua");
     if (!file) return;
     file << "-- Data of the model for the cameras of the battles. A point is the end of the bone with the\n"
-      << "-- number of the point minus one (0 is the root).\n"
+      << "-- number of the point minus one (0 is the root). extent is the size of the model, and death the\n"
+      << "-- way it disappears when it dies as an enemy.\n"
       << "BattleModelCameras = BattleModelCameras or {}\n"
-      << "BattleModelCameras[\"" << model_name << "\"] = {\n    points = {";
+      << "BattleModelCameras[\"" << model_name << "\"] = {\n";
+    // The death effect (0x42b63a), that ff7.exe chooses with it (0x425800).
+    script.SetOffset(0x02);
+    const int death = script.readU8() & 0x3F;
+    // The size of the model, at 4 (copied to the data of the combatant, 0x42b64a): the effects use it.
+    script.SetOffset(0x04);
+    file << "    death = " << death << ",\n"
+      << "    extent = " << static_cast<int>(static_cast<int16_t>(script.readU16LE())) << ",\n    points = {";
     script.SetOffset(0x12);
     for (int i = 0; i < 16; i ++) file << static_cast<int>(script.readU8()) << ", ";
     file << "},\n    size = {";

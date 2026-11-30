@@ -319,7 +319,7 @@ class FF7Data{
             else if ("am" == alphanumeric_id){
                 info.numeric_id = 12;
                 info.name = "Ruby’s Tentacle";
-                info.name_normal = "ruby’s_tentacle";
+                info.name_normal = "rubys_tentacle";
                 info.is_enemy = true;
             }
             else if ("an" == alphanumeric_id){

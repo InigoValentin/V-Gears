@@ -48,10 +48,14 @@ save_game = function(slot, force)
         end
     end
     -- TODO: Materia stash, when implemented.
-    local player = entity_manager:get_player_entity()
-    local x, y, z = player:get_position()
-
-    savemap_manager:set_location(x, y, z, player:get_move_triangle_id(), player:get_rotation(), System["MapChanger"].current_map_name, System["MapChanger"].location_name) -- TODO Actual data
+    if world_map_module:is_active() then
+        WorldSave.save()
+    else
+        WorldSave.write_kept()
+        local player = entity_manager:get_player_entity()
+        local x, y, z = player:get_position()
+        savemap_manager:set_location(x, y, z, player:get_move_triangle_id(), player:get_rotation(), System["MapChanger"].current_map_name, System["MapChanger"].location_name) -- TODO Actual data
+    end
     for i = 0, 11 do
         if Characters[i] ~= nil and Characters[i].char_id ~= nil then
             local c = Characters[i]
@@ -188,13 +192,16 @@ end
 
 --- Loads a game.
 --
--- It loads everything save_game saves, and then goes to the field where the game was saved.
+-- It loads everything save_game saves, and then goes to the field or the world map where the game was
+-- saved.
 --
 -- @param slot The slot to load (0-15).
 load_game = function(slot)
     -- The game that was loaded keeps the control key of its slot, so it can be saved there again
     -- without being taken for another playthrough.
     ControlKey = savemap_manager:get_slot_control_key(slot)
+    -- Where the vehicles of the world map were left.
+    WorldSave.read_kept(slot)
     -- Populate banks
     for b = 0, Banks.COUNT do
         for a = 0, Banks.SIZE do
@@ -255,7 +262,13 @@ load_game = function(slot)
     export_character_names()
     -- TODO: Location
     -- TODO: Update character stats
-    -- TODO: Handle world map when implemented
+
+    if WorldSave.is_world_slot(slot) then
+        System["MapChanger"].location_name = savemap_manager:get_slot_location_name(slot)
+        System["MapChanger"].current_map_name = ""
+        WorldSave.load(slot)
+        return
+    end
 
     console("camera_free false")
     load_field_map_request(savemap_manager:get_slot_location_field(slot), "")

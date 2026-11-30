@@ -120,8 +120,10 @@ end
 
 --- Can the battle camera move by itself? (Camera angle: Auto in the config menu.)
 --
--- TODO: The battle camera doesn't move during the battle yet. When it does, the movements of the
--- camera (attacks, magic, summons) must only happen if this returns true.
+-- Only the cameras of the actions check it (see BattleCameraController:start).
+--
+-- TODO: The cameras of the summons, of the animation scripts, of the start of the battle and of the victory move
+-- even if this returns false. Check which of them the original game keeps still.
 Battle.is_camera_auto = function()
     return MenuSettings.config == nil or MenuSettings.config.camera ~= 2
 end
@@ -244,6 +246,8 @@ Encounter.start = function(id)
     -- The player can't walk during the battle.
     player_lock(true)
     Encounter.active = true
+    Battle.won = false
+    Battle.escaped = false
     Battle.pending_id = id
     script:request(Script.UI, "Fade", "battle_transition", 0)
 end
@@ -261,6 +265,8 @@ Battle.finish = function()
     Battle.locked_by_transition = false
     -- Not "request_end_sync": this can be called from the battle tick, which can't yield.
     script:request(Script.UI, "BattleUi", "hide", 0)
+    -- A battle started by the scripts of the world map: they go on.
+    if WorldEvents then WorldEvents.battle_ended(Battle.won, Battle.escaped) end
     return 0
 end
 

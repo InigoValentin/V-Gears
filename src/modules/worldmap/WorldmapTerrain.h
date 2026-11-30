@@ -42,7 +42,7 @@ namespace VGears {
         int mesh_x;
         /// Row of its mesh in the 9x7 block grid of the world.
         int mesh_y;
-        /// Encounter region of the triangle, 0-15.
+        /// Region of the triangle, 0-31: the area of the map. The encounters use 0-15.
         uint8 region;
     };
 
@@ -74,8 +74,22 @@ namespace VGears {
              *
              * @param[in] scene_manager Scene where the terrain is added.
              * @param[in] map_id 0 is WM0, 1 WM2 and 2 WM3.
+             * @param[in] progress Progress of the story (0 to 4), which changes parts of WM0.
              */
-            void Load(Ogre::SceneManager* scene_manager, const int map_id);
+            void Load(Ogre::SceneManager* scene_manager, const int map_id, const int progress = 0);
+
+            /**
+             * Gets which block of WM0.MAP has the shape of a part of the map for the story.
+             *
+             * After the 63 blocks of the 9x7 grid, the file has other shapes of some of them (the same as
+             * the function 0x7470FC of ff7.exe): the crater of the Temple of the Ancients (progress 1), the
+             * one of the Ultimate Weapon (2), Mideel after the Lifestream (3) and the last one (4).
+             *
+             * @param[in] block Index of the block in the grid.
+             * @param[in] progress Progress of the story (0 to 4).
+             * @return The index of the block in the file.
+             */
+            static size_t GetStoryBlock(const size_t block, const int progress);
 
             /**
              * Removes the surfaces and the triangles of the loaded map.

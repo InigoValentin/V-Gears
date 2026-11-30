@@ -21,6 +21,8 @@ Vehicle.unboard = function(self)
     return false
 end
 Vehicle.on_interact = function(self)
+    -- The scripts of the world board the vehicle (they can make the player jump on it, or not let them).
+    if WorldEvents and WorldEvents.board(self.entity_name) then return end
     self:board()
 end
 
@@ -38,6 +40,15 @@ local function extend_vehicle(entity_name, terrains, rise_amount, unboarding_ter
         unboarding_terrains = unboarding_terrains or terrains,
         rise_amount = rise_amount,
     }, Vehicle)
+end
+
+--- Gets the player off a vehicle.
+-- @param vehicle The script of the vehicle.
+-- @return True if the player got off.
+local function leave_vehicle(vehicle)
+    if not world_map_module:unboard_vehicle(vehicle.entity_name) then return false end
+    if WorldEvents then WorldEvents.vehicle_left(vehicle.entity_name) end
+    return true
 end
 
 local function is_unboarding_terrain_allowed(vehicle)
@@ -134,8 +145,16 @@ EntityContainer["WorldMapHighwind"].unboard = function(self)
         return false
     end
     -- The module lands the Highwind on the ground, wherever it was flying.
-    if not world_map_module:unboard_vehicle(self.entity_name) then
+    local terrain = world_map_module:get_terrain_type_under_entity(self.entity_name)
+    if not leave_vehicle(self) then
         return false
+    end
+    -- Landing on the terrain of the northern cave goes down into it (system function 9, as ff7.exe does).
+    if terrain == "NORTHERND_CAVE" and WorldEvents then
+        WorldEvents.run_system(9)
+        -- From this point of the story on (the condition of that function) the field is loaded, and
+        -- Cloud isn't seen getting off.
+        if ReadWord(0) >= 1620 then entity_manager:get_player_entity():set_visible(false) end
     end
     return true
 end
@@ -178,7 +197,7 @@ EntityContainer["WorldMapBuggy"].unboard = function(self)
     if not is_unboarding_terrain_allowed(self) then
         return false
     end
-    return world_map_module:unboard_vehicle(self.entity_name)
+    return leave_vehicle(self)
 end
 
 EntityContainer["WorldMapChocobo"] = extend_vehicle(
@@ -238,7 +257,7 @@ EntityContainer["WorldMapChocobo"].unboard = function(self)
     if not is_unboarding_terrain_allowed(self) then
         return false
     end
-    return world_map_module:unboard_vehicle(self.entity_name)
+    return leave_vehicle(self)
 end
 
 EntityContainer["WorldMapSubmarine"] = extend_vehicle(
@@ -271,7 +290,7 @@ EntityContainer["WorldMapSubmarine"].unboard = function(self)
     if not is_unboarding_terrain_allowed(self) then
         return false
     end
-    return world_map_module:unboard_vehicle(self.entity_name)
+    return leave_vehicle(self)
 end
 
 EntityContainer["WorldMapTinyBronco"] = extend_vehicle(
@@ -306,5 +325,5 @@ EntityContainer["WorldMapTinyBronco"].unboard = function(self)
     if not is_unboarding_terrain_allowed(self) then
         return false
     end
-    return world_map_module:unboard_vehicle(self.entity_name)
+    return leave_vehicle(self)
 end

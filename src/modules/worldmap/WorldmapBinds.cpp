@@ -39,6 +39,14 @@ namespace VGears{
           "set_model_orientation", &WorldmapModule::SetModelOrientation,
           "set_model_heading", &WorldmapModule::SetModelHeading,
           "get_model_heading", &WorldmapModule::GetModelHeading,
+          "get_triangle_function_under_entity", &WorldmapModule::GetTriangleFunctionUnderEntity,
+          "move_entity", &WorldmapModule::MoveEntity,
+          "get_camera_yaw", &WorldmapModule::GetCameraYaw,
+          "set_camera_yaw", &WorldmapModule::SetCameraYaw,
+          "get_snow_pole_name", &WorldmapModule::GetSnowPoleName,
+          "place_snow_pole", &WorldmapModule::PlaceSnowPoleAt,
+          "set_terrain_progress", &WorldmapModule::SetTerrainProgress,
+          "is_event_paused", &WorldmapModule::IsEventPaused,
           "set_model_offset", &WorldmapModule::SetModelOffset,
           "set_entity_altitude", &WorldmapModule::SetEntityAltitude,
           "enter", &WorldmapModule::Enter,
@@ -46,7 +54,15 @@ namespace VGears{
           "set_speed", &WorldmapModule::SetSpeed,
           "set_camera", &WorldmapModule::SetCamera,
           "set_vehicle_hidden", &WorldmapModule::SetVehicleHidden,
-          "add_world_model", &WorldmapModule::AddWorldModelFromScript
+          "add_world_model", &WorldmapModule::AddWorldModelFromScript,
+          "is_active", &WorldmapModule::IsActive,
+          "get_map_id", &WorldmapModule::GetMapId,
+          "get_region", &WorldmapModule::GetRegion,
+          "can_save", &WorldmapModule::CanSave,
+          "get_entity_state", &WorldmapModule::GetEntityState,
+          "set_entity_state", &WorldmapModule::SetEntityState,
+          "clear_overworld_state", &WorldmapModule::ClearOverworldState,
+          "snap_camera", &WorldmapModule::SnapCamera
         );
         lua["world_map_module"] = WorldmapModule::getSingletonPtr();
     }

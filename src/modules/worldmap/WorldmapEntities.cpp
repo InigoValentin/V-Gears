@@ -319,6 +319,23 @@ namespace VGears {
         tiny_bronco_entity_ = static_cast<EntityModel*>(
           EntityManager::getSingleton().GetEntity("WorldMapTinyBronco")
         );
+        if (chocobo_entity_ != nullptr){
+            // The world model of Cloud has the riding animations. They are made for the model of
+            // the Chocobo: with the same scale, position and heading, Cloud sits on its back.
+            const Ogre::Vector3 size = chocobo_entity_->GetModel()->getBoundingBox().getSize();
+            AddWorldModel(
+              "ChocoboRider", "bbe.mesh", chocobo_entity_->GetPosition(), 1.0f,
+              Ogre::Quaternion::IDENTITY, 0.0f, false,
+              space * 0.14f / std::max(size.x, std::max(size.y, size.z))
+            );
+            chocobo_rider_ = static_cast<EntityModel*>(
+              EntityManager::getSingleton().GetEntity("WorldMapChocoboRider")
+            );
+            if (chocobo_rider_ != nullptr){
+                chocobo_rider_->SetVisible(false);
+                chocobo_rider_->SetSolid(false);
+            }
+        }
         for (const Ogre::String& name : hidden_vehicles_){
             ::Entity* entity = EntityManager::getSingleton().GetEntity("WorldMap" + name);
             if (entity == nullptr) continue;
@@ -424,24 +441,42 @@ namespace VGears {
           ->setOrientation(Ogre::Quaternion(heading, Ogre::Vector3::UNIT_Y));
     }
 
-    int WorldmapModule::GetModelHeading(const char* entity_name){
-        if (entity_name == nullptr) return 0;
+    bool WorldmapModule::MoveEntity(const char* entity_name, const float x, const float z){
+        if (entity_name == nullptr) return false;
         ::Entity* entity = EntityManager::getSingleton().GetEntity(entity_name);
-        if (entity == nullptr) return 0;
-        const Ogre::Quaternion orientation = static_cast<EntityModel*>(entity)->GetModel()
-          ->getParentSceneNode()->getParentSceneNode()->getOrientation();
-        const Ogre::Vector3 forward = orientation * Ogre::Vector3(0.0f, 0.0f, 1.0f);
-        const float turns = std::atan2(forward.x, forward.z) / Ogre::Math::TWO_PI;
-        return static_cast<int>(std::floor(turns * 256.0f + 0.5f)) & 255;
+        if (entity == nullptr) return false;
+        const Ogre::Vector3 position = entity->GetPosition();
+        const Ogre::Vector3 target = position + Ogre::Vector3(x, 0.0f, z);
+        Ogre::Vector3 surface;
+        if (!FindWalkableSurface(target, surface, false, false)) return false;
+        Ogre::Vector3 current_surface;
+        if (FindWalkableSurface(position, current_surface, false, false)){
+            surface.y += position.y - current_surface.y;
+        }
+        entity->SetPosition(surface);
+        scripted_move_timer_ = 0.1f;
+        return true;
     }
+
+    void WorldmapModule::SetTerrainProgress(const int progress){terrain_progress_ = progress;}
 
     void WorldmapModule::PlaceSnowPole(){
         if (player_entity_ == nullptr) return;
         const Ogre::Vector3 position = player_entity_->GetPosition();
-        snow_.PlacePole([this, position](const std::string& name){
+        PlaceSnowPoleAt(position.x, position.z);
+    }
+
+    void WorldmapModule::PlaceSnowPoleAt(const float x, const float z){
+        snow_.PlacePole([this, x, z](const std::string& name){
             // The model and scale of the snow poles of the game (WorldMapModels: djc, 0x300).
-            AddWorldModelFromScript(name.c_str(), "djc", position.x, position.z, 0x300, 0, 0.0f, 0.0f, 0.0f);
+            AddWorldModelFromScript(name.c_str(), "djc", x, z, 0x300, 0, 0.0f, 0.0f, 0.0f);
         });
     }
+
+    std::string WorldmapModule::GetSnowPoleName(const int index) const{return snow_.GetPoleName(index);}
+
+    float WorldmapModule::GetCameraYaw() const{return camera_yaw_;}
+
+    void WorldmapModule::SetCameraYaw(const float yaw){camera_yaw_ = yaw;}
 
 } // namespace VGears

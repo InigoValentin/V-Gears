@@ -65,7 +65,22 @@ namespace VGears {
         );
     }
 
-    void WorldmapTerrain::Load(SceneManager* scene_manager, const int map_id){
+    size_t WorldmapTerrain::GetStoryBlock(const size_t block, const int progress){
+        struct Change{
+            size_t block;
+            int progress;
+            size_t replacement;
+        };
+        static const Change CHANGES[] = {
+            {50, 1, 63}, {41, 2, 64}, {42, 2, 65}, {60, 3, 66}, {47, 4, 67}, {48, 4, 68}
+        };
+        for (const Change& change : CHANGES){
+            if (block == change.block && progress >= change.progress) return change.replacement;
+        }
+        return block;
+    }
+
+    void WorldmapTerrain::Load(SceneManager* scene_manager, const int map_id, const int progress){
         scene_manager_ = scene_manager;
         // The node is kept when a map is replaced.
         if (world_map_node_ == nullptr){
@@ -86,18 +101,23 @@ namespace VGears {
             }
         }
         const size_t texture_count = WORLD_MAP_TEXTURE_COUNT;
-        // WM0 has extra blocks after the 9x7 grid: the alternate shapes of the story progress.
+        // WM0 has extra blocks after the 9x7 grid: the alternate shapes of the story progress (GetStoryBlock).
         const size_t base_block_count = map_id == 0
           ? std::min(blocks.size(), size_t(63)) : blocks.size();
         const float space = From16BitFixedPoint(8182);
-        std::map<uint16, ManualObject*> texture_objects;
         std::set<uint16> unavailable_texture_ids;
         unsigned int manual_index = 0;
 
         for (size_t block_index = 0; block_index < base_block_count; ++block_index){
-            const VGears::WorldmapFileSerializer::Block& block = blocks[block_index];
+            size_t source = block_index;
+            if (map_id == 0 && GetStoryBlock(block_index, progress) < blocks.size()){
+                source = GetStoryBlock(block_index, progress);
+            }
+            const VGears::WorldmapFileSerializer::Block& block = blocks[source];
             const size_t map_x = origin_x_ + block_index % grid_width_;
             const size_t map_y = origin_y_ + block_index / grid_width_;
+            // An object for each texture of each block, so the blocks that are out of view are not drawn.
+            std::map<uint16, ManualObject*> texture_objects;
             for (size_t mesh_index = 0; mesh_index < block.meshes.size(); ++mesh_index){
                 const VGears::WorldmapFileSerializer::BlockPart& part
                   = block.meshes[mesh_index];
@@ -134,8 +154,8 @@ namespace VGears {
                     terrain_triangle.function_id = triangle.function_id;
                     terrain_triangle.mesh_x = static_cast<int>(map_x * 4 + mesh_x);
                     terrain_triangle.mesh_y = static_cast<int>(map_y * 4 + mesh_y);
-                    // The 5 lower bits of the location are the region of the random encounters.
-                    terrain_triangle.region = std::min<int>(triangle.Location & 0x1F, 15);
+                    // The 5 lower bits of the location are the region (the area of the map).
+                    terrain_triangle.region = triangle.Location & 0x1F;
                     triangles_.push_back(terrain_triangle);
 
                     if (unavailable_texture_ids.find(triangle.TextureInfo)
@@ -211,11 +231,10 @@ namespace VGears {
                     );
                 }
             }
-        }
-
-        for (const auto& texture_object : texture_objects){
-            texture_object.second->end();
-            world_map_node_->attachObject(texture_object.second);
+            for (const auto& texture_object : texture_objects){
+                texture_object.second->end();
+                world_map_node_->attachObject(texture_object.second);
+            }
         }
 
         BuildIndex();

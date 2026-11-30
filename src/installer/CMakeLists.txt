@@ -16,6 +16,7 @@ include_directories (
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
     ${ZLIB_INCLUDE_DIRS}
+    ${VGEARS_X86EMU_INCLUDE_DIR}
     ${OGRE_INCLUDE_DIRS}
     ${QT_QTCORE_INCLUDE_DIR}
     ${QT_QTGUI_INCLUDE_DIR}
@@ -37,6 +38,17 @@ qt5_add_resources(RCC_SOURCES ${v-gears-installer_RESOURCES})
 # Compiler options.
 if (UNIX) # For SUDM. TODO: Add elses?
     add_definitions(-DPOSIX)
+endif()
+
+
+# Recording the battle effects emulates the game, which takes many minutes without optimisation: those sources are
+# optimised in all the builds.
+if (NOT MSVC)
+    foreach(_effect_source EffectRecorder X86Machine X87)
+        set_source_files_properties(
+            ${PROJECT_SOURCE_DIR}/src/installer/effects/${_effect_source}.cpp PROPERTIES COMPILE_FLAGS "-O2"
+        )
+    endforeach()
 endif()
 
 
@@ -63,6 +75,7 @@ target_link_libraries(v-gears-installer
     ${BOOST_LINK_LIBS}
     ${OGRE_LIBRARIES}
     ${ZLIB_LIBRARIES}
+    ${VGEARS_X86EMU_LIBRARY}
 )
 
 # If OgreBites was found by the top-level CMake as a deterministic fallback
