@@ -203,6 +203,9 @@ WorldMapDebug = WorldMapDebug or {}
 -- and the player are where their scripts put them for it, except the ones with a spawn above.
 -- The map has to be loaded again to change any of this. Example: the story at 1400 with the Buggy, the
 -- Tiny Bronco and the Highwind.
+-- WorldMapDebug.party replaces the party when the map is loaded, to see another character lead it, for
+-- example {2, 3, 4} for Tifa.
+--WorldMapDebug.party = {2, 3, 4}
 --WorldMapDebug.situation = {[0] = 3}
 --WorldMapDebug.arrival = 51
 WorldMapDebug.variables = {}

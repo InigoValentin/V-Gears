@@ -33,6 +33,7 @@ vgears_sources(
     WorldArchive.cpp
     WorldAreaNameInstaller.cpp
     WorldEncounterInstaller.cpp
+    WorldParticleInstaller.cpp
     WorldInstaller.cpp
     WorldModelInstaller.cpp
     WorldScriptInstaller.cpp

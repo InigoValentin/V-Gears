@@ -24,6 +24,7 @@
 #include "WorldAreaNameInstaller.h"
 #include "WorldEncounterInstaller.h"
 #include "WorldModelInstaller.h"
+#include "WorldParticleInstaller.h"
 #include "WorldScriptInstaller.h"
 #include "WorldTextInstaller.h"
 
@@ -118,6 +119,11 @@ class WorldInstaller{
          * Writes the random encounters.
          */
         WorldEncounterInstaller encounter_installer_;
+
+        /**
+         * Writes the tables of the particles.
+         */
+        WorldParticleInstaller particle_installer_;
 
         /**
          * Converts the models.

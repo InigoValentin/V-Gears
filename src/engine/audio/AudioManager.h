@@ -318,6 +318,24 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
         void ScriptSetSoundVolume(const float volume);
 
         /**
+         * Plays a sound effect that repeats until it's stopped, like the engine of a vehicle. There is one
+         * at a time.
+         *
+         * @param[in] name Name of the sound.
+         */
+        void ScriptPlayLoopSound(const char* name);
+
+        /// Stops the sound that repeats.
+        void ScriptStopLoopSound();
+
+        /**
+         * Lowers the music for a while, over the volume that the player chose.
+         *
+         * @param[in] scale From 0 (muted) to 1 (the chosen volume).
+         */
+        void ScriptSetMusicScale(const float scale);
+
+        /**
          * Stops the battle music and lets the field or world map music continue.
          *
          * To be called when a battle ends, before going back to the previous module.
@@ -544,6 +562,15 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
          * Player of the sound of movies.
          */
         AudioManager::Player movie_;
+
+        /**
+         * Player of the sound effect that repeats.
+         */
+        AudioManager::Player loop_fx_;
+
+        /// Volume of the music that the player chose, and what the scripts leave of it.
+        float music_volume_ = 1.0f;
+        float music_scale_ = 1.0f;
 
         /**
          * List of music.

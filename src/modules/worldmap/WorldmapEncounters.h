@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <map>
+#include <utility>
 #include <vector>
 #include "common/TypeDefine.h"
 
@@ -44,8 +46,9 @@ namespace VGears {
              *
              * @param[in] delta_time Seconds walked since the last call.
              * @param[in] triangle Triangle where the player is.
+             * @param[in] on_foot False in the Buggy, where there are no battles with Chocobos.
              */
-            void Update(const float delta_time, const TerrainTriangle& triangle);
+            void Update(const float delta_time, const TerrainTriangle& triangle, const bool on_foot);
 
             /**
              * Prevents or allows random encounters.
@@ -53,6 +56,20 @@ namespace VGears {
              * @param[in] locked True to prevent them.
              */
             void SetLocked(const bool locked);
+
+            /**
+             * Sets how much the Chocobo Lure materia of the party attracts Chocobos.
+             *
+             * @param[in] lure 0 for none, up to 32.
+             */
+            void SetChocoboLure(const int lure);
+
+            /**
+             * Sets if Yuffie can be found, which the story decides.
+             *
+             * @param[in] level Level of Cloud, 0 if she can't be found.
+             */
+            void SetYuffieLevel(const int level);
 
             /**
              * Starts counting the time to the next check again.
@@ -82,7 +99,30 @@ namespace VGears {
              */
             int RollBattle(const Record& record) const;
 
+            /**
+             * Chooses a battle with a Chocobo.
+             *
+             * @param[in] record Encounters of the terrain.
+             * @return The battle ID, or -1 if none.
+             */
+            int RollChocoboBattle(const Record& record) const;
+
+            /**
+             * Chooses a battle with Yuffie, in the forests and jungles.
+             *
+             * @param[in] region Region of the terrain, 0 to 15.
+             * @param[in] terrain Type of the terrain.
+             * @return The battle ID, or -1 if none.
+             */
+            int RollYuffieBattle(const int region, const int terrain) const;
+
             std::vector<Record> encounter_records_;
+            /// Battles with Yuffie: the level up to which each one is, and the battle.
+            std::vector<std::pair<int, int>> yuffie_battles_;
+            int yuffie_level_ = 0;
+            /// Rating of the Chocobo of each battle that has one.
+            std::map<int, int> chocobo_ratings_;
+            int chocobo_lure_ = 0;
             float encounter_frames_ = 0;
             int encounter_accumulator_ = 0;
             int encounter_last_battle_ = -1;

@@ -243,6 +243,16 @@ namespace VGears {
         return true;
     }
 
+    bool WorldmapModule::SurfaceSubmarine(){
+        if (
+          map_id_ != 1 || transition_stage_ != TransitionStage::NONE || submarine_entity_ == nullptr
+          || EntityManager::getSingleton().ScriptGetPlayerEntity() != submarine_entity_
+        ){
+            return false;
+        }
+        return SurfaceToOverworld(submarine_entity_);
+    }
+
     void WorldmapModule::PlaceSurfacedSubmarine(){
         surface_requested_ = false;
         if (submarine_entity_ == nullptr) return;

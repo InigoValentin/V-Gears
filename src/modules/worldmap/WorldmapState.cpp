@@ -103,7 +103,8 @@ namespace VGears {
               EntityManager::getSingleton().GetEntity(entity_name)
             );
             if (entity == nullptr) return not_found;
-            state.position = entity->GetPosition();
+            // As it is in the map, not as it is seen from the other side of an edge.
+            state.position = terrain_.Wrap(entity->GetPosition());
             state.orientation = entity->GetModel()->getParentSceneNode()->getParentSceneNode()
               ->getOrientation();
             state.visible = entity->IsVisible();

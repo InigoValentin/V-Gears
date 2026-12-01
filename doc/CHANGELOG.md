@@ -15,8 +15,8 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 - `--verify` reports missing battle effects.
 
 **World map**
-- The names of the areas and the texts of the world map are installed.
-- The world map scripts are converted with the calls between entities, the distances, the parameters of the windows and the functions of the system.
+- The names of the areas, the texts, the battles with Yuffie and with wild Chocobos, and the particles of the world map are installed.
+- The world map scripts are converted with the calls between entities, the distances, the parameters of the windows, the camera, the heights and the sound, and the functions of the system.
 - The main track of the world map is the right one.
 - `--verify` reports the new world map files if they are missing.
 
@@ -55,6 +55,9 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 **Enemy scripts**
 - Enemy scripts read and write the game variables, in battles started anywhere. Defeated bosses, such as the weapons, are recorded this way.
 
+**Timed battles**
+- The time left is shown during the battle.
+
 ### Menus
 
 **Rewritten menus**
@@ -90,9 +93,13 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 
 ### World map
 
+**Wrapping**
+- The overworld has no edges: leaving it by a side enters it by the other one, and the other side is seen before crossing.
+- The far land fades into the colour of the sky.
+
 **Saving**
 - The game can be saved and loaded on the world map, with the player, the vehicles, the camera and the poles of the snow map.
-- The vehicles stay where they were left after visiting a field, also in saved games.
+- The vehicles stay where they were left after visiting a field, also in saved games, and so do the weapons. The Highwind keeps the height that it was flying at, and a vehicle left at an entrance is solid again once you walk away.
 - The main menu and the save slots show the name of the area.
 
 **Events**
@@ -101,13 +108,35 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 - Leaving a field can put the player in a vehicle, as in the original.
 - Landing the Highwind on the northern crater goes down into the cave, and the Gold Saucer pushes the Highwind back.
 - Scripts can start battles, after which the events go on and the defeated weapons are gone.
-- Ruby Weapon starts its battle when the Highwind comes close, and Emerald Weapon swims under the sea until the submarine runs into it.
+- The four weapons move and start their battles: Ultimate Weapon flies, Diamond Weapon rises and walks, Ruby Weapon waits in the desert and Emerald Weapon swims under the sea. After a battle that doesn't defeat one, it waits until you move away.
+- The distances of the scripts are measured as in the original, with the height under the sea.
+- The effects of the scripts show: splashes, blasts and the trails behind the weapons, and the lights of Midgar, the northern crater and Cosmo Canyon colour the sky and the world.
+- The menu button in the Highwind goes inside it.
+- Tifa or Cid are seen on the map when Cloud isn't in the party.
+- Scripts move entities up and down, play their animations (the jumps on and off the Chocobo, Ruby Weapon rising), move and shake the camera, fade the screen and change the volume of the music.
+- The sound effects of the scripts are the right ones, and the Buggy and the Tiny Bronco have the sounds of their engines.
+- Walking into the Diamond Weapon or into the rock of the map enters their scenes, with the collision shapes of the original.
+- The battle with the Emerald Weapon has its time limit, with the time on the screen.
+- The scenes after the Ultimate Weapon falls load the world again, the submarine surfaces by itself the first time, you jump back off a Chocobo, and the screen flashes white with two of the sounds.
+
+**Chocobos and the Midgar Zolom**
+- Chocobo Lure materia brings battles with Chocobos on their tracks, with their own music, and a caught Chocobo is ridden after the battle.
+- The Chocobos of the player and the submarines have their colours.
+- The Midgar Zolom swims in its swamp and attacks players who walk or ride a Chocobo through it. Escaping puts the party out of the swamp.
+
+**Random battles**
+- Yuffie can be found in the forests and jungles when the story allows it, and the scene with her follows the battle that is won.
+- There are random battles in the Buggy too.
 
 **Map**
 - The terrain changes as the story advances.
 - The music follows the rules of the original: by story, vehicle and map.
 - Only the parts of the terrain that are in view are drawn.
 - Cloud is seen riding the Chocobo.
+- A sky with clouds, and the Meteor when the story has it.
+- A map of the world over the screen with your position and where the camera looks. The Select button changes it between small, big and hidden.
+- The Warship scenes and everything that the scripts move run at the 30 frames per second of the original, twice as fast as before.
+- Fixed the battles that start under the sea, which were black.
 
 What is still missing is listed in the TODO.
 

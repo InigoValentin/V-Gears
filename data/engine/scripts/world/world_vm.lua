@@ -308,6 +308,7 @@ WorldVM.OVERLAP_DISTANCE = 0.45
 --- Turns the vehicles that are where they were left to the direction that they had. One can have been left
 -- where the player appears (the entrance of a place): it isn't solid then, so the player can walk away.
 WorldVM.restore_kept_vehicles = function()
+    WorldVM.passable = {}
     local cloud = entity_manager:get_entity("WorldMapCloud")
     for name, kept in pairs(WorldVM.kept_vehicles or {}) do
         local entity = entity_manager:get_entity("WorldMap" .. name)
@@ -316,14 +317,73 @@ WorldVM.restore_kept_vehicles = function()
             if cloud ~= nil then
                 local x, _, z = entity:get_position()
                 local cloud_x, _, cloud_z = cloud:get_position()
-                if math.sqrt((x - cloud_x) ^ 2 + (z - cloud_z) ^ 2) < WorldVM.OVERLAP_DISTANCE then
+                local dx, dz = WorldVM.offset(cloud_x, cloud_z, x, z)
+                if math.sqrt(dx ^ 2 + dz ^ 2) < WorldVM.OVERLAP_DISTANCE then
                     entity:set_solid(false)
+                    WorldVM.passable["WorldMap" .. name] = true
                 end
             end
         end
     end
     WorldVM.kept_vehicles = {}
 end
+
+--- The map that wraps around, in meshes.
+local MAP_MESHES = {x = 36, z = 28}
+
+--- Gets how far a position is from another one, the shortest way: the overworld wraps around.
+-- @param from_x Position to go from.
+-- @param from_z Position to go from.
+-- @param x Position to go to.
+-- @param z Position to go to.
+-- @param map_id Map of the module, only 0 wraps around. Default 0.
+-- @return The differences in x and z.
+WorldVM.offset = function(from_x, from_z, x, z, map_id)
+    local dx, dz = x - from_x, z - from_z
+    if (map_id or 0) == 0 then
+        local width, depth = MAP_MESHES.x * WorldVM.MESH_SIZE, MAP_MESHES.z * WorldVM.MESH_SIZE
+        dx = (dx + width / 2) % width - width / 2
+        dz = (dz + depth / 2) % depth - depth / 2
+    end
+    return dx, dz
+end
+
+--- Gets a position of the overworld as it is in the map: an entity seen past an edge has one outside of it.
+-- @param x Position.
+-- @param z Position.
+-- @param map_id Map of the module, only 0 wraps around. Default 0.
+-- @return The position inside of the map.
+WorldVM.wrap = function(x, z, map_id)
+    if (map_id or 0) ~= 0 then return x, z end
+    return x % (MAP_MESHES.x * WorldVM.MESH_SIZE), z % (MAP_MESHES.z * WorldVM.MESH_SIZE)
+end
+
+--- Makes solid again the vehicles that weren't, once the player has walked away from them or is in them.
+WorldVM.restore_solid = function()
+    if not WorldVM.passable or next(WorldVM.passable) == nil then return end
+    local player = entity_manager:get_player_entity()
+    if player == nil then return end
+    local player_x, _, player_z = player:get_position()
+    for name in pairs(WorldVM.passable) do
+        local entity = entity_manager:get_entity(name)
+        if entity == nil then
+            WorldVM.passable[name] = nil
+        else
+            local x, _, z = entity:get_position()
+            local dx, dz = WorldVM.offset(player_x, player_z, x, z)
+            if name == player:get_name() or math.sqrt(dx ^ 2 + dz ^ 2) >= WorldVM.OVERLAP_DISTANCE then
+                entity:set_solid(true)
+                WorldVM.passable[name] = nil
+            end
+        end
+    end
+end
+
+--- Where the entities start whose function doesn't always say it, if the game doesn't have where they were
+-- either: the Ultimate Weapon once it flies around. It is where its function puts it the first time.
+WorldVM.fallback_spawns = {
+    [11] = {x = 22 * 8182 / 4096 + 6620 / 4096, z = 18 * 8182 / 4096 + 1196 / 4096, direction = 0},
+}
 
 --- Creates the models that the scripts place in a map.
 -- @param map_id Map of the module (0 WM0, 1 WM2, 2 WM3).
@@ -337,6 +397,8 @@ WorldVM.place_models = function(map_id)
         local exists = WorldVM.loaded_types == nil or WorldVM.loaded_types[model_type]
         if exists and WorldVM.static_types[model_type] and model then
             local spawn = WorldVM.get_spawn(model_type)
+                or (WorldSave and WorldSave.kept["weapon_" .. model_type])
+                or WorldVM.fallback_spawns[model_type]
             if spawn then
                 local rotation = model.rotation or {0, 0, 0}
                 world_map_module:add_world_model(
@@ -354,6 +416,11 @@ WorldVM.place_models = function(map_id)
                 end
             end
         end
+    end
+    if map_id == 0 and WorldChocobo then
+        -- The colour is the one of the Chocobo of the player (type 19), the wild one is yellow.
+        local owned = WorldVM.loaded_types and WorldVM.loaded_types[19]
+        WorldChocobo.apply_colours(owned and WorldVM.chocobo_colour or nil, WorldVM.submarine_colour)
     end
     WorldVM.start_scene(map_id)
     if map_id == 0 then
@@ -391,6 +458,12 @@ WorldVM.board_arrival_vehicle = function()
         return
     end
     if arrival.direction then world_map_module:set_model_heading(entity_name, arrival.direction) end
+    -- The Highwind goes on at the height that it was left flying at.
+    local entity = entity_manager:get_entity(entity_name)
+    if arrival.height and entity ~= nil then
+        local x, y, z = entity:get_position()
+        if arrival.height > y then entity:set_position(x, arrival.height, z) end
+    end
     world_map_module:snap_camera()
 end
 
@@ -420,9 +493,27 @@ WorldVM.scan_init = function()
     -- The init also sets the points of the map (the places that the distances of the scripts are to).
     local points, point = {}, nil
     local previous_point = {SetActivePoint, SetLightMeshCoordinates, SetLightMeshCoordinatesInMesh}
-    SetActivePoint = function(index)
-        point = {}
+    -- The ones that are lights (the second value) have colours and a size.
+    SetActivePoint = function(index, light)
+        point = {light = light == 1}
         points[index] = point
+        return 0
+    end
+    local previous_lights = {SetPointAmbientColor, SetPointRadius, SetPointSkyTopColor, SetPointSkyHorizonColor}
+    SetPointAmbientColor = function(r, g, b)
+        if point then point.ambient = {r, g, b} end
+        return 0
+    end
+    SetPointRadius = function(outer, inner)
+        if point then point.radius = {outer, inner} end
+        return 0
+    end
+    SetPointSkyTopColor = function(r, g, b)
+        if point then point.sky_top = {r, g, b} end
+        return 0
+    end
+    SetPointSkyHorizonColor = function(r, g, b)
+        if point then point.sky_horizon = {r, g, b} end
         return 0
     end
     SetLightMeshCoordinates = function(mesh_x, mesh_y)
@@ -445,6 +536,24 @@ WorldVM.scan_init = function()
     end
     -- And the music, in some points of the story.
     local music = nil
+    -- And the Meteor in the sky.
+    local meteor = false
+    local previous_meteor = SetMeteorTexture
+    SetMeteorTexture = function(value)
+        meteor = value ~= 0
+        return 0
+    end
+    -- And the colours of the Chocobo of the player and of the submarine.
+    local chocobo_colour, submarine_colour = nil, nil
+    local previous_colours = {SetChocoboType, SetSubmarineColor}
+    SetChocoboType = function(colour)
+        chocobo_colour = colour
+        return 0
+    end
+    SetSubmarineColor = function(colour)
+        submarine_colour = colour
+        return 0
+    end
     local previous_music = SetWorldMusic
     SetWorldMusic = function(number)
         music = number
@@ -462,11 +571,17 @@ WorldVM.scan_init = function()
     EnterVehicle = previous_enter_vehicle
     WorldVM.entered_type = entered
     SetActivePoint, SetLightMeshCoordinates, SetLightMeshCoordinatesInMesh = unpack(previous_point)
+    SetPointAmbientColor, SetPointRadius = previous_lights[1], previous_lights[2]
+    SetPointSkyTopColor, SetPointSkyHorizonColor = previous_lights[3], previous_lights[4]
     WorldVM.points = points
     SetWorldMusic = previous_music
     Unknown_AKAO = previous_music
     if WorldMusic then WorldMusic.script_track = music end
     SetWorldProgress = previous_progress
+    SetMeteorTexture = previous_meteor
+    WorldVM.meteor = meteor
+    SetChocoboType, SetSubmarineColor = previous_colours[1], previous_colours[2]
+    WorldVM.chocobo_colour, WorldVM.submarine_colour = chocobo_colour, submarine_colour
     WorldVM.progress = progress
     if not ok then
         print("World map init function failed: " .. tostring(message))
@@ -516,6 +631,20 @@ WorldVM.arrival_point = function(name)
     return {x = exit.x * WorldVM.EXIT_SCALE / 4096, z = exit.y * WorldVM.EXIT_SCALE / 4096}
 end
 
+--- Who is seen on the world map, as ff7.exe chooses it (0x75D51E, the value 14 of the scripts): Cloud if in
+-- the party, if not Tifa, if not Cid, and Cloud when there is none of them.
+-- @return 0 Cloud, 1 Tifa, 2 Cid.
+WorldVM.get_leader = function()
+    local members = {}
+    for slot = 1, Party and Party.MAX or 0 do
+        if Party[slot] ~= nil then members[Party[slot]] = true end
+    end
+    if members[0] then return 0 end
+    if members[2] then return 1 end
+    if members[8] then return 2 end
+    return 0
+end
+
 --- Prepares a map before its entities are created: gives the scripts how the world was entered, finds out
 -- which entities exist for the story and the flags, and sets where they start.
 --
@@ -530,6 +659,9 @@ WorldVM.prepare = function(map_id)
     -- The speeds of walking and of each vehicle (world_settings.lua).
     if WorldMapSettings and WorldMapSettings.speed then
         for name, speed in pairs(WorldMapSettings.speed) do world_map_module:set_speed(name, speed) end
+    end
+    if WorldMapSettings and WorldMapSettings.fog then
+        world_map_module:set_fog(WorldMapSettings.fog.start, WorldMapSettings.fog.finish)
     end
     -- The distance and the angle of the camera for walking and for each vehicle.
     if WorldMapSettings and WorldMapSettings.camera then
@@ -551,9 +683,17 @@ WorldVM.prepare = function(map_id)
     System.WorldMap.arrival = nil
     System.WorldMap.specials[5] = 0
     System.WorldMap.specials[6] = arrival
+    -- WorldMapDebug.party is the party to test with, after the one that the test menu sets.
+    if WorldMapDebug and WorldMapDebug.party then set_party(unpack(WorldMapDebug.party)) end
+    -- Who leads the party on the map.
+    System.WorldMap.specials[14] = WorldVM.get_leader()
+    world_map_module:set_leader(System.WorldMap.specials[14])
     local types, player = WorldVM.scan_init()
     WorldVM.loaded_types = types
     world_map_module:set_terrain_progress(WorldVM.progress or 0)
+    world_map_module:set_sky_meteor(WorldVM.meteor or false)
+    -- Whether Yuffie can be found, before the first battle can happen.
+    if WorldYuffie then world_map_module:set_yuffie_level(WorldYuffie.get_level()) end
     -- The field exit gives the coordinates itself (installer: world_arrivals.lua), they are what counts.
     local point = real_arrival and WorldVM.arrival_point(System.WorldMap.arrival_name)
     System.WorldMap.arrival_name = nil
@@ -581,6 +721,7 @@ WorldVM.prepare = function(map_id)
     local debug_spawn = WorldMapDebug and WorldMapDebug.spawn or {}
     -- The vehicles that are where the player left them, and not where a script puts them.
     WorldVM.kept_vehicles = {}
+    WorldVM.passable = {}
     for name, model_type in pairs(WorldVM.vehicle_types) do
         -- The Chocobo that the story gives later is another type of entity.
         if name == "Chocobo" and types and not types[model_type] and types[19] then model_type = 19 end
@@ -605,7 +746,10 @@ WorldVM.prepare = function(map_id)
     -- an arrival record (0) the scripts enter the submarine, but that isn't a way in from a field.
     local name = boarding and arrival ~= 0 and WorldVM.vehicle_name(WorldVM.entered_type)
     if name then
-        WorldVM.arrival_vehicle = {name = name, direction = player and player.direction}
+        local kept = name == "Highwind" and WorldSave and WorldSave.kept[name]
+        WorldVM.arrival_vehicle = {
+            name = name, direction = player and player.direction, height = kept and kept.y or nil,
+        }
         if player and (debug_spawn[name] == nil or real_arrival) then
             world_map_module:set_spawn(name, player.x, player.z)
         end

@@ -35,6 +35,8 @@ namespace VGears{
           "get_terrain_type_under_entity", &WorldmapModule::GetTerrainTypeUnderEntity,
           "get_terrain_triangle_under_entity", &WorldmapModule::GetTerrainTriangleUnderEntity,
           "unboard_vehicle", &WorldmapModule::UnboardVehicle,
+          "surface_submarine", &WorldmapModule::SurfaceSubmarine,
+          "request_reload", &WorldmapModule::RequestReload,
           "set_encounters_locked", &WorldmapModule::SetEncountersLocked,
           "set_model_orientation", &WorldmapModule::SetModelOrientation,
           "set_model_heading", &WorldmapModule::SetModelHeading,
@@ -53,6 +55,7 @@ namespace VGears{
           "set_spawn", &WorldmapModule::SetSpawn,
           "set_speed", &WorldmapModule::SetSpeed,
           "set_camera", &WorldmapModule::SetCamera,
+          "set_fog", &WorldmapModule::SetFog,
           "set_vehicle_hidden", &WorldmapModule::SetVehicleHidden,
           "add_world_model", &WorldmapModule::AddWorldModelFromScript,
           "is_active", &WorldmapModule::IsActive,
@@ -62,7 +65,23 @@ namespace VGears{
           "get_entity_state", &WorldmapModule::GetEntityState,
           "set_entity_state", &WorldmapModule::SetEntityState,
           "clear_overworld_state", &WorldmapModule::ClearOverworldState,
-          "snap_camera", &WorldmapModule::SnapCamera
+          "snap_camera", &WorldmapModule::SnapCamera,
+          "set_entity_height", &WorldmapModule::SetEntityHeight,
+          "play_world_animation", &WorldmapModule::PlayWorldAnimation,
+          "set_screen_shake", &WorldmapModule::SetScreenShake,
+          "set_camera_override", &WorldmapModule::SetCameraOverride,
+          "set_sky_meteor", &WorldmapModule::SetSkyMeteor,
+          "set_chocobo_lure", &WorldmapModule::SetChocoboLure,
+          "set_leader", &WorldmapModule::SetLeader,
+          "set_yuffie_level", &WorldmapModule::SetYuffieLevel,
+          "set_wake", &WorldmapModule::SetWake,
+          "play_entity_effect", &WorldmapModule::PlayEntityEffect,
+          "start_entity_trail", &WorldmapModule::StartEntityTrail,
+          "stop_entity_trail", &WorldmapModule::StopEntityTrail,
+          "set_point_light", &WorldmapModule::SetPointLight,
+          "get_terrain_type_at", &WorldmapModule::GetTerrainTypeAt,
+          "set_entity_colour", &WorldmapModule::SetEntityColour,
+          "reset_effects", &WorldmapModule::ResetEffects
         );
         lua["world_map_module"] = WorldmapModule::getSingletonPtr();
     }

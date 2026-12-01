@@ -51,6 +51,23 @@ namespace VGears {
     Ogre::TexturePtr LoadWorldMapTexture(const std::string& name);
 
     /**
+     * Loads a texture of the world map with one of its palettes.
+     *
+     * @param[in] name Name of the TEX file, without the extension.
+     * @param[in] palette Number of the palette.
+     * @return Name of the texture.
+     */
+    std::string LoadPaletteWorldMapTexture(const std::string& name, const int palette);
+
+    /**
+     * Loads a texture of the world map that has transparent parts: the black ones.
+     *
+     * @param[in] name Name of the TEX file, without the extension.
+     * @return Name of the texture.
+     */
+    std::string LoadKeyedWorldMapTexture(const std::string& name);
+
+    /**
      * Shows the frame that the animated textures (water, waterfalls...) have now.
      *
      * @param[in] delta_time Seconds since the last frame.
