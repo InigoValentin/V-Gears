@@ -6,6 +6,7 @@ project(V-Gears VERSION 0.5.0 LANGUAGES C CXX)
 # Provide a central common include for project-wide policies and defaults.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/CMake")
 include(ProjectCommon)
+include(Instrumentation)
 
 # Configure CMake options
 option(USE_COTIRE "Enable cotire precompiled header support" ON)
