@@ -34,24 +34,27 @@ void FieldPartyInstruction::ProcessInst(
         case OPCODES::GTPYE: ProcessPartyVariables(code_gen, false); break;
         case OPCODES::GOLDU: ProcessGOLDU(code_gen); break;
         case OPCODES::GOLDD: ProcessGOLDD(code_gen); break;
-        case OPCODES::HMPMAX1: code_gen->WriteTodo(md.GetEntityName(), "HMPMAX1"); break;
-        case OPCODES::HMPMAX2: code_gen->WriteTodo(md.GetEntityName(), "HMPMAX2"); break;
+        case OPCODES::HMPMAX1:
+        case OPCODES::HMPMAX2:
+        case OPCODES::HMPMAX3:
+            // The three are the same: full HP and MP of the party.
+            code_gen->AddOutputLine("restore_party()");
+            break;
         case OPCODES::MHMMX:
             // Full HP and MP of all the characters, and no status.
             code_gen->AddOutputLine("restore_all_characters()");
             break;
-        case OPCODES::HMPMAX3: code_gen->WriteTodo(md.GetEntityName(), "HMPMAX3"); break;
-        case OPCODES::MPU: code_gen->WriteTodo(md.GetEntityName(), "MPU"); break;
-        case OPCODES::MPD: code_gen->WriteTodo(md.GetEntityName(), "MPD"); break;
-        case OPCODES::HPU: code_gen->WriteTodo(md.GetEntityName(), "HPU"); break;
-        case OPCODES::HPD: code_gen->WriteTodo(md.GetEntityName(), "HPD"); break;
+        case OPCODES::MPU: ProcessPartyPoints(code_gen, "mp", ""); break;
+        case OPCODES::MPD: ProcessPartyPoints(code_gen, "mp", "-"); break;
+        case OPCODES::HPU: ProcessPartyPoints(code_gen, "hp", ""); break;
+        case OPCODES::HPD: ProcessPartyPoints(code_gen, "hp", "-"); break;
         case OPCODES::STITM: ProcessSTITM(code_gen); break;
         case OPCODES::DLITM: ProcessDLITM(code_gen); break;
         case OPCODES::CKITM: ProcessCKITM(code_gen); break;
         case OPCODES::SMTRA: ProcessSMTRA(code_gen, md.GetEntityName()); break;
-        case OPCODES::DMTRA: code_gen->WriteTodo(md.GetEntityName(), "DMTRA"); break;
+        case OPCODES::DMTRA: code_gen->AddOutputLine("-- DMTRA: it does nothing in the PC version."); break;
         case OPCODES::CMTRA: code_gen->WriteTodo(md.GetEntityName(), "CMTRA"); break;
-        case OPCODES::GETPC: code_gen->WriteTodo(md.GetEntityName(), "GETPC"); break;
+        case OPCODES::GETPC: ProcessGETPC(code_gen); break;
         case OPCODES::PRTYP:
             // Adds a character to the party, in the first free place.
             code_gen->AddOutputLine(
@@ -94,6 +97,32 @@ namespace{
           boost::format("Banks[%1%][%2%]") % params[0]->GetUnsigned() % params[2]->GetUnsigned()
         ).str();
     }
+}
+
+void FieldPartyInstruction::ProcessPartyPoints(
+  CodeGenerator* code_gen, const std::string& points, const std::string& sign
+){
+    // Operands: the bank of the amount (in the low nibble), the slot of the party and the amount.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("change_party_%1%(%2%, %3%(%4%))")
+      % points % params_[2]->GetUnsigned() % sign
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[3]->GetUnsigned()
+      )
+    ).str());
+}
+
+void FieldPartyInstruction::ProcessGETPC(CodeGenerator* code_gen){
+    // Operands: the bank of the destination (in the low nibble), the slot and the address.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("%1% = get_party_character(%2%)")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[3]->GetUnsigned()
+      )
+      % params_[2]->GetUnsigned()
+    ).str());
 }
 
 void FieldPartyInstruction::ProcessGOLDU(CodeGenerator* code_gen){

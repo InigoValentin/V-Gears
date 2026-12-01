@@ -1545,6 +1545,7 @@ UiContainer.BattleUi = {
         if self.escape_progress >= 1 + 4 * difficulty then
             print("Escaped from the battle.")
             Battle.escaped = true
+            Battle.result = Battle.Result.ESCAPED
             self:start_escape()
             return true
         end
@@ -3960,6 +3961,7 @@ UiContainer.BattleUi = {
             if self.timed_started == nil then self.timed_started = timer:get_timer() > 0 end
             if self.timed_started and timer:get_timer() <= 0 then
                 print("Battle timer expired.")
+                Battle.result = Battle.Result.TIMED_OUT
                 self.ending = true
                 self.action_queue = {}
                 self.command_queue = {}
@@ -3984,13 +3986,15 @@ UiContainer.BattleUi = {
         if not enemies_alive and party_alive then
             print("Battle won.")
             Battle.won = true
+            Battle.result = 0
             if not Battle.has_mode(Battle.Mode.NO_VICTORY_MUSIC) then
                 audio_manager:play_music_once(BattleMusic.victory)
             end
             -- Some battles are followed by another one instead of returning to the field.
             self.pending_next_battle = battle_manager:get_next_formation_id()
             local pages = self:apply_rewards()
-            if battle_manager:show_victory_pose() then
+            if battle_manager:show_victory_pose()
+                    and not Battle.has_mode(Battle.Mode.NO_VICTORY_POSE) then
                 local ok, err = pcall(BattleCameraController.start_victory, BattleCameraController)
                 if not ok then print("Battle camera: " .. tostring(err)) BattleCameraController:reset() end
                 for i = 1, #self.party do
@@ -4011,6 +4015,7 @@ UiContainer.BattleUi = {
             end
         else
             print("Battle lost.")
+            Battle.result = Battle.Result.DEFEATED
             if Battle.has_mode(Battle.Mode.NO_GAME_OVER) then
                 self.pending_next_battle = -1
                 self:finish_battle()

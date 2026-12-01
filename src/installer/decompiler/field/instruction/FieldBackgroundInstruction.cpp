@@ -36,25 +36,100 @@ void FieldBackgroundInstruction::ProcessInst(
         case OPCODES::MPPAL: ProcessMPPAL(code_gen); break;
         case OPCODES::BGON: ProcessBGON(code_gen, static_cast<FieldEngine&>(*engine)); break;
         case OPCODES::BGOFF: ProcessBGOFF(code_gen, static_cast<FieldEngine&>(*engine)); break;
-        case OPCODES::BGROL: code_gen->WriteTodo(md.GetEntityName(), "BGROL"); break;
-        case OPCODES::BGROL2: code_gen->WriteTodo(md.GetEntityName(), "BGROL2"); break;
+        case OPCODES::BGROL: ProcessBGROL(code_gen, static_cast<FieldEngine&>(*engine), 1); break;
+        case OPCODES::BGROL2: ProcessBGROL(code_gen, static_cast<FieldEngine&>(*engine), -1); break;
         case OPCODES::BGCLR: ProcessBGCLR(code_gen, static_cast<FieldEngine&>(*engine)); break;
         case OPCODES::STPAL: ProcessSTPAL(code_gen); break;
         case OPCODES::LDPAL: ProcessLDPAL(code_gen, static_cast<FieldEngine&>(*engine)); break;
         case OPCODES::CPPAL: ProcessCPPAL(code_gen); break;
-        case OPCODES::RTPAL: code_gen->WriteTodo(md.GetEntityName(), "RTPAL"); break;
+        case OPCODES::RTPAL: ProcessRTPAL(code_gen); break;
         case OPCODES::ADPAL: ProcessADPAL(code_gen); break;
         case OPCODES::MPPAL2: ProcessMPPAL2(code_gen); break;
         case OPCODES::STPLS: ProcessSTPLS(code_gen); break;
         case OPCODES::LDPLS: ProcessLDPLS(code_gen); break;
-        case OPCODES::CPPAL2: code_gen->WriteTodo(md.GetEntityName(), "CPPAL2"); break;
-        case OPCODES::ADPAL2: code_gen->WriteTodo(md.GetEntityName(), "ADPAL2"); break;
+        case OPCODES::CPPAL2: ProcessCPPAL2(code_gen); break;
+        case OPCODES::ADPAL2: ProcessADPAL2(code_gen); break;
         case OPCODES::RTPAL2: code_gen->WriteTodo(md.GetEntityName(), "RTPAL2"); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
               md.GetEntityName(), address_, opcode_
             ));
     }
+}
+
+void FieldBackgroundInstruction::ProcessBGROL(
+  CodeGenerator* code_gen, FieldEngine& engine, const int direction
+){
+    // Operands: the bank of the area (in the low nibble) and the area. Its states that are on
+    // move to the next ones (BGROL) or to the previous ones (BGROL2).
+    engine.AddBackgroundArea(params_[1]->GetUnsigned() == 0 ? params_[2]->GetUnsigned() : -1);
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("background2d:area_roll(%1%, %2%)")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[2]->GetUnsigned()
+      )
+      % direction
+    ).str());
+}
+
+void FieldBackgroundInstruction::ProcessCPPAL2(CodeGenerator* code_gen){
+    // Operands: two bytes of banks, the source and destination palettes, the first color of each
+    // and the number of colors minus one.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("background2d:palette_copy_colors(%1%, %2%, %3%, %4%, (%5%) + 1)")
+      % params_[2]->GetUnsigned()
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned() >> 4, params_[4]->GetUnsigned()
+      )
+      % params_[3]->GetUnsigned()
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned() & 0xF, params_[5]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned() & 0xF, params_[6]->GetUnsigned()
+      )
+    ).str());
+}
+
+void FieldBackgroundInstruction::ProcessADPAL2(CodeGenerator* code_gen){
+    // Operands: three bytes of banks, the source and destination palettes, the first color, the
+    // signed values to add to blue, green and red, and the number of colors minus one.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("background2d:palette_add_colors(%1%, %2%, %3%, (%4%) + 1, %5%, %6%, %7%)")
+      % params_[3]->GetUnsigned() % params_[4]->GetUnsigned()
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned() >> 4, params_[5]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[2]->GetUnsigned() & 0xF, params_[9]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned() & 0xF, params_[8]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned() >> 4, params_[7]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned() & 0xF, params_[6]->GetUnsigned()
+      )
+    ).str());
+}
+
+void FieldBackgroundInstruction::ProcessRTPAL(CodeGenerator* code_gen){
+    // Operands: the banks, in four nibbles, the source and destination palettes, the places the
+    // colors rotate and the number of colors minus one.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("background2d:palette_rotate(%1%, %2%, %3%, (%4%) + 1)")
+      % params_[4]->GetUnsigned() % params_[5]->GetUnsigned()
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[3]->GetUnsigned(), params_[6]->GetUnsigned()
+      )
+      % params_[7]->GetUnsigned()
+    ).str());
 }
 
 void FieldBackgroundInstruction::ProcessBGPDH(CodeGenerator* code_gen){

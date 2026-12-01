@@ -41,6 +41,21 @@ class FieldMathInstruction : public StoreInstruction{
 
     private:
 
+        /**
+         * Makes a word of two bytes (2BYTE).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void Process2BYTE(CodeGenerator* code_gen);
+
+        /**
+         * Processes SIN and COS.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] function Name of the Lua function that calculates the value.
+         */
+        void ProcessTrigonometry(CodeGenerator* code_gen, const std::string& function);
+
         void ProcessSaturatedPLUS(CodeGenerator* code_gen);
 
         void ProcessSaturatedPLUS2(CodeGenerator* code_gen);

@@ -41,6 +41,14 @@ class FieldMediaInstruction : public KernelCallInstruction{
 
     private:
 
+        /**
+         * Checks if an operation of AKAO does nothing in the PC version.
+         * 
+         * @param[in] op The operation.
+         * @return True if it is ignored.
+         */
+        static bool IsIgnoredAkao(const int op);
+
         void ProcessBMUSC(CodeGenerator* code_gen);
 
         void ProcessCMUSC(CodeGenerator* code_gen);

@@ -15,10 +15,13 @@
 
 #pragma once
 
+#include <memory>
+#include <vector>
 #include <OgreSingleton.h>
 #include <boost/thread.hpp>
 #include <vorbis/vorbisfile.h>
 #include "engine/Manager.h"
+#include "engine/audio/AudioMix.h"
 
 // Include OpenAL
 #if defined(__WIN32__) || defined(_WIN32)
@@ -288,6 +291,72 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
         void ScriptPlayMusicOnce(const char* name);
 
         /**
+         * Sets the music the field goes on with after the next battle, instead of the one it was
+         * playing (FMUSC). Playing music in the field forgets it.
+         *
+         * @param[in] name Music name.
+         */
+        void ScriptSetResumeMusic(const char* name);
+
+        /**
+         * Plays a sound in one of the channels of the sounds of the fields, replacing the one
+         * that it was playing.
+         * 
+         * @param[in] name Sound name.
+         * @param[in] channel Channel, from 1 to 5.
+         * @param[in] pan Side, from 0 (left) to 127 (right).
+         */
+        void ScriptPlayChannelSound(const char* name, const int channel, const int pan);
+
+        /**
+         * Stops the sound of a channel.
+         * 
+         * @param[in] channel Channel, from 1 to 5.
+         */
+        void ScriptStopChannel(const int channel);
+
+        /**
+         * Changes the volume of a channel, which is kept for the next sounds of it.
+         * 
+         * @param[in] channel Channel from 1 to 5, or 0 for all of them.
+         * @param[in] volume From 0 to 127.
+         * @param[in] seconds Time of the change.
+         */
+        void ScriptSetChannelVolume(const int channel, const int volume, const float seconds);
+
+        /**
+         * Moves the sound of a channel to a side.
+         * 
+         * @param[in] channel Channel from 1 to 5, or 0 for all of them.
+         * @param[in] pan From 0 (left) to 127 (right).
+         * @param[in] seconds Time of the change.
+         */
+        void ScriptSetChannelPan(const int channel, const int pan, const float seconds);
+
+        /**
+         * Changes the pitch of a channel, which is kept for the next sounds of it.
+         * 
+         * @param[in] channel Channel from 1 to 5, or 0 for all of them.
+         * @param[in] pitch From -128 to 127, see AudioMix::Pitch.
+         * @param[in] seconds Time of the change.
+         */
+        void ScriptSetChannelPitch(const int channel, const int pitch, const float seconds);
+
+        /**
+         * Changes the volume the scripts give to the music. A new track of the field has the full
+         * one again.
+         * 
+         * @param[in] volume From 0 to 127.
+         * @param[in] seconds Time of the change.
+         */
+        void ScriptSetTrackVolume(const int volume, const float seconds);
+
+        /**
+         * Stops the sounds of all the channels.
+         */
+        void ScriptStopSounds();
+
+        /**
          * Checks if the music of the current module is playing.
          *
          * It is false when there is no music, or when a track that was played once has ended.
@@ -343,6 +412,11 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
         void EndBattleMusic();
 
     private:
+
+        /**
+         * Music to play when the next battle ends, empty to go on with the one of the field.
+         */
+        Ogre::String resume_music_;
 
         /**
          * An audio player
@@ -403,6 +477,14 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
                 void SetGain(const float gain);
 
                 /**
+                 * Sets the pitch and the side of the sound.
+                 *
+                 * @param[in] pitch Factor of the frequency.
+                 * @param[in] pan From -1 (left) to 1 (right). Only heard in mono sounds.
+                 */
+                void SetPitchAndPan(const float pitch, const float pan);
+
+                /**
                  * Updates the audio player.
                  *
                  * @todo Understand and document.
@@ -423,6 +505,12 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
                  * @return True if it is playing (or paused).
                  */
                 bool IsPlaying();
+
+                /**
+                 * @param[in] file Path of a sound.
+                 * @return True if it is the one being played.
+                 */
+                bool IsFile(const Ogre::String& file) const{return file_ == file;}
 
             private:
 
@@ -475,6 +563,15 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
                  * Volume of the player, from 0 to 1.
                  */
                 float gain_ = 1.0f;
+
+                float pitch_ = 1.0f;
+
+                float pan_ = 0.0f;
+
+                /**
+                 * Applies the pitch and the side to the source.
+                 */
+                void ApplyPitchAndPan();
 
                 /**
                  * Fills the audio buffer.
@@ -567,6 +664,61 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
          * Player of the sound effect that repeats.
          */
         AudioManager::Player loop_fx_;
+
+        /**
+         * Number of channels of the sounds of the fields.
+         */
+        static const int CHANNELS = 5;
+
+        /**
+         * A channel of the sounds of the fields.
+         */
+        struct Channel{
+
+            explicit Channel(boost::recursive_mutex* mutex): player(mutex){}
+
+            AudioManager::Player player;
+
+            AudioMix::Ramp volume{127.0f};
+
+            AudioMix::Ramp pan{64.0f};
+
+            AudioMix::Ramp pitch{0.0f};
+        };
+
+        /**
+         * Gives a channel its volume, side and pitch.
+         *
+         * @param[in,out] channel The channel.
+         */
+        void ApplyChannel(Channel& channel);
+
+        /**
+         * Gives the music of the field its volume.
+         */
+        void ApplyMusicVolume();
+
+        /**
+         * Advances the changes of the volumes, sides and pitches.
+         */
+        void UpdateRamps();
+
+        /**
+         * Updates the players of the channels.
+         */
+        void UpdateChannels();
+
+        std::vector<std::unique_ptr<Channel>> channels_;
+
+        /**
+         * Volume the scripts give to the music of the field, from 0 to 127.
+         */
+        AudioMix::Ramp track_volume_{127.0f};
+
+        /**
+         * Volume of the sounds that the player chose.
+         */
+        float sound_volume_ = 1.0f;
 
         /// Volume of the music that the player chose, and what the scripts leave of it.
         float music_volume_ = 1.0f;

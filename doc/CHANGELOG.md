@@ -24,6 +24,16 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 - New kernel data: what the characters say about the limit manuals, how much each materia is worth to a thief and the order of the spells in the magic lists.
 - The field scripts convert the calls to the menus that steal, return, remove and restore materia, make the special materia, record the levels, make teams and name chocobos.
 
+**Field scripts**
+- Converted the opcodes after `SPECIAL`, the battle mode, result and encounter table, the HP and MP of the party, the positions and directions, 2BYTE, SIN, COS and GAMEOVER.
+- Converted the movement of the characters towards the party, the spins, the animations to stand, walk and run, and the animation and direction locks. The turns towards another character had their duration and way swapped.
+- Converted the window, background palette and animation, camera and music opcodes, the jumps between scripts and the limits of the math operations.
+- Converted the sound operations (AKAO). The sounds were one number off, and two operations played the side of the sound as the sound.
+- The characters blink, close their eyes, turn see-through and are tinted (BLINK and the EYETX, TRNSP and AMBNT operations of KAWAI). The field models include the textures of the closed eyes.
+- Converted the rest of the model operations of KAWAI: LIGHT and KAWIW (colour fades), SHINE (the glint of chests and materia, an approximation), SBOBJ and RESET (parts of a model). Converted BGMOVIE (the player walks faster in the fields with a movie as background) and MPDSP (hide the picture of the field).
+- Converted the tutorials of the menus (TUTOR): the installer converts the tutorial files of the game to `game/field/tutorials`, and the main menu plays them by itself.
+- Fixed the pauses between messages in scenes like the one in chrin_1b: a wait for an animation that had already ended waited for a whole cycle of the idle animation.
+
 **Converted data**
 - Fixed the defense and magic defense of the enemies, which were half of the ones used in battle.
 - Fixed the animations of the battle models: the movement of the whole model went backward and its rotation was lost, so runs, charges and spins went or faced the wrong way.

@@ -434,6 +434,22 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         void HideFieldEntities();
 
         /**
+         * Scales the speed of the player when it walks or runs (BGMOVIE). The fields whose
+         * background is a movie have it 1.5 times faster. A new field has the normal one.
+         *
+         * @param[in] scale Factor of the speed.
+         */
+        void ScriptSetPlayerSpeedScale(const float scale);
+
+        /**
+         * Shows or hides the picture of the field (MPDSP): its background and its entities, as when
+         * a battle starts. The windows and the fades are still seen.
+         *
+         * @param[in] show True to show it.
+         */
+        void ScriptSetFieldDisplay(const bool show);
+
+        /**
          * Shows the entities hidden by {@see HideFieldEntities}.
          */
         void ShowFieldEntities();
@@ -749,6 +765,16 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
          * Indicates if the player slides along the walls (see ScriptSetPlayerSlip).
          */
         bool player_slip_ = true;
+
+        /**
+         * Factor of the speed of the player.
+         */
+        float player_speed_scale_ = 1.0f;
+
+        /**
+         * Indicates that a script has hidden the picture of the field (MPDSP).
+         */
+        bool field_display_hidden_ = false;
 
         /**
          * Indicates if the playable is being moved by running.

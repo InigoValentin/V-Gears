@@ -145,6 +145,10 @@ int MoviePlayer::ScriptPlay(){
     loaded_frame_ = -1;
     int camera_frame = -1;
     int release_frame = -1;
+    if (locked_){
+        state_.Start(0, fps);
+        return 1;
+    }
     if (name_.empty() || !ReadInfo(frames, fps, camera_frame, release_frame)){
         LOG_WARNING("Movie '" + name_ + "' is not installed, so it can't be played.");
         state_.Start(0, fps);
@@ -216,6 +220,8 @@ void MoviePlayer::ScriptStop(){
     AudioManager::getSingleton().MovieStop();
     ReleaseWaiting();
 }
+
+void MoviePlayer::ScriptSetLock(const bool lock){locked_ = lock;}
 
 int MoviePlayer::ScriptGetFrame() const{return state_.GetFrame();}
 

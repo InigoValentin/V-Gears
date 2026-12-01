@@ -78,6 +78,13 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void ScriptStop();
 
         /**
+         * Locks or unlocks the movies (MVLCK). While they are locked, playing one does nothing.
+         *
+         * @param[in] lock True to lock the movies.
+         */
+        void ScriptSetLock(const bool lock);
+
+        /**
          * Retrieves the frame being shown, like the MVIEF opcode.
          *
          * @return The frame. If the chosen movie isn't installed, a number high enough to be
@@ -160,6 +167,11 @@ class MoviePlayer : public Ogre::RenderQueueListener{
          * The script (MVCAM) wants the models over the movie.
          */
         bool movie_camera_ = false;
+
+        /**
+         * Indicates that the field has locked the movies.
+         */
+        bool locked_ = false;
 
         /**
          * Whether the movie camera is in use.

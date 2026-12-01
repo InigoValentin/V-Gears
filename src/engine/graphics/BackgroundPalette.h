@@ -84,6 +84,33 @@ class BackgroundPalette{
         void Add(int source, int destination, int red, int green, int blue, int count);
 
         /**
+         * Adds signed values to some colors of a palette, as Add does (ADPAL2).
+         *
+         * @param[in] start First color, of both palettes.
+         */
+        void AddColors(
+          int source, int destination, int start, int count, int red, int green, int blue
+        );
+
+        /**
+         * Copies colors between any places of two palettes of the array (CPPAL2).
+         */
+        void CopyColors(
+          int source, int source_start, int destination, int destination_start, int count
+        );
+
+        /**
+         * Copies the colors of a palette to another one, moved some places and wrapping around
+         * (RTPAL).
+         *
+         * @param[in] source Source palette.
+         * @param[in] destination Destination palette.
+         * @param[in] shift Places the colors move.
+         * @param[in] count Number of colors.
+         */
+        void Rotate(int source, int destination, int shift, int count);
+
+        /**
          * Paints the tiles of the pages that changed in the image.
          *
          * @param[in,out] image The image of the whole background, which is changed.

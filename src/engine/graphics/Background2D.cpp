@@ -213,6 +213,15 @@ void Background2D::ScriptAreaOff(const int area, const int layer){
     RefreshArea(area);
 }
 
+void Background2D::ScriptAreaRoll(const int area, const int direction){
+    const auto it = area_states_on_.find(area);
+    if (it == area_states_on_.end()) return;
+    // The states of an area are the bits of a byte in ff7.exe.
+    if (direction > 0) it->second = (it->second << 1) & 0xFF;
+    else it->second >>= 1;
+    RefreshArea(area);
+}
+
 void Background2D::UpdateShake(const float delta){
     if (!shake_.Update(delta)) return;
     // The shake is in pixels of the original screen.
@@ -264,6 +273,22 @@ void Background2D::ScriptPaletteAdd(
   int source, int destination, int red, int green, int blue, int count
 ){
     palette_.Add(source, destination, red, green, blue, count);
+}
+
+void Background2D::ScriptPaletteAddColors(
+  int source, int destination, int start, int count, int red, int green, int blue
+){
+    palette_.AddColors(source, destination, start, count, red, green, blue);
+}
+
+void Background2D::ScriptPaletteCopyColors(
+  int source, int source_start, int destination, int destination_start, int count
+){
+    palette_.CopyColors(source, source_start, destination, destination_start, count);
+}
+
+void Background2D::ScriptPaletteRotate(int source, int destination, int shift, int count){
+    palette_.Rotate(source, destination, shift, count);
 }
 
 void Background2D::UpdatePalette(){

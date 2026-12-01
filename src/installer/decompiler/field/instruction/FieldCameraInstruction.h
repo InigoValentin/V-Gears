@@ -41,6 +41,13 @@ class FieldCameraInstruction : public KernelCallInstruction{
 
     private:
 
+        /**
+         * Scrolls to a member of the party.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessSCRLP(CodeGenerator* code_gen);
+
         void ProcessNFADE(CodeGenerator* code_gen);
 
         /**

@@ -104,14 +104,54 @@ void FieldMathInstruction::ProcessInst(
         case OPCODES::RANDOM: ProcessRANDOM(code_gen); break;
         case OPCODES::LBYTE: code_gen->WriteTodo(md.GetEntityName(), "LBYTE"); break;
         case OPCODES::HBYTE: code_gen->WriteTodo(md.GetEntityName(), "HBYTE"); break;
-        case OPCODES::TWOBYTE: code_gen->WriteTodo(md.GetEntityName(), "2BYTE"); break;
-        case OPCODES::SIN: code_gen->WriteTodo(md.GetEntityName(), "SIN"); break;
-        case OPCODES::COS: code_gen->WriteTodo(md.GetEntityName(), "COS"); break;
+        case OPCODES::TWOBYTE: Process2BYTE(code_gen); break;
+        case OPCODES::SIN: ProcessTrigonometry(code_gen, "field_sin"); break;
+        case OPCODES::COS: ProcessTrigonometry(code_gen, "field_cos"); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
               md.GetEntityName(), address_, opcode_
             ));
     }
+}
+
+void FieldMathInstruction::Process2BYTE(CodeGenerator* code_gen){
+    // Makes a word of two bytes. Operands: the banks of the destination, of the low byte, none
+    // and of the high byte, and then the three addresses or values.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("%1% = (%2%) %% 256 + (%3%) %% 256 * 256")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned(), params_[4]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[5]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[3]->GetUnsigned(), params_[6]->GetUnsigned()
+      )
+    ).str());
+}
+
+void FieldMathInstruction::ProcessTrigonometry(CodeGenerator* code_gen, const std::string& function){
+    // Operands: the banks of the angle, the multiplier, the value to add and the destination,
+    // and then their values or addresses.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("%1% = %2%(%3%, %4%, %5%)")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[3]->GetUnsigned(), params_[7]->GetUnsigned()
+      )
+      % function
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned(), params_[4]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[5]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[2]->GetUnsigned(), params_[6]->GetUnsigned()
+      )
+    ).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedPLUS(CodeGenerator* code_gen){
@@ -125,7 +165,7 @@ void FieldMathInstruction::ProcessSaturatedPLUS(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and negative wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% + %2%") % lhs % rhs).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% > 255); %1% = 255; end") % lhs).str());
+    code_gen->AddOutputLine((boost::format("if (%1% > 255) then %1% = 255 end") % lhs).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedPLUS2(CodeGenerator* code_gen){
@@ -139,7 +179,7 @@ void FieldMathInstruction::ProcessSaturatedPLUS2(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and negative wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% + %2%") % lhs % rhs).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% > 32767); %1% = 32767; end") % lhs).str());
+    code_gen->AddOutputLine((boost::format("if (%1% > 32767) then %1% = 32767 end") % lhs).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedMINUS(CodeGenerator* code_gen){
@@ -153,7 +193,7 @@ void FieldMathInstruction::ProcessSaturatedMINUS(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and positive wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% - %2%") % lhs % rhs).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% < 0); %1% = 0; end") % lhs).str());
+    code_gen->AddOutputLine((boost::format("if (%1% < 0) then %1% = 0 end") % lhs).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedMINUS2(CodeGenerator* code_gen){
@@ -167,7 +207,7 @@ void FieldMathInstruction::ProcessSaturatedMINUS2(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and positive wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% - %2%") % lhs % rhs).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% < 0); %1% = 0; end") % lhs).str());
+    code_gen->AddOutputLine((boost::format("if (%1% < 0) then %1% = 0 end") % lhs).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedINC(CodeGenerator* code_gen){
@@ -178,7 +218,7 @@ void FieldMathInstruction::ProcessSaturatedINC(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and negative wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% + 1") % dest).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% > 255); %1% = 255; end") % dest).str());
+    code_gen->AddOutputLine((boost::format("if (%1% > 255) then %1% = 255 end") % dest).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedINC2(CodeGenerator* code_gen){
@@ -189,7 +229,7 @@ void FieldMathInstruction::ProcessSaturatedINC2(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and negative wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% + 1") % dest).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% > 32767); %1% = 32767; end") % dest).str());
+    code_gen->AddOutputLine((boost::format("if (%1% > 32767) then %1% = 32767 end") % dest).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedDEC(CodeGenerator* code_gen){
@@ -200,7 +240,7 @@ void FieldMathInstruction::ProcessSaturatedDEC(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and positive wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% - 1") % dest).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% < 0); %1% = 0; end") % dest).str());
+    code_gen->AddOutputLine((boost::format("if (%1% < 0) then %1% = 0 end") % dest).str());
 }
 
 void FieldMathInstruction::ProcessSaturatedDEC2(CodeGenerator* code_gen){
@@ -211,7 +251,7 @@ void FieldMathInstruction::ProcessSaturatedDEC2(CodeGenerator* code_gen){
     );
     // TODO: Respect destination bank sizes and positive wrap-around.
     code_gen->AddOutputLine((boost::format("%1% = %1% - 1") % dest).str());
-    code_gen->AddOutputLine((boost::format("--if (%1% < 0); %1% = 0; end") % dest).str());
+    code_gen->AddOutputLine((boost::format("if (%1% < 0) then %1% = 0 end") % dest).str());
 }
 
 void FieldMathInstruction::ProcessRDMSD(CodeGenerator* code_gen){

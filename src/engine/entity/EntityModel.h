@@ -16,6 +16,7 @@
 #pragma once
 
 #include "Entity.h"
+#include "ColourFade.h"
 
 /**
  * A 3D model for an entity.
@@ -78,6 +79,29 @@ class EntityModel : public Entity{
         virtual void ScriptTwistBones(const float x, const float y, const float z);
 
         virtual void ScriptResetLook();
+
+        virtual void ScriptSetTransparent(const bool transparent);
+
+        virtual void ScriptSetColourOffset(const int red, const int green, const int blue);
+
+        virtual void ScriptSetEyes(const int left, const int right, const int third);
+
+        virtual void ScriptSetBlinking(const bool blink);
+
+        virtual void ScriptSetColourFade(
+          const int red, const int green, const int blue, const int end_red, const int end_green,
+          const int end_blue, const int step_red, const int step_green, const int step_blue
+        );
+
+        virtual void ScriptStartColourFade();
+
+        virtual int ScriptKawaiSync();
+
+        virtual void ScriptSetShine(const bool shine);
+
+        virtual void ScriptSetPartVisible(const int part, const bool visible);
+
+        virtual void ScriptShowAllParts();
 
         virtual std::tuple<float, float, float> ScriptGetBonePosition(const int bone);
 
@@ -189,6 +213,129 @@ class EntityModel : public Entity{
          * Blend mode of the model, one of {@see Entity::EffectBlend}.
          */
         int blend_ = Entity::BLEND_NORMAL;
+
+        /**
+         * An eye of the model: the part of the head that has it and the texture of the closed
+         * eye.
+         */
+        struct Eye{
+
+            unsigned int sub_entity;
+
+            Ogre::String closed;
+
+            /**
+             * Texture of the open eye, which the part has at first.
+             */
+            Ogre::String open;
+        };
+
+        /**
+         * Looks for the eyes of the model, if it hasn't been done.
+         */
+        void FindEyes();
+
+        /**
+         * Draws an eye open or closed.
+         *
+         * @param[in] side 0 for the left eye, 1 for the right one.
+         * @param[in] closed True to close it.
+         */
+        void DrawEye(const unsigned int side, const bool closed);
+
+        /**
+         * Makes the character blink.
+         *
+         * @param[in] delta Seconds since the last update.
+         */
+        void UpdateBlinking(const float delta);
+
+        /**
+         * The left and right eyes. The texture of the closed one is empty if there is none.
+         */
+        Eye eyes_[2] = {};
+
+        bool eyes_searched_ = false;
+
+        bool blinking_ = true;
+
+        /**
+         * Frames, of 30 in a second, until the next blink.
+         */
+        int blink_frames_ = 0;
+
+        /**
+         * Time not counted yet in blink_frames_.
+         */
+        float blink_time_ = 0.0f;
+
+        /**
+         * Adds a colour to the model, if all its values are from -255 to 255.
+         */
+        void ApplyColourOffset(const int red, const int green, const int blue);
+
+        /**
+         * Runs the fade of the colour.
+         *
+         * @param[in] delta Seconds since the last update.
+         */
+        void UpdateColourFade(const float delta);
+
+        /**
+         * Stops the fade of the colour, and lets the scripts that wait for it go on.
+         */
+        void StopColourFade();
+
+        /**
+         * Gives the model the colour that is added to it: the one of the operations of KAWAI and
+         * the glint.
+         */
+        void ApplyEmission();
+
+        /**
+         * Runs the glint.
+         *
+         * @param[in] delta Seconds since the last update.
+         */
+        void UpdateShine(const float delta);
+
+        /**
+         * Colour that the operations of KAWAI add, from -1 to 1.
+         */
+        Ogre::ColourValue colour_offset_ = Ogre::ColourValue(0.0f, 0.0f, 0.0f, 0.0f);
+
+        bool shine_ = false;
+
+        /**
+         * Finds the parts of the model, if it hasn't been done.
+         */
+        void FindParts();
+
+        /**
+         * The parts of the model: the sub entities of each one. They come from the names of
+         * the parts of the mesh, which are bone/file/group.
+         */
+        std::vector<std::vector<unsigned int>> parts_;
+
+        bool parts_searched_ = false;
+
+        float shine_time_ = 0.0f;
+
+        /**
+         * Brightness that the glint added the last time the model was drawn.
+         */
+        float shine_level_ = 0.0f;
+
+        ColourFade fade_;
+
+        bool fading_ = false;
+
+        /**
+         * Time not run yet by the fade.
+         */
+        float fade_time_ = 0.0f;
+
+        std::vector<ScriptId> fade_sync_;
 
         /**
          * Materials created to give this model its own blending, so they are removed with it.

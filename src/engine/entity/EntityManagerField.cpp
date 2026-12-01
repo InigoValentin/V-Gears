@@ -69,7 +69,8 @@ void EntityManager::ApplyPlayerInput(){
         Ogre::Vector3 input = player_move_;
         input.normalise();
         const Ogre::Vector3 walk_move = rotation * input
-          * (player_entity_->GetMoveWalkSpeed() * Timer::getSingleton().GetGameTimeDelta());
+          * (player_entity_->GetMoveWalkSpeed() * player_speed_scale_
+            * Timer::getSingleton().GetGameTimeDelta());
         player_entity_->SetMovePosition(player_entity_->GetPosition() + walk_move);
         player_entity_->SetState(Entity::WALKMESH);
     }
@@ -127,9 +128,9 @@ void EntityManager::UpdateWalkingEntity(Entity* entity){
     // where Cloud ends the scene crouched).
     if (
       moved && !player_lock_ && player_entity_ == entity
-      && entity->GetDefaultAnimationName() != "Idle"
+      && entity->GetDefaultAnimationName() != entity->GetStandAnimationName()
     ){
-        entity->ScriptSetDefaultAnimation("Idle");
+        entity->ScriptSetDefaultAnimation(entity->GetStandAnimationName().c_str());
     }
     if (entity->GetMoveAutoAnimation() == false) return;
     if (moved){
@@ -150,7 +151,7 @@ void EntityManager::UpdateStandingEntity(Entity* entity){
 
 float EntityManager::GetWalkingSpeed(const Entity* entity) const{
     if (player_lock_ || player_entity_ != entity) return entity->GetMoveAutoSpeed();
-    float speed = entity->GetMoveWalkSpeed();
+    float speed = entity->GetMoveWalkSpeed() * player_speed_scale_;
     // TODO: Set as a constant. Or even better, as a configurable variable.
     // The run key inverts the default movement.
     if (player_run_ != player_default_run_) speed *= 4;

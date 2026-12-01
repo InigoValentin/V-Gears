@@ -48,27 +48,27 @@ void FieldModelInstruction::ProcessInst(
     switch (opcode_){
         case OPCODES::JOIN: ProcessJOIN(code_gen); break;
         case OPCODES::SPLIT: ProcessSPLIT(code_gen); break;
-        case OPCODES::BLINK: code_gen->WriteTodo(md.GetEntityName(), "BLINK"); break;
+        case OPCODES::BLINK: ProcessBLINK(code_gen, md.GetEntityName()); break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::EYETX:
-            code_gen->WriteTodo(md.GetEntityName(), "EYETX");
+            ProcessEYETX(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::TRNSP:
-            code_gen->WriteTodo(md.GetEntityName(), "TRNSP");
+            ProcessTRNSP(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::AMBNT:
-            code_gen->WriteTodo(md.GetEntityName(), "AMBNT");
+            ProcessAMBNT(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown03:
             code_gen->WriteTodo(md.GetEntityName(), "Unknown03");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown04:
-            code_gen->WriteTodo(md.GetEntityName(), "Unknown04");
+            code_gen->AddOutputLine("-- KAWAI Unknown04: ff7.exe does nothing with it.");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown05:
             code_gen->WriteTodo(md.GetEntityName(), "Unknown05");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::LIGHT:
-            code_gen->WriteTodo(md.GetEntityName(), "LIGHT");
+            ProcessLIGHT(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown07:
             code_gen->WriteTodo(md.GetEntityName(), "Unknown07");
@@ -80,30 +80,33 @@ void FieldModelInstruction::ProcessInst(
             code_gen->WriteTodo(md.GetEntityName(), "Unknown09");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::SBOBJ:
-            code_gen->WriteTodo(md.GetEntityName(), "SBOBJ");
+            ProcessSBOBJ(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown0B:
-            code_gen->WriteTodo(md.GetEntityName(), "Unknown0B");
+            code_gen->AddOutputLine("-- KAWAI Unknown0B: ff7.exe does nothing with it.");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown0C:
-            code_gen->WriteTodo(md.GetEntityName(), "Unknown0C");
+            code_gen->AddOutputLine("-- KAWAI Unknown0C: ff7.exe does nothing with it.");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::SHINE:
-            code_gen->WriteTodo(md.GetEntityName(), "SHINE");
+            ProcessSHINE(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::RESET:
-            code_gen->WriteTodo(md.GetEntityName(), "RESET");
+            code_gen->AddOutputLine(
+              (boost::format("self.%1%:show_all_parts()") % md.GetEntityName()).str()
+            );
             break;
         case OPCODES::KAWIW:
-            // Waits for the last KAWAI operation (eyes, light, transparency...) to end. Those
-            // operations are not implemented, so there is nothing to wait for.
-            code_gen->AddOutputLine("-- KAWIW: no KAWAI operation to wait for");
+            // Waits for the last KAWAI operation to end.
+            code_gen->AddOutputLine(
+              (boost::format("self.%1%:kawai_sync()") % md.GetEntityName()).str()
+            );
             break;
-        case OPCODES::PMOVA: code_gen->WriteTodo(md.GetEntityName(), "PMOVA"); break;
-        case OPCODES::PDIRA: code_gen->WriteTodo(md.GetEntityName(), "PDIRA"); break;
-        case OPCODES::PTURA: code_gen->WriteTodo(md.GetEntityName(), "PTURA"); break;
-        case OPCODES::PGTDR: code_gen->WriteTodo(md.GetEntityName(), "PGTDR"); break;
-        case OPCODES::PXYZI: code_gen->WriteTodo(md.GetEntityName(), "PXYZI"); break;
+        case OPCODES::PMOVA: ProcessPartyMove(code_gen, md.GetEntityName(), "move_to_party_member"); break;
+        case OPCODES::PDIRA: ProcessPartyMove(code_gen, md.GetEntityName(), "face_party_member"); break;
+        case OPCODES::PTURA: ProcessPTURA(code_gen, md.GetEntityName()); break;
+        case OPCODES::PGTDR: ProcessGETDIR(code_gen, "pgtdr"); break;
+        case OPCODES::PXYZI: ProcessPXYZI(code_gen); break;
         case OPCODES::TLKON: ProcessTLKON(code_gen, md.GetEntityName()); break;
         case OPCODES::PC:
             // The character is the one in the opcode. The one of CHAR is the model of the field's
@@ -140,9 +143,9 @@ void FieldModelInstruction::ProcessInst(
         case OPCODES::MSPED: ProcessMSPED(code_gen, md.GetEntityName()); break;
         case OPCODES::DIR: ProcessDIR(code_gen, md.GetEntityName()); break;
         case OPCODES::TURNGEN: ProcessTURNGEN(code_gen, md.GetEntityName()); break;
-        case OPCODES::TURN: code_gen->WriteTodo(md.GetEntityName(), "TURN"); break;
+        case OPCODES::TURN: ProcessTURN(code_gen, md.GetEntityName()); break;
         case OPCODES::DIRA: ProcessDIRA(code_gen, md.GetEntityName(), eng); break;
-        case OPCODES::GETDIR: code_gen->WriteTodo(md.GetEntityName(), "GETDIR"); break;
+        case OPCODES::GETDIR: ProcessGETDIR(code_gen, "getdir"); break;
         case OPCODES::GETAXY: ProcessGETAXY(code_gen); break;
         case OPCODES::GETAI: ProcessGETAI(code_gen, eng); break;
         case OPCODES::ANIM_2:
@@ -168,10 +171,10 @@ void FieldModelInstruction::ProcessInst(
         case OPCODES::SOLID: ProcessSOLID(code_gen, md.GetEntityName()); break;
         case OPCODES::TLKR2: ProcessTALKR(code_gen, md.GetEntityName()); break;
         case OPCODES::SLDR2: code_gen->WriteTodo(md.GetEntityName(), "SLDR2"); break;
-        case OPCODES::CCANM: code_gen->WriteTodo(md.GetEntityName(), "CCANM"); break;
-        case OPCODES::FCFIX: code_gen->WriteTodo(md.GetEntityName(), "FCFIX"); break;
-        case OPCODES::ANIMB: code_gen->WriteTodo(md.GetEntityName(), "ANIMB"); break;
-        case OPCODES::TURNW: code_gen->WriteTodo(md.GetEntityName(), "TURNW"); break;
+        case OPCODES::CCANM: ProcessCCANM(code_gen, md.GetEntityName(), md.GetCharacterId()); break;
+        case OPCODES::FCFIX: ProcessFCFIX(code_gen, md.GetEntityName()); break;
+        case OPCODES::ANIMB: ProcessANIMB(code_gen, md.GetEntityName()); break;
+        case OPCODES::TURNW: ProcessTURNW(code_gen, md.GetEntityName()); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
               md.GetEntityName(), address_, opcode_
@@ -565,24 +568,183 @@ void FieldModelInstruction::ProcessFMOVE(CodeGenerator* code_gen, const std::str
     code_gen->AddOutputLine((boost::format("self.%1%:move_auto_animation(true)") % entity).str());
 }
 
+std::string FieldModelInstruction::TurnWay(const unsigned int way){
+    switch (way){
+        case 0: return "Entity.CLOCKWISE";
+        case 1: return "Entity.ANTICLOCKWISE";
+        default: return "Entity.CLOSEST";
+    }
+}
+
+void FieldModelInstruction::ProcessPTURA(CodeGenerator* code_gen, const std::string& entity){
+    // As TURA, towards the character in a slot of the party.
+    code_gen->AddOutputLine((
+      boost::format("turn_to_party_member(self.%1%, %2%, %3%, %4%)")
+      % entity % params_[0]->GetUnsigned() % TurnWay(params_[2]->GetUnsigned())
+      % (params_[1]->GetUnsigned() / 30.0f)
+    ).str());
+}
+
+void FieldModelInstruction::ProcessPartyMove(
+  CodeGenerator* code_gen, const std::string& entity, const std::string& function
+){
+    code_gen->AddOutputLine((
+      boost::format("%1%(self.%2%, %3%)") % function % entity % params_[0]->GetUnsigned()
+    ).str());
+}
+
+void FieldModelInstruction::ProcessTURN(CodeGenerator* code_gen, const std::string& entity){
+    // Operands: the bank of the direction (in the low nibble), the direction as a signed word,
+    // 256 to a turn, the frames the turn lasts and its type. The model goes from its direction to
+    // that one as numbers, so it can give several turns, and the script waits for it.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    const unsigned int bank = params_[1]->GetUnsigned();
+    const unsigned int word = params_[2]->GetUnsigned() | (params_[3]->GetUnsigned() << 8);
+    std::string degrees;
+    if (bank == 0){
+        const int direction = word >= 0x8000 ? static_cast<int>(word) - 0x10000 : word;
+        degrees = (boost::format("%1%") % (direction * 360.0f / 256.0f)).str();
+    }
+    else{
+        degrees = (boost::format("((%1% + 32768) %% 65536 - 32768) * 1.40625")
+          % FieldCodeGenerator::FormatValueOrVariable(
+            cg->GetFormatter(), bank, params_[2]->GetUnsigned()
+          )
+        ).str();
+    }
+    const char* type = params_[5]->GetUnsigned() == 1 ? "Entity.LINEAR" : "Entity.SMOOTH";
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:turn_to_direction(%2%, Entity.DIRECT, %3%, %4%)")
+      % entity % degrees % type % (params_[4]->GetUnsigned() / 30.0f)
+    ).str());
+    code_gen->AddOutputLine((boost::format("self.%1%:turn_sync()") % entity).str());
+}
+
+void FieldModelInstruction::ProcessTURNW(CodeGenerator* code_gen, const std::string& entity){
+    code_gen->AddOutputLine((boost::format("self.%1%:turn_sync()") % entity).str());
+}
+
+void FieldModelInstruction::ProcessANIMB(CodeGenerator* code_gen, const std::string& entity){
+    code_gen->AddOutputLine((boost::format("self.%1%:stop_animation()") % entity).str());
+}
+
+void FieldModelInstruction::ProcessCCANM(
+  CodeGenerator* code_gen, const std::string& entity, int char_id
+){
+    // Operands: the animation, its speed and which one of the controlled character it replaces:
+    // the one to stand, to walk or to run.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    const unsigned int kind = params_[2]->GetUnsigned();
+    if (kind > 2) return;
+    const char* names[] = {"stand", "walk", "run"};
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_%2%_animation(\"%3%\")") % entity % names[kind]
+      % cg->GetFormatter().GetFriendlyAnimationName(char_id, params_[0]->GetUnsigned())
+    ).str());
+}
+
+void FieldModelInstruction::ProcessTRNSP(CodeGenerator* code_gen, const std::string& entity){
+    // The operand is 0 for an opaque model, any other value for a see-through one.
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_transparent(%2%)")
+      % entity % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())
+    ).str());
+}
+
+void FieldModelInstruction::ProcessAMBNT(CodeGenerator* code_gen, const std::string& entity){
+    // Operands: the red, green and blue to add to the colours of the model, signed words, and a
+    // byte that ff7.exe doesn't read here.
+    int values[3];
+    for (int i = 0; i < 3; ++ i){
+        const unsigned int word
+          = params_[i * 2]->GetUnsigned() | (params_[i * 2 + 1]->GetUnsigned() << 8);
+        values[i] = word >= 0x8000 ? static_cast<int>(word) - 0x10000 : static_cast<int>(word);
+    }
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_colour_offset(%2%, %3%, %4%)")
+      % entity % values[0] % values[1] % values[2]
+    ).str());
+}
+
+void FieldModelInstruction::ProcessEYETX(CodeGenerator* code_gen, const std::string& entity){
+    // Operands: the left and right eyes (1 open, 2 closed) and two more bytes.
+    if (params_.size() < 3) return;
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_eyes(%2%, %3%, %4%)") % entity % params_[0]->GetUnsigned()
+      % params_[1]->GetUnsigned() % params_[2]->GetUnsigned()
+    ).str());
+}
+
+void FieldModelInstruction::ProcessBLINK(CodeGenerator* code_gen, const std::string& entity){
+    // The operand is 1 to stop blinking.
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_blinking(%2%)")
+      % entity % FieldCodeGenerator::FormatInvertedBool(params_[0]->GetUnsigned())
+    ).str());
+}
+
+void FieldModelInstruction::ProcessLIGHT(CodeGenerator* code_gen, const std::string& entity){
+    // With 1 the fade starts. With 0 it is prepared: after a byte for the model, nine signed
+    // words (the colour to start with, the one to reach and the steps) and a byte.
+    if (params_[0]->GetUnsigned() != 0){
+        code_gen->AddOutputLine((boost::format("self.%1%:start_colour_fade()") % entity).str());
+        return;
+    }
+    if (params_.size() < 20) return;
+    std::string values;
+    for (int i = 0; i < 9; ++ i){
+        const unsigned int word
+          = params_[2 + i * 2]->GetUnsigned() | (params_[3 + i * 2]->GetUnsigned() << 8);
+        const int value = word >= 0x8000 ? static_cast<int>(word) - 0x10000 : static_cast<int>(word);
+        if (i > 0) values += ", ";
+        values += std::to_string(value);
+    }
+    code_gen->AddOutputLine(
+      (boost::format("self.%1%:set_colour_fade(%2%)") % entity % values).str()
+    );
+}
+
+void FieldModelInstruction::ProcessSHINE(CodeGenerator* code_gen, const std::string& entity){
+    // Operand 1 starts the glint, 0 prepares it (it comes before the 1, and ends the last one)
+    // and 2 stops it.
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_shine(%2%)") % entity
+      % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned() == 1 ? 1 : 0)
+    ).str());
+}
+
+void FieldModelInstruction::ProcessSBOBJ(CodeGenerator* code_gen, const std::string& entity){
+    // Operands: the number of parts and then, for each one, its number and 1 to show it or 0 to
+    // hide it. ff7.exe starts from all the parts shown (0x64e620).
+    code_gen->AddOutputLine((boost::format("self.%1%:show_all_parts()") % entity).str());
+    const unsigned int count = params_.empty() ? 0 : params_[0]->GetUnsigned();
+    for (unsigned int i = 0; i < count && 2 + i * 2 < params_.size(); ++ i){
+        code_gen->AddOutputLine((
+          boost::format("self.%1%:set_part_visible(%2%, %3%)") % entity
+          % params_[1 + i * 2]->GetUnsigned()
+          % FieldCodeGenerator::FormatBool(params_[2 + i * 2]->GetUnsigned())
+        ).str());
+    }
+}
+
+void FieldModelInstruction::ProcessFCFIX(CodeGenerator* code_gen, const std::string& entity){
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_direction_fixed(%2%)")
+      % entity % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())
+    ).str());
+}
+
 void FieldModelInstruction::ProcessTURA(
   CodeGenerator* code_gen, const std::string& entity, const FieldEngine& engine
 ){
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     const auto& dest_entity = engine.EntityByIndex(params_[0]->GetSigned());
-    std::string direction;
-    switch (params_[1]->GetUnsigned()){
-        case 0: direction = "Entity.CLOCKWISE"; break;
-        case 1: direction = "Entity.ANTICLOCKWISE"; break;
-        case 2: direction = "Entity.CLOSEST"; break;
-        // Default to closest:
-        default: direction = "Entity.CLOSEST"; break;
-    }
-    auto steps = params_[2]->GetUnsigned();
-    const float scaled_steps = static_cast<float>(steps) / 30.0f;
+    // Operands: the entity, the frames the turn lasts and the way to turn.
+    const std::string direction = TurnWay(params_[2]->GetUnsigned());
+    const float seconds = params_[1]->GetUnsigned() / 30.0f;
     code_gen->AddOutputLine((
       boost::format("self.%1%:turn_to_entity(entity_manager:get_entity(\"%2%\"), %3%, %4%)")
-      % entity % dest_entity.GetName() % direction % scaled_steps
+      % entity % dest_entity.GetName() % direction % seconds
     ).str());
     code_gen->AddOutputLine((boost::format("self.%1%:turn_sync()") % entity).str());
 }
@@ -760,6 +922,29 @@ void FieldModelInstruction::ProcessAXYZI(CodeGenerator* code_gen){
       % params_[0]->GetSigned() % params_[1]->GetSigned() % params_[2]->GetSigned()
       % params_[3]->GetSigned() % params_[4]->GetSigned() % params_[5]->GetSigned()
       % params_[6]->GetSigned() % params_[7]->GetSigned() % params_[8]->GetSigned()
+      % scale
+    ).str());
+}
+
+void FieldModelInstruction::ProcessGETDIR(CodeGenerator* code_gen, const std::string& function){
+    // Operands: the bank of the destination (in the low nibble), the entity (GETDIR) or the slot
+    // of the party (PGTDR) and the address.
+    code_gen->AddOutputLine((
+      boost::format("%1%(%2%, %3%, %4%)")
+      % function % params_[1]->GetUnsigned() % params_[3]->GetUnsigned()
+      % params_[2]->GetUnsigned()
+    ).str());
+}
+
+void FieldModelInstruction::ProcessPXYZI(CodeGenerator* code_gen){
+    // As AXYZI, for the character in a slot of the party.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    const float scale = 128.0f * cg->GetScaleFactor();
+    code_gen->AddOutputLine((
+      boost::format("pxyzi(%1%, %2%, %3%, %4%, %5%, %6%, %7%, %8%, %9%, %10%)")
+      % params_[0]->GetUnsigned() % params_[1]->GetUnsigned() % params_[2]->GetUnsigned()
+      % params_[3]->GetUnsigned() % params_[4]->GetUnsigned() % params_[5]->GetUnsigned()
+      % params_[6]->GetUnsigned() % params_[7]->GetUnsigned() % params_[8]->GetUnsigned()
       % scale
     ).str());
 }

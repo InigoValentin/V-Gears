@@ -392,7 +392,9 @@ int Entity::GetMoveTriangleId() const{return move_triangle_id_;}
 
 void Entity::SetMoveAutoRotation(const bool rotate){move_auto_rotation_ = rotate;}
 
-bool Entity::GetMoveAutoRotation() const{return move_auto_rotation_;}
+bool Entity::GetMoveAutoRotation() const{return move_auto_rotation_ && !direction_fixed_;}
+
+void Entity::ScriptSetDirectionFixed(const bool fixed){direction_fixed_ = fixed;}
 
 void Entity::SetMoveAutoAnimation(const bool animate){move_auto_animation_ = animate;}
 
@@ -408,6 +410,7 @@ const Ogre::String& Entity::GetMoveAnimationWalkName() const{return move_animati
 const Ogre::String& Entity::GetMoveAnimationRunName() const{return move_animation_run_;}
 
 void Entity::ScriptMoveToPosition(const float x, const float y){
+    direction_fixed_ = false;
     state_ = Entity::WALKMESH;
     move_position_ = Ogre::Vector3(x, y, 0);
     move_entity_ = nullptr;
@@ -420,6 +423,7 @@ void Entity::ScriptMoveToPosition(const float x, const float y){
 }
 
 void Entity::ScriptMoveToEntity(Entity* entity){
+    direction_fixed_ = false;
     state_ = Entity::WALKMESH;
     move_position_ = entity->GetPosition();
     move_entity_ = entity;
@@ -779,7 +783,30 @@ void Entity::ScriptSetDefaultAnimation(const char* animation){
     animation_default_ = Ogre::String(animation);
 }
 
+void Entity::ScriptSetStandAnimation(const char* animation){
+    animation_stand_ = Ogre::String(animation);
+    animation_default_ = animation_stand_;
+}
+
+const Ogre::String& Entity::GetStandAnimationName() const{return animation_stand_;}
+
+void Entity::ScriptSetWalkAnimation(const char* animation){move_animation_walk_ = animation;}
+
+void Entity::ScriptSetRunAnimation(const char* animation){move_animation_run_ = animation;}
+
+void Entity::ScriptStopAnimation(){
+    // An animation that ends where it is and is played once holds that pose, and releases the
+    // scripts that wait for it in the next update.
+    animation_state_ = REQUESTED_ANIMATION;
+    animation_play_type_ = PLAY_ONCE;
+    animation_end_time_ = 0.0f;
+}
+
 int Entity::ScriptAnimationSync(){
+    // An animation that has already finished is not waited for (ANIMW does nothing then). The model
+    // goes back to its default animation, which loops, and waiting for it would take a whole cycle
+    // of it: that is what made the pauses between the messages of the scenes with ANIME1 + ANIMW.
+    if (animation_state_ != REQUESTED_ANIMATION) return 1;
     ScriptId script = ScriptManager::getSingleton().GetCurrentScriptId();
     LOG_TRIVIAL(
       "Wait entity '" + name_ + "' animation for function '"
