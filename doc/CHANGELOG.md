@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Changes since 0.5.0. The effects of the battles are now the ones of the original game: the installer runs their code in `ff7.exe` and records what they draw. The world map runs much more of its original scripts, and the game can be saved on it.
+Changes since 0.5.0. The effects of the battles are now the ones of the original game: the installer runs their code in `ff7.exe` and records what they draw. The world map runs much more of its original scripts, and the game can be saved on it. The menus work as in the original, with the story events that use them.
 
 **The game data has to be installed again.**
 
@@ -20,7 +20,12 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 - The main track of the world map is the right one.
 - `--verify` reports the new world map files if they are missing.
 
+**Menus and story**
+- New kernel data: what the characters say about the limit manuals, how much each materia is worth to a thief and the order of the spells in the magic lists.
+- The field scripts convert the calls to the menus that steal, return, remove and restore materia, make the special materia, record the levels, make teams and name chocobos.
+
 **Converted data**
+- Fixed the defense and magic defense of the enemies, which were half of the ones used in battle.
 - Fixed the animations of the battle models: the movement of the whole model went backward and its rotation was lost, so runs, charges and spins went or faced the wrong way.
 - The battle models say how big they are and how they die as enemies.
 - The weapons have the sounds of their hits, critical hits and misses.
@@ -40,12 +45,48 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 - Limits that hit several times keep the defeated enemies until they are over.
 
 **Rules**
+- The enemy scripts change the strength, magic, dexterity, defenses and maximum HP of the enemies. Safer Sephiroth gets the strength that depends on the levels of the party, Knights of the Round and the fight before.
+- The spells are listed in a row for each kind of materia, also with Master Magic, in the order chosen in the config menu.
+- The battle message speed of the config menu sets how long the messages are shown.
 - Life, Life2 and Angel Whisper play on living targets, which they miss.
 - Enemies that escape leave the battle without giving rewards, and the ones that blow themselves up die and give them.
 - Master Magic gives all the spells, and Master Summon all the summons.
 
 **Enemy scripts**
 - Enemy scripts read and write the game variables, in battles started anywhere. Defeated bosses, such as the weapons, are recorded this way.
+
+### Menus
+
+**Rewritten menus**
+- The materia, equip and item menus are new, with cursors that stay in place. L1 and R1 change the character, Triangle removes a materia or the accessory, and Square goes between the materia and equip menus.
+- The item menu sorts the items, also by hand, and shows the key items in their places.
+- The name menu is the one of the original, where the letters are chosen one by one, and works again.
+- The begin menu works like the rest of the menus.
+
+**Fixes**
+- The magic menu shows what the linked materia add to each ability.
+- The main menu skips the empty places of the party.
+- Fixed the first key item being lost when a game is saved.
+- Young Cloud and Sephiroth show the weapon icon of Cloud.
+
+**Saving and items**
+- Save and PHS are locked and unlocked as the fields and the world map say, and hidden entries of the main menu are not shown.
+- The Tent can only be used where the game can be saved, and the Save Crystal creates a save point.
+- The limit manuals show what the character says.
+- New console commands: `/enable_save`, `/disable_save`, `/enable_phs` and `/disable_phs`.
+
+**Config and sounds**
+- The battle message, field message and magic order options work.
+- Equipping, using items and learning a limit break from a manual have their sounds.
+
+### Field and story
+
+- The play time is counted, shown in the main menu and saved. The countdown of the scenes follows it, also in menus and battles, and is saved.
+- Yuffie steals the materia of the party and gives them back.
+- The scenes with a fixed party take the materia off the characters, and the tutorial removes and restores them.
+- The special materia can be made at Cosmo Canyon.
+- The party can be split in teams before the last battle.
+- Chocobos can be named.
 
 ### World map
 

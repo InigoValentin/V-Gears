@@ -8,6 +8,16 @@ generate_control_key = function()
     end
 end
 
+--- Gets the position of a key item in the savegame.
+--
+-- The key item 0 goes after the rest: they were already saved one position before their ID, and the
+-- savegames made then have to keep working.
+--
+-- @param id ID of the key item (0 to MAX_KEY_SLOTS).
+local function key_item_slot(id)
+    return id == 0 and MAX_KEY_SLOTS or id - 1
+end
+
 --- Saves the game.
 --
 -- @param slot The slot to save at (0-15).
@@ -20,12 +30,10 @@ save_game = function(slot, force)
     -- Settings of the config menu, and the colours of the windows.
     UiContainer.ConfigMenu:save_settings()
     savemap_manager:set_money(Inventory.money)
-    savemap_manager:set_game_time(123456) -- TODO Actual data
-    savemap_manager:set_countdown_time(0) -- TODO Actual data
-    for i = 1, 50 do
-       if Inventory.key[i] == true then
-           savemap_manager:set_key_item(i - 1, true)
-       end
+    savemap_manager:set_game_time(math.floor(timer:get_play_time()))
+    savemap_manager:set_countdown_time(Timer.time)
+    for id = 0, MAX_KEY_SLOTS do
+        savemap_manager:set_key_item(key_item_slot(id), Inventory.key[id] == true)
     end
     savemap_manager:set_party(Party[1] or -1, Party[2] or -1, Party[3] or -1)
     -- The leader of the field is not always the first member of the party.
@@ -47,7 +55,18 @@ save_game = function(slot, force)
             end
         end
     end
-    -- TODO: Materia stash, when implemented.
+    -- All the positions are written, to remove what the savemap had before.
+    for i = 1, MAX_STOLEN_MATERIA do
+        local materia = MateriaStash[i]
+        savemap_manager:set_materia_stash(i - 1, materia ~= nil and materia.id or -1, materia ~= nil and materia.ap or 0)
+        if materia ~= nil and materia.id == Materia.ENEMY_SKILL_ID then
+            for s = 1, 24 do
+                if materia.skills ~= nil and materia.skills[s] == true then
+                    savemap_manager:set_e_skill_materia_stash(i - 1, s - 1, true)
+                end
+            end
+        end
+    end
     if world_map_module:is_active() then
         WorldSave.save()
     else
@@ -211,8 +230,8 @@ load_game = function(slot)
     -- Settings of the config menu, and the colours of the windows.
     UiContainer.ConfigMenu:load_settings(slot)
     Inventory.money = savemap_manager:get_slot_money(slot)
-    -- TODO: Game time
-    -- TODO: Countdown
+    timer:set_play_time(savemap_manager:get_slot_game_time(slot))
+    Timer.set(savemap_manager:get_slot_countdown_time(slot))
     for p = 1, 3 do
         Party[p] = savemap_manager:get_slot_party_member(slot, p - 1)
         if Party[p] == -1 then
@@ -254,9 +273,23 @@ load_game = function(slot)
             Materia[i] = nil
         end
     end
-    -- TODO: Stash (same as materia)
-    for i = 1, MAX_KEY_SLOTS do
-        Inventory.key[i] = savemap_manager:get_slot_key_item(slot, i - 1)
+    MateriaStash = {}
+    for i = 1, MAX_STOLEN_MATERIA do
+        local id = savemap_manager:get_slot_stash_at_pos_id(slot, i - 1)
+        if id >= 0 then
+            local materia = {id = id, ap = savemap_manager:get_slot_stash_at_pos_ap(slot, i - 1)}
+            if id == Materia.ENEMY_SKILL_ID then
+                materia.ap = 0
+                materia.skills = {}
+                for s = 1, 24 do
+                    materia.skills[s] = savemap_manager:is_slot_stash_at_pos_e_skill_learned(slot, i - 1, s - 1)
+                end
+            end
+            MateriaStash[#MateriaStash + 1] = materia
+        end
+    end
+    for id = 0, MAX_KEY_SLOTS do
+        Inventory.key[id] = savemap_manager:get_slot_key_item(slot, key_item_slot(id))
     end
     load_characters(slot)
     export_character_names()

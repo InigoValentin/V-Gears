@@ -53,7 +53,8 @@ started, or the enemy left out.
 ## Battle: attacks that do no damage yet
 
 The Chocobuckle and Time Damage attacks (formula 6, modifiers 9 and 11) read counters of the savegame (escapes
-and play time), and do no damage (see `calculate_attack` in `battle_ui.lua`).
+and play time), and do no damage (see `calculate_attack` in `battle_ui.lua`). The play time is counted now
+(`timer:get_play_time`), so Time Damage can be done. The escapes are not counted.
 
 ## Battle: effects that are missing
 
@@ -309,9 +310,31 @@ would leave that script stopped.
 Found by reading the code. No case is known in the game: no use of these functions was found in the installer or in
 the engine scripts. The fix is to continue the waiting scripts, or to move them to the new entry.
 
-## Saving: the game time and the countdown are not saved
+## Menus: materia tutorials
 
-The savemap reads and writes both, but `save.lua` doesn't pass the real values: it saves a fixed game time
-(`set_game_time(123456)`) and a countdown of 0 (`set_countdown_time(0)`), and loading ignores them (the two TODOs in
-the load function). A game saved while a countdown runs loses it. The countdown is in the system timer
-(`timer:set_timer` and `timer:get_timer`).
+The `TUTOR` opcode, that plays the tutorials of the menus, is not implemented (20 uses in 4 fields).
+
+## Field: ending credits
+
+The field menu 5 (`ending_credits` in `field.lua`) does nothing.
+
+## Menus: not checked in the game
+
+These passed only tests outside the game:
+
+- Naming a chocobo, from the console and at the farm.
+- The party menu opened by a field, the third team of two characters and the split of the last dungeon (lastmap).
+- The save menu opened by a field (elminn_2, fship_3).
+- The tutorial that removes and restores materia, and the special materia of Cosmo Canyon.
+- The changes of Safer Sephiroth.
+
+## Menus: differences with the original
+
+- The PHS lets locked characters swap places inside the party, except while making teams. ff7.exe doesn't let them
+  be moved at all (mask at savemap 0x10A4).
+- The help of the PHS opened by a field changes every 128 frames, as in ff7.exe, assuming that the menus run at 60
+  frames per second.
+- The names given to the chocobos are left in the field variables, but whether they are shown anywhere has not been
+  checked.
+- The shop seems to play the sound 264 of ff7.exe, and the engine plays another one. Not checked.
+

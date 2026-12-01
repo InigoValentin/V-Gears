@@ -151,7 +151,7 @@ UiContainer.StatusMenu = UiContainer.Menu.new{
         else
             ui_manager:get_widget(equipment .. "Acc.Lbl"):set_text("")
         end
-        ui_manager:get_widget(equipment .. "Wpn.Icon"):set_image("icons/item_weapon_" .. tostring(self.char_id) .. ".png")
+        ui_manager:get_widget(equipment .. "Wpn.Icon"):set_image(UiContainer.weapon_icon(self.char_id))
         self:populate_slots("Wpn", weapon, character.weapon.materia)
         self:populate_slots("Arm", armor, character.armor.materia)
     end,

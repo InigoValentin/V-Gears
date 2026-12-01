@@ -275,6 +275,13 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         void Initialise();
 
         /**
+         * Sets how fast the texts of the field windows are written, as in the original game.
+         *
+         * @param[in] speed From 0 (fast) to 255 (slow).
+         */
+        void SetMessageSpeed(const float speed);
+
+        /**
          * Processes an input event.
          *
          * @param[in] event Event to process.
@@ -573,5 +580,10 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
          * Stored solely to not re-set the text if the time is the same.
          */
         unsigned int timer_seconds_;
+
+        /**
+         * How fast the texts of the field windows are written, from 0 (fast) to 255 (slow).
+         */
+        float message_speed_;
 };
 

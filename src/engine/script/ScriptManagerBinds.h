@@ -442,6 +442,7 @@ void ScriptManager::InitBinds(){
       "set_numeric", &DialogsManager::SetNumeric,
       "set_number", &DialogsManager::SetNumber,
       "update_timer", &DialogsManager::UpdateTimer,
+      "set_message_speed", &DialogsManager::SetMessageSpeed,
       "set_mode", &DialogsManager::SetMode,
       "dialog_set_text", &DialogsManager::SetText,
       "show_message", &DialogsManager::ShowScriptMessage,
@@ -508,7 +509,9 @@ void ScriptManager::InitBinds(){
       "Timer",
       "get_game_time_total", &Timer::GetGameTimeTotal,
       "set_timer", &Timer::SetGameTimer,
-      "get_timer", &Timer::GetGameTimer
+      "get_timer", &Timer::GetGameTimer,
+      "set_play_time", &Timer::SetPlayTime,
+      "get_play_time", &Timer::GetPlayTime
     );
 
     // Commands that control script execution

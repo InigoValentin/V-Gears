@@ -299,6 +299,9 @@ void DataInstaller::KernelStep(){
             Say("Parsing item and materia prices...");
             kernel->ReadPrices();
             kernel->WriteShops(dir + "shops.lua");
+            kernel->WriteLimitManualMessages(dir + "limit_manuals.lua");
+            kernel->WriteMateriaStealValues(dir + "materia_steal.lua");
+            kernel->WriteMagicOrder(dir + "magic_order.lua");
             break;
         case KERNEL_COMMANDS:
             Say("Extracting command data...");

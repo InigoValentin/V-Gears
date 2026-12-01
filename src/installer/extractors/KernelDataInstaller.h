@@ -55,6 +55,30 @@ class KernelDataInstaller{
         void WriteShops(std::string file_name);
 
         /**
+         * Writes what the characters say when a manual of the last limit breaks is used, read from
+         * the executable.
+         *
+         * @param file_name Path of the Lua file to write.
+         */
+        void WriteLimitManualMessages(std::string file_name);
+
+        /**
+         * Writes how valuable each materia is for the scene where they are stolen, read from the
+         * executable.
+         *
+         * @param file_name Path of the Lua file to write.
+         */
+        void WriteMateriaStealValues(std::string file_name);
+
+        /**
+         * Writes the group and position of each spell in the orders of the magic menu, read from
+         * the kernel.
+         *
+         * @param file_name Path of the Lua file to write.
+         */
+        void WriteMagicOrder(std::string file_name);
+
+        /**
          * Reads the command data from the kernel.
          *
          * @return The number of commands read.

@@ -131,6 +131,9 @@ Inventory.ORDER = {
 
 Materia = {}
 
+--- The materia that Yuffie stole (see Party.steal_materia), in the same format as the ones of Materia.
+MateriaStash = {}
+
 --- Types of materia
 Materia.TYPE = {
     MAGIC = 1,

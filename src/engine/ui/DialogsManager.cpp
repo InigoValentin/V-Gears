@@ -40,7 +40,8 @@ DialogsManager::DialogsManager():
   limit_area_(NULL),
   map_name_(""),
   timer_window_id_(-1),
-  timer_seconds_(0)
+  timer_seconds_(0),
+  message_speed_(127)
 {LOG_TRIVIAL("DialogsManager created.");}
 
 DialogsManager::~DialogsManager(){
@@ -77,7 +78,7 @@ void DialogsManager::Initialise(){
         data->window = widget->GetChild("Window");
         data->text_area = text_area;
         //data->text_area->SetTextPrintSpeed(256);
-        data->text_area->SetTextPrintSpeed(25);
+        data->text_area->SetTextPrintSpeed(message_speed_);
         //data->text_area->SetTextScrollTime(0.267f);
         data->text_area->SetTextScrollTime(0.1f);
         data->cursor = widget->GetChild("Cursor");
@@ -85,6 +86,11 @@ void DialogsManager::Initialise(){
         messages_.push_back(data);
     }
     LOG_TRIVIAL("DialogsManager initialized.");
+}
+
+void DialogsManager::SetMessageSpeed(const float speed){
+    message_speed_ = speed;
+    for (MessageData* data : messages_) data->text_area->SetTextPrintSpeed(message_speed_);
 }
 
 void DialogsManager::Input(const VGears::Event& input){

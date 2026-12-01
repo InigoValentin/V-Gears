@@ -28,6 +28,23 @@ local MENU_ATTACKS = {
     [8] = true,  -- Life2
 }
 
+--- Effects of the linked support materia, in the order the box of the added abilities lists them:
+-- the field of the links, its text, and the number shown after it, if any. The numbers are the uses
+-- per battle of All and Quadra Magic, and the level of MP Turbo (10% of power each).
+local ADDED = {
+    { key = "all", text = "MagicMenuLinkAll", number = function(value) return value end, offset = 34 },
+    { key = "quadra", text = "MagicMenuLinkQuadra", number = function(value) return value end, offset = 34 },
+    { key = "mp_absorb", text = "MagicMenuLinkMpAbsorb" },
+    { key = "hp_absorb", text = "MagicMenuLinkHpAbsorb" },
+    { key = "steal_as_well", text = "MagicMenuLinkSteal" },
+    { key = "added_cut", text = "MagicMenuLinkCut" },
+    { key = "mp_turbo", text = "MagicMenuLinkTurbo", number = function(value) return math.floor(value / 10) end, offset = 52 },
+}
+
+--- Rows and columns of the box of the added abilities, filled column by column.
+local ADDED_ROWS = 4
+local ADDED_COLUMN_WIDTH = 78
+
 --- Creates the entry of the list for an attack.
 --
 -- @param id ID of the attack.
@@ -70,7 +87,9 @@ end
 --
 -- OK on one of them opens a window with the party to choose who receives it. The spell heals or
 -- revives and the MP are spent, or it fails (Error sound) and nothing is spent.
--- TODO: Added-Ability is always "Nothing." The ability linked to the materia isn't calculated.
+--
+-- While in the grid, a box lists what the support materia linked to the materia of the highlighted
+-- ability add to it.
 UiContainer.MagicMenu = UiContainer.Menu.new{
 
     id = "magic",
@@ -82,6 +101,9 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
     --- Rows of the grid of the character, by kind (magic, summon, e_skill). Each row is a list of
     -- up to COLUMNS entries.
     rows = { magic = {}, summon = {}, e_skill = {} },
+
+    --- Effects of the linked materia, by attack ID.
+    links = {},
 
     --- Kind of abilities whose grid is shown.
     kind = "magic",
@@ -153,6 +175,7 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
         target = {
             cursor = function(self) return self.target_cursor end,
             axis = "vertical",
+            confirm_sound = false,
             confirm = function(self, cursor)
                 return self:cast_spell(cursor:index())
             end,
@@ -213,6 +236,7 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
         local entry = self.rows[self.kind][self.row][self.column]
         local target = Party[self.target_slots[position]]
         if not Characters.cast_menu_spell(self.char_id, entry.id, target) then return false end
+        UiContainer.play_sound(UiContainer.Sound.ITEM)
 
         -- HP and MP changed.
         self:populate_targets()
@@ -258,6 +282,37 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
         for _, id in ipairs(abilities.e_skill) do e_skills[#e_skills + 1] = create_entry(id, nil, mp) end
         rows.e_skill = split_in_rows(e_skills)
         self.rows = rows
+        self.links = abilities.links
+    end,
+
+    --- Lists the effects the linked materia add to an ability, or "Nothing.".
+    --
+    -- @param id Attack ID of the ability.
+    populate_added = function(self, id)
+        local links = self.links[id] or {}
+        local count = 0
+        for _, effect in ipairs(ADDED) do
+            local value = links[effect.key] or 0
+            if value > 0 then
+                count = count + 1
+                local text = ui_manager:get_widget(ROOT .. "Character.Added.Link" .. count)
+                local number = ui_manager:get_widget(ROOT .. "Character.Added.Number" .. count)
+                local x = ADDED_COLUMN_WIDTH * math.floor((count - 1) / ADDED_ROWS)
+                text:set_x(0, x)
+                text:set_text("<include name=\"" .. effect.text .. "\"/>")
+                text:set_visible(true)
+                number:set_visible(effect.number ~= nil)
+                if effect.number ~= nil then
+                    number:set_x(0, x + effect.offset)
+                    number:set_text(UiContainer.pad_value(effect.number(value), 3))
+                end
+            end
+        end
+        for i = count + 1, #ADDED do
+            ui_manager:get_widget(ROOT .. "Character.Added.Link" .. i):set_visible(false)
+            ui_manager:get_widget(ROOT .. "Character.Added.Number" .. i):set_visible(false)
+        end
+        ui_manager:get_widget(ROOT .. "Character.Added.Nothing"):set_visible(count == 0)
     end,
 
     --- Shows the grid of a kind of abilities, with the cursor out of it.
@@ -348,6 +403,7 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
             "Position" .. tostring(visible_row) .. "-" .. tostring(self.column))
         local entry = self.rows[self.kind][self.row][self.column]
         ui_manager:get_widget(ROOT .. "Help.Help"):set_text(entry.description)
+        self:populate_added(entry.id)
         ui_manager:get_widget(ROOT .. "Side.Cost.MpValue"):set_text(UiContainer.zero_pad_value(entry.mp, 3))
         local uses = ui_manager:get_widget(ROOT .. "Side.Cost.Uses")
         uses:set_visible(entry.uses ~= nil)

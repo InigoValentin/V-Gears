@@ -2037,6 +2037,18 @@ UiContainer.BattleUi = {
         return math.floor(value / 2 ^ offset) % 2 ^ (8 * BattleAI.SIZE_BYTES[size])
     end,
 
+    --- Stats of the enemies that the scripts can change, by actor field: the name in the stats of
+    -- the enemy and the number of values it can hold.
+    AI_ENEMY_STATS = {
+        [0x68] = {name = "str", limit = 256},
+        [0x70] = {name = "mag", limit = 256},
+        [0xA0] = {name = "dex", limit = 256},
+        [0x100] = {name = "def", limit = 65536},
+        [0x110] = {name = "spr", limit = 65536},
+        -- Maximum HP.
+        [0x180] = {name = "hp_max", limit = 4294967296},
+    },
+
     --- Writes an actor field of the scripts. Only some fields do something.
     ai_write_actor = function(self, actor, field, size, value)
         local side, index = self:ai_combatant_of(actor)
@@ -2068,6 +2080,16 @@ UiContainer.BattleUi = {
                 c.hidden = value ~= 0
                 battle_manager:set_enemy_visible(index - 1, value == 0)
             end
+        elseif side == Battle.TargetGroup.ENEMIES and self.AI_ENEMY_STATS[field] ~= nil and size > 0 then
+            local stat = self.AI_ENEMY_STATS[field]
+            c.stats[stat.name] = math.floor(value) % stat.limit
+            if field == 0x180 then c.stats.hp = math.min(c.stats.hp, c.stats.hp_max) end
+        elseif side == Battle.TargetGroup.ENEMIES and field == 0x160 and size == 3
+            and math.floor(value) % 4294967296 > 0
+        then
+            -- The scripts set the HP of the enemies: it is not damage or healing that is shown.
+            c.stats.hp = math.min(c.stats.hp_max, math.floor(value) % 4294967296)
+            self:update_near_death(side, index)
         elseif field >= 0x160 and field < 0x180 and size == 3 then
             -- HP.
             local stats = self:get_combat_stats(side, index)
@@ -3115,7 +3137,8 @@ UiContainer.BattleUi = {
         self:set_window_pink("BattleUi.Container.Message", pink == true)
         ui_manager:get_widget("BattleUi.Container.Message.Name"):set_text(text)
         -- The pink messages of the limit bars go away by themselves.
-        self.message_until = (pink == true and self.message_timed) and timer:get_game_time_total() + 2.5 or nil
+        self.message_until = (pink == true and self.message_timed)
+          and timer:get_game_time_total() + self:get_message_time() or nil
         self.message_timed = false
     end,
 
@@ -3282,10 +3305,19 @@ UiContainer.BattleUi = {
     --- Message of ff7.exe (battle text 91) for a character that can't pay a spell.
     NOT_ENOUGH_MP = "Not enough MP!!",
 
+    --- Gets the seconds the messages that go away by themselves are shown, by the battle message speed
+    -- of the config menu (0 fast to 10 slow), as in ff7.exe (0x5be3e5): a quarter of the speed (0 to
+    -- 255) plus four frames, at 15 per second.
+    get_message_time = function(self)
+        local speed = 5
+        if MenuSettings ~= nil and MenuSettings.config ~= nil then speed = MenuSettings.config.battle_message or 5 end
+        return (math.floor(math.floor(speed * 255 / 10) / 4) + 4) / 15
+    end,
+
     --- Shows a message that goes away by itself after a moment.
     show_timed_message = function(self, text)
         self:show_message(text)
-        self.message_until = timer:get_game_time_total() + 2
+        self.message_until = timer:get_game_time_total() + self:get_message_time()
     end,
 
     --- Takes from an enemy the MP of an attack, as ff7.exe does for every combatant (0x5dbde0).
@@ -5851,8 +5883,8 @@ UiContainer.BattleUi = {
         return tags
     end,
 
-    --- Groups the entries of a list in rows. The spells of the same materia go in the same row, four
-    -- at most (a materia with more, like Master Magic, continues in the next row), with the first modifier of the materia.
+    --- Groups the entries of a list in rows. The spells of the same kind of materia go in the same
+    -- row, four at most, with the first modifier of the first one.
     -- The rows of the other lists have one entry.
     --
     -- @return Rows: {entries = {...}, tag = text of the modifiers}.
@@ -6018,36 +6050,6 @@ UiContainer.BattleUi = {
 
     --- Loads party character data
     --
-    --- Gets the effects of the support materia linked to the materia of a slot.
-    --
-    -- @param equip The weapon or armor of the character ({@see Characters}).
-    -- @param slot Slot of the materia (1-8).
-    -- @return A table: all (times it can be used on all the targets, per battle), mp_turbo (percent
-    -- of extra power), hp_absorb, mp_absorb, quadra (times per battle), added_cut and steal_as_well (0 or 1).
-    get_materia_links = function(self, equip, slot)
-        local links = {all = 0, mp_turbo = 0, hp_absorb = 0, mp_absorb = 0, quadra = 0, added_cut = 0, steal_as_well = 0}
-        local item = Game.Items[equip.id]
-        if item == nil or item.slots == nil then return links end
-        for _, partner_slot in ipairs(Characters.get_linked_slots(item, slot)) do
-            local partner = equip.materia[partner_slot - 1]
-            local definition = partner ~= nil and Game.Materia[partner.id] or nil
-            if definition ~= nil and definition.link ~= nil then
-                local id = definition.link.id
-                local level = Characters.get_materia_level(definition, partner.ap or 0)
-                local param = definition.link.param[level] or definition.link.param[1] or 0
-                if id == Materia.LINK.ALL then links.all = math.max(links.all, param)
-                elseif id == Materia.LINK.MP_TURBO then links.mp_turbo = math.max(links.mp_turbo, param)
-                elseif id == Materia.LINK.HP_ABSORB then links.hp_absorb = 1
-                elseif id == Materia.LINK.MP_ABSORB then links.mp_absorb = 1
-                elseif id == Materia.LINK.QUADRA_MAGIC then links.quadra = math.max(links.quadra, param)
-                elseif id == Materia.LINK.ADDED_CUT then links.added_cut = 1
-                elseif id == Materia.LINK.STEAL_AS_WELL then links.steal_as_well = 1
-                end
-            end
-        end
-        return links
-    end,
-
     --- Gets the counterattacks of a character: Counter materia paired with a command materia, and
     -- Magic Counter materia paired with a magic materia.
     --
@@ -6399,7 +6401,7 @@ UiContainer.BattleUi = {
         end
         if #statuses > 0 then text = text .. " | Status: " .. table.concat(statuses, ", ") end
         self:show_message(text, false)
-        self.message_until = timer:get_game_time_total() + 4
+        self.message_until = timer:get_game_time_total() + self:get_message_time()
     end,
 
     --- Tries to steal an item from an enemy.
@@ -6555,7 +6557,7 @@ UiContainer.BattleUi = {
                             local ap = equip.materia[m - 1].ap
                             local level = 0
                             for l = 1, #materia.levels_ap do if materia.levels_ap[l] <= ap then level = l end end
-                            local links = self:get_materia_links(equip, m)
+                            local links = Characters.get_materia_links(equip, m)
                             if materia.type == 5 then -- Summon
                                 for _, given in ipairs(Characters.get_materia_summons(materia, level)) do
                                     local summon = {
@@ -6577,7 +6579,6 @@ UiContainer.BattleUi = {
                                 for _, spell in ipairs(Characters.get_materia_spells(materia, level)) do
                                     local magic = {
                                         id = spell,
-                                        group = (e - 1) * 10 + m,
                                         all = links.all,
                                         quadra = links.quadra,
                                         mp_turbo = links.mp_turbo,
@@ -6639,13 +6640,20 @@ UiContainer.BattleUi = {
                   end
                 )
 
-                -- The spells of a materia go together, in the order of the materia (weapon first).
-                if #self.party[i].magic > 1 then
-                    table.sort(self.party[i].magic, function(l, r)
-                        if l.group ~= r.group then return l.group < r.group end
-                        return l.id < r.id
-                    end)
+                -- The spells go in the groups and order of the magic menu.
+                local ids, spells = {}, {}
+                for _, spell in ipairs(self.party[i].magic) do
+                    ids[#ids + 1] = spell.id
+                    spells[spell.id] = spell
                 end
+                local sorted = {}
+                for _, group in ipairs(Characters.group_magic(ids)) do
+                    for _, id in ipairs(group) do
+                        spells[id].group = Characters.magic_family(id)
+                        sorted[#sorted + 1] = spells[id]
+                    end
+                end
+                self.party[i].magic = sorted
                 if #self.party[i].summon > 1 then table.sort(self.party[i].summon, function(l, r) return l.id < r.id end) end
                 -- The first command is the Attack one (or its replacement), and the Limit one takes its place when
                 -- the limit bar is full.

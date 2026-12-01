@@ -179,22 +179,16 @@ void FieldWindowInstruction::ProcessMENU(CodeGenerator* code_gen){
             code_gen->AddOutputLine("ending_credits()");
             break;
         case 0x06: // Name menu
-            if (param == 64) // ID 64 is for chocobos.
+            if (param >= 100) // From 100 on, it names a chocobo.
                 code_gen->AddOutputLine("name_chocobo()");
             else
                 code_gen->AddOutputLine((boost::format("name_character(%1%)") % param).str());
             break;
         case 0x07: // Form party.
-            switch (param){
-                case 0x01: // Split in 3 teams (last battle).
-                    code_gen->AddOutputLine("Party.split_teams(3)");
-                    break;
-                case 0x02: // Split in 2 teams (last battle).
-                    code_gen->AddOutputLine("Party.split_teams(2)");
-                    break;
-                default: // 0x00: Normal, form party of three.
-                    code_gen->AddOutputLine("Party.choose_party()");
-            }
+            // Parameters other than zero ask for a party of that size (1 to 3), or for one of the
+            // teams of the last dungeon (4 to 8).
+            if (param == 0) code_gen->AddOutputLine("Party.choose_party()");
+            else code_gen->AddOutputLine((boost::format("Party.choose_party(%1%)") % param).str());
             break;
         case 0x08: //Shop
             code_gen->AddOutputLine((boost::format("open_shop(%1%)") % param).str());
@@ -207,6 +201,22 @@ void FieldWindowInstruction::ProcessMENU(CodeGenerator* code_gen){
             break;
         case 0x0F: // Steal materia event.
             code_gen->AddOutputLine("Party.steal_materia()");
+            break;
+        case 0x10: // The stolen materia are returned.
+            code_gen->AddOutputLine("Party.return_stolen_materia()");
+            break;
+        case 0x16: // Check if a special materia can be made.
+            code_gen->AddOutputLine(
+              (boost::format("Party.check_special_materia(%1%)") % param).str()
+            );
+            break;
+        case 0x17: // Make a special materia.
+            code_gen->AddOutputLine(
+              (boost::format("Party.make_special_materia(%1%)") % param).str()
+            );
+            break;
+        case 0x18: // Record the levels of the characters.
+            code_gen->AddOutputLine("Party.record_levels()");
             break;
         case 0x11: // Take the materia off a character.
             code_gen->AddOutputLine(
@@ -222,6 +232,10 @@ void FieldWindowInstruction::ProcessMENU(CodeGenerator* code_gen){
             code_gen->AddOutputLine(
               (boost::format("Characters.restore_materia(%1%)") % param).str()
             );
+            break;
+        case 0x19: // Used before the last battle.
+            // ff7.exe leaves the field for a mode that does nothing, and comes back.
+            code_gen->AddOutputLine("-- MENU 25: nothing to do.");
             break;
         default:
             code_gen->AddOutputLine(

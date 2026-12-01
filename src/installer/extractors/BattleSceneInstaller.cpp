@@ -244,8 +244,10 @@ void BattleSceneInstaller::AddEnemyStats(TiXmlElement& parent, const Enemy& enem
     TiXmlElement& stats = AddElement(parent, "stats");
     AddParameter(stats, "stat", "str", enemy.str);
     AddParameter(stats, "stat", "mag", enemy.mag);
-    AddParameter(stats, "stat", "def", enemy.def);
-    AddParameter(stats, "stat", "mdef", enemy.mdef);
+    // The defenses of the data of the enemies are half of the ones used in battle: ff7.exe doubles
+    // them when it loads an enemy (0x5d083b).
+    AddParameter(stats, "stat", "def", enemy.def * 2);
+    AddParameter(stats, "stat", "mdef", enemy.mdef * 2);
     AddParameter(stats, "stat", "spd", enemy.spd);
     AddParameter(stats, "stat", "lck", enemy.lck);
     AddParameter(stats, "stat", "eva", enemy.eva);

@@ -12,7 +12,10 @@
     <script file="game/kernel/growth.lua" />
     <script file="game/kernel/items.lua" />
     <script file="game/kernel/key_items.lua" />
+    <script file="game/kernel/limit_manuals.lua" />
+    <script file="game/kernel/magic_order.lua" />
     <script file="game/kernel/materia.lua" />
+    <script file="game/kernel/materia_steal.lua" />
     <script file="game/kernel/shops.lua" />
     <script file="game/kernel/summons.lua" />
     <script file="game/kernel/weapons.lua" />

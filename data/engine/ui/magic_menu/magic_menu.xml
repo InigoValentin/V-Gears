@@ -8,7 +8,21 @@
             </widget>
             <widget name="Added" x="158" y="14" width="150" height="40" visible="false">
                 <text_area name="Label" text_name="MagicMenuAddedAbility" x="0" y="0" font="FFVIIFont" visible="true" />
-                <text_area name="Value" text_name="MagicMenuNothing" x="13" y="20" font="FFVIIFont" visible="true" />
+                <text_area name="Nothing" text_name="MagicMenuNothing" x="13" y="20" font="FFVIIFont" visible="true" />
+                <text_area name="Link1" x="0" y="17" font="FFVIIFont" visible="false" />
+                <text_area name="Number1" x="34" y="19" font="FFVIIMenuDigits" visible="false" />
+                <text_area name="Link2" x="0" y="31" font="FFVIIFont" visible="false" />
+                <text_area name="Number2" x="34" y="33" font="FFVIIMenuDigits" visible="false" />
+                <text_area name="Link3" x="0" y="45" font="FFVIIFont" visible="false" />
+                <text_area name="Number3" x="34" y="47" font="FFVIIMenuDigits" visible="false" />
+                <text_area name="Link4" x="0" y="59" font="FFVIIFont" visible="false" />
+                <text_area name="Number4" x="34" y="61" font="FFVIIMenuDigits" visible="false" />
+                <text_area name="Link5" x="78" y="17" font="FFVIIFont" visible="false" />
+                <text_area name="Number5" x="112" y="19" font="FFVIIMenuDigits" visible="false" />
+                <text_area name="Link6" x="78" y="31" font="FFVIIFont" visible="false" />
+                <text_area name="Number6" x="112" y="33" font="FFVIIMenuDigits" visible="false" />
+                <text_area name="Link7" x="78" y="45" font="FFVIIFont" visible="false" />
+                <text_area name="Number7" x="112" y="47" font="FFVIIMenuDigits" visible="false" />
             </widget>
         </widget>
         <widget name="Title" x="100%-98" y="0" width="98" height="27" visible="true">

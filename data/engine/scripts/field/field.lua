@@ -39,19 +39,10 @@ dispatch_menu = function(menu_id, parameter)
     if menu_id == 5 then
         ending_credits()
     elseif menu_id == 6 then
-        if parameter == 64 then
-            name_chocobo()
-        else
-            name_character(parameter)
-        end
+        -- It names a chocobo with the parameters from 100 on.
+        name_character(parameter)
     elseif menu_id == 7 then
-        if parameter == 1 then
-            Party.split_teams(3)
-        elseif parameter == 2 then
-            Party.split_teams(2)
-        else
-            Party.choose_party()
-        end
+        Party.choose_party(parameter)
     elseif menu_id == 8 then
         open_shop(parameter)
     elseif menu_id == 9 then
@@ -60,6 +51,14 @@ dispatch_menu = function(menu_id, parameter)
         open_menu("save")
     elseif menu_id == 15 then
         Party.steal_materia()
+    elseif menu_id == 16 then
+        Party.return_stolen_materia()
+    elseif menu_id == 22 then
+        Party.check_special_materia(parameter)
+    elseif menu_id == 23 then
+        Party.make_special_materia(parameter)
+    elseif menu_id == 24 then
+        Party.record_levels()
     elseif menu_id == 17 then
         Characters.unequip_materia(parameter)
     elseif menu_id == 18 then
@@ -309,30 +308,27 @@ end
 
 --- Displays a window where a name can be assigned to a character.
 --
--- @param id ID of the character to name.
+-- @param id ID of the character to name. 100 or more to name a chocobo, as the field menu does.
 name_character = function(id)
-    -- TODO: Implement.
-    if Characters[id] == nil then
+    local chocobo = id >= UiContainer.NameMenu.CHOCOBO
+    if not chocobo and Characters[id] == nil then
         print("Tried to rename invalid character with ID " .. tostring(id))
         return 0
     end
     -- Cait Sith and Vincent get their data before they are named.
-    Characters.load_recruit_record(id)
-    -- While the name menu is not enabled, the character just gets its default name.
-    if not UiContainer.NameMenu.enabled then
-        UiContainer.NameMenu:apply_default_name(id)
-        -- The level of the character is set once it has a name.
-        Characters.join(id)
-        return 0
-    end
-    UiContainer.NameMenu.id = id
-    UiContainer.NameMenu.chocobo = false
-    script:request(Script.UI, "NameMenu", "show", 0)
+    if not chocobo then Characters.load_recruit_record(id) end
+    -- The button that talked to the character is down: wait for it, or it would act in the menu.
+    while entity_manager:is_key_on(32 + 64) do script:wait(0) end
+    UiContainer.NameMenu.id_character = chocobo and UiContainer.NameMenu.CHOCOBO or id
+    script:request_end_sync(Script.UI, "NameMenu", "show", 0)
+    while UiContainer.current_menu == "name" do script:wait(0) end
+    while entity_manager:is_key_on(32 + 64) do script:wait(0) end
 end
 
---- Displays a window where a name can be assigned to a chocobo.
+--- Displays a window where a name can be assigned to a chocobo. The name is left in the field
+-- variables (bank 11, addresses 0 to 6), from where the scripts copy it.
 name_chocobo = function()
-    -- TODO: Implement.
+    name_character(UiContainer.NameMenu.CHOCOBO)
 end
 
 --- Automatically opens a menu.
@@ -463,6 +459,7 @@ System["MapChanger"] = {
             if world_record then
                 enter_world_map(world_record, self.point_name)
             else
+                MenuAccess.lock_for_field()
                 map(target)
             end
             player_lock(false) -- enable menu and pc movement after load map

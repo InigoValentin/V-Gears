@@ -30,7 +30,8 @@ Timer::Timer():
   system_time_delta_(0),
   game_time_total_(0),
   game_time_delta_(0),
-  game_timer_(0)
+  game_timer_(0),
+  play_time_(0)
 {}
 
 float Timer::GetSystemTimeTotal(){return system_time_total_;}
@@ -44,6 +45,7 @@ float Timer::GetGameTimeDelta(){return game_time_delta_;}
 void Timer::AddTime( const float time ){
     system_time_delta_ = time;
     system_time_total_ += system_time_delta_;
+    play_time_ += time;
     game_time_delta_ = time * cv_timer_scale_game.GetF();
     game_time_total_ += game_time_delta_;
     if (game_timer_ > 0){
@@ -55,3 +57,7 @@ void Timer::AddTime( const float time ){
 void Timer::SetGameTimer(const float timer){game_timer_ = timer;}
 
 int Timer::GetGameTimer() const{return (int) game_timer_;}
+
+void Timer::SetPlayTime(const double seconds){play_time_ = seconds;}
+
+double Timer::GetPlayTime() const{return play_time_;}

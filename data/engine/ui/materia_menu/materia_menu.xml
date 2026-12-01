@@ -76,6 +76,26 @@
                 <animation name="Position2-8" length="0" x="0:300" y="0:57" />
                 <animation name="Position2-9" length="0" x="0:315" y="0:57" />
             </sprite>
+            <sprite name="Held" image="icons/cursor.png" x="155" y="27" width="24" height="17" visible="false">
+                <animation name="Position1-1" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:155" y="0:27" />
+                <animation name="Position1-2" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:210" y="0:27" />
+                <animation name="Position1-3" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:225" y="0:27" />
+                <animation name="Position1-4" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:240" y="0:27" />
+                <animation name="Position1-5" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:255" y="0:27" />
+                <animation name="Position1-6" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:270" y="0:27" />
+                <animation name="Position1-7" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:285" y="0:27" />
+                <animation name="Position1-8" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:300" y="0:27" />
+                <animation name="Position1-9" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:315" y="0:27" />
+                <animation name="Position2-1" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:155" y="0:57" />
+                <animation name="Position2-2" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:210" y="0:57" />
+                <animation name="Position2-3" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:225" y="0:57" />
+                <animation name="Position2-4" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:240" y="0:57" />
+                <animation name="Position2-5" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:255" y="0:57" />
+                <animation name="Position2-6" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:270" y="0:57" />
+                <animation name="Position2-7" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:285" y="0:57" />
+                <animation name="Position2-8" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:300" y="0:57" />
+                <animation name="Position2-9" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:315" y="0:57" />
+            </sprite>
         </widget>
         <widget name="Title" x="100%-86" y="0" width="86" height="24" visible="true">
             <prototype name="Window" />
@@ -117,6 +137,20 @@
                         <animation name="Position10" length="0" x="0:139" y="0:28" />
                         <animation name="Position11" length="0" x="0:139" y="0:46" />
                         <animation name="Position12" length="0" x="0:139" y="0:64" />
+                    </sprite>
+                    <sprite name="Held" image="icons/cursor.png" x="3" y="10" width="24" height="17" visible="false">
+                        <animation name="Position1" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:3" y="0:10" />
+                        <animation name="Position2" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:3" y="0:28" />
+                        <animation name="Position3" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:3" y="0:46" />
+                        <animation name="Position4" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:3" y="0:64" />
+                        <animation name="Position5" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:71" y="0:10" />
+                        <animation name="Position6" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:71" y="0:28" />
+                        <animation name="Position7" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:71" y="0:46" />
+                        <animation name="Position8" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:71" y="0:64" />
+                        <animation name="Position9" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:139" y="0:10" />
+                        <animation name="Position10" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:139" y="0:28" />
+                        <animation name="Position11" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:139" y="0:46" />
+                        <animation name="Position12" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" x="0:139" y="0:64" />
                     </sprite>
                 </widget>
             </widget>
@@ -253,6 +287,18 @@
                 <animation name="Position9" length="0" y="0:76%+3" />
                 <animation name="Position10" length="0" y="0:85%+3" />
             </sprite>
+            <sprite name="Held" image="icons/cursor.png" x="-15" y="8" width="24" height="17" visible="false">
+                <animation name="Position1" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:4%+3" />
+                <animation name="Position2" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:13%+3" />
+                <animation name="Position3" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:22%+3" />
+                <animation name="Position4" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:31%+3" />
+                <animation name="Position5" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:40%+3" />
+                <animation name="Position6" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:49%+3" />
+                <animation name="Position7" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:58%+3" />
+                <animation name="Position8" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:67%+3" />
+                <animation name="Position9" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:76%+3" />
+                <animation name="Position10" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:85%+3" />
+            </sprite>
         </widget>
         <widget name="Abilities" x="230" y="99" width="100%-230" height="100%-99" visible="false">
             <prototype name="Window" />
@@ -300,6 +346,12 @@
                 <animation name="Position2" length="0" y="0:26" />
                 <animation name="Position3" length="0" y="0:44" />
                 <animation name="Position4" length="0" y="0:62" />
+            </sprite>
+            <sprite name="Held" image="icons/cursor.png" x="-8" y="8" width="24" height="17" visible="false">
+                <animation name="Position1" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:8" />
+                <animation name="Position2" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:26" />
+                <animation name="Position3" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:44" />
+                <animation name="Position4" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:62" />
             </sprite>
         </widget>
         <widget name="TrashWindow" x="50%-110" y="50%-31" width="220" height="64" visible="false">
