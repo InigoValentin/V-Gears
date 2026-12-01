@@ -214,20 +214,42 @@ Not known: whether the original game shows the same black corner. It was left as
 shrink the camera range of such fields so the screen never shows the empty tiles, but that would differ
 from the original camera. Other fields with diagonal art may be affected too.
 
-## Field: sound numbers may be off by one
+## Field: see-through models
 
-ff7.exe plays the entry of `audio.fmt` before the number that it is given (0x73B9DE), and the installed sounds are
-named by their entry. The world map scripts take it into account; the field scripts pass their number as it is.
-Not checked for the field opcodes, nor in the game.
+`TRNSP` is converted: the model is drawn with the alpha that ff7.exe gives it (192 of 255). Not tried in the game,
+and how ff7.exe blends it with what is behind has not been checked. In ff7.exe `RESET` doesn't seem to undo it.
 
-## Field: palette animations that are not implemented
+## Field: tinted models
 
-The palette opcodes that fields use for waterfalls, lights and fades are implemented (`STPAL`, `LDPAL`,
-`CPPAL`, `ADPAL`, `MPPAL`, `MPPAL2`): the installer writes `palette.bin` for the fields whose script loads
-colors into a palette (`LDPAL`), and the engine paints the tiles of those palettes again (see
-`BackgroundPalette`). These are still comments in the generated scripts: `STPLS` and `LDPLS` (partial
-palettes, 5 uses), `CPPAL2` (8), `ADPAL2` (22), `RTPAL` (1) and `RTPAL2` (0). Their handlers are in
-ff7.exe next to the others (0x61a9b8, 0x61ab52, 0x61ad32, 0x61b3e9, 0x61ae43, 0x61af9c).
+`AMBNT` is converted as ff7.exe runs it (0x64e9b0): it adds a value to the colours of the model, over the original
+ones. Most uses add nothing. Not tried in the game. Its last operand is not read there, and what it is for is not
+known.
+
+## Field: eyes
+
+`EYETX` and `BLINK` are converted, and the characters blink as ff7.exe makes them (0x6399ac), with the textures of
+the closed eyes that the installer takes from `flevel.lgp` (the field models have to be installed again). Not tried
+in the game. The frames are taken as 30 in a second. The last operand of `EYETX` is not used.
+
+## Field: sound operations
+
+The operations of `AKAO` that the fields use are converted as ff7.exe runs them (0x736f40): sounds in five channels,
+their volume, side and pitch, and the volume of the music. The sounds are the entry before the number that the
+scripts give (0x73b320). None of it has been tried in the game.
+
+- The gain of the volumes is interpolated between a few values of the table of ff7.exe, and the side of a sound is
+  only heard in mono sounds.
+- The sounds that repeat in the original are played once.
+- The volume of the music is full again when a new track starts. That is how it is understood from ff7.exe, which has
+  not been checked in every way a track can start.
+- The volumes and pitches of the channels are kept until a script changes them, also between fields.
+- The tempo operations (0xD0 to 0xD2) and the pause ones (0x98 to 0x9D) are not converted. `MUSVT` stops the music.
+
+## Field: palette animations
+
+The palette opcodes that fields use are converted (see `BackgroundPalette`). The installer writes `palette.bin` for
+the fields whose script loads colors into a palette (`LDPAL`), and the engine paints the tiles of those palettes
+again.
 
 Not checked in the game for every field: the opcode arithmetic comes from the exe, but only the
 waterfall of eals_1 was used as a test. The first palette page may not be the "VRAM palette id" in
@@ -239,6 +261,69 @@ every field (it is assumed that the id is the index of the page in the field pal
 - `CMUSC` changes the music at once. The original fades the current music out and the new one in (the fade parameters are in the call, see `change_map_music`). A change without fades is played once so the `CHMST` loops that wait for it end, which is what the inns need, but a change that should stay would be played once too.
 - `SLIP` is implemented for the player only, as "do not slide along the wall when the move is blocked".
 - Scripts that read the Cancel button (key 64) also see it pressed while the "run" key is held (see `EntityManager::IsKeyOn`).
+
+## Field: opcodes that are not converted
+
+They show as `UNIMPLMENTED INSTRUCTION` comments in the generated scripts.
+
+- Looks of the models: `KAWAI` (see below: `SHINE`, `LIGHT`, `SBOBJ`, `RESET` and some
+  unknown ones). They need new features in the drawing of the models.
+- `TUTOR`: the tutorials of the menus, see below.
+- `BGMOVIE` (blackbge, las4_2, las4_3) and `MPDSP` (junbin5): they set a byte of the field state (+0x3a and +0x38
+  at 0xcb2438) whose use has not been worked out.
+
+## Field: windows, background, music and script opcodes
+
+`WMOVE`, `WREST`, `SWCOL`, `BGROL`, `BGROL2`, `RTPAL`, `CPPAL2`, `ADPAL2`, `SCRLP`, `MULCK`, `FMUSC`, `RETTO` and the
+limits of the saturated operations are converted, taken from ff7.exe, but none has been tried in the game.
+`DSKCG` and `DMTRA` do nothing (there are no disks to change, and the function of `DMTRA` is empty in ff7.exe).
+
+- `MINUS2!` and `DEC2!` keep their limit as a comment: no field uses them, and the one in ff7.exe looks wrong.
+- `FMUSC` is applied when a battle ends. ff7.exe may also use it when it comes back from other screens.
+
+## Field: `SPECIAL` opcodes
+
+- `ARROW` (74/70) hides or shows the pointer over the player. The engine has no pointer (nor the key that toggles
+  it), so it is only a comment.
+- `PNAME` (no field uses it) is not converted.
+- The others are converted, but none of them has been tried in the game. Apart from `ARROW` and an unlock of the
+  battles in nvmkin32, the fields that use them are the test ones (`startmap` and `blackbg*`).
+- The fields have to be installed again to get them.
+
+## Field: battle opcodes
+
+`BTMD2`, `BTRLD` and `BTLTB` are converted as the handlers of ff7.exe do (0x61febd, 0x61ff9c, 0x61ffd9), but they
+have not been tried in the game. In the result of a battle, ff7.exe also sets the escape flag (8) in a case that
+looks like enemies leaving the battle (0x431282), which is not worked out: here a battle that ends that way counts
+as a victory.
+
+## Field: game logic opcodes
+
+`2BYTE`, `SIN`, `COS`, `HPU`, `HPD`, `MPU`, `MPD`, `HMPMAX1` to `HMPMAX3`, `GETDIR`, `PGTDR`, `PXYZI`, `GETPC` and
+`GAMEOVER` are converted as the handlers of ff7.exe do, but they have not been tried in the game.
+
+After a `GAMEOVER` only the script that ran it stops: the rest of the field goes on behind the screens until
+another map is loaded, while ff7.exe leaves the field.
+
+## Field: movement opcodes
+
+`PMOVA`, `PDIRA`, `PTURA`, `TURN`, `TURNW`, `ANIMB`, `CCANM` and `FCFIX` are converted, and `TURA` was fixed (its
+frames and its way to turn were swapped). None of this has been tried in the game.
+
+- `CCANM` changes the animation of the entity that runs it. ff7.exe changes the one of the controlled character,
+  whichever it is.
+- `FCFIX`: where ff7.exe reads the flag has not been found. That it keeps the direction until the next walk is taken
+  from its name and from how `CMOVE` and `MOVE` set and clear it.
+- The speed of the animation of `CCANM` is not used.
+
+## Field: instructions that are silently commented out
+
+- Calls to a function that doesn't exist (30 lines, 11 fields) and jumps past the end of a function, turned into
+  returns (141 lines, 50 fields). Whether any of them is wrong has not been checked.
+
+## Field: minigames
+
+They are skipped: the game goes on as if they had been played (`minigame` in `field.lua`).
 
 ## Field: dialog text codes that are not converted
 

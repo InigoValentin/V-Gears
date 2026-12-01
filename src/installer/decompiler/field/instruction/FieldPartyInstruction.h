@@ -42,6 +42,24 @@ class FieldPartyInstruction : public KernelCallInstruction{
     private:
 
         /**
+         * Reads the character that is in a slot of the party.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessGETPC(CodeGenerator* code_gen);
+
+        /**
+         * Adds or removes HP or MP of a member of the party.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] points "hp" or "mp".
+         * @param[in] sign "-" to remove them, empty to add them.
+         */
+        void ProcessPartyPoints(
+          CodeGenerator* code_gen, const std::string& points, const std::string& sign
+        );
+
+        /**
          * Processes a GOLDU opcode.
          *
          * Opcode: 0x39

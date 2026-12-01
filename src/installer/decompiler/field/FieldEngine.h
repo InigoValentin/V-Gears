@@ -386,6 +386,15 @@ class FieldEngine : public Engine{
         bool EntityIsLine(size_t entity_index);
 
         /**
+         * Retrieves an entity of the field by its name.
+         *
+         * @param[in] name Name of the entity.
+         * @return The entity.
+         * @throws DecompilerException if there is no entity with that name.
+         */
+        const Entity& EntityByName(const std::string& name) const;
+
+        /**
          * Retrieves an entity.
          *
          * @param[in] index Index of the entity to retrieve.

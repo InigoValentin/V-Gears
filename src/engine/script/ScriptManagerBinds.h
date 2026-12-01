@@ -140,6 +140,10 @@ void ScriptManager::InitBinds(){
       "set_tint", &Entity::ScriptSetTint,
       "twist_bones", &Entity::ScriptTwistBones,
       "reset_look", &Entity::ScriptResetLook,
+      "set_transparent", &Entity::ScriptSetTransparent,
+      "set_colour_offset", &Entity::ScriptSetColourOffset,
+      "set_eyes", &Entity::ScriptSetEyes,
+      "set_blinking", &Entity::ScriptSetBlinking,
       "get_bone_position", &Entity::ScriptGetBonePosition,
       "get_bone_end", &Entity::ScriptGetBoneEnd,
       "attach_model", sol::overload(
@@ -180,6 +184,11 @@ void ScriptManager::InitBinds(){
       "get_animation_name", &Entity::GetAnimationName,
       "play_animation_index", &Entity::ScriptPlayAnimationIndex,
       "set_default_animation", &Entity::ScriptSetDefaultAnimation,
+      "set_stand_animation", &Entity::ScriptSetStandAnimation,
+      "set_walk_animation", &Entity::ScriptSetWalkAnimation,
+      "set_run_animation", &Entity::ScriptSetRunAnimation,
+      "set_direction_fixed", &Entity::ScriptSetDirectionFixed,
+      "stop_animation", &Entity::ScriptStopAnimation,
       "set_default_animation_index", &Entity::ScriptSetDefaultAnimationIndex
     );
     sol::table entity_type = lua["Entity"];
@@ -198,6 +207,7 @@ void ScriptManager::InitBinds(){
     entity_type["CLOCKWISE"] = TD_CLOCKWISE;
     entity_type["ANTICLOCKWISE"] = TD_ANTICLOCKWISE;
     entity_type["CLOSEST"] = TD_CLOSEST;
+    entity_type["DIRECT"] = TD_DIRECT;
     entity_type["UP_TO_DOWN"] = LM_UP_TO_DOWN;
     entity_type["DOWN_TO_UP"] = LM_DOWN_TO_UP;
     entity_type["LEFT_TO_RIGHT"] = LM_LEFT_TO_RIGHT;
@@ -242,6 +252,14 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<AudioManager>(
       "AudioManager",
       "play_music", &AudioManager::ScriptPlayMusic,
+      "set_resume_music", &AudioManager::ScriptSetResumeMusic,
+      "play_channel_sound", &AudioManager::ScriptPlayChannelSound,
+      "stop_channel", &AudioManager::ScriptStopChannel,
+      "set_channel_volume", &AudioManager::ScriptSetChannelVolume,
+      "set_channel_pan", &AudioManager::ScriptSetChannelPan,
+      "set_channel_pitch", &AudioManager::ScriptSetChannelPitch,
+      "set_track_volume", &AudioManager::ScriptSetTrackVolume,
+      "stop_sounds", &AudioManager::ScriptStopSounds,
       "play_sound", sol::overload(
         sol::resolve<void(const char*)>(&AudioManager::ScriptPlaySound),
         sol::resolve<void(const char*, const int)>(&AudioManager::ScriptPlaySound)
@@ -390,6 +408,10 @@ void ScriptManager::InitBinds(){
       "palette_copy", &Background2D::ScriptPaletteCopy,
       "palette_multiply", &Background2D::ScriptPaletteMultiply,
       "palette_add", &Background2D::ScriptPaletteAdd,
+      "palette_add_colors", &Background2D::ScriptPaletteAddColors,
+      "palette_copy_colors", &Background2D::ScriptPaletteCopyColors,
+      "palette_rotate", &Background2D::ScriptPaletteRotate,
+      "area_roll", &Background2D::ScriptAreaRoll,
       "shake", &Background2D::ScriptShake,
       "set_layer_parallax", &Background2D::ScriptSetLayerParallax,
       "set_layer_scroll", &Background2D::ScriptSetLayerScroll,
@@ -407,6 +429,7 @@ void ScriptManager::InitBinds(){
       "MoviePlayer",
       "set", &MoviePlayer::ScriptSet,
       "stop", &MoviePlayer::ScriptStop,
+      "set_lock", &MoviePlayer::ScriptSetLock,
       "use_movie_camera", &MoviePlayer::ScriptUseMovieCamera,
       "get_frame", &MoviePlayer::ScriptGetFrame,
       "is_playing", &MoviePlayer::ScriptIsPlaying
@@ -435,7 +458,8 @@ void ScriptManager::InitBinds(){
       "TextHandler",
       "set_character_name", &TextHandler::SetCharacterName,
       "set_party", &TextHandler::SetParty,
-      "load_world_texts", &TextHandler::LoadWorldTexts
+      "load_world_texts", &TextHandler::LoadWorldTexts,
+      "get_dialog_text", &TextHandler::GetDialogText
     );
 
     // Dialog commands
@@ -450,6 +474,8 @@ void ScriptManager::InitBinds(){
       "dialog_set_text", &DialogsManager::SetText,
       "show_message", &DialogsManager::ShowScriptMessage,
       "dialog_close", &DialogsManager::Hide,
+      "dialog_move", &DialogsManager::ScriptMove,
+      "dialog_reset", &DialogsManager::ScriptReset,
       "set_variable", &DialogsManager::SetVariable,
       "set_clickable", &DialogsManager::SetClickable,
       "set_cursor", &DialogsManager::SetCursor,

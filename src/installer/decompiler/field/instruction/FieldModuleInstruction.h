@@ -126,4 +126,36 @@ class FieldModuleInstruction : public KernelCallInstruction{
          * @param[in] func Function to get the spawn point from.
          */
         void ProcessMINIGAME(CodeGenerator* code_gen, Function& func);
+
+        /**
+         * Sets the mode of the next battles, with the long form of BTLMD.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessBTMD2(CodeGenerator* code_gen);
+
+        /**
+         * Reads the result of the last battle.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessBTRLD(CodeGenerator* code_gen);
+
+        /**
+         * Selects the random encounter table of the field.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessBTLTB(CodeGenerator* code_gen);
+
+        /**
+         * Processes the opcodes that follow SPECIAL (0x0F).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity, for the unimplemented cases.
+         * @param[in] engine Engine, to get the name of the field.
+         */
+        void ProcessSPECIAL(
+          CodeGenerator* code_gen, const std::string& entity, const FieldEngine* engine
+        );
 };

@@ -79,6 +79,14 @@ class EntityModel : public Entity{
 
         virtual void ScriptResetLook();
 
+        virtual void ScriptSetTransparent(const bool transparent);
+
+        virtual void ScriptSetColourOffset(const int red, const int green, const int blue);
+
+        virtual void ScriptSetEyes(const int left, const int right, const int third);
+
+        virtual void ScriptSetBlinking(const bool blink);
+
         virtual std::tuple<float, float, float> ScriptGetBonePosition(const int bone);
 
         virtual std::tuple<float, float, float> ScriptGetBoneEnd(const int bone, const float length);
@@ -189,6 +197,61 @@ class EntityModel : public Entity{
          * Blend mode of the model, one of {@see Entity::EffectBlend}.
          */
         int blend_ = Entity::BLEND_NORMAL;
+
+        /**
+         * An eye of the model: the part of the head that has it and the texture of the closed
+         * eye.
+         */
+        struct Eye{
+
+            unsigned int sub_entity;
+
+            Ogre::String closed;
+
+            /**
+             * Texture of the open eye, which the part has at first.
+             */
+            Ogre::String open;
+        };
+
+        /**
+         * Looks for the eyes of the model, if it hasn't been done.
+         */
+        void FindEyes();
+
+        /**
+         * Draws an eye open or closed.
+         *
+         * @param[in] side 0 for the left eye, 1 for the right one.
+         * @param[in] closed True to close it.
+         */
+        void DrawEye(const unsigned int side, const bool closed);
+
+        /**
+         * Makes the character blink.
+         *
+         * @param[in] delta Seconds since the last update.
+         */
+        void UpdateBlinking(const float delta);
+
+        /**
+         * The left and right eyes. The texture of the closed one is empty if there is none.
+         */
+        Eye eyes_[2] = {};
+
+        bool eyes_searched_ = false;
+
+        bool blinking_ = true;
+
+        /**
+         * Frames, of 30 in a second, until the next blink.
+         */
+        int blink_frames_ = 0;
+
+        /**
+         * Time not counted yet in blink_frames_.
+         */
+        float blink_time_ = 0.0f;
 
         /**
          * Materials created to give this model its own blending, so they are removed with it.

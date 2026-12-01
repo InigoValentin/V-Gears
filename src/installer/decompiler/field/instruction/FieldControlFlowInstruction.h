@@ -159,7 +159,9 @@ class FieldControlFlowInstruction : public KernelCallInstruction{
          *
          * @param[in,out] code_gen Code generator to append lines.
          */
-        void ProcessRETTO(CodeGenerator* code_gen);
+        void ProcessRETTO(
+          CodeGenerator* code_gen, const FieldEngine& engine, const std::string& entity
+        );
 
         /**
          * Processes a WAIT command.

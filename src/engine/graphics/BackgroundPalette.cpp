@@ -196,6 +196,44 @@ void BackgroundPalette::Add(int source, int destination, int red, int green, int
     }
 }
 
+void BackgroundPalette::AddColors(
+  int source, int destination, int start, int count, int red, int green, int blue
+){
+    const int from = source * SLOT_COLORS;
+    const int to = destination * SLOT_COLORS;
+    red = SignedByte(red);
+    green = SignedByte(green);
+    blue = SignedByte(blue);
+    for (int i = start; i < start + count; ++ i){
+        if (from + i < 0 || from + i >= ARRAY_SIZE || to + i < 0 || to + i >= ARRAY_SIZE) break;
+        array_[to + i] = AddToColor(array_[from + i], red, green, blue);
+    }
+}
+
+void BackgroundPalette::CopyColors(
+  int source, int source_start, int destination, int destination_start, int count
+){
+    const int from = source * SLOT_COLORS + source_start;
+    const int to = destination * SLOT_COLORS + destination_start;
+    for (int i = 0; i < count; ++ i){
+        if (from + i < 0 || from + i >= ARRAY_SIZE || to + i < 0 || to + i >= ARRAY_SIZE) break;
+        array_[to + i] = array_[from + i];
+    }
+}
+
+void BackgroundPalette::Rotate(int source, int destination, int shift, int count){
+    const int from = source * SLOT_COLORS;
+    const int to = destination * SLOT_COLORS;
+    const auto copy = [this, from, to](int source_color, int destination_color){
+        const int a = from + source_color;
+        const int b = to + destination_color;
+        if (a >= 0 && a < ARRAY_SIZE && b >= 0 && b < ARRAY_SIZE) array_[b] = array_[a];
+    };
+    // The two loops of ff7.exe (0x61ae43), which take one color more than the count.
+    for (int i = 0; shift + i <= count; ++ i) copy(i, shift + i);
+    for (int i = 0; count - shift + i <= count; ++ i) copy(count - shift + i, i);
+}
+
 bool BackgroundPalette::IsBrightFirstColor(uint16_t first){
     // A channel of 24 or more out of 31 (see the installer).
     return (first & 0x1F) >= 24 || ((first >> 5) & 0x1F) >= 24 || ((first >> 10) & 0x1F) >= 24;

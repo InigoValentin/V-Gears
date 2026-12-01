@@ -15,6 +15,7 @@
 
 #include <boost/filesystem.hpp>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <list>
 #include <boost/thread.hpp>
@@ -22,6 +23,7 @@
 #include <boost/algorithm/string/split.hpp>
 #include "engine/audio/AudioManager.h"
 #include "engine/Event.h"
+#include "engine/Timer.h"
 #include "engine/xml/XmlMusicsFile.h"
 #include "engine/xml/XmlSoundsFile.h"
 #include "common/Logger.h"
@@ -38,6 +40,8 @@ AudioManager::AudioManager():
   initialized_(false), thread_continue_(true), update_mutex_(), music_(&update_mutex_),
   battle_music_(&update_mutex_), fx_(&update_mutex_), movie_(&update_mutex_), loop_fx_(&update_mutex_)
 {
+    for (int i = 0; i < CHANNELS; ++ i)
+        channels_.emplace_back(new Channel(&update_mutex_));
     al_device_ = alcOpenDevice(nullptr);
     if (al_device_ != nullptr){
         al_context_ = alcCreateContext(al_device_, nullptr);
@@ -133,6 +137,11 @@ void AudioManager::MusicPlay(const Ogre::String& name){
         }
         else{
             battle_music_.Stop();
+            resume_music_.clear();
+            if (!music_.IsFile(music->file)){
+                track_volume_.Set(127.0f);
+                ApplyMusicVolume();
+            }
             LOG_TRIVIAL("Music '" + name + "' plays '" + music->file + "'.");
             music_.SetLoop(music->loop);
             music_.Play(music->file);
@@ -156,6 +165,10 @@ void AudioManager::ScriptPlayMusicOnce(const char* name){
     }
     else{
         battle_music_.Stop();
+        if (!music_.IsFile(music->file)){
+            track_volume_.Set(127.0f);
+            ApplyMusicVolume();
+        }
         music_.SetLoop(-1);
         music_.Play(music->file);
     }
@@ -171,7 +184,22 @@ void AudioManager::EndBattleMusic(){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
     battle_music_.Stop();
-    music_.Resume();
+    AudioManager::Music* music
+      = resume_music_.empty() ? nullptr : GetMusic(resume_music_);
+    resume_music_.clear();
+    if (music == nullptr) music_.Resume();
+    else{
+        music_.Stop();
+        track_volume_.Set(127.0f);
+        ApplyMusicVolume();
+        music_.SetLoop(music->loop);
+        music_.Play(music->file);
+    }
+}
+
+void AudioManager::ScriptSetResumeMusic(const char* name){
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    resume_music_ = name;
 }
 
 void AudioManager::SoundPlay(const Ogre::String& name){
@@ -223,7 +251,7 @@ void AudioManager::ScriptSetMusicVolume(const float volume){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
     music_volume_ = volume;
-    music_.SetGain(volume * music_scale_);
+    ApplyMusicVolume();
     battle_music_.SetGain(volume);
     // The audio of the movies follows the music volume.
     movie_.SetGain(volume);
@@ -232,15 +260,17 @@ void AudioManager::ScriptSetMusicVolume(const float volume){
 void AudioManager::ScriptSetSoundVolume(const float volume){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    sound_volume_ = volume;
     fx_.SetGain(volume);
     loop_fx_.SetGain(volume);
+    for (auto& channel : channels_) ApplyChannel(*channel);
 }
 
 void AudioManager::ScriptSetMusicScale(const float scale){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
     music_scale_ = std::max(0.0f, std::min(1.0f, scale));
-    music_.SetGain(music_volume_ * music_scale_);
+    ApplyMusicVolume();
 }
 
 void AudioManager::ScriptPlayLoopSound(const char* name){
@@ -337,6 +367,8 @@ void AudioManager::ScriptSetBattleTrack(int track){battle_track_ = track;}
 
 void AudioManager::UpdateField(){
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    UpdateRamps();
+    UpdateChannels();
     music_.Update();
     fx_.Update();
     loop_fx_.Update();
@@ -345,12 +377,106 @@ void AudioManager::UpdateField(){
 
 void AudioManager::UpdateBattle(){
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    UpdateRamps();
+    UpdateChannels();
     battle_music_.Update();
     fx_.Update();
     movie_.Update();
 }
 
 void AudioManager::UpdateWorld(){UpdateField();}
+
+void AudioManager::ScriptPlayChannelSound(const char* name, const int channel, const int pan){
+    if (!initialized_ || channel < 1 || channel > CHANNELS) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    AudioManager::Sound* sound = GetSound(Ogre::String(name));
+    if (sound == nullptr){
+        LOG_ERROR("No sound found with name \"" + Ogre::String(name) + "\".");
+        return;
+    }
+    Channel& target = *channels_[channel - 1];
+    // The same sound starts again.
+    target.player.Stop();
+    target.pan.Set(static_cast<float>(pan));
+    ApplyChannel(target);
+    target.player.SetLoop(-1);
+    target.player.Play(sound->file);
+}
+
+void AudioManager::ScriptStopChannel(const int channel){
+    if (!initialized_ || channel < 1 || channel > CHANNELS) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    channels_[channel - 1]->player.Stop();
+}
+
+void AudioManager::ScriptSetChannelVolume(
+  const int channel, const int volume, const float seconds
+){
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    for (int i = 1; i <= CHANNELS; ++ i){
+        if (channel != 0 && channel != i) continue;
+        channels_[i - 1]->volume.Set(static_cast<float>(std::max(0, std::min(127, volume))), seconds);
+        ApplyChannel(*channels_[i - 1]);
+    }
+}
+
+void AudioManager::ScriptSetChannelPan(const int channel, const int pan, const float seconds){
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    for (int i = 1; i <= CHANNELS; ++ i){
+        if (channel != 0 && channel != i) continue;
+        channels_[i - 1]->pan.Set(static_cast<float>(pan), seconds);
+        ApplyChannel(*channels_[i - 1]);
+    }
+}
+
+void AudioManager::ScriptSetChannelPitch(const int channel, const int pitch, const float seconds){
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    for (int i = 1; i <= CHANNELS; ++ i){
+        if (channel != 0 && channel != i) continue;
+        channels_[i - 1]->pitch.Set(static_cast<float>(pitch), seconds);
+        ApplyChannel(*channels_[i - 1]);
+    }
+}
+
+void AudioManager::ScriptSetTrackVolume(const int volume, const float seconds){
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    track_volume_.Set(static_cast<float>(std::max(0, std::min(127, volume))), seconds);
+    ApplyMusicVolume();
+}
+
+void AudioManager::ScriptStopSounds(){
+    if (!initialized_) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    for (auto& channel : channels_) channel->player.Stop();
+    fx_.Stop();
+    loop_fx_.Stop();
+}
+
+void AudioManager::ApplyChannel(Channel& channel){
+    channel.player.SetGain(sound_volume_ * AudioMix::Gain(channel.volume.Get()));
+    channel.player.SetPitchAndPan(
+      AudioMix::Pitch(channel.pitch.Get()), AudioMix::Pan(channel.pan.Get())
+    );
+}
+
+void AudioManager::ApplyMusicVolume(){
+    music_.SetGain(music_volume_ * music_scale_ * AudioMix::Gain(track_volume_.Get()));
+}
+
+void AudioManager::UpdateRamps(){
+    const float delta = Timer::getSingleton().GetGameTimeDelta();
+    for (auto& channel : channels_){
+        bool changed = channel->volume.Update(delta);
+        changed = channel->pan.Update(delta) || changed;
+        changed = channel->pitch.Update(delta) || changed;
+        if (changed) ApplyChannel(*channel);
+    }
+    if (track_volume_.Update(delta)) ApplyMusicVolume();
+}
+
+void AudioManager::UpdateChannels(){
+    for (auto& channel : channels_) channel->player.Update();
+}
 
 AudioManager::Player::Player(boost::recursive_mutex* mutex):
   loop_(-1.0), vorbis_info_(nullptr), vorbis_section_(0),
@@ -399,6 +525,7 @@ void AudioManager::Player::Play(const Ogre::String &file){
     // Set source parameters
     alSourcei(source_, AL_LOOPING, AL_FALSE);
     alSourcef(source_, AL_GAIN, gain_);
+    ApplyPitchAndPan();
     // Fill buffers
     for (int i = 0; i < channel_buffer_number_; ++ i){
         ALsizei buffer_size = FillBuffer();
@@ -424,6 +551,20 @@ void AudioManager::Player::SetGain(const float gain){
     boost::recursive_mutex::scoped_lock lock(*update_mutex_);
     gain_ = std::max(0.0f, std::min(1.0f, gain));
     if (!file_.empty() && alIsSource(source_)) alSourcef(source_, AL_GAIN, gain_);
+}
+
+void AudioManager::Player::SetPitchAndPan(const float pitch, const float pan){
+    boost::recursive_mutex::scoped_lock lock(*update_mutex_);
+    pitch_ = pitch;
+    pan_ = pan;
+    if (!file_.empty() && alIsSource(source_)) ApplyPitchAndPan();
+}
+
+void AudioManager::Player::ApplyPitchAndPan(){
+    alSourcef(source_, AL_PITCH, pitch_);
+    // The source is placed around the listener, at the same distance from every side.
+    alSourcei(source_, AL_SOURCE_RELATIVE, AL_TRUE);
+    alSource3f(source_, AL_POSITION, pan_, 0.0f, -std::sqrt(1.0f - pan_ * pan_));
 }
 
 void AudioManager::Player::Stop(){

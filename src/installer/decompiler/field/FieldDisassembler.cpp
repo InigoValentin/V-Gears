@@ -449,18 +449,17 @@ bool FieldDisassembler::ReadOpCodesToPositionOrReturn(
                 ParseOpcode(full_opcode, "DSKCG", new FieldModuleInstruction(), 0, "B");
                 break;
             case OPCODES::SPECIAL:
-                full_opcode = 0;
-                full_opcode = (full_opcode << 8) + OPCODES::SPECIAL;
                 opcode = this->stream_->ReadU8();
+                full_opcode = (OPCODES::SPECIAL << 8) | opcode;
                 switch (opcode){
                     case OPCODES_SPECIAL::ARROW:
                         ParseOpcode(full_opcode, "ARROW", new FieldModuleInstruction(), 0, "B");
                         break;
                     case OPCODES_SPECIAL::PNAME:
-                        ParseOpcode(full_opcode, "PNAME", new FieldModuleInstruction(), 0, "B");
+                        ParseOpcode(full_opcode, "PNAME", new FieldModuleInstruction(), 0, "BBBB");
                         break;
                     case OPCODES_SPECIAL::GMSPD:
-                        ParseOpcode(full_opcode, "GMSPD", new FieldModuleInstruction(), 0, "B");
+                        ParseOpcode(full_opcode, "GMSPD", new FieldModuleInstruction(), 0, "BB");
                         break;
                     case OPCODES_SPECIAL::SMSPD:
                         ParseOpcode(full_opcode, "SMSPD", new FieldModuleInstruction(), 0, "BB");

@@ -59,8 +59,16 @@ namespace VGears{
          *   The kernel data has the order of the spells for the magic menu, what is said about the limit manuals
          *   and the materia that can be stolen.
          * - 14: Has the changes of both 12 and 13, which were made apart.
+         * - 15: The field scripts run the opcodes that follow SPECIAL, the ones of the battle mode,
+         *   result and encounter table, the ones that change the HP and MP of the party or read positions
+         *   and directions, 2BYTE, SIN, COS and GAMEOVER, and the ones of movement PMOVA, PDIRA, PTURA,
+         *   TURN, TURNW, ANIMB, CCANM and FCFIX. TURA has the frames and the way to turn in order. Also the limits of the saturated
+         *   operations, RETTO, MULCK, FMUSC, SCRLP, BGROL, RTPAL, CPPAL2, ADPAL2, WMOVE, WREST and SWCOL. Also the operations of AKAO, and the sounds,
+         *   which were one number off and in two operations were the side instead of the sound.
+         *   Also the TRNSP, AMBNT and EYETX operations of KAWAI, BLINK, and the textures of the closed
+         *   eyes of the field models.
          */
-        const int DATA_VERSION = 14;
+        const int DATA_VERSION = 15;
 
         /**
          * Name of the file, in the installation directory.

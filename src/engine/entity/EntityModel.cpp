@@ -64,10 +64,14 @@ EntityModel::EntityModel(
 EntityModel::~EntityModel(){
     ScriptAttachModel("", -1, 0.0f, 0.0f, 0.0f);
     Ogre::Root::getSingleton().getSceneManager("Scene")->destroyEntity(model_);
+    // The materials made for this model go with it, or the next model with the same name would
+    // take them as they were left.
+    ReleaseResources();
 }
 
 void EntityModel::Update(){
     if (animation_auto_play_ == true) UpdateAnimation(Timer::getSingleton().GetGameTimeDelta());
+    UpdateBlinking(Timer::getSingleton().GetGameTimeDelta());
     Entity::Update();
 }
 
@@ -345,6 +349,123 @@ void EntityModel::ScriptTwistBones(const float x, const float y, const float z){
         );
         bone->setOrientation(bone->getInitialOrientation() * Ogre::Quaternion(matrix));
     }
+}
+
+void EntityModel::ScriptSetTransparent(const bool transparent){
+    // ff7.exe gives the colours of the model an alpha of 192 (0x64b4d2).
+    const float alpha = transparent ? 192.0f / 255.0f : 1.0f;
+    for (unsigned int s = 0; s < model_->getNumSubEntities(); ++ s){
+        Ogre::MaterialPtr material = OwnMaterial(model_->getSubEntity(s));
+        for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+            Ogre::Technique* technique = material->getTechnique(t);
+            for (unsigned short p = 0; p < technique->getNumPasses(); ++ p){
+                Ogre::Pass* pass = technique->getPass(p);
+                pass->setSceneBlending(transparent ? Ogre::SBT_TRANSPARENT_ALPHA : Ogre::SBT_REPLACE);
+                pass->setDepthWriteEnabled(!transparent);
+                // Parts with only vertex colours need a texture unit to take the opacity.
+                if (pass->getNumTextureUnitStates() == 0)
+                    pass->createTextureUnitState()->setTexture(GetWhiteTexture());
+                for (unsigned short u = 0; u < pass->getNumTextureUnitStates(); ++ u){
+                    pass->getTextureUnitState(u)->setAlphaOperation(
+                      Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1.0f, alpha
+                    );
+                }
+            }
+        }
+    }
+}
+
+void EntityModel::ScriptSetColourOffset(const int red, const int green, const int blue){
+    // The light that a surface gives out is added to its colour, also when it is negative.
+    const Ogre::ColourValue offset(red / 255.0f, green / 255.0f, blue / 255.0f, 0.0f);
+    for (unsigned int s = 0; s < model_->getNumSubEntities(); ++ s){
+        Ogre::MaterialPtr material = OwnMaterial(model_->getSubEntity(s));
+        for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+            Ogre::Technique* technique = material->getTechnique(t);
+            for (unsigned short p = 0; p < technique->getNumPasses(); ++ p)
+                technique->getPass(p)->setSelfIllumination(offset);
+        }
+    }
+}
+
+void EntityModel::FindEyes(){
+    if (eyes_searched_) return;
+    eyes_searched_ = true;
+    Ogre::String model_name;
+    Ogre::String extension;
+    Ogre::StringUtil::splitBaseFilename(model_->getMesh()->getName(), model_name, extension);
+    Ogre::ResourceGroupManager& resources = Ogre::ResourceGroupManager::getSingleton();
+    // The parts of the head, in their order. They are called head/<file>/<number>.
+    std::map<int, unsigned int> head;
+    for (const auto& part : model_->getMesh()->getSubMeshNameMap()){
+        if (!Ogre::StringUtil::startsWith(part.first, "head/", false)) continue;
+        const size_t number = part.first.find_last_of('/');
+        head[Ogre::StringConverter::parseInt(part.first.substr(number + 1))] = part.second;
+    }
+    // As ff7.exe does (0x649620), the left eye is the first part of the head with a texture,
+    // and the right one is the next part.
+    auto part = head.begin();
+    for (; part != head.end(); ++ part){
+        const Ogre::MaterialPtr material = model_->getSubEntity(part->second)->getMaterial();
+        if (
+          material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
+          && material->getTechnique(0)->getPass(0)->getNumTextureUnitStates() > 0
+        ) break;
+    }
+    const char* suffixes[] = {"_eye_left.png", "_eye_right.png"};
+    for (unsigned int side = 0; side < 2 && part != head.end(); ++ side, ++ part){
+        const Ogre::String texture = model_name + suffixes[side];
+        if (!resources.resourceExists(resource_group_, texture)) continue;
+        const Ogre::MaterialPtr material = model_->getSubEntity(part->second)->getMaterial();
+        if (material->getTechnique(0)->getPass(0)->getNumTextureUnitStates() == 0) continue;
+        eyes_[side].sub_entity = part->second;
+        eyes_[side].closed = texture;
+        eyes_[side].open
+          = material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->getTextureName();
+    }
+}
+
+void EntityModel::DrawEye(const unsigned int side, const bool closed){
+    const Eye& eye = eyes_[side];
+    if (eye.closed.empty()) return;
+    Ogre::MaterialPtr material = OwnMaterial(model_->getSubEntity(eye.sub_entity));
+    for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+        Ogre::Technique* technique = material->getTechnique(t);
+        for (unsigned short p = 0; p < technique->getNumPasses(); ++ p){
+            Ogre::Pass* pass = technique->getPass(p);
+            if (pass->getNumTextureUnitStates() == 0) continue;
+            Ogre::TextureUnitState* unit = pass->getTextureUnitState(0);
+            const Ogre::String& texture = closed ? eye.closed : eye.open;
+            if (unit->getTextureName() != texture) unit->setTextureName(texture);
+        }
+    }
+}
+
+void EntityModel::ScriptSetEyes(const int left, const int right, const int third){
+    FindEyes();
+    blinking_ = (left == 1 && right == 1 && third == 0);
+    if (left < 1 || left > 2 || right < 1 || right > 2) return;
+    DrawEye(0, left == 2);
+    DrawEye(1, right == 2);
+}
+
+void EntityModel::ScriptSetBlinking(const bool blink){blinking_ = blink;}
+
+void EntityModel::UpdateBlinking(const float delta){
+    if (!blinking_) return;
+    FindEyes();
+    if (eyes_[0].closed.empty() && eyes_[1].closed.empty()) return;
+    // ff7.exe (0x6399ac): the eyes are closed for one frame every 64 to 95 frames.
+    blink_time_ += delta;
+    const float frame = 1.0f / 30.0f;
+    if (blink_time_ < frame) return;
+    // At most one step in each update, or a long frame could skip the closed eyes.
+    blink_time_ = std::min(blink_time_ - frame, frame);
+    const bool closed = (blink_frames_ == 0);
+    if (closed) blink_frames_ = 64 + std::rand() % 32;
+    else -- blink_frames_;
+    DrawEye(0, closed);
+    DrawEye(1, closed);
 }
 
 void EntityModel::ScriptResetLook(){

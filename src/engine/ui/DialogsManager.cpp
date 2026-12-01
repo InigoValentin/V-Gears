@@ -161,6 +161,29 @@ void DialogsManager::OpenDialog(const char* d_name, int x, int y, int w, int h){
     );
 }
 
+void DialogsManager::ScriptMove(const char* d_name, const int x, const int y){
+    const int id = GetMessageId(d_name);
+    if (id == -1) return;
+    MessageData* data = messages_[id];
+    data->x += x;
+    data->y += y;
+    if (data->state != MS_CLOSED){
+        data->widget->SetX(0, data->x);
+        data->widget->SetY(0, data->y);
+    }
+}
+
+void DialogsManager::ScriptReset(const char* d_name){
+    const int id = GetMessageId(d_name);
+    if (id == -1) return;
+    // The values of ff7.exe (0x630954): the second window is at the bottom.
+    messages_[id]->x = 8;
+    messages_[id]->y = (Ogre::String(d_name) == "1") ? 149 : 8;
+    messages_[id]->w = 304;
+    messages_[id]->h = 74;
+    ResetMessageMode(id);
+}
+
 void DialogsManager::SetText(const char* d_name, const char* text){
     int id = GetMessageId(d_name);
     if (id == -1){

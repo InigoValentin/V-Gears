@@ -206,7 +206,18 @@ Battle.Mode = {
     PREEMPTIVE = 0x04,
     TIMED = 0x02,
     NO_GAME_OVER = 0x100,
+    NO_VICTORY_POSE = 0x200,
 }
+
+--- Flags of the result of a battle, as the field scripts read it (BTRLD). A victory has none.
+Battle.Result = {
+    DEFEATED = 0x01,
+    TIMED_OUT = 0x02,
+    ESCAPED = 0x08,
+}
+
+--- Result of the last battle, {@see Battle.Result}.
+Battle.result = 0
 
 --- Checks if a BTLMD flag is set for the current battle.
 Battle.has_mode = function(flag)
@@ -232,10 +243,21 @@ Battle.end_countdown = function()
     timer:set_timer(0)
 end
 
+--- Indicates that the field has locked the battles (BTLCK). Loading a field unlocks them.
+Battle.locked = false
+
+--- Locks or unlocks the battles started by the scripts and the random encounters.
+--
+-- @param lock True to lock them.
+Battle.set_lock = function(lock)
+    Battle.locked = lock
+end
+
 --- Starts a battle.
 --
 -- @param id Battle ID.
 Battle.start = function(id)
+    if Battle.locked then return 0 end
     Battle.pending_id = id
     script:request_end_sync(Script.UI, "Fade", "battle_transition", 0)
     return 0
@@ -262,6 +284,7 @@ Encounter = {
 -- Called by the engine when the player walks into one. It isn't a script, so it can't yield.
 -- @param id Battle ID.
 Encounter.start = function(id)
+    if Battle.locked then return end
     -- The player can't walk during the battle.
     player_lock(true)
     Encounter.active = true

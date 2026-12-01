@@ -30,53 +30,24 @@ void FieldModuleInstruction::ProcessInst(
     FunctionMetaData md(func.metadata);
     //std::cout << "Module opcode: " << opcode_ << "\n";
     switch (opcode_){
-        case OPCODES::DSKCG: code_gen->WriteTodo(md.GetEntityName(), "DSKCG"); break;
+        case OPCODES::DSKCG: code_gen->AddOutputLine("-- DSKCG: there are no disks to change."); break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::ARROW:
-            code_gen->AddOutputLine((
-              boost::format("game:pointer_enable(%1%)")
-              % (params_[0]->GetUnsigned() ? "true" : "false")
-            ).str());
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::PNAME:
-            code_gen->WriteTodo(md.GetEntityName(), "PNAME");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::GMSPD:
-            code_gen->WriteTodo(md.GetEntityName(), "GMSPD");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::SMSPD:
-            code_gen->WriteTodo(md.GetEntityName(), "SMSPD");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::FLMAT:
-            code_gen->AddOutputLine("game:fill_materia()");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::FLITM:
-            code_gen->WriteTodo(md.GetEntityName(), "FLITM");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::BTLCK:
-            code_gen->AddOutputLine((
-              boost::format("game:battle_enable(%1%)")
-              % (params_[0]->GetUnsigned() ? "true" : "false")
-            ).str());
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::MVLCK:
-            code_gen->AddOutputLine((
-              boost::format("game:movie_enable(%1%)")
-              % (params_[0]->GetUnsigned() ? "true" : "false")
-            ).str());
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::SPCNM:
-            code_gen->WriteTodo(md.GetEntityName(), "SPCNM");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::RSGLB:
-            code_gen->AddOutputLine("game:global_reset()");
-            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::CLITM:
-            code_gen->WriteTodo(md.GetEntityName(), "CLITM");
+            ProcessSPECIAL(code_gen, md.GetEntityName(), static_cast<FieldEngine*>(engine));
             break;
         case OPCODES::MINIGAME: ProcessMINIGAME(code_gen, func); break;
-        case OPCODES::BTMD2: code_gen->WriteTodo(md.GetEntityName(), "BTMD2"); break;
-        case OPCODES::BTRLD: code_gen->WriteTodo(md.GetEntityName(), "BTRLD"); break;
-        case OPCODES::BTLTB: code_gen->WriteTodo(md.GetEntityName(), "BTLTB"); break;
+        case OPCODES::BTMD2: ProcessBTMD2(code_gen); break;
+        case OPCODES::BTRLD: ProcessBTRLD(code_gen); break;
+        case OPCODES::BTLTB: ProcessBTLTB(code_gen); break;
         case OPCODES::MAPJUMP: ProcessMAPJUMP(code_gen, func); break;
         case OPCODES::LSTMP: ProcessLSTMP(code_gen); break;
         case OPCODES::BATTLE: ProcessBATTLE(code_gen); break;
@@ -94,11 +65,72 @@ void FieldModuleInstruction::ProcessInst(
         // Prepare to change map, don't need to output anything for this,
         // seems to be the same thing as PMJMP.
         case OPCODES::PMJMP2: code_gen->AddOutputLine("-- Prepare map change 2"); break;
-        case OPCODES::GAMEOVER: code_gen->WriteTodo(md.GetEntityName(), "GAMEOVER"); break;
+        case OPCODES::GAMEOVER: code_gen->AddOutputLine("game_over()"); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
               md.GetEntityName(), address_, opcode_
             ));
+    }
+}
+
+void FieldModuleInstruction::ProcessSPECIAL(
+  CodeGenerator* code_gen, const std::string& entity, const FieldEngine* engine
+){
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    switch (opcode_ & 0xFF){
+        case OPCODES_SPECIAL::ARROW:
+            // It hides (1) or shows (0) the pointer over the player, which the engine doesn't have.
+            code_gen->AddOutputLine((
+              boost::format("-- ARROW %1%: there is no pointer over the player")
+              % params_[0]->GetUnsigned()
+            ).str());
+            break;
+        case OPCODES_SPECIAL::PNAME:
+            // Copies the name of a character to the variables. No field uses it.
+            code_gen->WriteTodo(entity, "PNAME");
+            break;
+        case OPCODES_SPECIAL::GMSPD:
+            // Operands: the bank, in the low nibble, and the address where the speed is stored.
+            code_gen->AddOutputLine((
+              boost::format("%1% = get_field_message_speed()")
+              % FieldCodeGenerator::FormatValueOrVariable(
+                cg->GetFormatter(), params_[0]->GetUnsigned() & 0xF, params_[1]->GetUnsigned()
+              )
+            ).str());
+            break;
+        case OPCODES_SPECIAL::SMSPD:
+            // Operands: the bank, in the low nibble, and the speed or the address to read it from.
+            code_gen->AddOutputLine((
+              boost::format("set_field_message_speed(%1%)")
+              % FieldCodeGenerator::FormatValueOrVariable(
+                cg->GetFormatter(), params_[0]->GetUnsigned() & 0xF, params_[1]->GetUnsigned()
+              )
+            ).str());
+            break;
+        case OPCODES_SPECIAL::FLMAT: code_gen->AddOutputLine("fill_materia()"); break;
+        case OPCODES_SPECIAL::FLITM: code_gen->AddOutputLine("fill_items()"); break;
+        case OPCODES_SPECIAL::BTLCK:
+            code_gen->AddOutputLine((
+              boost::format("Battle.set_lock(%1%)")
+              % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())
+            ).str());
+            break;
+        case OPCODES_SPECIAL::MVLCK:
+            code_gen->AddOutputLine((
+              boost::format("movie_player:set_lock(%1%)")
+              % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())
+            ).str());
+            break;
+        case OPCODES_SPECIAL::SPCNM:
+            // Operands: the character and the text of the field that is its new name.
+            if (engine == nullptr) break;
+            code_gen->AddOutputLine((
+              boost::format("set_character_name(%1%, \"%2%_%3%\")")
+              % params_[0]->GetUnsigned() % engine->GetScriptName() % params_[1]->GetUnsigned()
+            ).str());
+            break;
+        case OPCODES_SPECIAL::RSGLB: code_gen->AddOutputLine("reset_game_variables()"); break;
+        case OPCODES_SPECIAL::CLITM: code_gen->AddOutputLine("clear_items()"); break;
     }
 }
 
@@ -141,6 +173,37 @@ void FieldModuleInstruction::ProcessBTLON(CodeGenerator* code_gen){
     code_gen->AddOutputLine((
       boost::format("entity_manager:random_encounters_on(%1%)")
       % FieldCodeGenerator::FormatInvertedBool(params_[0]->GetUnsigned())
+    ).str());
+}
+
+void FieldModuleInstruction::ProcessBTMD2(CodeGenerator* code_gen){
+    // Battle mode, as BTLMD with more flags. The first byte has the flags of BTLMD, the lowest
+    // bit of the second one skips the victory pose, and the third one, if it isn't 0, prevents
+    // the game over. The engine takes the last two as bits 0x200 and 0x100.
+    const unsigned int value = params_[0]->GetUnsigned();
+    unsigned int mode = value & 0xFF;
+    if ((value & 0x100) != 0) mode |= 0x200;
+    if ((value & 0xFF0000) != 0) mode |= 0x100;
+    code_gen->AddOutputLine((boost::format("battle_manager:set_mode(%1%)") % mode).str());
+}
+
+void FieldModuleInstruction::ProcessBTRLD(CodeGenerator* code_gen){
+    // Operands: the bank, in the low nibble, and the address where the result of the last battle
+    // is stored.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("%1% = Battle.result")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[2]->GetUnsigned()
+      )
+    ).str());
+}
+
+void FieldModuleInstruction::ProcessBTLTB(CodeGenerator* code_gen){
+    // Random encounter table of the field: 0 is the first one, any other value the second one.
+    code_gen->AddOutputLine((
+      boost::format("entity_manager:set_encounter_table(%1%)")
+      % (params_[0]->GetUnsigned() == 0 ? 1 : 2)
     ).str());
 }
 

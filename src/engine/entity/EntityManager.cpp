@@ -277,6 +277,7 @@ void EntityManager::OnResize(){background_2d_.OnResize();}
 
 void EntityManager::ClearField(){
     encounters_.Clear();
+    movie_player_.ScriptSetLock(false);
     entities_hidden_by_battle_.clear();
     triggers_.ClearContacts();
     walkmesh_.Clear();

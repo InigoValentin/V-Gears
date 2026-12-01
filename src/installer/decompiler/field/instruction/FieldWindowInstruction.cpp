@@ -75,18 +75,52 @@ void FieldWindowInstruction::ProcessInst(
         case OPCODES::MENU: ProcessMENU(code_gen); break;
         case OPCODES::MENU2: ProcessMENU2(code_gen); break;
         case OPCODES::WINDOW: ProcessWINDOW(code_gen); break;
-        case OPCODES::WMOVE: code_gen->WriteTodo(md.GetEntityName(), "WMOVE"); break;
+        case OPCODES::WMOVE: ProcessWMOVE(code_gen); break;
         case OPCODES::WMODE: ProcessWMODE(code_gen); break;
-        case OPCODES::WREST: code_gen->WriteTodo(md.GetEntityName(), "WREST"); break;
+        case OPCODES::WREST: ProcessWREST(code_gen); break;
         case OPCODES::WCLSE: ProcessWCLSE(code_gen); break;
         case OPCODES::WROW: code_gen->WriteTodo(md.GetEntityName(), "WROW"); break;
         case OPCODES::GWCOL: code_gen->WriteTodo(md.GetEntityName(), "GWCOL"); break;
-        case OPCODES::SWCOL: code_gen->WriteTodo(md.GetEntityName(), "SWCOL"); break;
+        case OPCODES::SWCOL: ProcessSWCOL(code_gen); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
               md.GetEntityName(), address_, opcode_
             ));
     }
+}
+
+void FieldWindowInstruction::ProcessWMOVE(CodeGenerator* code_gen){
+    // Operands: the window and the signed distances to move it.
+    code_gen->AddOutputLine((
+      boost::format("dialog:dialog_move(\"%1%\", %2%, %3%)")
+      % params_[0]->GetUnsigned() % params_[1]->GetSigned() % params_[2]->GetSigned()
+    ).str());
+}
+
+void FieldWindowInstruction::ProcessWREST(CodeGenerator* code_gen){
+    code_gen->AddOutputLine(
+      (boost::format("dialog:dialog_reset(\"%1%\")") % params_[0]->GetUnsigned()).str()
+    );
+}
+
+void FieldWindowInstruction::ProcessSWCOL(CodeGenerator* code_gen){
+    // Operands: the banks of the corner and of the three channels, and their values.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("set_window_colour(%1%, %2%, %3%, %4%)")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned(), params_[4]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[5]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[2]->GetUnsigned(), params_[6]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[3]->GetUnsigned(), params_[7]->GetUnsigned()
+      )
+    ).str());
 }
 
 void FieldWindowInstruction::ProcessWSIZW(CodeGenerator* code_gen){

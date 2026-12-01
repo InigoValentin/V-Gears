@@ -42,6 +42,27 @@ class FieldWindowInstruction : public KernelCallInstruction{
     private:
 
         /**
+         * Moves a window.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessWMOVE(CodeGenerator* code_gen);
+
+        /**
+         * Gives a window its default place and size.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessWREST(CodeGenerator* code_gen);
+
+        /**
+         * Changes the colour of a corner of the windows.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessSWCOL(CodeGenerator* code_gen);
+
+        /**
          * Processes a STTIM opcode.
          *
          * Opcode: 0x38

@@ -405,6 +405,22 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         void Hide(const char* d_name);
 
         /**
+         * Moves a window (WMOVE).
+         *
+         * @param[in] d_name Name of the window.
+         * @param[in] x Horizontal distance.
+         * @param[in] y Vertical distance.
+         */
+        void ScriptMove(const char* d_name, const int x, const int y);
+
+        /**
+         * Gives a window its default place, size and mode (WREST).
+         *
+         * @param[in] d_name Name of the window.
+         */
+        void ScriptReset(const char* d_name);
+
+        /**
          * Sets a variable in a dialog
          *
          * @param[in] d_name Name of the dialog.

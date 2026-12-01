@@ -69,7 +69,13 @@ enum TurnDirection{
      *
      * The direction in which the turn is shorter will be selected.
      */
-    TD_CLOSEST
+    TD_CLOSEST,
+
+    /**
+     * Turn from the current angle to the given one as numbers, without choosing a way, so an
+     * angle of more than a turn gives several turns.
+     */
+    TD_DIRECT
 };
 
 /**
@@ -394,6 +400,41 @@ class Entity{
          * {@see ScriptSetTexture} and {@see ScriptTwistBones}.
          */
         virtual void ScriptResetLook(){}
+
+        /**
+         * Makes the model of a field see-through or opaque (the TRNSP operation of KAWAI). Its
+         * colours are kept.
+         *
+         * @param[in] transparent True to make it see-through.
+         */
+        virtual void ScriptSetTransparent(const bool transparent){}
+
+        /**
+         * Adds a value to the colours of the model, which replaces the one added before (the AMBNT
+         * operation of KAWAI).
+         *
+         * @param[in] red Red to add, from -255 to 255.
+         * @param[in] green Green to add.
+         * @param[in] blue Blue to add.
+         */
+        virtual void ScriptSetColourOffset(const int red, const int green, const int blue){}
+
+        /**
+         * Sets the eyes of a character (the EYETX operation of KAWAI). Both open and a third
+         * value of 0 let the character blink again; anything else stops the blinking.
+         *
+         * @param[in] left Left eye: 1 open, 2 closed, anything else leaves the eyes as they are.
+         * @param[in] right Right eye, as the left one.
+         * @param[in] third The third operand of the instruction.
+         */
+        virtual void ScriptSetEyes(const int left, const int right, const int third){}
+
+        /**
+         * Lets the character blink or stops it (BLINK). Characters blink by default.
+         *
+         * @param[in] blink True to blink.
+         */
+        virtual void ScriptSetBlinking(const bool blink){}
 
         /**
          * Puts an image on the model, for the effect meshes that have no texture in the files because
@@ -1256,6 +1297,47 @@ class Entity{
         void ScriptSetDefaultAnimation(const char* animation);
 
         /**
+         * Sets the animation of the entity when it stands, which is also the one it goes back to
+         * after the default one of a scene (see CCANM).
+         *
+         * @param[in] animation Name of the animation.
+         */
+        void ScriptSetStandAnimation(const char* animation);
+
+        /**
+         * @return Name of the animation of the entity when it stands.
+         */
+        const Ogre::String& GetStandAnimationName() const;
+
+        /**
+         * Sets the animation the entity plays when it walks.
+         *
+         * @param[in] animation Name of the animation.
+         */
+        void ScriptSetWalkAnimation(const char* animation);
+
+        /**
+         * Sets the animation the entity plays when it runs.
+         *
+         * @param[in] animation Name of the animation.
+         */
+        void ScriptSetRunAnimation(const char* animation);
+
+        /**
+         * Keeps the entity facing the same way while it moves (FCFIX), until a script makes it
+         * walk.
+         *
+         * @param[in] fixed True to keep the direction.
+         */
+        void ScriptSetDirectionFixed(const bool fixed);
+
+        /**
+         * Stops the animation being played, holding its current pose (ANIMB). The scripts that
+         * wait for it go on.
+         */
+        void ScriptStopAnimation();
+
+        /**
          * Hides the debug information of the entity (see the config variable debug_entity).
          *
          * For entities that are created in large numbers while the game runs, like the meshes of
@@ -1434,6 +1516,16 @@ class Entity{
          * Indicates if the entity can rotate while moving.
          */
         bool move_auto_rotation_;
+
+        /**
+         * Indicates that a script keeps the direction of the entity while it moves.
+         */
+        bool direction_fixed_ = false;
+
+        /**
+         * Animation of the entity when it stands.
+         */
+        Ogre::String animation_stand_ = "Idle";
 
         /**
          * Indicates if the entity can animate while moving.

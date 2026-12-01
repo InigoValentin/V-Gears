@@ -127,9 +127,9 @@ void EntityManager::UpdateWalkingEntity(Entity* entity){
     // where Cloud ends the scene crouched).
     if (
       moved && !player_lock_ && player_entity_ == entity
-      && entity->GetDefaultAnimationName() != "Idle"
+      && entity->GetDefaultAnimationName() != entity->GetStandAnimationName()
     ){
-        entity->ScriptSetDefaultAnimation("Idle");
+        entity->ScriptSetDefaultAnimation(entity->GetStandAnimationName().c_str());
     }
     if (entity->GetMoveAutoAnimation() == false) return;
     if (moved){

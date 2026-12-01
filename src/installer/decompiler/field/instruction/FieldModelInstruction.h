@@ -42,6 +42,121 @@ class FieldModelInstruction : public KernelCallInstruction{
     private:
 
         /**
+         * Gets the constant of the way to turn of an opcode.
+         *
+         * @param[in] way Operand: 0, 1 or 2.
+         * @return Name of the constant in the scripts.
+         */
+        static std::string TurnWay(const unsigned int way);
+
+        /**
+         * Turns towards a member of the party.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessPTURA(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Turns to a direction, maybe more than once.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessTURN(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Waits for the turn of the model.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessTURNW(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Stops the animation of the model.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessANIMB(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Keeps the direction of the model while it moves.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessFCFIX(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Makes the model see-through or opaque (the TRNSP operation of KAWAI).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessTRNSP(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Tints the model (the AMBNT operation of KAWAI).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessAMBNT(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Opens or closes the eyes of the model (the EYETX operation of KAWAI).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessEYETX(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Lets the model blink or stops it.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessBLINK(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Changes the animation to stand, walk or run.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         * @param[in] char_id ID of the model.
+         */
+        void ProcessCCANM(CodeGenerator* code_gen, const std::string& entity, int char_id);
+
+        /**
+         * Processes PMOVA and PDIRA.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         * @param[in] function Name of the Lua function to call.
+         */
+        void ProcessPartyMove(
+          CodeGenerator* code_gen, const std::string& entity, const std::string& function
+        );
+
+        /**
+         * Reads the position of a member of the party.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessPXYZI(CodeGenerator* code_gen);
+
+        /**
+         * Reads the direction of an entity (GETDIR) or of a member of the party (PGTDR).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] function Name of the Lua function that reads it.
+         */
+        void ProcessGETDIR(CodeGenerator* code_gen, const std::string& function);
+
+        /**
          * Processes a JOIN opcode.
          *
          * Opcode: 0x08
