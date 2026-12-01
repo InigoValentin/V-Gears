@@ -1,0 +1,78 @@
+name: Tests
+
+# Builds the two test programs and runs them with CTest. The full game and the installer GUI are not built: only
+# what the tests need, so the job stays inside the memory of a GitHub runner (the heaviest files of the engine take
+# about 3 GB each to compile, so the build uses few jobs).
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same list as doc/BUILD.md, plus ccache and the tools for the report.
+  PACKAGES: >-
+    build-essential cmake ccache pkg-config qtbase5-dev zlib1g-dev libarchive-dev libogre-1.12-dev libois-dev
+    libvorbis-dev libboost-dev libboost-program-options-dev libboost-test-dev libboost-filesystem-dev
+    libboost-thread-dev libopenal-dev libtinyxml-dev libluajit-5.1-dev libx86emu-dev lcov
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: plain
+            cmake_args: -DCMAKE_BUILD_TYPE=Release
+          # Slower. Catches memory errors and undefined behaviour in the parsers and the installer.
+          - name: sanitizers
+            cmake_args: -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON
+          # Writes the coverage report as an artifact.
+          - name: coverage
+            cmake_args: -DCMAKE_BUILD_TYPE=Debug -DENABLE_COVERAGE=ON
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${PACKAGES}
+
+      - name: Cache the compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ matrix.name }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.name }}-
+
+      - name: Configure
+        run: |
+          ccache --max-size=1G
+          cmake -S . -B build -DBUILD_TESTS=ON -DUSE_COTIRE=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ${{ matrix.cmake_args }}
+
+      - name: Build the tests
+        # -j3: the heaviest translation units need about 3 GB each, and the runner has 16 GB.
+        run: cmake --build build --target v-gears-tests v-gears-installer-tests -j3
+
+      - name: Run the tests
+        # With the sanitizers, CTest sets their options itself (see test/CMakeLists.txt).
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Coverage report
+        if: matrix.name == 'coverage'
+        run: cmake --build build --target coverage
+
+      - name: Upload the coverage report
+        if: matrix.name == 'coverage'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: build/coverage

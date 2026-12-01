@@ -606,10 +606,7 @@ if (MSVC)
     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP /Zm193")
     add_definitions(-D_CRT_SECURE_NO_WARNINGS)
 endif()
-if (UNIX AND $ENV{COVERAGE}==1) # Coverage options (disables optimization)
-      SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -O0") # debug, no optimisation
-      SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage") # enabling coverage
-endif()
+# Coverage and sanitizers: see CMake/Instrumentation.cmake (ENABLE_COVERAGE, ENABLE_SANITIZERS).
 # Prefer target-level compile definitions and options below (kept conservative).
 
 

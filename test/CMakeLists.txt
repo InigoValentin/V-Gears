@@ -85,6 +85,12 @@ if(BUILD_INSTALLER)
     target_link_libraries(v-gears-tests ${VGEARS_X86EMU_LIBRARY})
 endif()
 add_test(NAME v-gears-tests COMMAND v-gears-tests)
+if(ENABLE_SANITIZERS)
+    # Leaks are not checked (Ogre and the Boost test framework keep some alive until exit). The suppressions are for a
+    # false positive in Ogre's singleton constructor.
+    set_tests_properties(v-gears-tests PROPERTIES ENVIRONMENT
+        "ASAN_OPTIONS=detect_leaks=0;UBSAN_OPTIONS=print_stacktrace=1:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/ubsan.supp")
+endif()
 
 
 # Tests of the installer logic that doesn't need the rest of the engine (layout, option rules, verifier, log), and of
@@ -116,3 +122,11 @@ target_link_libraries(v-gears-installer-tests ${_test_qt_libs} ${Boost_LIBRARIES
 target_include_directories(v-gears-installer-tests PRIVATE ${VGEARS_X86EMU_INCLUDE_DIR})
 target_compile_definitions(v-gears-installer-tests PRIVATE VGEARS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME v-gears-installer-tests COMMAND v-gears-installer-tests)
+if(ENABLE_SANITIZERS)
+    set_tests_properties(v-gears-installer-tests PROPERTIES ENVIRONMENT
+        "ASAN_OPTIONS=detect_leaks=0;UBSAN_OPTIONS=print_stacktrace=1:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/ubsan.supp")
+endif()
+
+
+# "coverage" target, only with -DENABLE_COVERAGE=ON (see CMake/Instrumentation.cmake).
+vgears_add_coverage_target()
