@@ -277,6 +277,10 @@ void EntityManager::OnResize(){background_2d_.OnResize();}
 
 void EntityManager::ClearField(){
     encounters_.Clear();
+    player_speed_scale_ = 1.0f;
+    // The background is drawn again in the next field.
+    if (field_display_hidden_) background_2d_.Show();
+    field_display_hidden_ = false;
     movie_player_.ScriptSetLock(false);
     entities_hidden_by_battle_.clear();
     triggers_.ClearContacts();
@@ -513,6 +517,21 @@ void EntityManager::HideFieldEntities(){
             entities_hidden_by_battle_.push_back(entity);
             entity->SetVisible(false);
         }
+    }
+}
+
+void EntityManager::ScriptSetPlayerSpeedScale(const float scale){player_speed_scale_ = scale;}
+
+void EntityManager::ScriptSetFieldDisplay(const bool show){
+    if (!IsFieldModule() || show == !field_display_hidden_) return;
+    field_display_hidden_ = !show;
+    if (show){
+        ShowFieldEntities();
+        background_2d_.Show();
+    }
+    else{
+        HideFieldEntities();
+        background_2d_.Hide();
     }
 }
 

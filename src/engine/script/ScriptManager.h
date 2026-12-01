@@ -211,6 +211,21 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
         void Input(const VGears::Event& event) override;
 
         /**
+         * Presses a button as the player would: the scripts get the event as they get the keys.
+         * The tutorials of the menus play the game with it.
+         *
+         * @param[in] button The event, like CONFIRM or Up (see Config.ACTIONS and Config.CONTROLS).
+         */
+        void ScriptPressButton(const char* button);
+
+        /**
+         * Makes the scripts ignore the keys of the player, or listen to them again.
+         *
+         * @param[in] blocked True to ignore them.
+         */
+        void ScriptBlockInput(const bool blocked);
+
+        /**
          * Updates the state of all scripts of a given type.
          *
          * @param[in] type Type of the scripts to update.
@@ -456,6 +471,11 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
         );
 
     private:
+
+        /**
+         * Indicates that the keys of the player are ignored.
+         */
+        bool input_blocked_ = false;
 
         /**
          * Updates the script while in a field.

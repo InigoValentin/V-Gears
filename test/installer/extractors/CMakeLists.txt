@@ -8,4 +8,5 @@ vgears_tests(
 )
 vgears_installer_tests(
     MovieCamera.cpp
+    TutorialConverter.cpp
 )

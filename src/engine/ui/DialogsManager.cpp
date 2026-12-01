@@ -214,6 +214,26 @@ void DialogsManager::SetText(const char* d_name, const char* text){
     if (static_cast<int>(id) == timer_window_id_) RenderTimer();
 }
 
+std::string DialogsManager::ScriptShowTextAt(
+  const char* text, const int x, const int y, const int width, const int height
+){
+    if (text == nullptr || limit_area_ == nullptr) return "";
+    for (size_t i = 0; i < messages_.size(); ++ i){
+        if (messages_[i]->widget->GetName() == "Timer") continue;
+        if (messages_[i]->state != MS_CLOSED) continue;
+        MessageData* data = messages_[i];
+        data->clickable = false;
+        data->closeable = false;
+        data->show_cursor = false;
+        data->show_window = true;
+        data->auto_close = false;
+        ShowMessage(static_cast<int>(i), x, y, width, height);
+        data->text_area->SetText(std::string(text));
+        return data->widget->GetName();
+    }
+    return "";
+}
+
 bool DialogsManager::ShowScriptMessage(const char* text){
     if (text == nullptr || limit_area_ == nullptr) return false;
 

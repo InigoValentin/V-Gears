@@ -345,6 +345,20 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         bool ShowScriptMessage(const char* text);
 
         /**
+         * Shows a text in a window that nothing closes, as the tutorials of the menus do.
+         *
+         * @param[in] text The text.
+         * @param[in] x Left of the window.
+         * @param[in] y Top of the window.
+         * @param[in] width Width of the window.
+         * @param[in] height Height of the window.
+         * @return Name of the window, to close it with dialog_close. Empty if there is none free.
+         */
+        std::string ScriptShowTextAt(
+          const char* text, const int x, const int y, const int width, const int height
+        );
+
+        /**
          * Sets or unsets a dialog window as numeric
          *
          * @param[in] d_name Name of the dialog.

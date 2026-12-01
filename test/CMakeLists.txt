@@ -102,6 +102,7 @@ add_executable(v-gears-installer-tests
     ${CMAKE_SOURCE_DIR}/src/installer/effects/X86Machine.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/effects/X87.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/extractors/MovieCamera.cpp
+    ${CMAKE_SOURCE_DIR}/src/installer/extractors/TutorialConverter.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/steps/ExternalTools.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/cli/InstallCommandLine.cpp
     ${CMAKE_SOURCE_DIR}/src/installer/steps/InstallLayout.cpp

@@ -67,8 +67,12 @@ namespace VGears{
          *   which were one number off and in two operations were the side instead of the sound.
          *   Also the TRNSP, AMBNT and EYETX operations of KAWAI, BLINK, and the textures of the closed
          *   eyes of the field models.
+         * - 16: The field scripts run the LIGHT operation of KAWAI and wait for it (KAWIW), and SHINE
+         *   makes the chests and the materia glint. Also SBOBJ and RESET of KAWAI, BGMOVIE and MPDSP.
+         * - 17: The tutorials of the menus are converted to game/field/tutorials, and the field scripts
+         *   play them (TUTOR).
          */
-        const int DATA_VERSION = 15;
+        const int DATA_VERSION = 17;
 
         /**
          * Name of the file, in the installation directory.

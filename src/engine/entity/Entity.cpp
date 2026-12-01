@@ -803,6 +803,10 @@ void Entity::ScriptStopAnimation(){
 }
 
 int Entity::ScriptAnimationSync(){
+    // An animation that has already finished is not waited for (ANIMW does nothing then). The model
+    // goes back to its default animation, which loops, and waiting for it would take a whole cycle
+    // of it: that is what made the pauses between the messages of the scenes with ANIME1 + ANIMW.
+    if (animation_state_ != REQUESTED_ANIMATION) return 1;
     ScriptId script = ScriptManager::getSingleton().GetCurrentScriptId();
     LOG_TRIVIAL(
       "Wait entity '" + name_ + "' animation for function '"

@@ -30,6 +30,9 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 - Converted the window, background palette and animation, camera and music opcodes, the jumps between scripts and the limits of the math operations.
 - Converted the sound operations (AKAO). The sounds were one number off, and two operations played the side of the sound as the sound.
 - The characters blink, close their eyes, turn see-through and are tinted (BLINK and the EYETX, TRNSP and AMBNT operations of KAWAI). The field models include the textures of the closed eyes.
+- Converted the rest of the model operations of KAWAI: LIGHT and KAWIW (colour fades), SHINE (the glint of chests and materia, an approximation), SBOBJ and RESET (parts of a model). Converted BGMOVIE (the player walks faster in the fields with a movie as background) and MPDSP (hide the picture of the field).
+- Converted the tutorials of the menus (TUTOR): the installer converts the tutorial files of the game to `game/field/tutorials`, and the main menu plays them by itself.
+- Fixed the pauses between messages in scenes like the one in chrin_1b: a wait for an animation that had already ended waited for a whole cycle of the idle animation.
 
 **Converted data**
 - Fixed the defense and magic defense of the enemies, which were half of the ones used in battle.

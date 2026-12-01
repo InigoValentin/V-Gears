@@ -437,6 +437,50 @@ class Entity{
         virtual void ScriptSetBlinking(const bool blink){}
 
         /**
+         * Prepares a fade of the colour added to the model (the LIGHT operation of KAWAI), see
+         * ColourFade. It starts with {@see ScriptStartColourFade}.
+         */
+        virtual void ScriptSetColourFade(
+          const int red, const int green, const int blue, const int end_red, const int end_green,
+          const int end_blue, const int step_red, const int step_green, const int step_blue
+        ){}
+
+        /**
+         * Starts the fade of the colour of the model. Another operation on the look of the model
+         * stops it.
+         */
+        virtual void ScriptStartColourFade(){}
+
+        /**
+         * Waits for the effect of the model to end (KAWIW).
+         *
+         * @return -1 if the script has to wait, 1 if there is nothing to wait for.
+         */
+        virtual int ScriptKawaiSync(){return 1;}
+
+        /**
+         * Makes the model glint every so often, like the chests and the materia (the SHINE
+         * operation of KAWAI), or stops it.
+         *
+         * @param[in] shine True to glint.
+         */
+        virtual void ScriptSetShine(const bool shine){}
+
+        /**
+         * Shows or hides a part of the model (the SBOBJ operation of KAWAI). The parts are the
+         * pieces of the model that the bones have, in the order of the bones.
+         *
+         * @param[in] part Number of the part.
+         * @param[in] visible True to show it.
+         */
+        virtual void ScriptSetPartVisible(const int part, const bool visible){}
+
+        /**
+         * Shows all the parts of the model (the RESET operation of KAWAI).
+         */
+        virtual void ScriptShowAllParts(){}
+
+        /**
          * Puts an image on the model, for the effect meshes that have no texture in the files because
          * the code of the original effect chooses it. Call it before {@see ScriptSetAlpha}.
          *

@@ -144,6 +144,11 @@ void ScriptManager::InitBinds(){
       "set_colour_offset", &Entity::ScriptSetColourOffset,
       "set_eyes", &Entity::ScriptSetEyes,
       "set_blinking", &Entity::ScriptSetBlinking,
+      "set_colour_fade", &Entity::ScriptSetColourFade,
+      "set_shine", &Entity::ScriptSetShine,
+      "set_part_visible", &Entity::ScriptSetPartVisible,
+      "show_all_parts", &Entity::ScriptShowAllParts,
+      "start_colour_fade", &Entity::ScriptStartColourFade,
       "get_bone_position", &Entity::ScriptGetBonePosition,
       "get_bone_end", &Entity::ScriptGetBoneEnd,
       "attach_model", sol::overload(
@@ -197,6 +202,7 @@ void ScriptManager::InitBinds(){
     BindYielding(entity_type, "jump_sync", &Entity::ScriptJumpSync);
     BindYielding(entity_type, "offset_sync", &Entity::ScriptOffsetSync);
     BindYielding(entity_type, "turn_sync", &Entity::ScriptTurnSync);
+    BindYielding(entity_type, "kawai_sync", &Entity::ScriptKawaiSync);
     BindYielding(entity_type, "animation_sync", &Entity::ScriptAnimationSync);
     entity_type["BLEND_NORMAL"] = Entity::BLEND_NORMAL;
     entity_type["BLEND_ADDITIVE"] = Entity::BLEND_ADDITIVE;
@@ -238,6 +244,8 @@ void ScriptManager::InitBinds(){
       "set_player_slip", &EntityManager::ScriptSetPlayerSlip,
       "is_player_locked", &EntityManager::IsPlayerLocked,
       "set_player_default_run", &EntityManager::SetPlayerDefaultRun,
+      "set_player_speed_scale", &EntityManager::ScriptSetPlayerSpeedScale,
+      "set_field_display", &EntityManager::ScriptSetFieldDisplay,
       "random_encounters_on", &EntityManager::SetRandomEncounters,
       "set_encounter_table", &EntityManager::ScriptSetEncounterTable,
       "roll_encounter_battle", &EntityManager::ScriptRollEncounterBattle,
@@ -473,6 +481,7 @@ void ScriptManager::InitBinds(){
       "set_mode", &DialogsManager::SetMode,
       "dialog_set_text", &DialogsManager::SetText,
       "show_message", &DialogsManager::ShowScriptMessage,
+      "show_text_at", &DialogsManager::ScriptShowTextAt,
       "dialog_close", &DialogsManager::Hide,
       "dialog_move", &DialogsManager::ScriptMove,
       "dialog_reset", &DialogsManager::ScriptReset,
@@ -548,7 +557,9 @@ void ScriptManager::InitBinds(){
       "Script",
       "request", sol::resolve<void(
         const ScriptManager::Type, const char*, const char*, const int
-      )>(&ScriptManager::ScriptRequest)
+      )>(&ScriptManager::ScriptRequest),
+      "press_button", &ScriptManager::ScriptPressButton,
+      "block_input", &ScriptManager::ScriptBlockInput
     );
     sol::table script_type = lua["Script"];
     BindYielding(script_type, "wait", &ScriptManager::ScriptWait);

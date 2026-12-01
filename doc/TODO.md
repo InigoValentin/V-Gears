@@ -4,18 +4,12 @@ Notes of things found while playing through the fields that still have to be rev
 
 ## Long pauses between messages in chrin_1b
 
-Some scenes in chrin_1b (the opening, and the ones after it) wait a long time between messages, so
-it looks as if the game had frozen. Not investigated yet.
-
-Suspects:
-
-- The script scheduling in `ScriptManager::Update`: a script that yields with `wait(0)` now lets the
-  next script of its entity run in the same cycle.
-- The priority of the talk script, `INTERACT_SCRIPT_PRIORITY` in `EntityTriggers.cpp`.
-- The durations of `WAIT` and `script:wait` that the installer converts (frames to seconds).
-
-First step: play the scene with log level 3 and look at the time between the `dialog_open` and
-`Start script` lines.
+Probable cause found and fixed, not tried in the game: the scripts have `ANIME1` followed by `ANIMW`, which become two
+`animation_sync()` in a row. The first one ends with the animation, the model goes back to its looping idle, and the
+second waited for the end of a whole cycle of the idle. `Entity::ScriptAnimationSync` now returns at once when no
+requested animation is playing, as `ANIMW` does. If the pauses remain, the other suspects are the priority of the
+talk script (`INTERACT_SCRIPT_PRIORITY` in `EntityTriggers.cpp`) and the durations of `WAIT`; look at the time between
+the `dialog_open` and `Start script` lines with log level 3.
 
 ## Background parallax
 
@@ -219,6 +213,18 @@ from the original camera. Other fields with diagonal art may be affected too.
 `TRNSP` is converted: the model is drawn with the alpha that ff7.exe gives it (192 of 255). Not tried in the game,
 and how ff7.exe blends it with what is behind has not been checked. In ff7.exe `RESET` doesn't seem to undo it.
 
+## Field: background movie and field display
+
+`BGMOVIE` makes the player walk 1.5 times faster, as ff7.exe does in the fields whose background is a movie
+(0x634904), and `MPDSP` hides and shows the picture of the field (0x63a4a0). ff7.exe also reads the flag of
+`BGMOVIE` in the code of the camera of the field (0x643e3c), which is not worked out. Not tried in the game.
+
+## Field: parts of the models
+
+`SBOBJ` and `RESET` are converted: they show and hide the parts of a model, which are numbered in the order of its
+bones (0x64e620). Not tried in the game. ff7.exe hides all the parts first in one field (the map 0x1cd, which seems
+to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe.
+
 ## Field: tinted models
 
 `AMBNT` is converted as ff7.exe runs it (0x64e9b0): it adds a value to the colours of the model, over the original
@@ -230,6 +236,17 @@ known.
 `EYETX` and `BLINK` are converted, and the characters blink as ff7.exe makes them (0x6399ac), with the textures of
 the closed eyes that the installer takes from `flevel.lgp` (the field models have to be installed again). Not tried
 in the game. The frames are taken as 30 in a second. The last operand of `EYETX` is not used.
+
+## Field: the glint of chests and materia
+
+`SHINE` is an approximation: ff7.exe draws a highlight that moves over the model (0x64dc80, with settings for some
+models chosen by their polygons), and here the model gets brighter for a moment every 100 frames (`Glint`). The
+period, the duration and the peak come from the values that ff7.exe starts with. Not tried in the game.
+
+## Field: colour fades of the models
+
+`LIGHT` and `KAWIW` are converted: `LIGHT` fades the colour added to a model, as ff7.exe runs it (0x64eef0). Not tried
+in the game. The frames are taken as 30 in a second.
 
 ## Field: sound operations
 
@@ -257,7 +274,7 @@ every field (it is assumed that the id is the index of the page in the field pal
 
 ## Field: opcodes that are still not complete
 
-- `KAWAI` (eyes, transparency, light, shine...) and `KAWIW`: none of the `KAWAI` operations is implemented (for example `EYETX`, which closes and opens the eyes of the models in ealin_2), so `KAWIW` has nothing to wait for. The converted models may not even keep the eye textures.
+- `KAWAI`: only the operations 7, 8 and 9 are not converted (see below). `SHINE` is an approximation.
 - `CMUSC` changes the music at once. The original fades the current music out and the new one in (the fade parameters are in the call, see `change_map_music`). A change without fades is played once so the `CHMST` loops that wait for it end, which is what the inns need, but a change that should stay would be played once too.
 - `SLIP` is implemented for the player only, as "do not slide along the wall when the move is blocked".
 - Scripts that read the Cancel button (key 64) also see it pressed while the "run" key is held (see `EntityManager::IsKeyOn`).
@@ -266,11 +283,12 @@ every field (it is assumed that the id is the index of the page in the field pal
 
 They show as `UNIMPLMENTED INSTRUCTION` comments in the generated scripts.
 
-- Looks of the models: `KAWAI` (see below: `SHINE`, `LIGHT`, `SBOBJ`, `RESET` and some
-  unknown ones). They need new features in the drawing of the models.
-- `TUTOR`: the tutorials of the menus, see below.
-- `BGMOVIE` (blackbge, las4_2, las4_3) and `MPDSP` (junbin5): they set a byte of the field state (+0x3a and +0x38
-  at 0xcb2438) whose use has not been worked out.
+- Looks of the models: the operations 7, 8 and 9 of `KAWAI` (`Unknown07`, `Unknown08` and `Unknown09`, 57 uses in
+  a few fields: kuro_3, blackbg1, blue_2, trnad_4, ujunon2, del3, qa, ujunon3 and ujunon5). They are animated
+  changes of the colours of the vertices of the model (0x64ea90 and 0x644e00). `Unknown08` and `Unknown09` take a
+  light direction, project the model with the matrices of its bones and have special cases for six fields
+  (0x639af5), so they may be shadows or reflections, for example of the dolphin in ujunon2, ujunon3 and ujunon5. That
+  is a guess. `Unknown03` and `Unknown05` are not used by any field.
 
 ## Field: windows, background, music and script opcodes
 
@@ -393,9 +411,13 @@ would leave that script stopped.
 Found by reading the code. No case is known in the game: no use of these functions was found in the installer or in
 the engine scripts. The fix is to continue the waiting scripts, or to move them to the new entry.
 
-## Menus: materia tutorials
+## Field: tutorials of the menus (`TUTOR`)
 
-The `TUTOR` opcode, that plays the tutorials of the menus, is not implemented (20 uses in 4 fields).
+`TUTOR` is converted: the installer converts the tutorial files (`*.tut`) to `game/field/tutorials/<name>.lua`
+(`TutorialConverter`), and `tutorial()` in `menu/tutorial.lua` opens the main menu and plays the steps with
+`script:press_button`, while the keys of the player are blocked. Tested only outside the game (unit tests); the waits
+(20 frames per key, 80 per text, 60 per window move) and the size of the text window are guesses from ff7.exe
+(0x70e4ee), and the field models/files have to be installed again. Not tried in the game.
 
 ## Field: ending credits
 

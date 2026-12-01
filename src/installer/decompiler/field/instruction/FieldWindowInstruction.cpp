@@ -24,6 +24,7 @@
 #include "decompiler/field/FieldEngine.h"
 #include "decompiler/field/FieldCodeGenerator.h"
 #include "decompiler/field/FieldDisassembler.h"
+#include "extractors/TutorialConverter.h"
 
 static bool TryParseInteger(const std::string& value, int& parsed_value){
   size_t parsed_length = 0;
@@ -61,7 +62,7 @@ void FieldWindowInstruction::ProcessInst(
     FunctionMetaData md(func.metadata);
     //std::cout << "Window opcode: " << opcode_ << "\n";
     switch (opcode_){
-        case OPCODES::TUTOR: code_gen->WriteTodo(md.GetEntityName(), "TUTOR"); break;
+        case OPCODES::TUTOR: ProcessTUTOR(code_gen, eng.GetScriptName()); break;
         case OPCODES::WCLS: ProcessWCLSE(code_gen); break;
         case OPCODES::WSIZW: ProcessWSIZW(code_gen); break;
         case OPCODES::WSPCL: ProcessWSPCL(code_gen); break;
@@ -336,6 +337,18 @@ void FieldWindowInstruction::ProcessASK(CodeGenerator* code_gen, const std::stri
     //code_gen->AddOutputLine(
     //  (boost::format("dialog:ask_wait_for_close(\"%1%\")") % window_id).str()
     //);
+}
+
+void FieldWindowInstruction::ProcessTUTOR(CodeGenerator* code_gen, const std::string& field_name){
+    const std::string file = TutorialConverter::FileOfField(field_name);
+    if (file.empty()){
+        code_gen->WriteTodo(field_name, "TUTOR");
+        return;
+    }
+    // The tutorials of a file are numbered from 1 by the opcode as well (ff7.exe subtracts 1).
+    code_gen->AddOutputLine(
+      (boost::format("tutorial(\"%1%\", %2%)") % file % params_[0]->GetUnsigned()).str()
+    );
 }
 
 void FieldWindowInstruction::ProcessWCLSE(CodeGenerator* code_gen){

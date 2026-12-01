@@ -607,3 +607,50 @@ BOOST_AUTO_TEST_CASE(TestFieldDecompilerEyes){
     BOOST_CHECK(output.find("self.Door:set_blinking(false)") != std::string::npos);
     BOOST_CHECK(output.find("self.Door:set_blinking(true)") != std::string::npos);
 }
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerModelColourFade){
+    const std::string output = DecompileInstructions({
+      0x28, 24, 0x06, 0, 0, 99, 0, 47, 0, 0x8b, 0xff, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 3, 0, 1,
+      0x28, 4, 0x06, 1, // Start
+      0x29              // KAWIW
+    });
+    for (const char* line : {
+      "self.Door:set_colour_fade(99, 47, -117, 0, 0, 0, 1, 2, 3)",
+      "self.Door:start_colour_fade()", "self.Door:kawai_sync()"
+    }){
+        BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerGlint){
+    const std::string output = DecompileInstructions({
+      0x28, 5, 0x0d, 0, 0, // SHINE 0, 0
+      0x28, 4, 0x0d, 1,
+      0x28, 5, 0x0d, 2, 0
+    });
+    BOOST_CHECK(output.find("self.Door:set_shine(true)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_shine(false)") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerModelParts){
+    const std::string output = DecompileInstructions({
+      0x28, 8, 0x0a, 2, 6, 1, 5, 0, // SBOBJ: show 6, hide 5
+      0x28, 3, 0xff                 // RESET
+    });
+    BOOST_CHECK(output.find("self.Door:set_part_visible(6, true)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_part_visible(5, false)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:show_all_parts()") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerBackgroundMovieAndFieldDisplay){
+    const std::string output = DecompileInstructions({
+      0x27, 1,  // BGMOVIE
+      0x27, 0,
+      0x69, 1,  // MPDSP
+      0x69, 0
+    });
+    BOOST_CHECK(output.find("entity_manager:set_player_speed_scale(1.5)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_player_speed_scale(1)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_field_display(false)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_field_display(true)") != std::string::npos);
+}

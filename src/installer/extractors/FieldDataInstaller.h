@@ -179,6 +179,13 @@ class FieldDataInstaller{
         static bool IsAFieldFile(const Ogre::String& resource_name);
 
         /**
+         * Converts a file of tutorials of the menus (*.tut) to game/field/tutorials/<name>.lua.
+         *
+         * @param[in] resource_name Name of the file in flevel.lgp.
+         */
+        void ConvertTutorials(const std::string& resource_name);
+
+        /**
          * Collects the spawn points that the gateways and the map jumps of a field add to other
          * fields.
          *

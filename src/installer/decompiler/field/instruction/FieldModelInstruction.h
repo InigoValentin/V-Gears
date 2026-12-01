@@ -122,6 +122,30 @@ class FieldModelInstruction : public KernelCallInstruction{
         void ProcessBLINK(CodeGenerator* code_gen, const std::string& entity);
 
         /**
+         * Prepares or starts a fade of the colour of the model (the LIGHT operation of KAWAI).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessLIGHT(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Starts or stops the glint of the model (the SHINE operation of KAWAI).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessSHINE(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
+         * Shows and hides parts of the model (the SBOBJ operation of KAWAI).
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] entity Name of the entity that runs the script.
+         */
+        void ProcessSBOBJ(CodeGenerator* code_gen, const std::string& entity);
+
+        /**
          * Changes the animation to stand, walk or run.
          *
          * @param[in,out] code_gen Code generator to append lines.

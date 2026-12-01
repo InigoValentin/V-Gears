@@ -180,6 +180,14 @@ class FieldWindowInstruction : public KernelCallInstruction{
         void ProcessWCLSE(CodeGenerator* code_gen);
 
         /**
+         * TUTOR: plays a tutorial of the menus, from the tutorials installed for the field.
+         *
+         * @param[in] code_gen Generator of the code.
+         * @param[in] field_name Name of the field.
+         */
+        void ProcessTUTOR(CodeGenerator* code_gen, const std::string& field_name);
+
+        /**
          * Processes a WSIZW opcode.
          *
          * Opcode: 0x2F

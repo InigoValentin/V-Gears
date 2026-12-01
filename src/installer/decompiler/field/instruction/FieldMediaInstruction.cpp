@@ -30,7 +30,14 @@ void FieldMediaInstruction::ProcessInst(
     FunctionMetaData md(func.metadata);
     //std::cout << "Media opcode: " << opcode_ << "\n";
     switch (opcode_){
-        case OPCODES::BGMOVIE: code_gen->WriteTodo(md.GetEntityName(), "BGMOVIE"); break;
+        case OPCODES::BGMOVIE:
+            // The background of the field is a movie: the player walks 1.5 times faster
+            // (0x634904).
+            code_gen->AddOutputLine((
+              boost::format("entity_manager:set_player_speed_scale(%1%)")
+              % (params_[0]->GetUnsigned() != 0 ? "1.5" : "1")
+            ).str());
+            break;
         case OPCODES::AKAO2: ProcessAKAO(code_gen); break;
         case OPCODES::MUSIC: ProcessMUSIC(code_gen); break;
         case OPCODES::SOUND: ProcessSOUND(code_gen); break;

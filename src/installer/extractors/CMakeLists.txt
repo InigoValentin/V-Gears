@@ -28,6 +28,7 @@ vgears_sources(
     MusicInstaller.cpp
     ScopedLgp.cpp
     SoundInstaller.cpp
+    TutorialConverter.cpp
     SpellModelInstaller.cpp
     WindowFonts.cpp
     WorldArchive.cpp

@@ -62,13 +62,13 @@ void FieldModelInstruction::ProcessInst(
             code_gen->WriteTodo(md.GetEntityName(), "Unknown03");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown04:
-            code_gen->WriteTodo(md.GetEntityName(), "Unknown04");
+            code_gen->AddOutputLine("-- KAWAI Unknown04: ff7.exe does nothing with it.");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown05:
             code_gen->WriteTodo(md.GetEntityName(), "Unknown05");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::LIGHT:
-            code_gen->WriteTodo(md.GetEntityName(), "LIGHT");
+            ProcessLIGHT(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown07:
             code_gen->WriteTodo(md.GetEntityName(), "Unknown07");
@@ -80,24 +80,27 @@ void FieldModelInstruction::ProcessInst(
             code_gen->WriteTodo(md.GetEntityName(), "Unknown09");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::SBOBJ:
-            code_gen->WriteTodo(md.GetEntityName(), "SBOBJ");
+            ProcessSBOBJ(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown0B:
-            code_gen->WriteTodo(md.GetEntityName(), "Unknown0B");
+            code_gen->AddOutputLine("-- KAWAI Unknown0B: ff7.exe does nothing with it.");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::Unknown0C:
-            code_gen->WriteTodo(md.GetEntityName(), "Unknown0C");
+            code_gen->AddOutputLine("-- KAWAI Unknown0C: ff7.exe does nothing with it.");
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::SHINE:
-            code_gen->WriteTodo(md.GetEntityName(), "SHINE");
+            ProcessSHINE(code_gen, md.GetEntityName());
             break;
         case (OPCODES::KAWAI << 8) | OPCODES_KAWAI::RESET:
-            code_gen->WriteTodo(md.GetEntityName(), "RESET");
+            code_gen->AddOutputLine(
+              (boost::format("self.%1%:show_all_parts()") % md.GetEntityName()).str()
+            );
             break;
         case OPCODES::KAWIW:
-            // Waits for the last KAWAI operation (eyes, light, transparency...) to end. Those
-            // operations are not implemented, so there is nothing to wait for.
-            code_gen->AddOutputLine("-- KAWIW: no KAWAI operation to wait for");
+            // Waits for the last KAWAI operation to end.
+            code_gen->AddOutputLine(
+              (boost::format("self.%1%:kawai_sync()") % md.GetEntityName()).str()
+            );
             break;
         case OPCODES::PMOVA: ProcessPartyMove(code_gen, md.GetEntityName(), "move_to_party_member"); break;
         case OPCODES::PDIRA: ProcessPartyMove(code_gen, md.GetEntityName(), "face_party_member"); break;
@@ -678,6 +681,50 @@ void FieldModelInstruction::ProcessBLINK(CodeGenerator* code_gen, const std::str
       boost::format("self.%1%:set_blinking(%2%)")
       % entity % FieldCodeGenerator::FormatInvertedBool(params_[0]->GetUnsigned())
     ).str());
+}
+
+void FieldModelInstruction::ProcessLIGHT(CodeGenerator* code_gen, const std::string& entity){
+    // With 1 the fade starts. With 0 it is prepared: after a byte for the model, nine signed
+    // words (the colour to start with, the one to reach and the steps) and a byte.
+    if (params_[0]->GetUnsigned() != 0){
+        code_gen->AddOutputLine((boost::format("self.%1%:start_colour_fade()") % entity).str());
+        return;
+    }
+    if (params_.size() < 20) return;
+    std::string values;
+    for (int i = 0; i < 9; ++ i){
+        const unsigned int word
+          = params_[2 + i * 2]->GetUnsigned() | (params_[3 + i * 2]->GetUnsigned() << 8);
+        const int value = word >= 0x8000 ? static_cast<int>(word) - 0x10000 : static_cast<int>(word);
+        if (i > 0) values += ", ";
+        values += std::to_string(value);
+    }
+    code_gen->AddOutputLine(
+      (boost::format("self.%1%:set_colour_fade(%2%)") % entity % values).str()
+    );
+}
+
+void FieldModelInstruction::ProcessSHINE(CodeGenerator* code_gen, const std::string& entity){
+    // Operand 1 starts the glint, 0 prepares it (it comes before the 1, and ends the last one)
+    // and 2 stops it.
+    code_gen->AddOutputLine((
+      boost::format("self.%1%:set_shine(%2%)") % entity
+      % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned() == 1 ? 1 : 0)
+    ).str());
+}
+
+void FieldModelInstruction::ProcessSBOBJ(CodeGenerator* code_gen, const std::string& entity){
+    // Operands: the number of parts and then, for each one, its number and 1 to show it or 0 to
+    // hide it. ff7.exe starts from all the parts shown (0x64e620).
+    code_gen->AddOutputLine((boost::format("self.%1%:show_all_parts()") % entity).str());
+    const unsigned int count = params_.empty() ? 0 : params_[0]->GetUnsigned();
+    for (unsigned int i = 0; i < count && 2 + i * 2 < params_.size(); ++ i){
+        code_gen->AddOutputLine((
+          boost::format("self.%1%:set_part_visible(%2%, %3%)") % entity
+          % params_[1 + i * 2]->GetUnsigned()
+          % FieldCodeGenerator::FormatBool(params_[2 + i * 2]->GetUnsigned())
+        ).str());
+    }
 }
 
 void FieldModelInstruction::ProcessFCFIX(CodeGenerator* code_gen, const std::string& entity){
