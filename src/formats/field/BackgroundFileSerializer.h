@@ -210,6 +210,11 @@ namespace VGears{
             /**
              * Name of the palette section in the file.
              */
+            static const size_t SPRITE_SIZE;
+
+            /**
+             * Name of the palette section in the file.
+             */
             static const String SECTION_NAME_PALETTE;
 
             /**

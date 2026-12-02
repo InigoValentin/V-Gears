@@ -40,6 +40,10 @@ namespace VGears{
     ){
         uint32 triangle_count(0);
         ReadUInt32(stream, triangle_count);
+        // Each triangle has 3 vertices of 16 bit values (with padding), and 3 16 bit values of access.
+        triangle_count = static_cast<uint32>(
+          FitCount(stream, triangle_count, (3 * VERTEX_COMPONENT_COUNT + ACCESS_COMPONENT_COUNT) * 2)
+        );
         TriangleList triangles;
         ReadVector(stream, triangles, triangle_count);
         AccessList access;
@@ -70,7 +74,7 @@ namespace VGears{
     }
 
     void WalkmeshFileSerializer::readObject(Ogre::DataStreamPtr &stream, Ogre::Vector3 &dest){
-        sint16 tmp[VERTEX_COMPONENT_COUNT];
+        sint16 tmp[VERTEX_COMPONENT_COUNT] = {};
         readShorts(stream, reinterpret_cast<uint16*>(tmp), VERTEX_COMPONENT_COUNT);
         dest.x = static_cast<Ogre::Real>(tmp[0]);
         dest.y = static_cast<Ogre::Real>(tmp[1]);
@@ -80,7 +84,7 @@ namespace VGears{
     void WalkmeshFileSerializer::readObject(
       Ogre::DataStreamPtr &stream, WalkmeshFileSerializer::Access &dest
     ){
-        uint16 tmp[ACCESS_COMPONENT_COUNT];
+        uint16 tmp[ACCESS_COMPONENT_COUNT] = {};
         readShorts(stream, tmp, ACCESS_COMPONENT_COUNT);
         dest.a = tmp[0];
         dest.b = tmp[1];

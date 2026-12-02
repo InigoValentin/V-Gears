@@ -3,3 +3,6 @@ vgears_tests(
     FieldCodeGenerator.cpp
     FieldDecompiler.cpp
 )
+vgears_tests(
+    FieldCondJump.cpp
+)

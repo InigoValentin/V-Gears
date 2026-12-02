@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 //#include <OgreThreadDefines.h>
@@ -81,8 +82,11 @@ namespace VGears{
             FileList::const_iterator it_end(files_.end());
             while(it != it_end){
                 if (it->file_name == filename){
+                    // A damaged archive can say that a file is bigger than what is left of it, or is outside of it.
+                    const size_t total(lgp_file_->size());
+                    const size_t available(it->data_offset < total ? total - it->data_offset : 0);
+                    const size_t length(std::min<size_t>(it->data_size, available));
                     lgp_file_->seek(it->data_offset);
-                    size_t length(it->data_size);
                     buffer = new Ogre::MemoryDataStream(length);
                     lgp_file_->read(buffer->getPtr(), length);
                     break;

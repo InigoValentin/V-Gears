@@ -62,7 +62,11 @@ namespace VGears{
         assert(buf && "NullPointer");
         size_t  read_total(0);
         while (count && !eof()){
-            if (!buffer_.Available()) DecompressChunk();
+            if (!buffer_.Available()){
+                DecompressChunk();
+                // A chunk that is cut short can give nothing: there is nothing to read from the buffer.
+                if (!buffer_.Available()) continue;
+            }
             size_t read(buffer_.Read(
               static_cast<uint8*>(buf) + read_total, count
             ));

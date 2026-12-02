@@ -453,6 +453,17 @@ namespace VGears{
             static const Ogre::uint8 USE_REFERENCE_ALPHA;
 
             /**
+             * Most pixels an image can have (a bit over 33 million): a bigger size in the header means that the
+             * file is damaged.
+             */
+            static const Ogre::int64 MAX_PIXELS;
+
+            /**
+             * Most colors a palette can have, for the same reason.
+             */
+            static const TexEntry MAX_PALETTE_COLORS;
+
+            /**
              * Colour palettes in the TEXT file.
              */
             Palette palettes_[8];

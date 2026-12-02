@@ -172,6 +172,46 @@ namespace VGears{
             void ReadSInt32(Ogre::DataStreamPtr &stream, sint32 &dest);
 
             /**
+             * Limits a count that was read from a file to what the rest of the stream can hold.
+             *
+             * The files that are damaged (or are not the kind of file that was expected) can have any number in
+             * their counts, and reading that many objects would take for ever or all the memory. The streams whose
+             * size is unknown (with a size of 0 that are not at the end) are not limited.
+             *
+             * @param[in] stream Input data, at the position of the first object.
+             * @param[in] count Number of objects that the file says that there are.
+             * @param[in] object_size Bytes that each object takes in the stream.
+             * @param[in] allow_partial If true, an object that is cut short at the end of the stream counts too (it
+             * is read with zeros for what is missing). Some original files are truncated like that.
+             * @return The count, or the number of objects that fit in the rest of the stream, if it's less.
+             */
+            static size_t FitCount(
+              const Ogre::DataStreamPtr &stream, size_t count, size_t object_size, bool allow_partial = false
+            );
+
+            /**
+             * Reads a text of a size that comes from a file.
+             *
+             * Unlike readString, it works for any size (readString can only read up to 255 characters), and it
+             * doesn't read more than what is left in the stream.
+             *
+             * @param[in] stream Input data.
+             * @param[in] length Number of bytes of the text in the stream.
+             * @return The text, up to the first zero byte if there is one.
+             */
+            static String ReadText(const Ogre::DataStreamPtr &stream, size_t length);
+
+            /**
+             * Skips bytes of a stream, up to its end.
+             *
+             * Some streams (the memory ones) don't allow to skip past their end.
+             *
+             * @param[in] stream Input data.
+             * @param[in] count Number of bytes to skip.
+             */
+            static void SkipBytes(const Ogre::DataStreamPtr &stream, size_t count);
+
+            /**
              * Reads 32 bytes from a stream and evaluates as an unsigned int.
              *
              * @param[in] stream Input data.

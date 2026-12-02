@@ -14,6 +14,8 @@
  */
 
 
+#include <algorithm>
+#include <vector>
 #include <OgreLogManager.h>
 #include "formats/Serializer.h"
 
@@ -32,7 +34,7 @@ namespace VGears{
     void Serializer::readObject(
       Ogre::DataStreamPtr &stream, Ogre::Vector2 &dest
     ){
-        float v[2];
+        float v[2] = {};
         readFloats(stream, v, 2);
         dest.x = v[0];
         dest.y = v[1];
@@ -41,7 +43,7 @@ namespace VGears{
     void Serializer::readObject(
       Ogre::DataStreamPtr &stream, Ogre::Vector3 &dest
     ){
-        float tmp[3];
+        float tmp[3] = {};
         readFloats(stream, tmp, 3);
         dest.x = tmp[0];
         dest.y = tmp[1];
@@ -59,6 +61,8 @@ namespace VGears{
     }
 
     void Serializer::readObject(Ogre::DataStreamPtr &stream, Pixel &dest){
+        dest.x = 0;
+        dest.y = 0;
         stream->read(&dest, sizeof(dest));
         flipFromLittleEndian(&dest, 2, 2);
     }
@@ -101,6 +105,38 @@ namespace VGears{
 
     void Serializer::ReadUInt32(Ogre::DataStreamPtr &stream, uint32 &dest){
         readInts(stream, &dest, 1);
+    }
+
+    size_t Serializer::FitCount(
+      const Ogre::DataStreamPtr &stream, size_t count, size_t object_size, bool allow_partial
+    ){
+        if (object_size == 0) return count;
+        const size_t size(stream->size());
+        if (size == 0 && !stream->eof()) return count;
+        const size_t position(stream->tell());
+        const size_t remaining(size > position ? size - position : 0);
+        return std::min(count, (remaining + (allow_partial ? object_size - 1 : 0)) / object_size);
+    }
+
+    void Serializer::SkipBytes(const Ogre::DataStreamPtr &stream, size_t count){
+        const size_t size(stream->size());
+        if (size != 0 || stream->eof()){
+            const size_t position(stream->tell());
+            count = std::min(count, size > position ? size - position : 0);
+        }
+        if (count > 0) stream->skip(static_cast<long>(count));
+    }
+
+    String Serializer::ReadText(const Ogre::DataStreamPtr &stream, size_t length){
+        size_t readable(length);
+        const size_t size(stream->size());
+        if (size != 0 || stream->eof()){
+            const size_t position(stream->tell());
+            readable = std::min(length, size > position ? size - position : 0);
+        }
+        std::vector<char> buffer(readable + 1, 0);
+        if (readable > 0) stream->read(buffer.data(), readable);
+        return String(buffer.data());
     }
 
     void Serializer::ReadSInt32(Ogre::DataStreamPtr &stream, sint32 &dest){
