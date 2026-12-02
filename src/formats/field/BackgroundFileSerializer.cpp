@@ -31,6 +31,8 @@ namespace VGears{
 
     const Ogre::Real BackgroundFileSerializer::SRC_BIG_SCALE(10000000.0);
 
+    const size_t BackgroundFileSerializer::SPRITE_SIZE(52);
+
     BackgroundFileSerializer::BackgroundFileSerializer() :
         Serializer(), layer_index_(BackgroundFile::LAYER_COUNT)
     {}
@@ -43,14 +45,14 @@ namespace VGears{
         ReadFileHeader(stream);
         Read1ByteBool(stream, dest->GetLayers()[0].enabled);
         ReadPallete(stream, dest);
-        stream->skip(2 * 2); // 2 *  uint16 unused;
+        SkipBytes(stream, 2 * 2); // 2 *  uint16 unused;
         ReadBackground(stream, dest);
         ReadTexture(stream, dest);
         ReadEnd(stream);
     }
 
     void BackgroundFileSerializer::ReadFileHeader(Ogre::DataStreamPtr &stream){
-        uint16 data[2];
+        uint16 data[2] = {};
         readShorts(stream, data, 2);
         header_.unused = data[0];
         header_.sort_sprites_by_palette = data[1];
@@ -98,7 +100,7 @@ namespace VGears{
       Ogre::DataStreamPtr &stream, Layer *dest, size_t layer_index
     ){
         if (!dest->enabled) return;
-        uint16 tmp[4], sprite_count;
+        uint16 tmp[4] = {}, sprite_count;
         readShorts(stream, tmp, 4);
         dest->width        = tmp[0];
         dest->height       = tmp[1];
@@ -112,9 +114,10 @@ namespace VGears{
           case 3:
             readShorts(stream, dest->unknown_0E, 4);
         }
-        stream->skip(2 * 2); // 2 * uint16 unused.
+        SkipBytes(stream, 2 * 2); // 2 * uint16 unused.
         layer_index_ = layer_index;
-        ReadVector(stream, dest->sprites, sprite_count);
+        // A sprite takes 52 bytes: a damaged file can have any count.
+        ReadVector(stream, dest->sprites, FitCount(stream, sprite_count, SPRITE_SIZE));
         RemoveBuggySprites(dest->sprites);
     }
 
@@ -169,11 +172,11 @@ namespace VGears{
                 dest.depth = 0;
                 break;
         }
-        uint8 animation[2];
+        uint8 animation[2] = {};
         stream->read(animation, sizeof(animation));
         dest.animation_id = animation[0];
         dest.animation_frame = animation[1];
-        uint8 has_blending[2];
+        uint8 has_blending[2] = {};
         stream->read(has_blending, sizeof(has_blending));
         dest.has_blending[0] = has_blending[0] > 0;
         dest.has_blending[1] = has_blending[1] > 0;
@@ -189,7 +192,7 @@ namespace VGears{
         ReadShort(stream, dest.colour_depth);
         readObject(stream, dest.src_big);
         dest.src_big /= SRC_BIG_SCALE;
-        stream->skip(2 * 2); // 2 * uint16 unused
+        SkipBytes(stream, 2 * 2); // 2 * uint16 unused
     }
 
     void BackgroundFileSerializer::ReadTexture(
@@ -202,7 +205,7 @@ namespace VGears{
     void BackgroundFileSerializer::readObject(
       Ogre::DataStreamPtr& stream, Color& dest
     ){
-        uint16 colour;
+        uint16 colour(0);
         ReadShort(stream, colour);
         dest.r = static_cast<float>((colour & BIT_MASK_RED) >> 11);
         dest.g = static_cast<float>((colour & BIT_MASK_GREEN) >> 6);

@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <memory>
 #include "common/TypeDefine.h"
 #include "common/StringUtil.h"
 #include "common/XmlFile.h"
@@ -476,7 +477,21 @@ namespace VGears{
              * @return The game metadata.
              */
             static FF7Metadata& Data(){
-                static FF7Metadata data("engine/metadata/field_models_and_animation_metadata.xml");
+                std::unique_ptr<FF7Metadata>& data = Instance();
+                if (!data) data.reset(new FF7Metadata("engine/metadata/field_models_and_animation_metadata.xml"));
+                return *data;
+            }
+
+            /**
+             * Forgets the metadata that was read, so the next use reads the file again (from the folder the program is in
+             * then). The tests that change the folder need it: otherwise the first file read is used forever.
+             */
+            static void Forget(){Instance().reset();}
+
+        private:
+
+            static std::unique_ptr<FF7Metadata>& Instance(){
+                static std::unique_ptr<FF7Metadata> data;
                 return data;
             }
     };

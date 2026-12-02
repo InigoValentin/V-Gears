@@ -420,3 +420,237 @@ BOOST_AUTO_TEST_CASE(TestFieldDecompilerScrollInstructions){
     BOOST_CHECK(output.find("scroll_to_player(Background2D.NONE, 0)") != std::string::npos);
 }
 
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerSpecialOpcodes){
+    // The opcodes after SPECIAL (0x0F) have different lengths: a wrong one would break the rest.
+    const std::string output = DecompileInstructions({
+      0x0f, 0xf5, 1,       // ARROW
+      0x0f, 0xf7, 0x01, 9, // GMSPD to bank 1, address 9
+      0x0f, 0xf8, 0, 255,  // SMSPD
+      0x0f, 0xf9,          // FLMAT
+      0x0f, 0xfa,          // FLITM
+      0x0f, 0xfb, 1,       // BTLCK
+      0x0f, 0xfc, 0,       // MVLCK
+      0x0f, 0xfd, 4, 10,   // SPCNM
+      0x0f, 0xfe,          // RSGLB
+      0x0f, 0xff           // CLITM
+    });
+    BOOST_CHECK(output.find("-- ARROW 1") != std::string::npos);
+    BOOST_CHECK(output.find("= get_field_message_speed()") != std::string::npos);
+    BOOST_CHECK(output.find("set_field_message_speed(255)") != std::string::npos);
+    BOOST_CHECK(output.find("fill_materia()") != std::string::npos);
+    BOOST_CHECK(output.find("fill_items()") != std::string::npos);
+    BOOST_CHECK(output.find("Battle.set_lock(true)") != std::string::npos);
+    BOOST_CHECK(output.find("movie_player:set_lock(false)") != std::string::npos);
+    BOOST_CHECK(output.find("set_character_name(4, \"synthetic_10\")") != std::string::npos);
+    BOOST_CHECK(output.find("reset_game_variables()") != std::string::npos);
+    BOOST_CHECK(output.find("clear_items()") != std::string::npos);
+    BOOST_CHECK(output.find("not implemented") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerBattleModeResultAndTable){
+    const std::string output = DecompileInstructions({
+      0x22, 0x28, 0x01, 0x01, 0x00, // BTMD2 with all of its flags
+      0x23, 0x06, 8,                // BTRLD to bank 6, address 8
+      0x4b, 0,                      // BTLTB
+      0x4b, 1
+    });
+    // 0x28, no victory pose (0x200) and no game over (0x100).
+    BOOST_CHECK(output.find("battle_manager:set_mode(808)") != std::string::npos);
+    BOOST_CHECK(output.find("= Battle.result") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_encounter_table(1)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_encounter_table(2)") != std::string::npos);
+    BOOST_CHECK(output.find("UNIMPLMENTED") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerGameLogicOpcodes){
+    const std::string output = DecompileInstructions({
+      0x9c, 0x65, 0x01, 10, 20, 30,          // 2BYTE
+      0xd4, 0x60, 0x06, 43, 0, 0xf5, 1, 5, 0, 39, // SIN
+      0xd5, 0x60, 0x06, 43, 0, 168, 0, 5, 0, 35,  // COS
+      0x4d, 0x00, 2, 1, 0,                   // HPU
+      0x4f, 0x00, 1, 0xe8, 3,                // HPD
+      0x45, 0x00, 0, 10, 0,                  // MPU
+      0x47, 0x00, 0, 10, 0,                  // MPD
+      0x3f,                                  // HMPMAX3
+      0xb7, 0x05, 3, 7,                      // GETDIR
+      0x73, 0x05, 1, 8,                      // PGTDR
+      0x74, 0x05, 2, 9,                      // GETPC
+      0x75, 0x66, 0x66, 0, 1, 3, 5, 7,       // PXYZI
+      0xff                                   // GAMEOVER
+    });
+    for (const char* line : {
+      ") % 256 + (", "= field_sin(", ", 501, 5)", "= field_cos(", "change_party_hp(2, (1))",
+      "change_party_hp(1, -(1000))", "change_party_mp(0, (10))", "change_party_mp(0, -(10))",
+      "restore_party()", "getdir(5, 7, 3)", "pgtdr(5, 8, 1)", "= get_party_character(2)",
+      "pxyzi(6, 6, 6, 6, 0, 1, 3, 5, 7, ", "game_over()"
+    }){
+        BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
+    }
+    BOOST_CHECK(output.find("UNIMPLMENTED") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerMovementOpcodes){
+    const std::string output = DecompileInstructions({
+      0x2a, 1,                      // PMOVA
+      0x34, 2,                      // PDIRA
+      0x35, 0, 15, 2,               // PTURA
+      0xb5, 0x00, 0x10, 0xfe, 30, 1, // TURN, -496
+      0xde,                         // TURNW
+      0xdd,                         // ANIMB
+      0xdc, 1, 1, 2,                // CCANM
+      0xdb, 1                       // FCFIX
+    });
+    for (const char* line : {
+      "move_to_party_member(self.Door, 1)", "face_party_member(self.Door, 2)",
+      "turn_to_party_member(self.Door, 0, Entity.CLOSEST, 0.5)",
+      ":turn_to_direction(-697.5, Entity.DIRECT, Entity.LINEAR, 1)", ":turn_sync()",
+      ":stop_animation()", ":set_run_animation(", ":set_direction_fixed(true)"
+    }){
+        BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
+    }
+    BOOST_CHECK(output.find("UNIMPLMENTED") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerWindowBackgroundAndMusicOpcodes){
+    const std::string output = DecompileInstructions({
+      0x51, 1, 70, 0, 0xff, 0xff,              // WMOVE
+      0x53, 2,                                 // WREST
+      0x57, 0x05, 0x55, 3, 7, 8, 9,            // SWCOL
+      0xe2, 0x00, 1,                           // BGROL
+      0xe3, 0x00, 1,                           // BGROL2
+      0xe8, 0x00, 0x05, 32, 48, 10, 160,       // RTPAL
+      0xed, 0x05, 0x00, 6, 22, 0, 25, 0,       // CPPAL2
+      0xef, 0x05, 0x55, 0x00, 0, 16, 1, 2, 3, 4, 254, // ADPAL2
+      0x6f, 0x00, 40, 0, 0, 3,                 // SCRLP
+      0xf5, 1,                                 // MULCK
+      0xfc, 3,                                 // FMUSC
+      0x0e, 1                                  // DSKCG
+    });
+    for (const char* line : {
+      "dialog:dialog_move(\"1\", 70, -1)", "dialog:dialog_reset(\"2\")", "set_window_colour(3, ",
+      "background2d:area_roll(1, 1)", "background2d:area_roll(1, -1)",
+      "background2d:palette_rotate(32, 48, ", ", (160) + 1)",
+      "background2d:palette_copy_colors(6, 0, 22, ", ", (0) + 1)",
+      "background2d:palette_add_colors(0, 16, 1, (254) + 1, ",
+      "scroll_to_party_member(0, Background2D.SMOOTH, ", "music_lock(true)", "set_resume_music(3)"
+    }){
+        BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
+    }
+    BOOST_CHECK(output.find("UNIMPLMENTED") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerRettoReplacesTheMainLoop){
+    const std::string output = DecompileInstructions({
+      0x07, 0xe0 // RETTO to the script 0, priority 7
+    });
+    const size_t stop = output.find("self.on_update_finished = true");
+    const size_t request = output.find("script:request(Script.ENTITY, \"Door\", ");
+    BOOST_CHECK(request != std::string::npos);
+    BOOST_CHECK(stop != std::string::npos && stop < request);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerSoundOperations){
+    // AKAO: banks, operation, a byte and four words.
+    const auto akao = [](std::vector<unsigned char>& code, unsigned char op, unsigned char first,
+      int second, int third){
+        const unsigned char bytes[] = {0xf2, 0, 0, 0, op, first,
+          static_cast<unsigned char>(second), static_cast<unsigned char>(second >> 8),
+          static_cast<unsigned char>(third), static_cast<unsigned char>(third >> 8), 0, 0, 0, 0};
+        code.insert(code.end(), std::begin(bytes), std::end(bytes));
+    };
+    std::vector<unsigned char> code = {0xf1, 0x00, 53, 0, 70}; // SOUND
+    akao(code, 0x29, 30, 54, 0);
+    akao(code, 0xa2, 127, 0, 0);
+    akao(code, 0xa5, 60, 32, 0);
+    akao(code, 0xb0, 0xd0, 0, 0);
+    akao(code, 0xc1, 30, 127, 0);
+    akao(code, 0xc2, 60, 0, 127);
+    akao(code, 0xc8, 0, 0, 0);
+    akao(code, 0xf1, 0, 0, 0);
+    const std::string output = DecompileInstructions(code);
+    for (const char* line : {
+      "field_sounds(70, 53)", "field_sound(2, 30, 54)",
+      "audio_manager:set_channel_volume(3, 127, 0)",
+      "audio_manager:set_channel_volume(2, 32, (60) / 60)",
+      "audio_manager:set_channel_pitch(1, signed_byte(208), 0)",
+      "audio_manager:set_track_volume(127, (30) / 60)",
+      "audio_manager:set_track_volume(0, 0)", "audio_manager:set_track_volume(127, (60) / 60)",
+      "-- AKAO 0xc8 does nothing in the PC version.", "audio_manager:stop_sounds()"
+    }){
+        BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerTransparentModel){
+    // KAWAI: the opcode, the length of the instruction, the operation and its operands.
+    const std::string output = DecompileInstructions({0x28, 4, 0x01, 1, 0x28, 4, 0x01, 0});
+    BOOST_CHECK(output.find("self.Door:set_transparent(true)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_transparent(false)") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerModelTint){
+    // -150 red, 100 green and no blue.
+    const std::string output = DecompileInstructions(
+      {0x28, 10, 0x02, 0x6a, 0xff, 100, 0, 0, 0, 1}
+    );
+    BOOST_CHECK(output.find("self.Door:set_colour_offset(-150, 100, 0)") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerEyes){
+    const std::string output = DecompileInstructions({
+      0x28, 7, 0x00, 2, 2, 0, 0, // KAWAI EYETX
+      0x26, 1,                   // BLINK
+      0x26, 0
+    });
+    BOOST_CHECK(output.find("self.Door:set_eyes(2, 2, 0)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_blinking(false)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_blinking(true)") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerModelColourFade){
+    const std::string output = DecompileInstructions({
+      0x28, 24, 0x06, 0, 0, 99, 0, 47, 0, 0x8b, 0xff, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 3, 0, 1,
+      0x28, 4, 0x06, 1, // Start
+      0x29              // KAWIW
+    });
+    for (const char* line : {
+      "self.Door:set_colour_fade(99, 47, -117, 0, 0, 0, 1, 2, 3)",
+      "self.Door:start_colour_fade()", "self.Door:kawai_sync()"
+    }){
+        BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerGlint){
+    const std::string output = DecompileInstructions({
+      0x28, 5, 0x0d, 0, 0, // SHINE 0, 0
+      0x28, 4, 0x0d, 1,
+      0x28, 5, 0x0d, 2, 0
+    });
+    BOOST_CHECK(output.find("self.Door:set_shine(true)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_shine(false)") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerModelParts){
+    const std::string output = DecompileInstructions({
+      0x28, 8, 0x0a, 2, 6, 1, 5, 0, // SBOBJ: show 6, hide 5
+      0x28, 3, 0xff                 // RESET
+    });
+    BOOST_CHECK(output.find("self.Door:set_part_visible(6, true)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:set_part_visible(5, false)") != std::string::npos);
+    BOOST_CHECK(output.find("self.Door:show_all_parts()") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldDecompilerBackgroundMovieAndFieldDisplay){
+    const std::string output = DecompileInstructions({
+      0x27, 1,  // BGMOVIE
+      0x27, 0,
+      0x69, 1,  // MPDSP
+      0x69, 0
+    });
+    BOOST_CHECK(output.find("entity_manager:set_player_speed_scale(1.5)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_player_speed_scale(1)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_field_display(false)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_field_display(true)") != std::string::npos);
+}

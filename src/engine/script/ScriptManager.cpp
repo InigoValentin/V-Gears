@@ -67,7 +67,18 @@ ScriptManager::ScriptManager(const std::vector<ModuleBinder>& module_binders):
 
 ScriptManager::~ScriptManager(){lua_close(lua_state_);}
 
+void ScriptManager::ScriptPressButton(const char* button){
+    for (unsigned int i = 0; i < script_entity_.size(); ++ i){
+        ScriptRequest(
+          &script_entity_[i], "on_button", 100, Ogre::String(button), "Press", false, false, "", true
+        );
+    }
+}
+
+void ScriptManager::ScriptBlockInput(const bool blocked){input_blocked_ = blocked;}
+
 void ScriptManager::Input(const VGears::Event& event){
+    if (input_blocked_) return;
     if (
       event.event != ""
       && (event.type == VGears::ET_KEY_PRESS || event.type == VGears::ET_KEY_REPEAT_WAIT)

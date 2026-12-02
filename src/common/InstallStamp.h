@@ -41,8 +41,38 @@ namespace VGears{
          * - 2: The converted data moved from "data" to "game".
          * - 3: The converted data is grouped by game area, and the terrain textures of the world map are in "game".
          * - 4: The items that enemies drop or that can be stolen are right.
+         * - 5: The battle models say how they die as enemies.
+         * - 6: The effects of the enemy attacks are recorded.
+         * - 7: The effects of the limit breaks are recorded.
+         * - 8: The movement of the battle animations goes forward, and the beams and what forms at the caster
+         *   are recorded in their places.
+         * - 9: The battle animations turn the whole model as the original ones do, and the effects say where
+         *   the caster forms what it sends.
+         * - 10: The world map has the names of its areas and its texts, and its scripts keep the calls between
+         *   entities, the distances and the parameters of the windows. The default track of the world map is
+         *   the right one.
+         * - 11: The world map scripts keep the parameters of the calls of the heights, the camera, the effects,
+         *   the points and the music.
+         * - 12: The world map scripts name the calls that surface the submarine, load the map again, place the
+         *   Midgar Zolom and detach an entity.
+         * - 13: The defenses of the enemies are the ones used in battle, twice the ones of the game data.
+         *   The kernel data has the order of the spells for the magic menu, what is said about the limit manuals
+         *   and the materia that can be stolen.
+         * - 14: Has the changes of both 12 and 13, which were made apart.
+         * - 15: The field scripts run the opcodes that follow SPECIAL, the ones of the battle mode,
+         *   result and encounter table, the ones that change the HP and MP of the party or read positions
+         *   and directions, 2BYTE, SIN, COS and GAMEOVER, and the ones of movement PMOVA, PDIRA, PTURA,
+         *   TURN, TURNW, ANIMB, CCANM and FCFIX. TURA has the frames and the way to turn in order. Also the limits of the saturated
+         *   operations, RETTO, MULCK, FMUSC, SCRLP, BGROL, RTPAL, CPPAL2, ADPAL2, WMOVE, WREST and SWCOL. Also the operations of AKAO, and the sounds,
+         *   which were one number off and in two operations were the side instead of the sound.
+         *   Also the TRNSP, AMBNT and EYETX operations of KAWAI, BLINK, and the textures of the closed
+         *   eyes of the field models.
+         * - 16: The field scripts run the LIGHT operation of KAWAI and wait for it (KAWIW), and SHINE
+         *   makes the chests and the materia glint. Also SBOBJ and RESET of KAWAI, BGMOVIE and MPDSP.
+         * - 17: The tutorials of the menus are converted to game/field/tutorials, and the field scripts
+         *   play them (TUTOR).
          */
-        const int DATA_VERSION = 4;
+        const int DATA_VERSION = 17;
 
         /**
          * Name of the file, in the installation directory.

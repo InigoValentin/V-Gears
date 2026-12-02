@@ -102,7 +102,7 @@
         <widget name="TimeGil" x="100%-105" y="100%-90" width="85" height="36" visible="true">
             <prototype name="Window" />
             <text_area name="TimeText" x="3" y="6" text_name="MainMenuTime" font="FFVIIFont" visible="true" />
-            <text_area name="TimeHours" x="31" y="8" text_name="MainMenuHours" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="TimeHours" x="25" y="8" text_name="MainMenuHours" font="FFVIIMenuDigits" visible="true" />
             <text_area name="TimeSemicolon1" x="44" y="1" text_name="MainMenuSemicolon" font="FFVIIMenuFont" visible="true" />
             <text_area name="TimeMinutes" x="50" y="8" text_name="MainMenuMinutes" font="FFVIIMenuDigits" visible="true" />
             <!--

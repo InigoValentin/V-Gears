@@ -1,12 +1,12 @@
 --[[
-Music of the world map. The data (tracks, overrides and conditions) is in world_settings.lua
+Music of the world map. The data (tracks and conditions) is in world_settings.lua
 (WorldMapSettings.music); this has the logic that picks the track and plays it.
 
 WorldMusic.update is called by the module when a map starts, when the vehicle changes, and every half
 second (the story can change the music while the map is on).
 ]]
 
-WorldMusic = WorldMusic or {current = nil}
+WorldMusic = WorldMusic or {current = nil, script_track = nil}
 
 --- Calls a function of the settings that can fail without stopping the game.
 local function safe(func, ...)
@@ -26,25 +26,19 @@ WorldMusic.choose = function(map_id, vehicle)
     if map_id == 1 then return music.underwater end
     if map_id == 2 then return music.snow end
 
-    -- The Chocobo always has priority.
-    if vehicle == "chocobo" and music.chocobo then return music.chocobo end
-
-    -- Overrides of the story: the vehicles don't change them.
-    for _, override in ipairs(music.overrides or {}) do
-        if safe(override.when) then return override.track end
-    end
+    -- A track of the scripts: the vehicles don't change it.
+    local script_track = music.script and music.script[WorldMusic.script_track]
+    if script_track then return script_track end
 
     -- The vehicles with their own track.
+    if vehicle == "chocobo" and music.chocobo then return music.chocobo end
     if vehicle == "highwind" and music.highwind and not safe(music.cloud_away) then
         return music.highwind
     end
-    if vehicle ~= "walk" and vehicle ~= "highwind" and vehicle ~= "chocobo" and music[vehicle] then
-        return music[vehicle]
-    end
 
     -- The default one of the story.
-    local from_story = music.danger_from_story
-    if music.danger and from_story and ReadWord(0) >= from_story then return music.danger end
+    local from_story = music.late_from_story
+    if music.late and from_story and ReadWord(0) >= from_story then return music.late end
     return music.default
 end
 

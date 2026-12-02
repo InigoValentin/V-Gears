@@ -24,6 +24,7 @@
 #include "decompiler/field/FieldEngine.h"
 #include "decompiler/field/FieldCodeGenerator.h"
 #include "decompiler/field/FieldDisassembler.h"
+#include "extractors/TutorialConverter.h"
 
 static bool TryParseInteger(const std::string& value, int& parsed_value){
   size_t parsed_length = 0;
@@ -61,7 +62,7 @@ void FieldWindowInstruction::ProcessInst(
     FunctionMetaData md(func.metadata);
     //std::cout << "Window opcode: " << opcode_ << "\n";
     switch (opcode_){
-        case OPCODES::TUTOR: code_gen->WriteTodo(md.GetEntityName(), "TUTOR"); break;
+        case OPCODES::TUTOR: ProcessTUTOR(code_gen, eng.GetScriptName()); break;
         case OPCODES::WCLS: ProcessWCLSE(code_gen); break;
         case OPCODES::WSIZW: ProcessWSIZW(code_gen); break;
         case OPCODES::WSPCL: ProcessWSPCL(code_gen); break;
@@ -75,18 +76,52 @@ void FieldWindowInstruction::ProcessInst(
         case OPCODES::MENU: ProcessMENU(code_gen); break;
         case OPCODES::MENU2: ProcessMENU2(code_gen); break;
         case OPCODES::WINDOW: ProcessWINDOW(code_gen); break;
-        case OPCODES::WMOVE: code_gen->WriteTodo(md.GetEntityName(), "WMOVE"); break;
+        case OPCODES::WMOVE: ProcessWMOVE(code_gen); break;
         case OPCODES::WMODE: ProcessWMODE(code_gen); break;
-        case OPCODES::WREST: code_gen->WriteTodo(md.GetEntityName(), "WREST"); break;
+        case OPCODES::WREST: ProcessWREST(code_gen); break;
         case OPCODES::WCLSE: ProcessWCLSE(code_gen); break;
         case OPCODES::WROW: code_gen->WriteTodo(md.GetEntityName(), "WROW"); break;
         case OPCODES::GWCOL: code_gen->WriteTodo(md.GetEntityName(), "GWCOL"); break;
-        case OPCODES::SWCOL: code_gen->WriteTodo(md.GetEntityName(), "SWCOL"); break;
+        case OPCODES::SWCOL: ProcessSWCOL(code_gen); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
               md.GetEntityName(), address_, opcode_
             ));
     }
+}
+
+void FieldWindowInstruction::ProcessWMOVE(CodeGenerator* code_gen){
+    // Operands: the window and the signed distances to move it.
+    code_gen->AddOutputLine((
+      boost::format("dialog:dialog_move(\"%1%\", %2%, %3%)")
+      % params_[0]->GetUnsigned() % params_[1]->GetSigned() % params_[2]->GetSigned()
+    ).str());
+}
+
+void FieldWindowInstruction::ProcessWREST(CodeGenerator* code_gen){
+    code_gen->AddOutputLine(
+      (boost::format("dialog:dialog_reset(\"%1%\")") % params_[0]->GetUnsigned()).str()
+    );
+}
+
+void FieldWindowInstruction::ProcessSWCOL(CodeGenerator* code_gen){
+    // Operands: the banks of the corner and of the three channels, and their values.
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("set_window_colour(%1%, %2%, %3%, %4%)")
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[0]->GetUnsigned(), params_[4]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[5]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[2]->GetUnsigned(), params_[6]->GetUnsigned()
+      )
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[3]->GetUnsigned(), params_[7]->GetUnsigned()
+      )
+    ).str());
 }
 
 void FieldWindowInstruction::ProcessWSIZW(CodeGenerator* code_gen){
@@ -179,22 +214,16 @@ void FieldWindowInstruction::ProcessMENU(CodeGenerator* code_gen){
             code_gen->AddOutputLine("ending_credits()");
             break;
         case 0x06: // Name menu
-            if (param == 64) // ID 64 is for chocobos.
+            if (param >= 100) // From 100 on, it names a chocobo.
                 code_gen->AddOutputLine("name_chocobo()");
             else
                 code_gen->AddOutputLine((boost::format("name_character(%1%)") % param).str());
             break;
         case 0x07: // Form party.
-            switch (param){
-                case 0x01: // Split in 3 teams (last battle).
-                    code_gen->AddOutputLine("Party.split_teams(3)");
-                    break;
-                case 0x02: // Split in 2 teams (last battle).
-                    code_gen->AddOutputLine("Party.split_teams(2)");
-                    break;
-                default: // 0x00: Normal, form party of three.
-                    code_gen->AddOutputLine("Party.choose_party()");
-            }
+            // Parameters other than zero ask for a party of that size (1 to 3), or for one of the
+            // teams of the last dungeon (4 to 8).
+            if (param == 0) code_gen->AddOutputLine("Party.choose_party()");
+            else code_gen->AddOutputLine((boost::format("Party.choose_party(%1%)") % param).str());
             break;
         case 0x08: //Shop
             code_gen->AddOutputLine((boost::format("open_shop(%1%)") % param).str());
@@ -207,6 +236,22 @@ void FieldWindowInstruction::ProcessMENU(CodeGenerator* code_gen){
             break;
         case 0x0F: // Steal materia event.
             code_gen->AddOutputLine("Party.steal_materia()");
+            break;
+        case 0x10: // The stolen materia are returned.
+            code_gen->AddOutputLine("Party.return_stolen_materia()");
+            break;
+        case 0x16: // Check if a special materia can be made.
+            code_gen->AddOutputLine(
+              (boost::format("Party.check_special_materia(%1%)") % param).str()
+            );
+            break;
+        case 0x17: // Make a special materia.
+            code_gen->AddOutputLine(
+              (boost::format("Party.make_special_materia(%1%)") % param).str()
+            );
+            break;
+        case 0x18: // Record the levels of the characters.
+            code_gen->AddOutputLine("Party.record_levels()");
             break;
         case 0x11: // Take the materia off a character.
             code_gen->AddOutputLine(
@@ -222,6 +267,10 @@ void FieldWindowInstruction::ProcessMENU(CodeGenerator* code_gen){
             code_gen->AddOutputLine(
               (boost::format("Characters.restore_materia(%1%)") % param).str()
             );
+            break;
+        case 0x19: // Used before the last battle.
+            // ff7.exe leaves the field for a mode that does nothing, and comes back.
+            code_gen->AddOutputLine("-- MENU 25: nothing to do.");
             break;
         default:
             code_gen->AddOutputLine(
@@ -288,6 +337,18 @@ void FieldWindowInstruction::ProcessASK(CodeGenerator* code_gen, const std::stri
     //code_gen->AddOutputLine(
     //  (boost::format("dialog:ask_wait_for_close(\"%1%\")") % window_id).str()
     //);
+}
+
+void FieldWindowInstruction::ProcessTUTOR(CodeGenerator* code_gen, const std::string& field_name){
+    const std::string file = TutorialConverter::FileOfField(field_name);
+    if (file.empty()){
+        code_gen->WriteTodo(field_name, "TUTOR");
+        return;
+    }
+    // The tutorials of a file are numbered from 1 by the opcode as well (ff7.exe subtracts 1).
+    code_gen->AddOutputLine(
+      (boost::format("tutorial(\"%1%\", %2%)") % file % params_[0]->GetUnsigned()).str()
+    );
 }
 
 void FieldWindowInstruction::ProcessWCLSE(CodeGenerator* code_gen){

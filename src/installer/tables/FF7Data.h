@@ -184,11 +184,13 @@ class FF7Data{
          * ID is provided, an empty string will be returned.
          */
         static std::string GetEnemyModelId(const unsigned int enemy_id){
-            if (enemy_id > 25 * 26) return "";
+            if (enemy_id >= 25 * 26) return "";
             std::string model_id = "";
-            char letter = (enemy_id % 26) + 97; // 97 -> a, 122 -> z
+            // The first letter is the group of 26 models the enemy is in, and the second one its place in the
+            // group: 0 is "aa", 1 is "ab", 26 is "ba".
+            char letter = (enemy_id / 26) + 97; // 97 -> a, 122 -> z
             model_id += letter;
-            letter = (enemy_id / 26) + 97;
+            letter = (enemy_id % 26) + 97;
             model_id += letter;
             return model_id;
         }
@@ -319,7 +321,7 @@ class FF7Data{
             else if ("am" == alphanumeric_id){
                 info.numeric_id = 12;
                 info.name = "Ruby’s Tentacle";
-                info.name_normal = "ruby’s_tentacle";
+                info.name_normal = "rubys_tentacle";
                 info.is_enemy = true;
             }
             else if ("an" == alphanumeric_id){

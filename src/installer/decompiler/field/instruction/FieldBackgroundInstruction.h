@@ -41,6 +41,38 @@ class FieldBackgroundInstruction : public KernelCallInstruction{
 
     private:
 
+        /**
+         * Processes BGROL and BGROL2.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         * @param[in] engine Engine, to report the area.
+         * @param[in] direction 1 or -1.
+         */
+        void ProcessBGROL(
+          CodeGenerator* code_gen, FieldEngine& engine, const int direction
+        );
+
+        /**
+         * Copies colors between palettes.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessCPPAL2(CodeGenerator* code_gen);
+
+        /**
+         * Adds to some colors of a palette.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessADPAL2(CodeGenerator* code_gen);
+
+        /**
+         * Rotates the colors of a palette.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessRTPAL(CodeGenerator* code_gen);
+
         void ProcessBGPDH(CodeGenerator* code_gen);
 
         void ProcessBGSCR(CodeGenerator* code_gen);

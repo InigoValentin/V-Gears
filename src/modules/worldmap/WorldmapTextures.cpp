@@ -15,6 +15,7 @@
 
 #include "modules/worldmap/WorldmapTextures.h"
 #include <memory>
+#include <vector>
 #include <OgreException.h>
 #include <OgreHardwarePixelBuffer.h>
 #include <OgreMaterialManager.h>
@@ -70,6 +71,75 @@ namespace VGears {
         return texture;
     }
 
+
+    std::string LoadPaletteWorldMapTexture(const std::string& name, const int palette){
+        const std::string texture_name = "WorldMapPalette_" + name + "_" + std::to_string(palette);
+        if (Ogre::TextureManager::getSingleton().resourceExists(texture_name)) return texture_name;
+        Ogre::DataStreamPtr stream = ResourceGroupManager::getSingleton().openResource(
+          name + ".tex", WORLD_MAP_RESOURCE_GROUP, nullptr, true
+        );
+        // A TEX file: a header of 0xEC bytes, the palettes (BGRA, the entries of all of them one after the
+        // other) and the pixels, one byte each.
+        std::vector<uint8> data(stream->size());
+        if (!data.empty()) stream->read(data.data(), data.size());
+        const auto value = [&data](const size_t offset) -> uint32_t{
+            if (offset + 4 > data.size()) return 0;
+            return data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16)
+              | (static_cast<uint32_t>(data[offset + 3]) << 24);
+        };
+        const uint32_t per_palette = value(0x34);
+        const uint32_t width = value(0x3c);
+        const uint32_t height = value(0x40);
+        const uint32_t entries = value(0x58);
+        const size_t colours = 0xec;
+        const size_t pixels = colours + static_cast<size_t>(entries) * 4;
+        if (width == 0 || height == 0 || width > 1024 || height > 1024
+          || pixels + static_cast<size_t>(width) * height > data.size()){
+            OGRE_EXCEPT(
+              Ogre::Exception::ERR_INVALIDPARAMS, "Unexpected texture " + name, "LoadPaletteWorldMapTexture"
+            );
+        }
+        std::vector<uint32_t> image(static_cast<size_t>(width) * height, 0);
+        for (size_t i = 0; i < image.size(); ++ i){
+            const size_t entry = data[pixels + i] + static_cast<size_t>(palette) * per_palette;
+            if (entry >= entries) continue;
+            const uint32_t colour = value(colours + entry * 4);
+            // The entries without alpha are the transparent ones.
+            image[i] = (colour >> 24) == 0 ? 0 : (colour | 0xff000000u);
+        }
+        TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
+          texture_name, ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, TEX_TYPE_2D, width, height, 0,
+          Ogre::PF_A8R8G8B8, TU_STATIC
+        );
+        texture->getBuffer()->blitFromMemory(
+          Ogre::PixelBox(width, height, 1, Ogre::PF_A8R8G8B8, image.data())
+        );
+        return texture_name;
+    }
+
+    std::string LoadKeyedWorldMapTexture(const std::string& name){
+        const std::string texture_name = "WorldMapKeyed_" + name;
+        if (Ogre::TextureManager::getSingleton().resourceExists(texture_name)) return texture_name;
+        Ogre::DataStreamPtr stream = ResourceGroupManager::getSingleton().openResource(
+          name + ".tex", WORLD_MAP_RESOURCE_GROUP, nullptr, true
+        );
+        VGears::TexFile tex_file;
+        tex_file.Read(stream);
+        Ogre::MemoryDataStreamPtr pixel_data(tex_file.GetPixelData());
+        std::unique_ptr<Ogre::ImageCodec::ImageData, ImageDataDeleter> image_data(tex_file.GetImageData());
+        uint32_t* pixels = reinterpret_cast<uint32_t*>(pixel_data->getPtr());
+        for (size_t i = 0; i < image_data->width * image_data->height; ++ i){
+            pixels[i] = (pixels[i] & 0x00ffffff) == 0 ? 0 : (pixels[i] | 0xff000000);
+        }
+        TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
+          texture_name, ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, TEX_TYPE_2D,
+          image_data->width, image_data->height, 0, image_data->format, TU_STATIC
+        );
+        texture->getBuffer()->blitFromMemory(Ogre::PixelBox(
+          image_data->width, image_data->height, 1, image_data->format, pixel_data->getPtr()
+        ));
+        return texture_name;
+    }
 
     /**
      * Animated textures (water, shores, rivers, waterfalls, swamps). The original game has sets of

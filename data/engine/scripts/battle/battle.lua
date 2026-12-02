@@ -120,8 +120,10 @@ end
 
 --- Can the battle camera move by itself? (Camera angle: Auto in the config menu.)
 --
--- TODO: The battle camera doesn't move during the battle yet. When it does, the movements of the
--- camera (attacks, magic, summons) must only happen if this returns true.
+-- Only the cameras of the actions check it (see BattleCameraController:start).
+--
+-- TODO: The cameras of the summons, of the animation scripts, of the start of the battle and of the victory move
+-- even if this returns false. Check which of them the original game keeps still.
 Battle.is_camera_auto = function()
     return MenuSettings.config == nil or MenuSettings.config.camera ~= 2
 end
@@ -204,17 +206,58 @@ Battle.Mode = {
     PREEMPTIVE = 0x04,
     TIMED = 0x02,
     NO_GAME_OVER = 0x100,
+    NO_VICTORY_POSE = 0x200,
 }
+
+--- Flags of the result of a battle, as the field scripts read it (BTRLD). A victory has none.
+Battle.Result = {
+    DEFEATED = 0x01,
+    TIMED_OUT = 0x02,
+    ESCAPED = 0x08,
+}
+
+--- Result of the last battle, {@see Battle.Result}.
+Battle.result = 0
 
 --- Checks if a BTLMD flag is set for the current battle.
 Battle.has_mode = function(flag)
     return math.floor(battle_manager:get_mode() / flag) % 2 == 1
 end
 
+--- Gives the battle that is starting a time limit, as the scripts of the world map do with one of the
+-- Emerald Weapon. The fields set theirs with their own timer and mode.
+-- @param seconds The time limit.
+Battle.start_countdown = function(seconds)
+    Battle.countdown = {mode = battle_manager:get_mode()}
+    if not Battle.has_mode(Battle.Mode.TIMED) then
+        battle_manager:set_mode(Battle.countdown.mode + Battle.Mode.TIMED)
+    end
+    timer:set_timer(seconds)
+end
+
+--- Removes the countdown of a battle that ends.
+Battle.end_countdown = function()
+    if not Battle.countdown then return end
+    battle_manager:set_mode(Battle.countdown.mode)
+    Battle.countdown = nil
+    timer:set_timer(0)
+end
+
+--- Indicates that the field has locked the battles (BTLCK). Loading a field unlocks them.
+Battle.locked = false
+
+--- Locks or unlocks the battles started by the scripts and the random encounters.
+--
+-- @param lock True to lock them.
+Battle.set_lock = function(lock)
+    Battle.locked = lock
+end
+
 --- Starts a battle.
 --
 -- @param id Battle ID.
 Battle.start = function(id)
+    if Battle.locked then return 0 end
     Battle.pending_id = id
     script:request_end_sync(Script.UI, "Fade", "battle_transition", 0)
     return 0
@@ -241,15 +284,19 @@ Encounter = {
 -- Called by the engine when the player walks into one. It isn't a script, so it can't yield.
 -- @param id Battle ID.
 Encounter.start = function(id)
+    if Battle.locked then return end
     -- The player can't walk during the battle.
     player_lock(true)
     Encounter.active = true
+    Battle.won = false
+    Battle.escaped = false
     Battle.pending_id = id
     script:request(Script.UI, "Fade", "battle_transition", 0)
 end
 
 --- Ends a battle.
 Battle.finish = function()
+    Battle.end_countdown()
     battle_manager:end_battle()
     -- Random encounters give control back to the player.
     if Encounter.active then
@@ -261,6 +308,8 @@ Battle.finish = function()
     Battle.locked_by_transition = false
     -- Not "request_end_sync": this can be called from the battle tick, which can't yield.
     script:request(Script.UI, "BattleUi", "hide", 0)
+    -- A battle started by the scripts of the world map: they go on.
+    if WorldEvents then WorldEvents.battle_ended(Battle.won, Battle.escaped) end
     return 0
 end
 

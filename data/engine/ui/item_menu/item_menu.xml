@@ -10,6 +10,11 @@
                 <animation name="Position2" length="0" x="0:66" />
                 <animation name="Position3" length="0" x="0:126" />
             </sprite>
+            <sprite name="Held" image="icons/cursor.png" x="6" y="6" width="24" height="17" visible="false">
+                <animation name="Position1" length="0.4" x="0:6" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position2" length="0.4" x="0:66" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position3" length="0.4" x="0:126" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+            </sprite>
         </widget>
         <widget name="ItemMenuTitle" x="100%-86" y="" width="86" height="24" visible="true">
             <prototype name="Window" />
@@ -53,8 +58,8 @@
         <widget name="ItemList" x="50%" y="48" width="50%" height="100%-48" visible="true">
             <prototype name="Window" />
 
-            <widged name="ScrollBg" x="100%-12" y="2" width="10" height="100%-6" colour="0.2 0.2 0.2" alpha="0.8" visible="true"/>
-            <widget name="Scroll" x="100%-11" y="3" width="8" height="18" colour="0.7 0.7 0.7" visible="true"/>
+            <sprite name="ScrollBg" x="100%-12" y="2" width="10" height="100%-6" colour="0.2 0.2 0.2" alpha="0.8" visible="true"/>
+            <sprite name="Scroll" x="100%-11" y="3" width="8" height="18" colour="0.7 0.7 0.7" visible="true"/>
 
             <sprite name="Icon1" image="icons/item_item.png" x="8" y="5%-2" width="13" height="15" visible="true" />
             <text_area name="Name1" x="30" y="5%" font="FFVIIFont" visible="true" />
@@ -137,19 +142,19 @@
                 <animation name="Position13" length="0" y="0:89%+2" />
             </sprite>
             <sprite name="Held" image="icons/cursor.png" x="-11" y="5%+2" width="24" height="17" visible="false">
-                <animation name="Blink1" length="0.4" y="0:5%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink2" length="0.4" y="0:12%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink3" length="0.4" y="0:19%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink4" length="0.4" y="0:26%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink5" length="0.4" y="0:33%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink6" length="0.4" y="0:40%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink7" length="0.4" y="0:47%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink8" length="0.4" y="0:54%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink9" length="0.4" y="0:61%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink10" length="0.4" y="0:68%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink11" length="0.4" y="0:75%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink12" length="0.4" y="0:82%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
-                <animation name="Blink13" length="0.4" y="0:89%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position1" length="0.4" y="0:5%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position2" length="0.4" y="0:12%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position3" length="0.4" y="0:19%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position4" length="0.4" y="0:26%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position5" length="0.4" y="0:33%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position6" length="0.4" y="0:40%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position7" length="0.4" y="0:47%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position8" length="0.4" y="0:54%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position9" length="0.4" y="0:61%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position10" length="0.4" y="0:68%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position11" length="0.4" y="0:75%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position12" length="0.4" y="0:82%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
+                <animation name="Position13" length="0.4" y="0:89%+2" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" />
             </sprite>
 
 
@@ -234,6 +239,10 @@
                 <animation name="Position13-1" length="0" x="0:10%-24" y="0:89%+1" />
                 <animation name="Position13-2" length="0" x="0:60%-24" y="0:89%+1" />
             </sprite>
+        </widget>
+        <widget name="Message" x="50%-110" y="50%-12" width="220" height="24" visible="false">
+            <prototype name="Window" />
+            <text_area name="Text" x="16" y="6" font="FFVIIFont" visible="true" />
         </widget>
     </widget>
 </screen>

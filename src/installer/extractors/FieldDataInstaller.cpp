@@ -24,6 +24,7 @@
 #include "formats/field/MapListFile.h"
 #include "FieldDataInstaller.h"
 #include "FieldScriptFormatters.h"
+#include "TutorialConverter.h"
 
 FieldDataInstaller::FieldDataInstaller(
     const DiskImage& disk_image, const std::string output_dir,
@@ -120,6 +121,10 @@ void FieldDataInstaller::Convert(int field_index){
     // TODO: Show invalid index.
     if (field_index >= flevel_file_list_->size()) return;
     const auto resource_name = (*flevel_file_list_)[field_index];
+    if (VGears::StringUtil::endsWith(resource_name, ".tut")){
+        ConvertTutorials(resource_name);
+        return;
+    }
     // Exclude things that are not fields.
     if (!IsAFieldFile(resource_name)) return;
     if (std::find(failed_fields_.begin(), failed_fields_.end(), resource_name) != failed_fields_.end()){
@@ -132,6 +137,22 @@ void FieldDataInstaller::Convert(int field_index){
     VGears::FLevelFilePtr field = VGears::LZSFLevelFileManager::GetSingleton()
       .load(resource_name, "FFVIIFields").staticCast<VGears::FLevelFile>();
     PcFieldToVGearsField(field);
+}
+
+void FieldDataInstaller::ConvertTutorials(const std::string& resource_name){
+    Ogre::DataStreamPtr stream = Ogre::ResourceGroupManager::getSingleton().openResource(
+      resource_name, "FFVIIFields"
+    );
+    std::vector<u8> data(stream->size());
+    if (!data.empty()) stream->read(data.data(), data.size());
+    const std::string lua = TutorialConverter::Convert(data);
+    if (lua.empty()){
+        std::cerr << "[ERROR] The tutorials " << resource_name << " could not be converted." << std::endl;
+        return;
+    }
+    boost::filesystem::create_directories(data_dir_ + "field/tutorials");
+    std::ofstream file(data_dir_ + "field/tutorials/" + resource_name.substr(0, resource_name.size() - 4) + ".lua");
+    file << lua;
 }
 
 int FieldDataInstaller::WriteInit(){

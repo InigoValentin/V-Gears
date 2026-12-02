@@ -13,6 +13,9 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
+#include <cstring>
+#include <vector>
 #include <OgreLogManager.h>
 #include <OgreException.h>
 #include "formats/field/FLevelFileSerializer.h"
@@ -46,6 +49,8 @@ namespace VGears{
         const size_t start_position(stream->tell());
         header_.version = 0;
         ReadFileHeader(stream);
+        // The count comes from the file: there can't be more offsets than what the data can hold.
+        header_.section_count = static_cast<uint32>(FitCount(stream, header_.section_count, 4));
         // Read section offsets.
         std::vector<uint32> section_offsetsVec(header_.section_count);
         std::vector<uint32> section_sizesVec(header_.section_count);
@@ -59,6 +64,15 @@ namespace VGears{
                 section_sizesVec[i] = 0;
             }
             else{
+                // The sections must be in order, with room for the length of each one: otherwise the size would be
+                // negative (and a giant number as an unsigned one).
+                if (section_offsetsVec[i + 1] < section_offsetsVec[i] || section_offsetsVec[i + 1] - section_offsetsVec[i] < 4){
+                    OGRE_EXCEPT(
+                      Ogre::Exception::ERR_INVALIDPARAMS,
+                      "FLevel sections overlap",
+                      "FLevelFileSerializer::importFLevelFile"
+                    );
+                }
                 section_sizesVec[i]
                   = section_offsetsVec[i + 1] - section_offsetsVec[i] - 4;
             }
@@ -75,7 +89,7 @@ namespace VGears{
                );
             }
             else if (section_gap){
-                stream->skip(section_gap);
+                SkipBytes(stream, section_gap);
                 Ogre::LogManager::getSingleton().stream()
                   << "Warning: skiping gap in front of section " << i
                   << " gap size " << section_gap
@@ -126,10 +140,21 @@ namespace VGears{
             // Hope this is actually correct :)
             section_size = length;
         }
-        Ogre::MemoryDataStream *buffer(
-          new Ogre::MemoryDataStream(section_size)
-        );
-        stream->read(buffer->getPtr(), section_size);
+        // A damaged file can say that a section is bigger than what is left of it, and the size of the stream can't be
+        // used to know it (for a compressed one it is the size of the compressed data): read in chunks until the
+        // section or the stream ends.
+        std::vector<char> data;
+        const size_t chunk_size(1 << 16);
+        while (data.size() < section_size && !stream->eof()){
+            const size_t wanted(std::min(chunk_size, section_size - data.size()));
+            const size_t old_size(data.size());
+            data.resize(old_size + wanted);
+            const size_t got(stream->read(data.data() + old_size, wanted));
+            data.resize(old_size + got);
+            if (got == 0) break;
+        }
+        Ogre::MemoryDataStream *buffer(new Ogre::MemoryDataStream(data.size()));
+        if (!data.empty()) memcpy(buffer->getPtr(), data.data(), data.size());
         out_buffer = Ogre::DataStreamPtr(buffer);
     }
 

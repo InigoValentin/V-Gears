@@ -38,6 +38,14 @@ class KernelDataInstaller{
         KernelDataInstaller(DiskImage& disk_image);
 
         /**
+         * Constructor from the files themselves.
+         *
+         * @param[in] kernel_path Path of KERNEL.BIN.
+         * @param[in] exe_path Path of ff7.exe.
+         */
+        KernelDataInstaller(const std::string& kernel_path, const std::string& exe_path);
+
+        /**
          * Destructor.
          */
         ~KernelDataInstaller();
@@ -53,6 +61,30 @@ class KernelDataInstaller{
          * @param file_name Path of the Lua file to write.
          */
         void WriteShops(std::string file_name);
+
+        /**
+         * Writes what the characters say when a manual of the last limit breaks is used, read from
+         * the executable.
+         *
+         * @param file_name Path of the Lua file to write.
+         */
+        void WriteLimitManualMessages(std::string file_name);
+
+        /**
+         * Writes how valuable each materia is for the scene where they are stolen, read from the
+         * executable.
+         *
+         * @param file_name Path of the Lua file to write.
+         */
+        void WriteMateriaStealValues(std::string file_name);
+
+        /**
+         * Writes the group and position of each spell in the orders of the magic menu, read from
+         * the kernel.
+         *
+         * @param file_name Path of the Lua file to write.
+         */
+        void WriteMagicOrder(std::string file_name);
 
         /**
          * Reads the command data from the kernel.
@@ -539,11 +571,11 @@ class KernelDataInstaller{
         /**
          * Attack names, required for other sections.
          */
-        std::string attack_names_[128];
+        std::string attack_names_[256];
 
         /**
          * Command names, required for other sections.
          */
-        std::string command_names_[128];
+        std::string command_names_[256];
 
 };

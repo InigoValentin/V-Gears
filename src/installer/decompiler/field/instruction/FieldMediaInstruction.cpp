@@ -30,7 +30,14 @@ void FieldMediaInstruction::ProcessInst(
     FunctionMetaData md(func.metadata);
     //std::cout << "Media opcode: " << opcode_ << "\n";
     switch (opcode_){
-        case OPCODES::BGMOVIE: code_gen->WriteTodo(md.GetEntityName(), "BGMOVIE"); break;
+        case OPCODES::BGMOVIE:
+            // The background of the field is a movie: the player walks 1.5 times faster
+            // (0x634904).
+            code_gen->AddOutputLine((
+              boost::format("entity_manager:set_player_speed_scale(%1%)")
+              % (params_[0]->GetUnsigned() != 0 ? "1.5" : "1")
+            ).str());
+            break;
         case OPCODES::AKAO2: ProcessAKAO(code_gen); break;
         case OPCODES::MUSIC: ProcessMUSIC(code_gen); break;
         case OPCODES::SOUND: ProcessSOUND(code_gen); break;
@@ -48,7 +55,9 @@ void FieldMediaInstruction::ProcessInst(
         case OPCODES::PMVIE: ProcessPMVIE(code_gen); break;
         case OPCODES::MOVIE: ProcessMOVIE(code_gen); break;
         case OPCODES::MVIEF: ProcessMVIEF(code_gen); break;
-        case OPCODES::FMUSC: code_gen->WriteTodo(md.GetEntityName(), "FMUSC"); break;
+        case OPCODES::FMUSC: code_gen->AddOutputLine((
+              boost::format("set_resume_music(%1%)") % params_[0]->GetUnsigned()
+            ).str()); break;
         case OPCODES::CMUSC: ProcessCMUSC(code_gen); break;
         case OPCODES::CHMST: ProcessCHMST(code_gen); break;
         default:
@@ -102,8 +111,15 @@ void FieldMediaInstruction::ProcessSOUND(CodeGenerator* code_gen){
       cg->GetFormatter(), params_[1]->GetUnsigned(), params_[3]->GetUnsigned()
     );
     code_gen->AddOutputLine((
-      boost::format("audio_manager:play_sound(\"%1%\") -- Direction: %2%)") % soundId % panning
+      boost::format("field_sounds(%1%, %2%)") % panning % soundId
     ).str());
+}
+
+bool FieldMediaInstruction::IsIgnoredAkao(const int op){
+    // The operations that ff7.exe doesn't do anything with (the table at 0x737781).
+    return (op >= 0x11 && op <= 0x13) || op == 0x16 || op == 0x17 || (op >= 0x1A && op <= 0x1F)
+      || (op >= 0x2C && op <= 0x2F) || (op >= 0x31 && op <= 0x97) || op == 0x9E || op == 0x9F
+      || op == 0xBE || op == 0xBF || (op >= 0xC3 && op <= 0xCF) || (op >= 0xD3 && op <= 0xEF);
 }
 
 void FieldMediaInstruction::ProcessAKAO(CodeGenerator* code_gen){
@@ -124,6 +140,7 @@ void FieldMediaInstruction::ProcessAKAO(CodeGenerator* code_gen){
       cg->GetFormatter(), params_[5]->GetUnsigned(), params_[11]->GetUnsigned()
     );
     int op = static_cast<int>(params_[6]->GetUnsigned());
+    const std::string signed1 = "signed_byte(" + param1 + ")";
     switch (op){
         /*code_gen->AddOutputLine((
             boost::format("-- music:execute_akao(0x%6$02x, %1%, %2%, %3%, %4%, %5%)")
@@ -141,63 +158,153 @@ void FieldMediaInstruction::ProcessAKAO(CodeGenerator* code_gen){
               (boost::format("audio_manager:play_music(\"%1%\")") % param1).str()
             );
             break;
-        case 0x20: // Play 1 sound, channel 1.
-        case 0x24: // Play 1 sound, channel 1.
+        // The sounds: the first operand is the side they come from, then come the sounds.
+        case 0x20:
+        case 0x24:
             code_gen->AddOutputLine((
-              boost::format("audio_manager:play_sounds(\"%1%\", nil, nil, nil) -- Panning %2%")
-              % param2 % param1
+              boost::format("field_sounds(%1%, %2%)") % param1 % param2
             ).str());
             break;
-        case 0x21: // Play 2 sounds, channels 1 and 2.
-        case 0x25: // Play 2 sounds, channels 1 and 2.
+        case 0x21:
+        case 0x25:
             code_gen->AddOutputLine((
-              boost::format("audio_manager:play_sounds(\"%1%\", \"%2%\", nil, nil) -- Panning %3%")
-              % param2 % param3 % param1
+              boost::format("field_sounds(%1%, %2%, %3%)") % param1 % param2 % param3
             ).str());
             break;
-        case 0x22: // Play 3 sounds, channels 1, 2 and 3.
-        case 0x26: // Play 3 sounds, channels 1, 2 and 3.
+        case 0x22:
+        case 0x26:
             code_gen->AddOutputLine((
-              boost::format(
-                "audio_manager:play_sounds(\"%1%\", \"%2%\", \"%3%\", nil) -- Panning %4%"
-              ) % param2 % param3 % param4 % param1
+              boost::format("field_sounds(%1%, %2%, %3%, %4%)") % param1 % param2 % param3 % param4
             ).str());
             break;
-        case 0x23: // Play 4 sounds, channels 1, 2, 3 and 4.
-        case 0x27: // Play 4 sounds, channels 1, 2, 3 and 4.
+        case 0x23:
+        case 0x27:
             code_gen->AddOutputLine((
-              boost::format(
-                "audio_manager:play_sounds(\"%1%\", \"%2%\", \"%3%\", \"%4%\") -- Panning %5%"
-              ) % param2 % param3 % param4 % param5 % param1
+              boost::format("field_sounds(%1%, %2%, %3%, %4%, %5%)") % param1 % param2 % param3 % param4 % param5
             ).str());
             break;
-        case 0x28: // Play sound, channel 1.
-            code_gen->AddOutputLine(
-              (boost::format("audio_manager:play_sound(\"%1%\", 1)") % param1).str()
-            );
+        case 0x28: // One sound in the channel 1, 2, 3 or 4.
+        case 0x29:
+        case 0x2A:
+        case 0x2B:
+            code_gen->AddOutputLine((
+              boost::format("field_sound(%1%, %2%, %3%)") % (op - 0x27) % param1 % param2
+            ).str());
             break;
-        case 0x29: // Play sound, channel 2.
-            code_gen->AddOutputLine(
-              (boost::format("audio_manager:play_sound(\"%1%\", 2)") % param1).str()
-            );
+        case 0x30: // A sound in the channel 5, in the center.
+            code_gen->AddOutputLine((
+              boost::format("field_sound(5, 64, %1%)") % param1
+            ).str());
             break;
-        case 0x2A: // Play sound, channel 3.
-            code_gen->AddOutputLine(
-              (boost::format("audio_manager:play_sound(\"%1%\", 3)") % param1).str()
-            );
+        case 0xA0:
+        case 0xA1:
+        case 0xA2:
+        case 0xA3:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_volume(%1%, %2%, 0)") % (op - 0x9F) % param1
+            ).str());
             break;
-        case 0x2B: // Play sound, channel 4.
-            code_gen->AddOutputLine(
-              (boost::format("audio_manager:play_sound(\"%1%\", 4)") % param1).str()
-            );
+        case 0xA4: // Over some time, in sixtieths of a second.
+        case 0xA5:
+        case 0xA6:
+        case 0xA7:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_volume(%1%, %2%, (%3%) / 60)") % (op - 0xA3) % param2 % param1
+            ).str());
             break;
-        case 0x30: // Play sound, channel 5.
-            code_gen->AddOutputLine(
-              (boost::format("audio_manager:play_sound(\"%1%\", 5)") % param1).str()
-            );
+        case 0xA8:
+        case 0xA9:
+        case 0xAA:
+        case 0xAB:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pan(%1%, %2%, 0)") % (op - 0xA7) % param1
+            ).str());
             break;
-        case 0x15: // Unused.
+        case 0xAC: // Over some time, in sixtieths of a second.
+        case 0xAD:
+        case 0xAE:
+        case 0xAF:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pan(%1%, %2%, (%3%) / 60)") % (op - 0xAB) % param2 % param1
+            ).str());
+            break;
+        case 0xB0:
+        case 0xB1:
+        case 0xB2:
+        case 0xB3:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pitch(%1%, %2%, 0)") % (op - 0xAF) % signed1
+            ).str());
+            break;
+        case 0xB4: // Over some time, in sixtieths of a second.
+        case 0xB5:
+        case 0xB6:
+        case 0xB7:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pitch(%1%, %2%, (%3%) / 60)") % (op - 0xB3) % param2 % param1
+            ).str());
+            break;
+        case 0xB8: // All the channels.
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_volume(0, %1%, 0)") % param1
+            ).str());
+            break;
+        case 0xB9:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_volume(0, %1%, (%2%) / 60)") % param2 % param1
+            ).str());
+            break;
+        case 0xBA: // All the channels.
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pan(0, %1%, 0)") % param1
+            ).str());
+            break;
+        case 0xBB:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pan(0, %1%, (%2%) / 60)") % param2 % param1
+            ).str());
+            break;
+        case 0xBC: // All the channels.
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pitch(0, %1%, 0)") % signed1
+            ).str());
+            break;
+        case 0xBD:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_channel_pitch(0, %1%, (%2%) / 60)") % param2 % param1
+            ).str());
+            break;
+        case 0xC0: // Volume of the music.
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_track_volume(%1%, 0)") % param1
+            ).str());
+            break;
+        case 0xC1:
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_track_volume(%1%, (%2%) / 60)") % param2 % param1
+            ).str());
+            break;
+        case 0xC2: // From a volume to another one.
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_track_volume(%1%, 0)") % param2
+            ).str());
+            code_gen->AddOutputLine((
+              boost::format("audio_manager:set_track_volume(%1%, (%2%) / 60)") % param3 % param1
+            ).str());
+            break;
+        case 0xF0:
+            code_gen->AddOutputLine("audio_manager:stop_music()");
+            break;
+        case 0xF1:
+            code_gen->AddOutputLine("audio_manager:stop_sounds()");
+            break;
         default:
+            if (IsIgnoredAkao(op)){
+                code_gen->AddOutputLine((
+                  boost::format("-- AKAO 0x%1$02x does nothing in the PC version.") % op
+                ).str());
+                break;
+            }
             code_gen->AddOutputLine((
                 boost::format("-- Unknown akao operation AKAO(0x%6$02x, %1%, %2%, %3%, %4%, %5%)")
                 % param1 % param2 % param3 % param4 % param5 % op
@@ -207,7 +314,7 @@ void FieldMediaInstruction::ProcessAKAO(CodeGenerator* code_gen){
 
 void FieldMediaInstruction::ProcessMULCK(CodeGenerator* code_gen){
     code_gen->AddOutputLine((
-      boost::format("-- music:lock(%1%)")
+      boost::format("music_lock(%1%)")
       % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())
     ).str());
 }

@@ -15,11 +15,16 @@
 
 #include <iostream>
 #include <algorithm>
+#include <map>
+#include <cmath>
 #include <vector>
 #include <OgreEntity.h>
+#include <OgreMesh.h>
+#include <OgreSubMesh.h>
 #include <OgreSubEntity.h>
 #include <OgreBone.h>
 #include <OgreSkeletonInstance.h>
+#include <OgreMatrix3.h>
 #include <OgreMaterialManager.h>
 #include <OgreResourceGroupManager.h>
 #include <OgreTechnique.h>
@@ -31,6 +36,8 @@
 #include "engine/entity/EntityManager.h"
 #include "common/Logger.h"
 #include "engine/Timer.h"
+#include "engine/entity/Glint.h"
+#include "engine/script/ScriptManager.h"
 
 EntityModel::EntityModel(
   const Ogre::String& name, const Ogre::String file_name, Ogre::SceneNode* node,
@@ -63,10 +70,16 @@ EntityModel::EntityModel(
 EntityModel::~EntityModel(){
     ScriptAttachModel("", -1, 0.0f, 0.0f, 0.0f);
     Ogre::Root::getSingleton().getSceneManager("Scene")->destroyEntity(model_);
+    // The materials made for this model go with it, or the next model with the same name would
+    // take them as they were left.
+    ReleaseResources();
 }
 
 void EntityModel::Update(){
     if (animation_auto_play_ == true) UpdateAnimation(Timer::getSingleton().GetGameTimeDelta());
+    UpdateBlinking(Timer::getSingleton().GetGameTimeDelta());
+    UpdateColourFade(Timer::getSingleton().GetGameTimeDelta());
+    UpdateShine(Timer::getSingleton().GetGameTimeDelta());
     Entity::Update();
 }
 
@@ -104,6 +117,7 @@ Ogre::MaterialPtr EntityModel::OwnMaterial(Ogre::SubEntity* sub_entity){
         Ogre::MaterialPtr own = Ogre::MaterialManager::getSingleton().getByName(own_name, material->getGroup());
         if (own == nullptr) own = material->clone(own_name);
         own_materials_.push_back(own_name);
+        original_materials_.emplace_back(sub_entity, material);
         sub_entity->setMaterial(own);
         material = own;
     }
@@ -261,6 +275,16 @@ static Ogre::TexturePtr GetWhiteTexture(){
 void EntityModel::ScriptSetAlpha(const float alpha){
     if (blend_ == BLEND_NORMAL) return;
     const float a = std::max(0.0f, std::min(1.0f, alpha));
+    // In the additive blend the brightness is the opacity.
+    ApplyColour(blend_ == BLEND_ADDITIVE ? Ogre::ColourValue(a, a, a) : Ogre::ColourValue(1.0f, 1.0f, 1.0f, a));
+}
+
+void EntityModel::ScriptSetTint(const float r, const float g, const float b){
+    if (blend_ != BLEND_ADDITIVE) return;
+    ApplyColour(Ogre::ColourValue(r, g, b));
+}
+
+void EntityModel::ApplyColour(const Ogre::ColourValue& colour){
     std::vector<Ogre::Entity*> entities {model_};
     if (attached_model_ != nullptr) entities.push_back(attached_model_);
     for (Ogre::Entity* entity : entities)
@@ -278,12 +302,12 @@ void EntityModel::ScriptSetAlpha(const float alpha){
                         // The colour is added, so less brightness is less opacity.
                         unit->setColourOperationEx(
                           Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL,
-                          Ogre::ColourValue::White, Ogre::ColourValue(a, a, a)
+                          Ogre::ColourValue::White, colour
                         );
                     }
                     else{
                         unit->setAlphaOperation(
-                          Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1.0f, a
+                          Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1.0f, colour.a
                         );
                     }
                 }
@@ -303,12 +327,294 @@ void EntityModel::ReleaseResources(){
         if (material != nullptr) manager.remove(material);
     }
     own_materials_.clear();
+    original_materials_.clear();
+}
+
+void EntityModel::ScriptTwistBones(const float x, const float y, const float z){
+    Ogre::SkeletonInstance* skeleton = model_->getSkeleton();
+    if (skeleton == nullptr) return;
+    if (twisted_bones_.empty()){
+        // Take the pose the animations give now, and stop them: the bones are set by hand from here.
+        skeleton->setAnimationState(*model_->getAllAnimationStates());
+        for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i){
+            Ogre::Bone* bone = skeleton->getBone(i);
+            twisted_bones_.push_back(bone->getInitialOrientation().Inverse() * bone->getOrientation());
+        }
+        for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i)
+            skeleton->getBone(i)->setManuallyControlled(true);
+        if (animation_current_ != nullptr) animation_current_->setEnabled(false);
+    }
+    for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i){
+        Ogre::Bone* bone = skeleton->getBone(i);
+        Ogre::Matrix3 matrix;
+        twisted_bones_[i].ToRotationMatrix(matrix);
+        // The animations are loaded as Z(-y) * X(-x) * Y(-z) from their angles (see AFile).
+        Ogre::Radian yaw, pitch, roll;
+        matrix.ToEulerAnglesZXY(yaw, pitch, roll);
+        matrix.FromEulerAnglesZXY(
+          yaw - Ogre::Radian(Ogre::Degree(y)), pitch - Ogre::Radian(Ogre::Degree(x)),
+          roll - Ogre::Radian(Ogre::Degree(z))
+        );
+        bone->setOrientation(bone->getInitialOrientation() * Ogre::Quaternion(matrix));
+    }
+}
+
+void EntityModel::ScriptSetTransparent(const bool transparent){
+    StopColourFade();
+    // ff7.exe gives the colours of the model an alpha of 192 (0x64b4d2).
+    const float alpha = transparent ? 192.0f / 255.0f : 1.0f;
+    for (unsigned int s = 0; s < model_->getNumSubEntities(); ++ s){
+        Ogre::MaterialPtr material = OwnMaterial(model_->getSubEntity(s));
+        for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+            Ogre::Technique* technique = material->getTechnique(t);
+            for (unsigned short p = 0; p < technique->getNumPasses(); ++ p){
+                Ogre::Pass* pass = technique->getPass(p);
+                pass->setSceneBlending(transparent ? Ogre::SBT_TRANSPARENT_ALPHA : Ogre::SBT_REPLACE);
+                pass->setDepthWriteEnabled(!transparent);
+                // Parts with only vertex colours need a texture unit to take the opacity.
+                if (pass->getNumTextureUnitStates() == 0)
+                    pass->createTextureUnitState()->setTexture(GetWhiteTexture());
+                for (unsigned short u = 0; u < pass->getNumTextureUnitStates(); ++ u){
+                    pass->getTextureUnitState(u)->setAlphaOperation(
+                      Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1.0f, alpha
+                    );
+                }
+            }
+        }
+    }
+}
+
+void EntityModel::ScriptSetColourOffset(const int red, const int green, const int blue){
+    StopColourFade();
+    ApplyColourOffset(red, green, blue);
+}
+
+void EntityModel::ScriptSetColourFade(
+  const int red, const int green, const int blue, const int end_red, const int end_green,
+  const int end_blue, const int step_red, const int step_green, const int step_blue
+){
+    StopColourFade();
+    fade_.Set(
+      {red, green, blue}, {end_red, end_green, end_blue}, {step_red, step_green, step_blue}
+    );
+}
+
+void EntityModel::ScriptStartColourFade(){
+    if (fading_) return;
+    fading_ = true;
+    // The first frame is drawn at once.
+    fade_time_ = 1.0f / 30.0f;
+}
+
+int EntityModel::ScriptKawaiSync(){
+    if (!fading_) return 1;
+    fade_sync_.push_back(ScriptManager::getSingleton().GetCurrentScriptId());
+    return -1;
+}
+
+void EntityModel::UpdateColourFade(const float delta){
+    if (!fading_) return;
+    fade_time_ += delta;
+    // The frames of the game are 30 in a second.
+    const float frame = 1.0f / 30.0f;
+    while (fading_ && fade_time_ >= frame){
+        fade_time_ -= frame;
+        int colour[3];
+        const bool ended = fade_.Step(colour);
+        ApplyColourOffset(colour[0], colour[1], colour[2]);
+        if (ended) StopColourFade();
+    }
+}
+
+void EntityModel::StopColourFade(){
+    fading_ = false;
+    for (const ScriptId& script : fade_sync_)
+        ScriptManager::getSingleton().ContinueScriptExecution(script);
+    fade_sync_.clear();
+}
+
+void EntityModel::ApplyColourOffset(const int red, const int green, const int blue){
+    // ff7.exe leaves the model as it is with values out of range (0x64e9b0).
+    if (std::abs(red) > 255 || std::abs(green) > 255 || std::abs(blue) > 255) return;
+    colour_offset_ = Ogre::ColourValue(red / 255.0f, green / 255.0f, blue / 255.0f, 0.0f);
+    ApplyEmission();
+}
+
+void EntityModel::ApplyEmission(){
+    // The light that a surface gives out is added to its colour, also when it is negative.
+    const Ogre::ColourValue offset(
+      colour_offset_.r + shine_level_, colour_offset_.g + shine_level_,
+      colour_offset_.b + shine_level_, 0.0f
+    );
+    for (unsigned int s = 0; s < model_->getNumSubEntities(); ++ s){
+        Ogre::MaterialPtr material = OwnMaterial(model_->getSubEntity(s));
+        for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+            Ogre::Technique* technique = material->getTechnique(t);
+            for (unsigned short p = 0; p < technique->getNumPasses(); ++ p)
+                technique->getPass(p)->setSelfIllumination(offset);
+        }
+    }
+}
+
+void EntityModel::FindParts(){
+    if (parts_searched_) return;
+    parts_searched_ = true;
+    // The sub meshes by number, with their names.
+    std::map<unsigned int, Ogre::String> names;
+    for (const auto& part : model_->getMesh()->getSubMeshNameMap()) names[part.second] = part.first;
+    std::map<Ogre::String, unsigned int> by_name;
+    for (const auto& sub_mesh : names){
+        // The first two names of bone/file/group make a part.
+        const size_t first = sub_mesh.second.find('/');
+        const size_t second = (first == Ogre::String::npos)
+          ? Ogre::String::npos : sub_mesh.second.find('/', first + 1);
+        const Ogre::String key = sub_mesh.second.substr(0, second);
+        auto found = by_name.find(key);
+        if (found == by_name.end()){
+            found = by_name.emplace(key, static_cast<unsigned int>(parts_.size())).first;
+            parts_.emplace_back();
+        }
+        parts_[found->second].push_back(sub_mesh.first);
+    }
+}
+
+void EntityModel::ScriptSetPartVisible(const int part, const bool visible){
+    FindParts();
+    if (part < 0 || part >= static_cast<int>(parts_.size())){
+        LOG_WARNING("The model '" + name_ + "' has no part " + std::to_string(part) + ".");
+        return;
+    }
+    for (const unsigned int sub_entity : parts_[part]) model_->getSubEntity(sub_entity)->setVisible(visible);
+}
+
+void EntityModel::ScriptShowAllParts(){
+    for (unsigned int s = 0; s < model_->getNumSubEntities(); ++ s)
+        model_->getSubEntity(s)->setVisible(true);
+}
+
+void EntityModel::ScriptSetShine(const bool shine){
+    if (shine == shine_) return;
+    shine_ = shine;
+    shine_time_ = 0.0f;
+    if (!shine_ && shine_level_ != 0.0f){
+        shine_level_ = 0.0f;
+        ApplyEmission();
+    }
+}
+
+void EntityModel::UpdateShine(const float delta){
+    if (!shine_) return;
+    shine_time_ += delta;
+    const float level = Glint::Level(shine_time_);
+    // The change is only drawn when it can be seen.
+    if (std::fabs(level - shine_level_) < 1.0f / 255.0f && !(level == 0.0f && shine_level_ != 0.0f))
+        return;
+    shine_level_ = level;
+    ApplyEmission();
+}
+
+void EntityModel::FindEyes(){
+    if (eyes_searched_) return;
+    eyes_searched_ = true;
+    Ogre::String model_name;
+    Ogre::String extension;
+    Ogre::StringUtil::splitBaseFilename(model_->getMesh()->getName(), model_name, extension);
+    Ogre::ResourceGroupManager& resources = Ogre::ResourceGroupManager::getSingleton();
+    // The parts of the head, in their order. They are called head/<file>/<number>.
+    std::map<int, unsigned int> head;
+    for (const auto& part : model_->getMesh()->getSubMeshNameMap()){
+        if (!Ogre::StringUtil::startsWith(part.first, "head/", false)) continue;
+        const size_t number = part.first.find_last_of('/');
+        head[Ogre::StringConverter::parseInt(part.first.substr(number + 1))] = part.second;
+    }
+    // As ff7.exe does (0x649620), the left eye is the first part of the head with a texture,
+    // and the right one is the next part.
+    auto part = head.begin();
+    for (; part != head.end(); ++ part){
+        const Ogre::MaterialPtr material = model_->getSubEntity(part->second)->getMaterial();
+        if (
+          material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
+          && material->getTechnique(0)->getPass(0)->getNumTextureUnitStates() > 0
+        ) break;
+    }
+    const char* suffixes[] = {"_eye_left.png", "_eye_right.png"};
+    for (unsigned int side = 0; side < 2 && part != head.end(); ++ side, ++ part){
+        const Ogre::String texture = model_name + suffixes[side];
+        if (!resources.resourceExists(resource_group_, texture)) continue;
+        const Ogre::MaterialPtr material = model_->getSubEntity(part->second)->getMaterial();
+        if (material->getTechnique(0)->getPass(0)->getNumTextureUnitStates() == 0) continue;
+        eyes_[side].sub_entity = part->second;
+        eyes_[side].closed = texture;
+        eyes_[side].open
+          = material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->getTextureName();
+    }
+}
+
+void EntityModel::DrawEye(const unsigned int side, const bool closed){
+    const Eye& eye = eyes_[side];
+    if (eye.closed.empty()) return;
+    Ogre::MaterialPtr material = OwnMaterial(model_->getSubEntity(eye.sub_entity));
+    for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+        Ogre::Technique* technique = material->getTechnique(t);
+        for (unsigned short p = 0; p < technique->getNumPasses(); ++ p){
+            Ogre::Pass* pass = technique->getPass(p);
+            if (pass->getNumTextureUnitStates() == 0) continue;
+            Ogre::TextureUnitState* unit = pass->getTextureUnitState(0);
+            const Ogre::String& texture = closed ? eye.closed : eye.open;
+            if (unit->getTextureName() != texture) unit->setTextureName(texture);
+        }
+    }
+}
+
+void EntityModel::ScriptSetEyes(const int left, const int right, const int third){
+    StopColourFade();
+    FindEyes();
+    blinking_ = (left == 1 && right == 1 && third == 0);
+    if (left < 1 || left > 2 || right < 1 || right > 2) return;
+    DrawEye(0, left == 2);
+    DrawEye(1, right == 2);
+}
+
+void EntityModel::ScriptSetBlinking(const bool blink){blinking_ = blink;}
+
+void EntityModel::UpdateBlinking(const float delta){
+    if (!blinking_) return;
+    FindEyes();
+    if (eyes_[0].closed.empty() && eyes_[1].closed.empty()) return;
+    // ff7.exe (0x6399ac): the eyes are closed for one frame every 64 to 95 frames.
+    blink_time_ += delta;
+    const float frame = 1.0f / 30.0f;
+    if (blink_time_ < frame) return;
+    // At most one step in each update, or a long frame could skip the closed eyes.
+    blink_time_ = std::min(blink_time_ - frame, frame);
+    const bool closed = (blink_frames_ == 0);
+    if (closed) blink_frames_ = 64 + std::rand() % 32;
+    else -- blink_frames_;
+    DrawEye(0, closed);
+    DrawEye(1, closed);
+}
+
+void EntityModel::ScriptResetLook(){
+    for (auto& original : original_materials_) original.first->setMaterial(original.second);
+    ReleaseResources();
+    blend_ = Entity::BLEND_NORMAL;
+    if (twisted_bones_.empty()) return;
+    Ogre::SkeletonInstance* skeleton = model_->getSkeleton();
+    for (unsigned short i = 0; i < skeleton->getNumBones(); ++ i){
+        Ogre::Bone* bone = skeleton->getBone(i);
+        bone->setManuallyControlled(false);
+        bone->reset();
+    }
+    twisted_bones_.clear();
+    if (animation_current_ != nullptr) animation_current_->setEnabled(true);
 }
 
 void EntityModel::PlayAnimation(
   const Ogre::String& animation, Entity::AnimationState state,
   Entity::AnimationPlayType play_type, const float start, const float end
 ){
+    // Twisted bones don't follow any animation.
+    if (!twisted_bones_.empty()) return;
     if (animation_current_ != nullptr) animation_current_->setEnabled(false);
     if (
       model_->getAllAnimationStates() != nullptr
@@ -389,7 +695,7 @@ bool EntityModel::HasAnimation(const Ogre::String& animation) const{
 }
 
 void EntityModel::UpdateAnimation(const float delta){
-    if (animation_current_ != nullptr){
+    if (animation_current_ != nullptr && twisted_bones_.empty()){
         if (animation_hold_ > 0.0f){
             animation_hold_ -= delta;
             if (animation_hold_ > 0.0f) return;

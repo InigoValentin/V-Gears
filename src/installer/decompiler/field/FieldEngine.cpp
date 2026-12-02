@@ -230,6 +230,13 @@ const FieldEngine::Entity& FieldEngine::EntityByIndex(size_t index) const{
     return it->second;
 }
 
+const FieldEngine::Entity& FieldEngine::EntityByName(const std::string& name) const{
+    for (const auto& entity : entity_index_map_){
+        if (entity.second.GetName() == name) return entity.second;
+    }
+    throw DecompilerException();
+}
+
 float FieldEngine::GetScaleFactor() const {return scale_factor_;}
 
 const std::string& FieldEngine::GetScriptName() const {return script_name_;}

@@ -108,6 +108,10 @@ void KernelDataInstaller::WriteWeapons(std::string file_name){
           << "    menu = " << weapon.useable_menu << ",\n"
           << "    throw = " << weapon.throwable << ",\n"
           << "    effect = " << static_cast<int>(weapon.effect) << ",\n"
+          // The sounds of its hits, numbered from 1 as the game does.
+          << "    sound = " << static_cast<int>(weapon.sound) << ",\n"
+          << "    sound_critical = " << static_cast<int>(weapon.sound_critical) << ",\n"
+          << "    sound_miss = " << static_cast<int>(weapon.sound_miss) << ",\n"
           << "    dmg_formula = " << static_cast<int>(weapon.damage_formula) << ",\n"
           << "    dmg_modifier = " << static_cast<int>(weapon.damage_modifier) << ",\n"
           << "    power = " << static_cast<int>(weapon.power) << ",\n"
@@ -211,7 +215,7 @@ void KernelDataInstaller::WriteArmors(std::string file_name){
           << static_cast<int>(armor.m_evasion) << "},\n"
           << "    growth = " << static_cast<int>(armor.growth) << ",\n"
           << "    status = {";
-        if (armor.status != 0XFF) file << armor.status;
+        if (armor.status != 0XFF) file << static_cast<int>(armor.status);
         file
           << "},\n"
           << "    elements = {";

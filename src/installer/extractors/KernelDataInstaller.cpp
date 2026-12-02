@@ -18,8 +18,12 @@
 #include "installer/extractors/KernelDataInstaller.h"
 
 KernelDataInstaller::KernelDataInstaller(DiskImage& disk_image):
-  kernel_(*disk_image.filePath("data/kernel/KERNEL.BIN")), exe_path_(*disk_image.filePath("ff7.exe")
-){
+  KernelDataInstaller(*disk_image.filePath("data/kernel/KERNEL.BIN"), *disk_image.filePath("ff7.exe"))
+{}
+
+KernelDataInstaller::KernelDataInstaller(const std::string& kernel_path, const std::string& exe_path):
+  kernel_(kernel_path), exe_path_(exe_path)
+{
     for (int i = 0; i < 416; i ++) prices_[i] = 50;
 }
 
@@ -60,3 +64,61 @@ void KernelDataInstaller::WriteShops(std::string file_name){
         file << "\n    }\n}\n";
     }
 }
+
+void KernelDataInstaller::WriteLimitManualMessages(std::string file_name){
+    // Texts of 34 bytes, ending in 0xFF, in the order of the manuals (items 87 to 94): for the
+    // owner of each one, what it says when it learns the limit, when it can't yet, and when the
+    // manual of another character is used on it. After them, the last one for Cait Sith, who has
+    // no manual.
+    const int TABLE_OFFSET = 0x005108B0;
+    const int TEXT_SIZE = 34;
+    const int OWNERS[] = {0, 1, 2, 3, 4, 5, 7, 8};
+    const int MANUAL_COUNT = 8;
+    const int CAIT_SITH = 6;
+    const u8 ELLIPSIS = 0xA9;
+    std::fstream file;
+    file.open(file_name, std::ios::out);
+    if (!file) return;
+    File exe_file(exe_path_);
+    auto read_text = [&](const int index){
+        exe_file.SetOffset(TABLE_OFFSET + index * TEXT_SIZE);
+        std::string text;
+        for (int i = 0; i < TEXT_SIZE; i ++){
+            const u8 character = exe_file.readU8();
+            if (character == 0xFF) break;
+            if (character == ELLIPSIS) text += "...";
+            else if (ENGLISH_CHARS[character] == '"') text += '\'';
+            else if (ENGLISH_CHARS[character] != 0) text += ENGLISH_CHARS[character];
+        }
+        return text;
+    };
+    file << "-- What each character (by ID) says when a manual of the last limit breaks is used.\n"
+      << "Game.LimitManualMessages = {}\n";
+    for (int m = 0; m < MANUAL_COUNT; m ++){
+        file << "Game.LimitManualMessages[" << OWNERS[m] << "] = {\n"
+          << "    learned = \"" << read_text(m * 3) << "\",\n"
+          << "    not_ready = \"" << read_text(m * 3 + 1) << "\",\n"
+          << "    other = \"" << read_text(m * 3 + 2) << "\",\n"
+          << "}\n";
+    }
+    file << "Game.LimitManualMessages[" << CAIT_SITH << "] = {\n"
+      << "    other = \"" << read_text(MANUAL_COUNT * 3) << "\",\n"
+      << "}\n";
+}
+
+void KernelDataInstaller::WriteMateriaStealValues(std::string file_name){
+    // A byte for each materia ID: the higher, the sooner it is stolen.
+    const int TABLE_OFFSET = 0x00510E88;
+    const int MATERIA_COUNT = 96;
+    std::fstream file;
+    file.open(file_name, std::ios::out);
+    if (!file) return;
+    File exe_file(exe_path_);
+    exe_file.SetOffset(TABLE_OFFSET);
+    file << "-- How valuable each materia is (by ID) when they are stolen: the highest are taken.\n"
+      << "Game.MateriaStealValues = {\n";
+    for (int id = 0; id < MATERIA_COUNT; id ++)
+        file << "    [" << id << "] = " << static_cast<int>(exe_file.readU8()) << ",\n";
+    file << "}\n";
+}
+

@@ -90,7 +90,8 @@ namespace VGears{
         ReadBlock(stream, bone_block);
 
         Block::const_iterator it(bone_block.begin());
-        if (bone_block.size() < 2){
+        // A bone has its name, parent, length and the list of RSD files: less than that is not a bone.
+        if (bone_block.size() < 4){
             dest.length = 0;
             dest.parent = "";
             dest.name = "";
@@ -103,6 +104,7 @@ namespace VGears{
         dest.length
           = Ogre::StringConverter::parseReal(*(it++)) / HRCFile::DOWN_SCALER;
         Ogre::StringVector rsd_list(Ogre::StringUtil::split(*it));
+        if (rsd_list.empty()) rsd_list.push_back("0");
         size_t rsd_count(
           Ogre::StringConverter::parseUnsignedInt(rsd_list.front())
         );
@@ -131,9 +133,10 @@ namespace VGears{
       Ogre::DataStreamPtr &stream, HRCFile* dest
     ){
         ReadFileHeader(stream);
-        if(header_.bone_count == 0) header_.bone_count = 1;
+        if(header_.bone_count <= 0) header_.bone_count = 1;
         dest->SetSkeletonName(header_.name);
-        ReadVector(stream, dest->GetBones(), header_.bone_count);
+        // A damaged file can have any bone count: there can't be more bones than bytes left.
+        ReadVector(stream, dest->GetBones(), FitCount(stream, static_cast<size_t>(header_.bone_count), 1, true));
     }
 
 }

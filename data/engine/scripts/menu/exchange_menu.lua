@@ -263,7 +263,7 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
                 Characters.recalculate_stats(self.chars[pos.char])
             end
         end
-        UiContainer.play_sound("Cursor")
+        UiContainer.play_sound(UiContainer.Sound.EQUIP)
         self:refresh()
     end,
 
@@ -347,7 +347,7 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
                 local character = Characters[char_id]
                 ui_manager:get_widget(block .. ".Portrait"):set_image("characters/" .. tostring(char_id) .. ".png")
                 ui_manager:get_widget(block .. ".Name"):set_text(character.name)
-                ui_manager:get_widget(block .. ".WIcon"):set_image("icons/item_weapon_" .. tostring(char_id) .. ".png")
+                ui_manager:get_widget(block .. ".WIcon"):set_image(UiContainer.weapon_icon(char_id))
                 self:populate_slots(block, "W", character.weapon)
                 self:populate_slots(block, "A", character.armor)
             end

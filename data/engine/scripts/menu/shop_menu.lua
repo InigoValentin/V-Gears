@@ -303,8 +303,8 @@ UiContainer.ShopMenu = UiContainer.Menu.new{
             return "icons/item_accessory.png"
         elseif data.type == Inventory.ITEM_TYPE.WEAPON then
             for _, user in ipairs(data.users or {}) do
-                if user >= 0 and user <= 8 then
-                    return "icons/item_weapon_" .. tostring(user) .. ".png"
+                if user >= 0 and user <= 10 then
+                    return UiContainer.weapon_icon(user)
                 end
             end
         end

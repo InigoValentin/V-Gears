@@ -16,6 +16,35 @@ UiContainer.zero_pad_value = function(value, length)
     return str
 end
 
+--- Gets the previous or next character of the party, to change character with L1 and R1.
+--
+-- @param char_id ID of the current character.
+-- @param delta -1 for the previous one, 1 for the next one.
+-- @return ID of the character, or nil if there is no other one.
+UiContainer.party_member = function(char_id, delta)
+    local ids, current = {}, 1
+    for slot = 1, Party.MAX do
+        local id = Party[slot]
+        if id ~= nil and Characters[id] ~= nil then
+            ids[#ids + 1] = id
+            if id == char_id then current = #ids end
+        end
+    end
+    if #ids == 0 then return nil end
+    local id = ids[(current - 1 + delta) % #ids + 1]
+    if id == char_id then return nil end
+    return id
+end
+
+--- Gets the icon of the weapons of a character. Young Cloud and Sephiroth, who are only in a part
+-- of the story, have the one of Cloud.
+--
+-- @param char_id ID of the character.
+UiContainer.weapon_icon = function(char_id)
+    if char_id == 9 or char_id == 10 then char_id = 0 end
+    return "icons/item_weapon_" .. tostring(char_id) .. ".png"
+end
+
 --- Populates a character data.
 --
 -- @param widget Name of the widget with the character data.

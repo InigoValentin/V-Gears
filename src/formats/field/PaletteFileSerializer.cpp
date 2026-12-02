@@ -31,7 +31,9 @@ namespace VGears{
       Ogre::DataStreamPtr& stream, PaletteFile* dest
     ){
         ReadFileHeader(stream);
-        ReadVector(stream, dest->GetPages(), header_.page_count);
+        // Each page has its colors, 16 bits each.
+        const size_t page_count(FitCount(stream, header_.page_count, header_.colors_per_page * 2u));
+        ReadVector(stream, dest->GetPages(), page_count);
     }
 
     void PaletteFileSerializer::ReadFileHeader(Ogre::DataStreamPtr& stream){
@@ -45,7 +47,7 @@ namespace VGears{
     void PaletteFileSerializer::readObject(
       Ogre::DataStreamPtr& stream, Color& dest
     ){
-        uint16 colour;
+        uint16 colour(0);
         ReadShort(stream, colour);
         //ConvertColour(colour);
         //Ogre::PixelUtil::unpackColour(&dest, PIXEL_FORMAT, &colour);

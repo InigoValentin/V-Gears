@@ -1,11 +1,38 @@
 # Tests of this folder (see vgears_tests and vgears_installer_tests in test/CMakeLists.txt).
 vgears_tests(
     FieldData.cpp
+    BattleMeshExporter.cpp
+    BattleSceneInstaller.cpp
+    BattleModelTools.cpp
+    FieldBackgroundInstaller.cpp
+    FieldMapWriter.cpp
+    FieldScriptFormatters.cpp
+    FieldScriptInstaller.cpp
+    FieldTextWriter.cpp
+    KernelAttacks.cpp
+    KernelCharacters.cpp
     KernelData.cpp
+    KernelEquipment.cpp
+    KernelItems.cpp
+    KernelMateria.cpp
+    KernelDataParts.cpp
+    MediaConverter.cpp
+    MediaInstallers.cpp
+    ModelConversion.cpp
+    ModelInstallers.cpp
+    ModelsAndAnimationsDb.cpp
     SfxDump.cpp
+    ScopedLgp.cpp
+    SoundMusicInstallers.cpp
     WindowFonts.cpp
+    WorldArchive.cpp
+    WorldEncounterInstaller.cpp
+    WorldInfoInstallers.cpp
+    WorldInstaller.cpp
+    WorldScriptInstaller.cpp
     WorldData.cpp
 )
 vgears_installer_tests(
     MovieCamera.cpp
+    TutorialConverter.cpp
 )

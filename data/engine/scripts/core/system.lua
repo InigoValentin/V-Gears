@@ -1,6 +1,8 @@
 MAX_INVENTORY_SLOTS = 320
 MAX_KEY_SLOTS = 50
 MAX_MATERIA_SLOTS = 200
+-- Materia that can be stolen (see Party.steal_materia).
+MAX_STOLEN_MATERIA = 48
 
 --- System related parameters and utilities
 System = {
@@ -49,36 +51,80 @@ System = {
 -- model are run by them in the original game and do nothing. Any method called on it is ignored.
 NullEntity = setmetatable({}, {__index = function() return function() end end})
 
-Timer = {
-    -- TODO When the game clock is implemented, dont use FPS, call this every second.
-    FPS = 250,
-    time = 0,
-    frames = 0,
+--- The time played. The engine counts it (timer:get_play_time()), and it is saved with the game.
+PlayTime = {
+    --- Copies the play time to the variables of the field scripts that have it (bank 1, addresses
+    -- 16 to 19: hours, minutes, seconds and frames), and refreshes the main menu.
     update = function()
-        if Timer.time > 0 or Timer.frames > 0 then
-            Timer.frames = Timer.frames - 1
-            if Timer.frames == 0 then
-                Timer.time = Timer.time - 1
-                dialog:update_timer(Timer.time)
-                if Timer.time > 0 then
-                    Timer.frames = Timer.FPS
-                end
-                Banks[1][20]--[[timer_hours]] = math.floor(Timer.time / 3600)
-                Banks[1][21]--[[timer_minutes]] = math.floor(Timer.time / 60) % 60
-                Banks[1][22]--[[timer_seconds]] = Timer.time % 60
-            end
-            Banks[1][23]--[[timer_frames]] = Timer.frames
+        local time = timer:get_play_time()
+        local seconds = math.floor(time)
+        Banks[1][16] = math.min(255, math.floor(seconds / 3600))
+        Banks[1][17] = math.floor(seconds / 60) % 60
+        Banks[1][18] = seconds % 60
+        Banks[1][19] = math.floor((time - seconds) * 30)
+        if UiContainer ~= nil and UiContainer.current_menu == "main" then
+            UiContainer.MainMenu:update_time()
+        end
+        -- The text of the PHS changes with time when a field opens it.
+        if UiContainer ~= nil and UiContainer.current_menu == "phs" then
+            UiContainer.PhsMenu:update_help()
         end
     end,
+}
+
+--- The countdown of the scenes, that follows the same clock as the play time, as in ff7.exe: it
+-- also goes on in the menus, in the battles and while the game is paused.
+--
+-- The scripts read it in bank 1, addresses 20 to 23: hours, minutes, seconds and frames.
+Timer = {
+    --- Seconds left, or counted if it is counting up.
+    time = 0,
+
+    --- Part of the current second that has already passed.
+    elapsed = 1,
+
+    --- Play time at the last update.
+    last = 0,
+
+    --- Advances the countdown with the time that has passed.
+    update = function()
+        PlayTime.update()
+        local now = timer:get_play_time()
+        local passed = math.max(0, now - Timer.last)
+        Timer.last = now
+        -- A bit of the field variables makes it count up, as a stopwatch.
+        local up = get_bank_bit(1, 95, 1) == 1
+        local previous = Timer.time
+        Timer.elapsed = Timer.elapsed + passed
+        while Timer.elapsed >= 1 and (up or Timer.time > 0) do
+            Timer.elapsed = Timer.elapsed - 1
+            Timer.time = Timer.time + (up and 1 or -1)
+        end
+        -- A countdown that has ended doesn't keep time for later.
+        Timer.elapsed = math.min(1, Timer.elapsed)
+        if Timer.time ~= previous then dialog:update_timer(Timer.time) end
+        Timer.write_banks()
+    end,
+
+    --- Sets the countdown.
+    --
+    -- @param time Seconds.
     set = function(time)
         Timer.time = tonumber(time)
-        Timer.frames = Timer.FPS
+        Timer.elapsed = 0
+        Timer.last = timer:get_play_time()
         dialog:update_timer(Timer.time)
-        Banks[1][20]--[[timer_hours]] = math.floor(Timer.time / 3600)
+        Timer.write_banks()
+    end,
+
+    --- Copies the countdown to the variables of the field scripts.
+    write_banks = function()
+        Banks[1][20]--[[timer_hours]] = math.min(255, math.floor(Timer.time / 3600))
         Banks[1][21]--[[timer_minutes]] = math.floor(Timer.time / 60) % 60
         Banks[1][22]--[[timer_seconds]] = Timer.time % 60
-        Banks[1][23]--[[timer_frames]] = Timer.frames
-    end
+        -- The frames left of the current second, from 30 to 0. They also run out after the last one.
+        Banks[1][23]--[[timer_frames]] = math.max(0, math.min(30, math.floor((1 - Timer.elapsed) * 31)))
+    end,
 }
 
 --- Export character names to the text manager.
@@ -466,58 +512,47 @@ end
 -- {@see Inventory.ORDER.NAME}, {@see Inventory.ORDER.MOST} or {@see Inventory.ORDER.LEAST}. Any
 -- othe rvalue and the items will not be sorted.
 Inventory.sort = function(criteria)
-    if criteria == Inventory.ORDER.CUSTOM then
-        print("Custom order unimplemented")
-    elseif criteria == Inventory.ORDER.FIELD then
-        table.sort(Inventory, function (left, right)
-            if Game.Items[left.item].menu ~= Game.Items[right.item].menu then
-                return Game.Items[left.item].menu > Game.Items[right.item].menu
-            end
+    -- Descending by a flag of the item (usable in the menu, in battle, can be thrown).
+    local function by_flag(flag)
+        return function(left, right)
+            local l, r = Game.Items[left.item][flag], Game.Items[right.item][flag]
+            if l ~= r then return l > r end
             return left.item < right.item
         end
-        )
-    elseif criteria == Inventory.ORDER.BATTLE then
-        table.sort(Inventory, function (left, right)
-            if Game.Items[left.item].battle ~= Game.Items[right.item].battle then
-                return Game.Items[left.item].battle > Game.Items[right.item].battle
-            end
-            return left.item < right.item
-        end
-        )
-    elseif criteria == Inventory.ORDER.THROW then
-        table.sort(Inventory, function (left, right)
-            if Game.Items[left.item].throw ~= Game.Items[right.item].throw then
-                return Game.Items[left.item].throw > Game.Items[right.item].throw
-            end
-            return left.item < right.item
-        end
-        )
-    elseif criteria == Inventory.ORDER.TYPE then
-        table.sort(Inventory, function (left, right)
-            return left.item < right.item
-        end
-        )
-    elseif criteria == Inventory.ORDER.NAME then
-        table.sort(Inventory, function (left, right)
-            return Game.Items[left.item].name < Game.Items[right.item].name
-        end
-        )
-    elseif criteria == Inventory.ORDER.MOST then
-        table.sort(Inventory, function (left, right)
-            if left.quantity ~= right.quantity then
-                return left.quantity > right.quantity
-            end
-            return left.item < right.item
-        end
-        )
-    elseif criteria == Inventory.ORDER.LEAST then
-        table.sort(Inventory, function (left, right)
-            if left.quantity ~= right.quantity then
-                return left.quantity < right.quantity
-            end
-            return left.item < right.item
-        end
-        )
+    end
+    local function by_id(left, right) return left.item < right.item end
+    local comparators = {
+        [Inventory.ORDER.FIELD] = by_flag("menu"),
+        [Inventory.ORDER.BATTLE] = by_flag("battle"),
+        [Inventory.ORDER.THROW] = by_flag("throw"),
+        [Inventory.ORDER.TYPE] = by_id,
+        [Inventory.ORDER.NAME] = function(left, right)
+            local l, r = Game.Items[left.item].name, Game.Items[right.item].name
+            if l ~= r then return l < r end
+            return by_id(left, right)
+        end,
+        [Inventory.ORDER.MOST] = function(left, right)
+            if left.quantity ~= right.quantity then return left.quantity > right.quantity end
+            return by_id(left, right)
+        end,
+        [Inventory.ORDER.LEAST] = function(left, right)
+            if left.quantity ~= right.quantity then return left.quantity < right.quantity end
+            return by_id(left, right)
+        end,
+    }
+    local comparator = comparators[criteria]
+    -- The custom order is done by hand in the item menu.
+    if comparator == nil then return end
+    -- The inventory can have empty slots in between, which table.sort() can't handle: the items are
+    -- sorted apart, and put back together at the beginning.
+    local items = {}
+    for slot = 1, MAX_INVENTORY_SLOTS do
+        local entry = Inventory[slot]
+        if entry ~= nil and entry.item ~= nil then items[#items + 1] = entry end
+    end
+    table.sort(items, comparator)
+    for slot = 1, MAX_INVENTORY_SLOTS do
+        Inventory[slot] = items[slot]
     end
 end
 
@@ -875,19 +910,30 @@ Characters.recalculate_stats = function(id)
     Characters[id].stats = stats
 end
 
---- Sends the materia that doesn't fit in a piece of equipment back to the materia inventory.
+--- Moves the materia of the slots a new weapon or armor doesn't have to the materia inventory.
+--
+-- The materia themselves are moved, so they keep their AP and learned enemy skills.
 --
 -- @param char_id ID of the character.
 -- @param part "weapon" or "armor".
--- @param slots Number of materia slots the equipment will have. Slots are 0-7 in the character.
+-- @param slots Number of slots of the new equipment.
+-- @return False, without moving any, if the materia inventory has not room for all of them.
 Characters.remove_excess_materia = function(char_id, part, slots)
     local materia = Characters[char_id][part].materia
-    for m = slots, 7 do
-        if materia[m] ~= nil then
-            Materia.add(materia[m].id, materia[m].ap)
-            materia[m] = nil
-        end
+    local excess, free = {}, {}
+    for slot = slots, 7 do
+        if materia[slot] ~= nil then excess[#excess + 1] = slot end
     end
+    for index = 1, MAX_MATERIA_SLOTS do
+        if #free == #excess then break end
+        if Materia[index] == nil then free[#free + 1] = index end
+    end
+    if #free < #excess then return false end
+    for i, slot in ipairs(excess) do
+        Materia[free[i]] = materia[slot]
+        materia[slot] = nil
+    end
+    return true
 end
 
 --- Equips an item on a character.
@@ -942,13 +988,17 @@ Characters.equip = function(char_id, item_id)
         Inventory.remove_item(item_id, 1)
     elseif type == Inventory.ITEM_TYPE.WEAPON then
         -- Weapon. Remove excess materia, send previuos one to the inventory.
-        Characters.remove_excess_materia(char_id, "weapon", #(Game.Items[item_id].slots))
+        if not Characters.remove_excess_materia(char_id, "weapon", #(Game.Items[item_id].slots)) then
+            return false
+        end
         Inventory.add_item(Characters[char_id].weapon.id, 1)
         Characters[char_id].weapon.id = item_id
         Inventory.remove_item(item_id, 1)
     elseif type == Inventory.ITEM_TYPE.ARMOR then
         -- Armor. Remove excess materia, send previuos one to the inventory.
-        Characters.remove_excess_materia(char_id, "armor", #(Game.Items[item_id].slots))
+        if not Characters.remove_excess_materia(char_id, "armor", #(Game.Items[item_id].slots)) then
+            return false
+        end
         Inventory.add_item(Characters[char_id].armor.id, 1)
         Characters[char_id].armor.id = item_id
         Inventory.remove_item(item_id, 1)
@@ -960,10 +1010,63 @@ Characters.equip = function(char_id, item_id)
     return true
 end
 
---- Takes the equipped materia off a character and puts it in the materia inventory (menu 17 of the
--- field scripts: the "remove materia from other members" of the scenes with a fixed party).
+--- Takes the accessory off a character and puts it in the inventory.
 --
--- @param id ID of the character.
+-- @param char_id ID of the character.
+-- @return False if the character has no accessory.
+Characters.unequip_accessory = function(char_id)
+    local character = Characters[char_id]
+    if character == nil or character.accessory == nil then return false end
+    Inventory.add_item(character.accessory, 1)
+    character.accessory = nil
+    Characters.recalculate_stats(char_id)
+    return true
+end
+
+--- Gets the stats a character would have with another weapon, armor or accessory.
+--
+-- Nothing is changed. The materia of the slots the new item doesn't have are not counted.
+--
+-- @param char_id ID of the character.
+-- @param item_id ID of the weapon, armor or accessory.
+-- @return Table with atk, acc, def, eva, matk, mdef and meva.
+Characters.preview_equip = function(char_id, item_id)
+    local character = Characters[char_id]
+    local item = Game.Items[item_id]
+    local stats = character.stats
+    local hp, mp, accessory = stats.hp.current, stats.mp.current, character.accessory
+    local part = nil
+    if item.type == Inventory.ITEM_TYPE.WEAPON then part = character.weapon
+    elseif item.type == Inventory.ITEM_TYPE.ARMOR then part = character.armor
+    end
+    local old_id, old_materia
+    if part == nil then
+        character.accessory = item_id
+    else
+        old_id, old_materia = part.id, part.materia
+        part.id, part.materia = item_id, {}
+        for slot = 0, #item.slots - 1 do part.materia[slot] = old_materia[slot] end
+    end
+    Characters.recalculate_stats(char_id)
+    local result = {}
+    for _, name in ipairs({"atk", "acc", "def", "eva", "matk", "mdef", "meva"}) do
+        result[name] = stats[name]
+    end
+    if part == nil then character.accessory = accessory
+    else part.id, part.materia = old_id, old_materia
+    end
+    Characters.recalculate_stats(char_id)
+    -- A lower maximum may have capped the current HP and MP.
+    stats.hp.current, stats.mp.current = hp, mp
+    return result
+end
+
+--- Takes the materia and the accessory off a character and puts them in the inventories (menu 17 of
+--- the field scripts: the scenes with a fixed party), as ff7.exe does (0x70e076).
+---
+--- If the materia inventory is full, the materia that don't fit stay equipped.
+---
+--- @param id ID of the character.
 Characters.unequip_materia = function(id)
     local character = Characters[id]
     if character == nil then return end
@@ -973,29 +1076,74 @@ Characters.unequip_materia = function(id)
             local materia = equipment.materia[slot]
             if materia ~= nil then
                 while free <= MAX_MATERIA_SLOTS and Materia[free] ~= nil do free = free + 1 end
-                if free > MAX_MATERIA_SLOTS then return end
-                Materia[free] = materia
-                equipment.materia[slot] = nil
+                if free <= MAX_MATERIA_SLOTS then
+                    Materia[free] = materia
+                    equipment.materia[slot] = nil
+                end
             end
         end
     end
+    Characters.unequip_accessory(id)
     Characters.recalculate_stats(id)
 end
 
---- Removes all materia from a character.
---
--- @param id ID of the character to remove materia from.
+--- Weapon a character is left with by remove_materia: the first one (the Buster Sword).
+local FIRST_WEAPON = 128
+
+--- Positions of the materia inventory that remove_materia empties.
+local REMOVED_POSITIONS = 3
+
+--- What remove_materia took away, for restore_materia.
+local removed = nil
+
+--- Gives a character a clean equipment for a tutorial, keeping what it had to restore it later
+--- (menu 18 of the field scripts), as ff7.exe does (0x70e196).
+---
+--- The character is left without materia and with the first weapon, and the first three positions of
+--- the materia inventory are emptied, so the tutorial can put its own materia there. The party is
+--- kept too.
+---
+--- @param id ID of the character.
 Characters.remove_materia = function(id)
-    -- TODO: Implement
+    local character = Characters[id]
+    if character == nil then return end
+    removed = {
+        party = {Party[1], Party[2], Party[3]},
+        weapon = character.weapon.id,
+        armor = character.armor.id,
+        weapon_materia = character.weapon.materia,
+        armor_materia = character.armor.materia,
+        inventory = {},
+    }
+    for position = 1, REMOVED_POSITIONS do
+        removed.inventory[position] = Materia[position]
+        Materia[position] = nil
+    end
+    character.weapon.materia = {}
+    character.armor.materia = {}
+    character.weapon.id = FIRST_WEAPON
+    Characters.recalculate_stats(id)
 end
 
---- Restores all materia to a character.
---
--- @param id ID of the character to restore materia to.
+--- Gives back what remove_materia took (menu 19 of the field scripts), as ff7.exe does
+--- (0x70e2cc). What was put in those places meanwhile disappears.
+---
+--- @param id ID of the character.
 Characters.restore_materia = function(id)
-    -- TODO: Implement
+    local character = Characters[id]
+    if character == nil or removed == nil then return end
+    for position = 1, REMOVED_POSITIONS do
+        Materia[position] = removed.inventory[position]
+    end
+    character.weapon.id = removed.weapon
+    character.armor.id = removed.armor
+    character.weapon.materia = removed.weapon_materia
+    character.armor.materia = removed.armor_materia
+    for slot = 1, 3 do Party[slot] = removed.party[slot] end
+    removed = nil
+    Characters.recalculate_stats(id)
+    export_party_members()
 end
-
 
 Materia.add = function(id, ap)
     local ap = ap or 0
@@ -1022,25 +1170,19 @@ Materia.add = function(id, ap)
     return
 end
 
---- Splits the party in teams.
---
--- @param number Number of teams (only 2 or 3).
-Party.split_teams = function(number)
-    if number < 2 then
-        number = 2
-    elseif number > 3 then
-        number = 3
-    end
-    -- TODO: Implement.
-end
-
---- Displays a menu to choose a party of three.
+--- Displays a menu to choose a party.
 --
 -- The script that asks for it waits until the menu is closed.
-Party.choose_party = function()
+--
+-- @param mode Parameter of the field menu, as in ff7.exe: nil or 0 for a party of three, 1 to 3 for
+-- a party of that size, and for the teams of the last dungeon, 4 and 5 (the first and the second
+-- of two teams), 6 and 7 (the first and the second of three) and 8 (the third one, of two
+-- characters).
+Party.choose_party = function(mode)
     -- The button that asked for the menu (Cancel) is still down: it would close the menu at once.
     while entity_manager:is_key_on(64) do script:wait(0) end
     UiContainer.PhsMenu.standalone = true
+    UiContainer.PhsMenu:set_mode(mode)
     script:request_end_sync(Script.UI, "PhsMenu", "show", 0)
     while UiContainer.current_menu == "phs" do script:wait(0) end
     -- The button that closed the menu is still down: the script that asked for the menu would
@@ -1048,10 +1190,222 @@ Party.choose_party = function()
     while entity_manager:is_key_on(32 + 64) do script:wait(0) end
 end
 
---- Special event. Removes all materia from the party, equipped and unequipped.
+--- Number of characters that have materia.
+local MATERIA_CHARACTERS = 9
+
+--- Checks if two materia are the same: they have the same ID, AP and learned enemy skills.
+local function same_materia(a, b)
+    if a == nil or a.id ~= b.id or (a.ap or 0) ~= (b.ap or 0) then return false end
+    for skill = 1, 24 do
+        if ((a.skills or {})[skill] == true) ~= ((b.skills or {})[skill] == true) then return false end
+    end
+    return true
+end
+
+--- Checks if a character is in the party.
+local function in_party(id)
+    for slot = 1, 3 do
+        if Party[slot] == id then return true end
+    end
+    return false
+end
+
+--- Gets the places of the materia of the available characters (and the ones in the party, that
+-- are available in the original game, but may not be marked so here), the ones of the weapon of each one
+-- first, followed by the places of the inventory.
+--
+-- @return List of {table, index} where the materia is (it may be empty), and of the character ID
+-- (nil for the inventory).
+local function materia_places()
+    local places = {}
+    for id = 0, MATERIA_CHARACTERS - 1 do
+        local character = Characters[id]
+        if character ~= nil and (character.enabled == true or in_party(id)) then
+            for _, equipment in ipairs({character.weapon, character.armor}) do
+                for slot = 0, 7 do places[#places + 1] = {equipment.materia, slot, id} end
+            end
+        end
+    end
+    for index = 1, MAX_MATERIA_SLOTS do places[#places + 1] = {Materia, index} end
+    return places
+end
+
+--- Special event: Yuffie steals materia (menu 15 of the field scripts), as ff7.exe does (0x70db21).
+--
+-- She takes the 48 most valuable materia (see Game.MateriaStealValues) of the characters available
+-- in the PHS and of the inventory. They are kept in MateriaStash until return_stolen_materia().
 Party.steal_materia = function()
-    -- TODO: Implement.
-    -- TODO: How is this reversed?
+    local values = Game.MateriaStealValues or {}
+    local function value(materia) return values[materia.id] or 0 end
+    local places = materia_places()
+    local stolen = {}
+    for _, place in ipairs(places) do
+        local materia = place[1][place[2]]
+        if materia ~= nil then
+            if #stolen < MAX_STOLEN_MATERIA then
+                stolen[#stolen + 1] = materia
+            else
+                -- It takes the place of the first of the least valuable ones, if it is worth as
+                -- much or more.
+                local lowest = 1
+                for i = 2, #stolen do
+                    if value(stolen[i]) < value(stolen[lowest]) then lowest = i end
+                end
+                if value(materia) >= value(stolen[lowest]) then stolen[lowest] = materia end
+            end
+        end
+    end
+    local changed = {}
+    for _, materia in ipairs(stolen) do
+        -- Of identical materia, the equipped ones are taken first.
+        for _, place in ipairs(places) do
+            if same_materia(place[1][place[2]], materia) then
+                place[1][place[2]] = nil
+                if place[3] ~= nil then changed[place[3]] = true end
+                break
+            end
+        end
+    end
+    MateriaStash = stolen
+    for id, _ in pairs(changed) do Characters.recalculate_stats(id) end
+end
+
+--- Special event: the stolen materia are returned (menu 16 of the field scripts), as ff7.exe does
+-- (0x70def2).
+--
+-- Each one is equipped on the first empty slot of an available character, from the last character to
+-- the first, the weapon before the armor. Without empty slots it goes to the inventory.
+Party.return_stolen_materia = function()
+    local function equip(materia)
+        for id = MATERIA_CHARACTERS - 1, 0, -1 do
+            local character = Characters[id]
+            if character ~= nil and (character.enabled == true or in_party(id)) then
+                for _, equipment in ipairs({character.weapon, character.armor}) do
+                    for slot = 0, #Game.Items[equipment.id].slots - 1 do
+                        if equipment.materia[slot] == nil then
+                            equipment.materia[slot] = materia
+                            Characters.recalculate_stats(id)
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        for index = 1, MAX_MATERIA_SLOTS do
+            if Materia[index] == nil then
+                Materia[index] = materia
+                return true
+            end
+        end
+        return false
+    end
+    -- The ones that don't fit anywhere stay stolen.
+    local left = {}
+    for slot = 1, MAX_STOLEN_MATERIA do
+        local materia = MateriaStash[slot]
+        if materia ~= nil and not equip(materia) then left[#left + 1] = materia end
+    end
+    MateriaStash = left
+end
+
+--- The materia that can be made at the observatory of Cosmo Canyon, by recipe number, as in
+-- ff7.exe (lists at 0x910738): what is needed and what is made.
+--  * mastered: a mastered copy of each is needed, and it is used up.
+--  * owned: a copy of each is needed, at any level, and it is kept.
+local SPECIAL_MATERIA = {
+    -- Master Magic.
+    [0] = {gives = 73, mastered = {
+        49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 68, 69, 70, 71, 72,
+    }},
+    -- Master Summon.
+    [1] = {gives = 90, mastered = {
+        74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89,
+    }},
+    -- Master Command.
+    [2] = {gives = 48, mastered = {36, 37, 39, 40, 41, 42, 43}},
+    -- Bahamut ZERO, from Bahamut and Neo Bahamut.
+    [3] = {gives = 88, owned = {81, 85}},
+}
+
+--- Address of the field variables (bank 15) where the scripts read if a recipe can be made.
+local SPECIAL_MATERIA_FLAG = 111
+
+--- Checks if a materia has all its levels.
+local function is_mastered(materia)
+    local levels = Game.Materia[materia.id].levels_ap
+    return (materia.ap or 0) >= levels[#levels]
+end
+
+--- Finds a materia of the characters available in the PHS or of the inventory.
+--
+-- @param id Materia ID.
+-- @param mastered True to find only a mastered one.
+-- @return The place of the first one (see materia_places), or nil.
+local function find_materia(id, mastered)
+    for _, place in ipairs(materia_places()) do
+        local materia = place[1][place[2]]
+        if materia ~= nil and materia.id == id and (not mastered or is_mastered(materia)) then
+            return place
+        end
+    end
+    return nil
+end
+
+--- Checks if a special materia can be made (menu 22 of the field scripts), and tells the script in
+--- bank 15, address 111 (1 if it can).
+--
+-- @param recipe 0: Master Magic, 1: Master Summon, 2: Master Command, 3: Bahamut ZERO.
+Party.check_special_materia = function(recipe)
+    local needs = SPECIAL_MATERIA[recipe]
+    local possible = needs ~= nil
+    if possible then
+        for _, id in ipairs(needs.mastered or {}) do
+            if find_materia(id, true) == nil then possible = false end
+        end
+        for _, id in ipairs(needs.owned or {}) do
+            if find_materia(id, false) == nil then possible = false end
+        end
+    end
+    Banks[15][SPECIAL_MATERIA_FLAG] = possible and 1 or 0
+end
+
+--- Makes a special materia (menu 23 of the field scripts), as ff7.exe does (0x6f4a9a): the
+--- mastered materia it needs are used up, and the new one goes to the inventory without AP.
+--
+-- The scripts check that it can be made first (see check_special_materia).
+--
+-- @param recipe 0: Master Magic, 1: Master Summon, 2: Master Command, 3: Bahamut ZERO.
+Party.make_special_materia = function(recipe)
+    local needs = SPECIAL_MATERIA[recipe]
+    if needs == nil then return end
+    local changed = {}
+    for _, id in ipairs(needs.mastered or {}) do
+        local place = find_materia(id, true)
+        if place ~= nil then
+            place[1][place[2]] = nil
+            if place[3] ~= nil then changed[place[3]] = true end
+        end
+    end
+    for id, _ in pairs(changed) do Characters.recalculate_stats(id) end
+    Materia.add(needs.gives, 0)
+end
+
+--- Characters whose levels are recorded by record_levels, in order: all of them but Aerith.
+local RECORDED_LEVELS = {0, 1, 2, 4, 5, 6, 7, 8}
+
+--- Address of the field variables (bank 3) of the first recorded level.
+local RECORDED_LEVELS_ADDRESS = 196
+
+--- Copies the levels of the characters to the field variables (menu 24 of the field scripts), as
+--- ff7.exe does (0x6c1f8e): bank 3, addresses 196 to 203. The ones of the characters that are not
+--- available in the PHS don't change.
+Party.record_levels = function()
+    for index, id in ipairs(RECORDED_LEVELS) do
+        local character = Characters[id]
+        if character ~= nil and character.enabled == true then
+            Banks[3][RECORDED_LEVELS_ADDRESS + index - 1] = character.level
+        end
+    end
 end
 
 --- Integer division of the field scripts (DIV, DIV2).
@@ -1207,3 +1561,86 @@ function set_byte_nth_bit(value, n, bit)
     return math.floor(val)
 end
 set_byte_nth_bit(25, 2, 1)
+
+--- Access to the entries of the main menu, as in ff7.exe.
+--
+-- The game keeps two masks in the memory of the field scripts, with a bit for each entry of the menu:
+-- the entries that are shown (bank 2, address 28) and the ones that are locked (bank 2, address
+-- 30). The scripts write them to hide Materia and PHS at the beginning of the game, or to unlock
+-- Save and PHS at the save points.
+MenuAccess = {
+    --- Bits of the entries.
+    ENTRY = {
+        ITEM = 0, MAGIC = 1, MATERIA = 2, EQUIP = 3, STATUS = 4, ORDER = 5, LIMIT = 6,
+        CONFIG = 7, PHS = 8, SAVE = 9, QUIT = 10,
+    },
+}
+
+--- Map of the world map module where PHS and Save stay locked: the Great Glacier.
+local GLACIER_MAP = 2
+
+--- Checks a bit of a mask.
+local function mask_bit(mask, bit)
+    return math.floor(mask / 2 ^ bit) % 2 == 1
+end
+
+--- Checks if an entry of the main menu is shown.
+--
+-- @param entry One of MenuAccess.ENTRY.
+MenuAccess.is_visible = function(entry)
+    local mask = Banks[2][28]
+    -- The game never hides all of them: an empty mask was never set (a game started for debug).
+    if entry == MenuAccess.ENTRY.QUIT or mask == 0 then return true end
+    return mask_bit(mask, entry)
+end
+
+--- Checks if an entry of the main menu is locked: it is shown, but it can't be opened.
+--
+-- @param entry One of MenuAccess.ENTRY.
+MenuAccess.is_locked = function(entry)
+    local ENTRY = MenuAccess.ENTRY
+    if entry == ENTRY.QUIT then return false end
+    -- A bit of the story locks Item and Limit.
+    if (entry == ENTRY.ITEM or entry == ENTRY.LIMIT) and get_bank_bit(11, 111, 0) == 1 then
+        return true
+    end
+    -- The world map unlocks PHS and Save, except in the Great Glacier.
+    if (entry == ENTRY.PHS or entry == ENTRY.SAVE) and world_map_module:is_active() then
+        if world_map_module:get_map_id() == GLACIER_MAP then return true end
+        -- Not during a dive or a scripted scene.
+        return entry == ENTRY.SAVE and not world_map_module:can_save()
+    end
+    return mask_bit(Banks[2][30], entry)
+end
+
+--- Unlocks or locks PHS or Save. It is what the console commands enable_phs, disable_phs,
+-- enable_save and disable_save run.
+--
+-- It lasts until a field is loaded, or a script of the field (a save point...) locks or unlocks
+-- them. It has no effect on the world map, that decides it by itself. An entry the story hasn't
+-- shown yet is shown when it is unlocked.
+--
+-- @param name "PHS" or "SAVE".
+-- @param enabled True to unlock it.
+-- @return Message for the console.
+MenuAccess.set_enabled = function(name, enabled)
+    local bit = MenuAccess.ENTRY[name]
+    if mask_bit(Banks[2][30], bit) == enabled then
+        Banks[2][30] = Banks[2][30] + (enabled and -1 or 1) * 2 ^ bit
+    end
+    if enabled and not MenuAccess.is_visible(bit) then Banks[2][28] = Banks[2][28] + 2 ^ bit end
+    local message = (name == "SAVE" and "Save " or "PHS ") .. (enabled and "enabled" or "disabled") .. "."
+    if world_map_module:is_active() then
+        message = message .. " Not on the world map, that decides it by itself."
+    end
+    return message
+end
+
+--- Locks PHS and Save, as the game does when a field is loaded. The scripts of the field unlock
+-- them where they can be used.
+MenuAccess.lock_for_field = function()
+    for _, entry in ipairs({MenuAccess.ENTRY.PHS, MenuAccess.ENTRY.SAVE}) do
+        if not mask_bit(Banks[2][30], entry) then Banks[2][30] = Banks[2][30] + 2 ^ entry end
+    end
+end
+

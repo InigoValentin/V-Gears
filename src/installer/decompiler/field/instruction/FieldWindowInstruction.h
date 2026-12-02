@@ -42,6 +42,27 @@ class FieldWindowInstruction : public KernelCallInstruction{
     private:
 
         /**
+         * Moves a window.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessWMOVE(CodeGenerator* code_gen);
+
+        /**
+         * Gives a window its default place and size.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessWREST(CodeGenerator* code_gen);
+
+        /**
+         * Changes the colour of a corner of the windows.
+         *
+         * @param[in,out] code_gen Code generator to append lines.
+         */
+        void ProcessSWCOL(CodeGenerator* code_gen);
+
+        /**
          * Processes a STTIM opcode.
          *
          * Opcode: 0x38
@@ -157,6 +178,14 @@ class FieldWindowInstruction : public KernelCallInstruction{
         void ProcessWINDOW(CodeGenerator* code_gen);
 
         void ProcessWCLSE(CodeGenerator* code_gen);
+
+        /**
+         * TUTOR: plays a tutorial of the menus, from the tutorials installed for the field.
+         *
+         * @param[in] code_gen Generator of the code.
+         * @param[in] field_name Name of the field.
+         */
+        void ProcessTUTOR(CodeGenerator* code_gen, const std::string& field_name);
 
         /**
          * Processes a WSIZW opcode.

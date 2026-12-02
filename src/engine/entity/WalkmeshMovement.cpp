@@ -572,8 +572,8 @@ void WalkmeshMovement::JumpStep(Entity* entity){
         // mds6_2 where Cloud jumps down, for example). The scripts that do set it, do it after
         // the jump, so they aren't affected.
         if (entity == player_){
-            entity->ScriptSetDefaultAnimation("Idle");
-            entity->PlayAnimationContinue("Idle");
+            entity->ScriptSetDefaultAnimation(entity->GetStandAnimationName().c_str());
+            entity->PlayAnimationContinue(entity->GetStandAnimationName());
         }
     }
     else entity->SetJumpCurrentSeconds(current);

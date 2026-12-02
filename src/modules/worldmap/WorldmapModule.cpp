@@ -49,6 +49,7 @@ namespace VGears {
       highwind_entity_(nullptr),
       buggy_entity_(nullptr),
       chocobo_entity_(nullptr),
+      chocobo_rider_(nullptr),
       submarine_entity_(nullptr),
       tiny_bronco_entity_(nullptr),
       current_vehicle_(VehicleType::ON_FOOT),
@@ -76,6 +77,7 @@ namespace VGears {
       dive_requested_(false),
       dive_position_(Ogre::Vector3::ZERO),
       dive_heading_(0),
+      reload_requested_(false),
       paused_for_battle_(false)
     {}
 
@@ -86,7 +88,22 @@ namespace VGears {
     bool WorldmapModule::frameStarted(const Ogre::FrameEvent& event){
         if (!initialized_ || player_entity_ == nullptr || paused_for_battle_) return true;
         const Ogre::Real delta_time = event.timeSinceLastFrame;
+        // A menu or the pause screen is open: nothing moves and there are no battles. The buttons used
+        // in it must not count when it closes.
+        if (EntityManager::getSingleton().IsPaused()){
+            InputManager& input = InputManager::getSingleton();
+            cancel_was_pressed_ = input.IsGameEventPressed("CANCEL");
+            confirm_was_pressed_ = input.IsGameEventPressed("CONFIRM");
+            minimap_.Hide();
+            return true;
+        }
+        if (reload_requested_){
+            reload_requested_ = false;
+            Enter(map_id_);
+            return true;
+        }
         AnimateWorldMapTextures(delta_time);
+        UpdateScenery(delta_time);
 
         // Diving or surfacing: the submarine moves by itself and the screen fades.
         if (transition_stage_ != TransitionStage::NONE){
@@ -122,11 +139,14 @@ namespace VGears {
         flight_entity_ = nullptr;
 
         UpdateCameraRotation(delta_time);
-        const bool is_walking = UpdateWalking(active_entity, active_model, delta_time);
+        // A script can move the entity while the player can't.
+        const bool scripted_move = scripted_move_timer_ > 0.0f;
+        scripted_move_timer_ -= delta_time;
+        const bool is_walking = UpdateWalking(active_entity, active_model, delta_time) || scripted_move;
 
         // The submarine of WM2 has no walking animations.
         if (current_vehicle_ == VehicleType::ON_FOOT && map_id_ != 1){
-            player_entity_->PlayAnimationContinue(is_walking ? "Walk" : "Idle");
+            PlayPlayerAnimation(is_walking);
         }
 
         UpdateVehicleAnimations(is_walking);
@@ -169,7 +189,10 @@ namespace VGears {
             cancel_was_pressed_ = true;
             if (SurfaceToOverworld(submarine_entity_)) return true;
         }
-        if (vehicle_active && cancel_pressed && !cancel_was_pressed_){
+        if (
+          vehicle_active && cancel_pressed && !cancel_was_pressed_
+          && !EntityManager::getSingleton().IsPlayerLocked()
+        ){
             ScriptManager::getSingleton().ScriptRequest(
               ScriptManager::ENTITY, active_entity->GetName().c_str(), "unboard", 0
             );
@@ -256,8 +279,11 @@ namespace VGears {
         active_entity->SetPosition(surface);
         const TerrainTriangle& triangle = terrain_.GetTriangles()[triangle_index];
         EnterTriangle(triangle);
-        // There are no encounters underwater.
-        if (current_vehicle_ == VehicleType::ON_FOOT && map_id_ != 1) encounters_.Update(delta_time, triangle);
+        // There are battles on foot and in the Buggy (ff7.exe 0x75D751), and none underwater.
+        const bool on_foot = current_vehicle_ == VehicleType::ON_FOOT;
+        if ((on_foot || current_vehicle_ == VehicleType::BUGGY) && map_id_ != 1){
+            encounters_.Update(delta_time, triangle, on_foot);
+        }
         const Ogre::Vector3 model_forward(0.0f, 0.0f, 1.0f);
         const Ogre::Vector3 move_direction(movement.x, 0.0f, movement.z);
         const Ogre::Quaternion heading = model_forward.getRotationTo(move_direction, Ogre::Vector3::UNIT_Y);
@@ -268,6 +294,7 @@ namespace VGears {
     void WorldmapModule::UpdateCamera(Ogre::Real delta_time, bool snap_to_player){
         ::Entity* active_entity = EntityManager::getSingleton().ScriptGetPlayerEntity();
         if (active_entity == nullptr) return;
+        WrapWorld();
         const Ogre::Vector3 target
           = active_entity->GetPosition() + Ogre::Vector3(0, active_entity->GetHeight() * 0.5f, 0);
         // The camera of a flying vehicle stays behind it. L1 and R1 rotate it from there.
@@ -288,6 +315,10 @@ namespace VGears {
             distance = camera_settings->second.distance;
             pitch = Ogre::Math::DegreesToRadians(camera_settings->second.pitch_degrees);
         }
+        if (camera_override_distance_ > 0.0f){
+            distance = camera_override_distance_;
+            pitch = Ogre::Math::DegreesToRadians(camera_override_pitch_);
+        }
         const Ogre::Vector3 camera_offset
           = Ogre::Quaternion(Ogre::Radian(yaw), Ogre::Vector3::UNIT_Y)
             * Ogre::Vector3(0.0f, distance * std::sin(pitch), distance * std::cos(pitch));
@@ -304,17 +335,68 @@ namespace VGears {
             );
         }
         camera->lookAt(target);
+        ApplyScreenShake(camera);
+    }
+
+    void WorldmapModule::WrapWorld(){
+        if (!terrain_.Wraps()) return;
+        EntityManager& entity_manager = EntityManager::getSingleton();
+        ::Entity* active_entity = entity_manager.ScriptGetPlayerEntity();
+        if (active_entity == nullptr) return;
+        const Ogre::Vector3 position = active_entity->GetPosition();
+        const Ogre::Vector3 inside = terrain_.Wrap(position);
+        if (inside != position){
+            active_entity->SetPosition(inside);
+            // The camera jumps with it, so nothing is seen to change.
+            Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+            if (camera != nullptr) camera->setPosition(camera->getPosition() + (inside - position));
+        }
+        for (const std::string& name : world_entities_){
+            ::Entity* entity = entity_manager.GetEntity(name);
+            if (entity == nullptr || entity == active_entity) continue;
+            const Ogre::Vector3 current = entity->GetPosition();
+            const Ogre::Vector3 copy = terrain_.NearestCopy(current, inside);
+            if (copy != current) entity->SetPosition(copy);
+        }
+        terrain_.ShowAround(inside);
+        particles_.Wrap(terrain_, inside);
+    }
+
+    void WorldmapModule::ApplyFog(const bool visible){
+        Ogre::SceneManager* scene = Root::getSingleton().getSceneManager("Scene");
+        // Underwater (WM2): everything fades to black with the distance to the camera. The fields and the
+        // battles share the scene, and would be black with it.
+        if (visible && map_id_ == 1){
+            scene->setFog(
+              Ogre::FOG_LINEAR, Ogre::ColourValue::Black, 0.0f, UNDERWATER_FOG_START, UNDERWATER_FOG_END
+            );
+        }
+        // In the overworld the far land fades into the sky.
+        else if (visible && map_id_ == 0 && fog_end_ > fog_start_){
+            scene->setFog(Ogre::FOG_LINEAR, sky_.GetHorizonColour(), 0.0f, fog_start_, fog_end_);
+        }
+        else scene->setFog(Ogre::FOG_NONE);
+    }
+
+    void WorldmapModule::SetFog(const float start, const float end){
+        fog_start_ = start;
+        fog_end_ = end;
+        if (frame_listener_attached_ && !paused_for_battle_) ApplyFog(true);
     }
 
     void WorldmapModule::PauseForBattle(){
         paused_for_battle_ = true;
+        ApplyFog(false);
         terrain_.SetVisible(false);
+        HideScenery();
+        particles_.ClearWake();
     }
 
     void WorldmapModule::SetEncountersLocked(const bool locked){encounters_.SetLocked(locked);}
 
     void WorldmapModule::ResumeAfterBattle(){
         paused_for_battle_ = false;
+        ApplyFog(true);
         encounters_.ResetTimer();
         // The battle had its own music: the one of the map starts again.
         music_timer_ = 1.0f;
@@ -336,7 +418,8 @@ namespace VGears {
             if (entity == nullptr) continue;
             EntityState state;
             state.name = name;
-            state.position = entity->GetPosition();
+            // As it is in the map, not as it is seen from the other side of an edge.
+            state.position = terrain_.Wrap(entity->GetPosition());
             state.orientation = static_cast<EntityModel*>(entity)->GetModel()->getParentSceneNode()
               ->getParentSceneNode()->getOrientation();
             state.visible = entity->IsVisible();
@@ -365,12 +448,15 @@ namespace VGears {
         if (map_id_ == 0) SaveOverworldSnapshot();
         Suspend();
         terrain_.Clear();
+        world_entities_.clear();
         encounters_.Clear();
         // The entities of the old map (player, vehicles, models and scripts).
         EntityManager::getSingleton().ClearWorld();
         initialized_ = false;
         map_id_ = -1;
     }
+
+    void WorldmapModule::RequestReload(){reload_requested_ = true;}
 
     void WorldmapModule::Enter(const int map_id){
         if (initialized_) DestroyWorldMap();
@@ -393,6 +479,7 @@ namespace VGears {
             EntityManager::getSingleton().SetWorldModule();
             DialogsManager::getSingleton().SetWorldModule();
             terrain_.SetVisible(true);
+            ApplyFog(true);
             // The music starts again (a field or a battle had its own).
             music_timer_ = 1.0f;
             ScriptManager::getSingleton().RunString("if WorldMusic then WorldMusic.reset() end");
@@ -405,18 +492,7 @@ namespace VGears {
         camera_yaw_ = 0;
         EntityManager::getSingleton().SetWorldModule();
         DialogsManager::getSingleton().SetWorldModule();
-        terrain_.Load(Root::getSingleton().getSceneManager("Scene"), map_id_);
-        const Ogre::Vector3 center = terrain_.GetCenter();
-        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
-        camera->setPosition(Ogre::Vector3(center.x, 80.0f, center.z + 90.0f));
-        camera->lookAt(Ogre::Vector3(center.x, 0.0f, center.z));
-        // Underwater (WM2): everything fades to black with the distance to the camera.
-        if (map_id_ == 1){
-            Root::getSingleton().getSceneManager("Scene")->setFog(
-              Ogre::FOG_LINEAR, Ogre::ColourValue::Black, 0.0f, UNDERWATER_FOG_START, UNDERWATER_FOG_END
-            );
-        }
-        else Root::getSingleton().getSceneManager("Scene")->setFog(Ogre::FOG_NONE);
+        ApplyFog(true);
         // Snow map (WM3): it always snows.
         snow_.SetVisible(map_id_ == 2);
         // The music of the map starts in the first frame.
@@ -437,15 +513,23 @@ namespace VGears {
           "world_map_module:set_spawn(name, point[1], point[2]) end end"
         );
         // The positions that the scripts give to the vehicles, for the story (debug ones have priority).
+        terrain_progress_ = 0;
         ScriptManager::getSingleton().RunString(
           "if WorldVM then WorldVM.prepare(" + std::to_string(map_id_) + ") end"
         );
+        // The scripts have said the progress of the story, which the terrain depends on.
+        terrain_.Load(Root::getSingleton().getSceneManager("Scene"), map_id_, terrain_progress_);
+        const Ogre::Vector3 center = terrain_.GetCenter();
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera->setPosition(Ogre::Vector3(center.x, 80.0f, center.z + 90.0f));
+        camera->lookAt(Ogre::Vector3(center.x, 0.0f, center.z));
         CreatePlayer();
         // The models that the scripts place (scenery).
         ScriptManager::getSingleton().RunString(
           "if WorldVM then WorldVM.place_models(" + std::to_string(map_id_) + ") end"
         );
         encounters_.Load();
+        particles_.Load();
         initialized_ = true;
         Root::getSingleton().addFrameListener(this);
         frame_listener_attached_ = true;
@@ -455,12 +539,21 @@ namespace VGears {
         if (!frame_listener_attached_) return;
         Root::getSingleton().removeFrameListener(this);
         frame_listener_attached_ = false;
+        ApplyFog(false);
         terrain_.SetVisible(false);
         snow_.SetVisible(false);
+        HideScenery();
+        particles_.Clear();
+        screen_shake_ = false;
+        camera_override_distance_ = 0.0f;
+        absolute_height_entities_.clear();
+        scripted_animations_.clear();
+        cloud_animating_ = false;
         player_entity_ = nullptr;
         highwind_entity_ = nullptr;
         buggy_entity_ = nullptr;
         chocobo_entity_ = nullptr;
+        chocobo_rider_ = nullptr;
         submarine_entity_ = nullptr;
         tiny_bronco_entity_ = nullptr;
         current_vehicle_ = VehicleType::ON_FOOT;

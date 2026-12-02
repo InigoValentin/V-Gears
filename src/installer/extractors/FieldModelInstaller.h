@@ -95,6 +95,15 @@ class FieldModelInstaller{
         void ConvertTexture(Ogre::TextureUnitState& unit, const std::string& base_mesh_name);
 
         /**
+         * Saves the textures of the closed eyes of a model, for the models of the characters
+         * that have them. They are named <model>_eye_left.png and <model>_eye_right.png.
+         *
+         * @param[in] hrc_name Name of the model in the game data, without extension.
+         * @param[in] base_mesh_name Name of the converted model.
+         */
+        void ConvertEyeTextures(const std::string& hrc_name, const std::string& base_mesh_name);
+
+        /**
          * Folder where the files of the models are extracted.
          */
         std::string TempDir() const;

@@ -88,7 +88,8 @@ void AddAnimations(const Ogre::SkeletonPtr& skeleton, const std::vector<std::str
         VGears::StringUtil::splitBase(animation, base_name);
         VGears::AFilePtr a = afl_mgr.load(base_name + ".a", "FFVII").staticCast<VGears::AFile>();
         // Convert the FF7 name to a more readable name set in the meta data.
-        a->AddTo(skeleton, VGears::NameLookup::Animation(base_name));
+        // The movement of the root goes forward toward -z in the files, and the models face +z, like in the field.
+        a->AddTo(skeleton, VGears::NameLookup::Animation(base_name), true);
     }
 }
 

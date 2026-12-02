@@ -28,11 +28,15 @@ vgears_sources(
     MusicInstaller.cpp
     ScopedLgp.cpp
     SoundInstaller.cpp
+    TutorialConverter.cpp
     SpellModelInstaller.cpp
     WindowFonts.cpp
     WorldArchive.cpp
+    WorldAreaNameInstaller.cpp
     WorldEncounterInstaller.cpp
+    WorldParticleInstaller.cpp
     WorldInstaller.cpp
     WorldModelInstaller.cpp
     WorldScriptInstaller.cpp
+    WorldTextInstaller.cpp
 )

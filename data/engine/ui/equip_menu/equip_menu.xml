@@ -17,6 +17,11 @@
                 <animation name="Position2" length="0" y="0:30" />
                 <animation name="Position3" length="0" y="0:50" />
             </sprite>
+            <sprite name="Held" image="icons/cursor.png" x="150" y="10" width="24" height="17" visible="false">
+                <animation name="Position1" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:10" />
+                <animation name="Position2" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:30" />
+                <animation name="Position3" length="0.4" alpha="0:1, 0.2:1, 0.21:0, 0.39:0, 0.4:1" y="0:50" />
+            </sprite>
         </widget>
         <widget name="Title" x="100%-86" y="0" width="86" height="24" visible="true">
             <prototype name="Window" />
@@ -30,7 +35,7 @@
             <prototype name="Window" />
             <text_area name="SlotsLbl" text_name="EquipMenuSlots" x="16" y="10" font="FFVIIFont" visible="true" />
             <text_area name="GrowthLbl" text_name="EquipMenuGrowth" x="16" y="28" font="FFVIIFont" visible="true" />
-            <text_area name="Growth0" text_name="EquipMenuGrowth1" x="75" y="28" font="FFVIIFont" visible="true" />
+            <text_area name="Growth0" text_name="EquipMenuGrowth0" x="75" y="28" font="FFVIIFont" visible="true" />
             <text_area name="Growth1" text_name="EquipMenuGrowth1" x="75" y="28" font="FFVIIFont" visible="true" />
             <text_area name="Growth2" text_name="EquipMenuGrowth2" x="75" y="28" font="FFVIIFont" visible="false" />
             <text_area name="Growth3" text_name="EquipMenuGrowth3" x="75" y="28" font="FFVIIFont" visible="false" />
@@ -83,6 +88,8 @@
         </widget>
         <widget name="List" x="230" y="94" width="100%-230" height="100%-95" visible="true">
             <prototype name="Window" />
+            <sprite name="ScrollBg" x="100%-12" y="2" width="10" height="100%-6" colour="0.2 0.2 0.2" alpha="0.8" visible="false"/>
+            <sprite name="Scroll" x="100%-11" y="3" width="8" height="18" colour="0.7 0.7 0.7" visible="false"/>
             <text_area name="Item1" x="15" y="4%" font="FFVIIFont" visible="true" />
             <text_area name="Item2" x="15" y="13%" font="FFVIIFont" visible="true" />
             <text_area name="Item3" x="15" y="22%" font="FFVIIFont" visible="true" />

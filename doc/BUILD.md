@@ -5,7 +5,7 @@
 If you are running Debian (or derivates), you can install the required dependencies with:
 
 ```bash
-sudo apt install git build-essential cmake qtbase5-dev zlib1g-dev libarchive-dev libogre-1.12-dev libois-dev libvorbis-dev libboost-dev libboost-program-options-dev libboost-test-dev libboost-filesystem-dev libboost-thread-dev libopenal-dev libtinyxml-dev libluajit-5.1-dev
+sudo apt install git build-essential cmake qtbase5-dev zlib1g-dev libarchive-dev libogre-1.12-dev libois-dev libvorbis-dev libboost-dev libboost-program-options-dev libboost-test-dev libboost-filesystem-dev libboost-thread-dev libopenal-dev libtinyxml-dev libluajit-5.1-dev libx86emu-dev
 ```
 
 This guide was checked on Debian forky/sid. Other releases and distributions may name some packages differently, especially `libogre-1.12-dev`.
@@ -74,7 +74,7 @@ You don't need this to build V-Gears, only to change it.
 | `src/formats/` | Readers and writers of the file formats, by kind: `lgp/`, `field/`, `model/`, `texture/` and `worldmap/`. |
 | `src/engine/` | The engine, by subsystem: `audio/`, `config/`, `entity/`, `graphics/`, `input/`, `particles/`, `save/`, `script/`, `ui/` and `xml/`. |
 | `src/modules/` | The game modules: `battle/` and `worldmap/`. |
-| `src/installer/` | The data installer: `gui/` (window), `cli/` (command line), `steps/` (installation process), `extractors/` (data conversion), `decompiler/` (field and world scripts to Lua), `formats/`, `support/` and `tables/`. |
+| `src/installer/` | The data installer: `gui/` (window), `cli/` (command line), `steps/` (installation process), `extractors/` (data conversion), `effects/` (runs the battle effect code of `ff7.exe` and records it), `decompiler/` (field and world scripts to Lua), `formats/`, `support/` and `tables/`. |
 | `src/third_party/` | Code from other projects. |
 | `test/` | The tests, in the same layout as `src/`. |
 | `data/` | The files that come with V-Gears: Ogre configuration, `engine/` (scripts, screens, fonts, texts, shaders) and `defaults/` (initial game configuration). No data of the original game. |
@@ -85,7 +85,9 @@ Sources are not found automatically. Each folder of `src/` and `test/` lists its
 
 ## Make packages (optional)
 
-V-Gears can be packaged for Linux as a `.deb` package and as a `.tar.gz` archive. None of them includes data from the original game: the player still needs the data installer and their own copy of the game.
+V-Gears can be packaged for Linux as a `.deb` package and as a `.tar.gz` archive, and for Windows as a `.zip` archive. None of them includes data from the original game: the player still needs the data installer and their own copy of the game.
+
+This section is about the Linux packages. To make the Windows `.zip`, follow [Build on Windows](#build-on-windows-msys2), step 6: it includes the DLLs the programs need, so it has its own requirements.
 
 ### Build the packages
 
@@ -158,6 +160,82 @@ CMake writes the list of installed files to `build-release/install_manifest.txt`
 ```bash
 sudo xargs -d '\n' rm -f -- < build-release/install_manifest.txt
 ```
+
+## Build on Windows (MSYS2)
+
+V-Gears builds on Windows with the MinGW toolchain of [MSYS2](https://www.msys2.org/). Use the **MSYS2 UCRT64** shell for everything below. You need about 10 GB of free disk space.
+
+1. Install the tools and libraries:
+
+```bash
+pacman -S --needed git make mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
+    mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-openal mingw-w64-ucrt-x86_64-libvorbis \
+    mingw-w64-ucrt-x86_64-libogg mingw-w64-ucrt-x86_64-luajit mingw-w64-ucrt-x86_64-tinyxml mingw-w64-ucrt-x86_64-ois \
+    mingw-w64-ucrt-x86_64-qt5-base mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-libarchive \
+    mingw-w64-ucrt-x86_64-freetype mingw-w64-ucrt-x86_64-zziplib mingw-w64-ucrt-x86_64-pugixml
+```
+
+2. MSYS2 only has Ogre 14 and V-Gears needs **Ogre 1.12**, so build it from source into a prefix (here `/c/dev/prefix`):
+
+```bash
+git clone --depth 1 --branch v1.12.13 https://github.com/OGRECave/ogre.git /c/dev/ogre
+cmake -S /c/dev/ogre -B /c/dev/ogre-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/c/dev/prefix \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DOGRE_BUILD_SAMPLES=OFF -DOGRE_BUILD_TOOLS=OFF -DOGRE_BUILD_TESTS=OFF \
+    -DOGRE_INSTALL_SAMPLES=OFF -DOGRE_INSTALL_DOCS=OFF -DOGRE_BUILD_COMPONENT_PAGING=OFF -DOGRE_BUILD_COMPONENT_TERRAIN=OFF \
+    -DOGRE_BUILD_COMPONENT_VOLUME=OFF -DOGRE_BUILD_COMPONENT_PROPERTY=OFF -DOGRE_BUILD_COMPONENT_MESHLODGENERATOR=OFF \
+    -DOGRE_BUILD_COMPONENT_PYTHON=OFF -DOGRE_BUILD_COMPONENT_JAVA=OFF -DOGRE_BUILD_COMPONENT_CSHARP=OFF \
+    -DOGRE_BUILD_PLUGIN_PCZ=OFF -DOGRE_BUILD_PLUGIN_OCTREE=OFF -DOGRE_BUILD_PLUGIN_BSP=OFF -DOGRE_BUILD_PLUGIN_DOT_SCENE=OFF \
+    -DOGRE_BUILD_PLUGIN_ASSIMP=OFF -DOGRE_BUILD_PLUGIN_EXRCODEC=OFF -DOGRE_BUILD_RENDERSYSTEM_D3D9=OFF \
+    -DOGRE_BUILD_RENDERSYSTEM_D3D11=OFF -DOGRE_BUILD_RENDERSYSTEM_GL3PLUS=OFF -DOGRE_BUILD_RENDERSYSTEM_GLES2=OFF \
+    -DOGRE_BITES_HAVE_SDL=OFF -DCMAKE_DISABLE_FIND_PACKAGE_SDL2=ON -DOGRE_CONFIG_THREADS=0
+cmake --build /c/dev/ogre-build --target install
+```
+
+3. libx86emu has no package and only builds on Linux by default. The installer only needs its emulator core, so build it as a static library with the port I/O instructions disabled (in `mem.c`, change the `#if defined(__i386__) || defined (__x86_64__)` line before `#include <sys/io.h>` to `#if 0`):
+
+```bash
+git clone --depth 1 https://github.com/wfeldt/libx86emu.git /c/dev/libx86emu
+cd /c/dev/libx86emu
+sed -i 's/^#if defined(__i386__) || defined (__x86_64__)$/#if 0/' mem.c
+for f in api decode mem ops ops2 prim_ops; do gcc -O2 -c -I. $f.c -o $f.o; done
+mkdir -p /c/dev/prefix/lib /c/dev/prefix/include
+ar rcs /c/dev/prefix/lib/libx86emu.a *.o
+cp include/x86emu.h /c/dev/prefix/include/
+```
+
+4. Build V-Gears, from the project directory:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_COTIRE=OFF \
+    -DCMAKE_PREFIX_PATH=/c/dev/prefix -DOGRE_ROOT=/c/dev/prefix \
+    -DVGEARS_X86EMU_INCLUDE_DIR=/c/dev/prefix/include -DVGEARS_X86EMU_LIBRARY=/c/dev/prefix/lib/libx86emu.a
+cmake --build build -j4
+```
+
+5. Run it. After each build, a post-build step (`CMake/WindowsDeploy.cmake`) copies next to the executables all the DLLs they need (the ones of MSYS2 and Ogre), the Ogre plugins and the Qt platform plugin. So `build/bin/` is self-contained: you can double-click `v-gears.exe` and `v-gears-installer.exe`, run them from any terminal without changing the `PATH`, or copy the whole folder to another place. To skip the copy, add `-DVGEARS_DEPLOY_DLLS=OFF` to the first `cmake` command of the previous step.
+
+The first time it runs, the engine copies the files shipped with V-Gears to `C:\Users\<you>\v-gears`. It looks for them in the `data` folder of the source directory, which it can only find if you tell it where it is:
+
+```bash
+export VGEARS_TEMPLATE_DIR='C:\path\to\V-Gears\data'
+build/bin/v-gears.exe
+```
+
+(On Windows `cmd` or PowerShell, set the variable with `set VGEARS_TEMPLATE_DIR=...` or `$env:VGEARS_TEMPLATE_DIR = '...'`.) After that first run, the variable isn't needed anymore.
+
+The data installer also needs FFmpeg and TiMidity in the `PATH` to convert the sounds, the music and the videos (see the [data installation guide](INSTALL_DATA.md "Install Data")).
+
+6. Make the package (optional). Build everything first, with the DLL copy on, then run `cpack` from the build directory:
+
+```bash
+cmake --build build
+cd build
+cpack
+```
+
+This makes `v-gears-<version>-Windows-x86_64.zip` (and a `.sha256` file). It has a top-level folder with the two executables, the DLLs, the Ogre and Qt plugins, the `data/` template, the player documentation, `THIRD_PARTY_LICENSES.md` and the texts of the licenses in `licenses/` (from `licenses/windows/` in the repository). It doesn't include any data of the original game, nor FFmpeg or TiMidity. Extract it anywhere and run `v-gears-installer.exe`.
+
+If you distribute the package, you must also offer the source code (V-Gears is GPL v3): link the tag or the archive of the version you built. If you build with other versions of the libraries, update `THIRD_PARTY_LICENSES.md` and `licenses/windows/`.
 
 ## Advanced build options
 

@@ -87,6 +87,22 @@ class Timer : public Ogre::Singleton<Timer>{
          */
         int GetGameTimer() const;
 
+        /**
+         * Sets the play time of the game.
+         *
+         * @param[in] seconds Time played, in seconds.
+         */
+        void SetPlayTime(const double seconds);
+
+        /**
+         * Retrieves the play time of the game.
+         *
+         * It is the real time that passed, whatever the game is doing, since it was last set.
+         *
+         * @return Time played, in seconds.
+         */
+        double GetPlayTime() const;
+
     private:
 
         /**
@@ -113,5 +129,10 @@ class Timer : public Ogre::Singleton<Timer>{
          * The game timer.
          */
         float game_timer_;
+
+        /**
+         * Time played, in seconds. A double, so the short frames still add up after many hours.
+         */
+        double play_time_;
 };
 

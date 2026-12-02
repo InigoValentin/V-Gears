@@ -19,6 +19,7 @@
 #include <iterator>
 #include "formats/FF7NameLookup.h"
 #include "installer/extractors/KernelDataInstaller.h"
+#include "installer/extractors/KernelDataParts.h"
 
 using namespace KernelData;
 
@@ -190,6 +191,28 @@ void KernelDataInstaller::WriteCharacters(std::string file_name){
     file.close();
 }
 
+void KernelDataInstaller::WriteMagicOrder(std::string file_name){
+    // A byte for each spell (attacks 0 to 53) in the battle and growth data: the group it belongs
+    // to (restore, attack, indirect and the rest) in the three high bits, and its position in the
+    // group in the others. ff7.exe builds the magic lists with it (0x5dd670).
+    const int TABLE_OFFSET = 0x0F5C;
+    const int SPELL_COUNT = 54;
+    std::fstream file;
+    file.open(file_name, std::ios::out);
+    if (!file) return;
+    File data = kernel_.ExtractGZip(KERNEL_BATTLE_AND_GROWTH_DATA);
+    data.SetOffset(TABLE_OFFSET);
+    file << "-- Group (0: restore, 1: attack, 2: indirect, 3: others) and position in it of each\n"
+      << "-- spell, by attack ID, for the orders of the magic menu.\n"
+      << "Game.MagicOrder = {\n";
+    for (int id = 0; id < SPELL_COUNT; id ++){
+        const u8 value = data.readU8();
+        if (value == 0xFF) continue;
+        file << "    [" << id << "] = {group = " << (value >> 5) << ", position = " << (value & 0x1F) << "},\n";
+    }
+    file << "}\n";
+}
+
 void KernelDataInstaller::ReadGrowth(){
 
     File growth_file = kernel_.ExtractGZip(KERNEL_BATTLE_AND_GROWTH_DATA);
@@ -325,14 +348,12 @@ void KernelDataInstaller::ReadSaveMapCharacter(File& savemap_file, SaveMap::Char
     for (int m = 0; m < 8; m ++){
         character.weapon_materia[m].id = savemap_file.readU8();
         // TODO: Identify Enemy Skill, do special treatment
-        character.weapon_materia[m].ap // WARNING: AP has only three bytes.
-          = savemap_file.readU8() + (savemap_file.readU8() << 8) + (savemap_file.readU8() << 16);
+        character.weapon_materia[m].ap = ReadU24(savemap_file); // WARNING: AP has only three bytes.
     }
     for (int m = 0; m < 8; m ++){
         character.armor_materia[m].id = savemap_file.readU8();
         // TODO: Identify Enemy Skill, do special treatment
-        character.armor_materia[m].ap // WARNING: AP has only three bytes.
-          = savemap_file.readU8() + (savemap_file.readU8() << 8) + (savemap_file.readU8() << 16);
+        character.armor_materia[m].ap = ReadU24(savemap_file); // WARNING: AP has only three bytes.
     }
     character.exp_to_next = savemap_file.readU32LE();
 }

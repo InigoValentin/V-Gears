@@ -20,15 +20,17 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <list>
 #include <map>
 #include <set>
 #include <cctype>
 #include <algorithm>
 #include <boost/filesystem.hpp>
 #include <OgreMesh.h>
+#include "installer/effects/EffectRecorder.h"
+#include "installer/effects/RecordedEffects.h"
+#include "installer/effects/SpriteFile.h"
 #include "installer/tables/BattleCameraScripts.h"
-#include "installer/tables/ExeEffectCameras.h"
-#include "installer/tables/ExeEffectMeshes.h"
 #include "installer/formats/TexFile.h"
 #include "formats/model/HRCFileManager.h"
 #include "installer/extractors/BattleEffectInstaller.h"
@@ -67,6 +69,110 @@ std::string EffectRsdValue(const std::string& line){
     while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front()))) value.erase(0, 1);
     return EffectStem(value);
 }
+
+/**
+ * Gets the contents of a file.
+ */
+std::vector<uint8_t> EffectBytes(File& file){
+    file.SetOffset(0);
+    std::vector<uint8_t> bytes(file.GetFileSize());
+    for (uint8_t& byte : bytes) byte = file.readU8();
+    return bytes;
+}
+
+/**
+ * The files of the recorded effects, from magic.lgp.
+ */
+class LgpEffectAssets : public EffectAssets{
+
+    public:
+
+        /**
+         * @param[in] files The files of magic.lgp.
+         * @param[in] disk_image The disk, for the textures that are out of the archive.
+         * @param[in] image_dir The directory of the battle images.
+         */
+        LgpEffectAssets(std::vector<LgpEntry>& files, DiskImage& disk_image, const std::string& image_dir):
+          files_(files), disk_image_(disk_image), image_dir_(image_dir)
+        {}
+
+        std::vector<uint8_t> ReadFile(const std::string& folder, const std::string& name) override{
+            std::string extension = name.substr(name.find_last_of('.') + 1);
+            std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c){
+                return std::tolower(c);
+            });
+            // Some files have other names in the archive than in the game.
+            if (extension == "spt") extension = "s";
+            else if (extension == "ply") extension = "p";
+            return EffectBytes(Find(folder, EffectStem(name) + "." + extension).file);
+        }
+
+        Texture ReadTexture(const std::string& folder, const std::string& name) override{
+            const TexFile tex = Open(Find(folder, EffectStem(name) + ".tex"));
+            return {tex.GetWidth(), tex.GetHeight(), tex.GetPaletteCount(), tex.GetPaletteRow()};
+        }
+
+        std::string SaveImage(const std::string& folder, const std::string& name, unsigned int palette) override{
+            LgpEntry& entry = Find(folder, EffectStem(name) + ".tex");
+            // The name has the folder of the file, as different folders have files with the same name.
+            std::string key = entry.folder.empty() ? "common" : entry.folder;
+            if (key.compare(0, PREFIX.size(), PREFIX) == 0) key = key.substr(PREFIX.size());
+            const std::string image = "battle_fx/" + EffectSafeName(key) + "_" + EffectSafeName(EffectStem(name))
+              + "_p" + std::to_string(palette) + ".png";
+            Open(entry).SavePng(image_dir_ + image, palette);
+            if (!boost::filesystem::exists(image_dir_ + image))
+                throw std::runtime_error("Can't save the image " + image + ".");
+            return image;
+        }
+
+    private:
+
+        /**
+         * Folder of the effects in the archive.
+         */
+        const std::string PREFIX = "ff7/data/battle/";
+
+        /**
+         * Finds a file in the folder of the effect, or in the root of the archive.
+         */
+        LgpEntry& Find(const std::string& folder, const std::string& name){
+            std::string lower = folder;
+            std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c){return std::tolower(c);});
+            LgpEntry* root = nullptr;
+            for (LgpEntry& entry : files_){
+                std::string entry_name = entry.name;
+                std::transform(entry_name.begin(), entry_name.end(), entry_name.begin(), [](unsigned char c){
+                    return std::tolower(c);
+                });
+                if (entry_name != name) continue;
+                if (entry.folder == PREFIX + lower) return entry;
+                if (entry.folder.empty()) root = &entry;
+            }
+            if (root != nullptr) return *root;
+            // The textures shared by the effects are files of the disk, next to the archive.
+            for (LgpEntry& entry : disk_files_) if (entry.name == name) return entry;
+            const auto path = disk_image_.filePath("data/battle/" + name);
+            if (path == nullptr) throw std::runtime_error("The file " + name + " is not in magic.lgp.");
+            disk_files_.push_back({File(*path), name, ""});
+            return disk_files_.back();
+        }
+
+        TexFile Open(LgpEntry& entry){
+            // The reader doesn't report invalid files.
+            const std::vector<uint8_t> bytes = EffectBytes(entry.file);
+            if (bytes.size() < 236 || bytes[0] != 1) throw std::runtime_error("Invalid texture " + entry.name + ".");
+            return TexFile(entry.file);
+        }
+
+        std::vector<LgpEntry>& files_;
+
+        DiskImage& disk_image_;
+
+        /** The files read from the disk. A list, so they stay where they are. */
+        std::list<LgpEntry> disk_files_;
+
+        std::string image_dir_;
+};
 
 }
 
@@ -245,9 +351,100 @@ void BattleEffectInstaller::WriteEffectModels(){
     }
     file << "}\n";
     WriteEffectSprites();
-    WriteEffectCameras();
-    WriteEffectMeshes();
     WriteBattleCameras();
+}
+
+void BattleEffectInstaller::WriteRecordedEffects(){
+    const std::string dir = data_dir_ + "battle/effects/magic/";
+    // The ones of a previous installation could be of spells that aren't recorded now.
+    boost::filesystem::remove_all(dir);
+    auto exe_path = disk_image_.filePath("ff7.exe");
+    if (exe_path == nullptr){
+        std::cerr << "[WARNING] Can't record the battle effects: there is no ff7.exe." << std::endl;
+        return;
+    }
+    boost::filesystem::create_directories(dir);
+    boost::filesystem::create_directories(data_dir_ + "battle/images/battle_fx/");
+    LgpEffectAssets assets(files_, disk_image_, data_dir_ + "battle/images/");
+    const std::string summon_dir = data_dir_ + "battle/effects/summon/";
+    boost::filesystem::remove_all(summon_dir);
+    boost::filesystem::create_directories(summon_dir);
+    const std::string skill_dir = data_dir_ + "battle/effects/enemy_skill/";
+    boost::filesystem::remove_all(skill_dir);
+    boost::filesystem::create_directories(skill_dir);
+    const std::string attack_dir = data_dir_ + "battle/effects/enemy_attack/";
+    boost::filesystem::remove_all(attack_dir);
+    boost::filesystem::create_directories(attack_dir);
+    const std::string limit_dir = data_dir_ + "battle/effects/limit/";
+    boost::filesystem::remove_all(limit_dir);
+    boost::filesystem::create_directories(limit_dir);
+    const std::string impact_dir = data_dir_ + "battle/effects/impact/";
+    boost::filesystem::remove_all(impact_dir);
+    boost::filesystem::create_directories(impact_dir);
+    try{
+        const ExeImage exe(*exe_path);
+        const EffectRecorder recorder(exe, [&](const std::string& folder, const std::string& name){
+            return assets.ReadFile(folder, name);
+        });
+        for (unsigned int effect : EffectRecorder::GetSupportedEffects()){
+            WriteRecordedEffect(
+              dir, "magic effect", effect, assets, [&](){return recorder.RecordMagic(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedEnemySkills()){
+            WriteRecordedEffect(
+              skill_dir, "enemy skill", effect, assets, [&](){return recorder.RecordEnemySkill(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedEnemyAttacks()){
+            WriteRecordedEffect(
+              attack_dir, "enemy attack effect", effect, assets, [&](){return recorder.RecordEnemyAttack(effect);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedLimits()){
+            WriteRecordedEffect(
+              limit_dir, "limit effect", effect, assets, [&](){return recorder.RecordLimit(effect);}
+            );
+        }
+        for (unsigned int impact : EffectRecorder::GetSupportedImpacts()){
+            WriteRecordedEffect(
+              impact_dir, "impact", impact, assets, [&](){return recorder.RecordImpact(impact);}
+            );
+        }
+        for (unsigned int effect : EffectRecorder::GetSupportedSummons()){
+            WriteRecordedEffect(
+              summon_dir, "summon effect", effect, assets, [&](){return recorder.RecordSummon(effect);}
+            );
+        }
+    }
+    catch (const std::exception& ex){
+        std::cerr << "[WARNING] Can't record the battle effects: " << ex.what() << std::endl;
+    }
+}
+
+void BattleEffectInstaller::WriteRecordedEffect(
+  const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
+  const std::function<Recording()>& record
+){
+    // An effect that fails doesn't stop the others.
+    try{
+        // It's written once it's complete, so a failure doesn't leave half a file.
+        std::ostringstream text;
+        RecordedEffects::WriteHeader(text);
+        const Recording recording = record();
+        if (recording.approximate > 0 || recording.left_out > 0){
+            std::cout << "The " << kind << " " << effect << " isn't exact: " << recording.approximate
+              << " places are approximate and " << recording.left_out << " shapes are left out." << std::endl;
+        }
+        RecordedEffects::WriteEffect(text, recording, assets);
+        std::ofstream file(dir + std::to_string(effect) + ".lua");
+        file << text.str();
+        file.close();
+        if (!file) throw std::runtime_error("Can't write its file.");
+    }
+    catch (const std::exception& ex){
+        std::cerr << "[WARNING] Can't record the " << kind << " " << effect << ": " << ex.what() << std::endl;
+    }
 }
 
 void BattleEffectInstaller::WriteBattleCameras(){
@@ -271,45 +468,9 @@ void BattleEffectInstaller::WriteBattleCameras(){
     else std::cerr << "[WARNING] Can't read the cameras of the start of the battles from ff7.exe." << std::endl;
 }
 
-void BattleEffectInstaller::WriteEffectMeshes(){
-    // The meshes of the effects that are in the data of ff7.exe, like the ground of Ifrit and the
-    // mountain of Ramuh (see ExeEffectMeshes.h). Names are the address of the block in the executable.
-    std::map<uint32_t, ExeEffectMeshes::Mesh> meshes;
-    auto exe_path = disk_image_.filePath("ff7.exe");
-    if (exe_path == nullptr || !ExeEffectMeshes::Extract(*exe_path, meshes)){
-        std::cerr << "[WARNING] Can't read the meshes of the effects from ff7.exe." << std::endl;
-    }
-    std::ofstream file(data_dir_ + "battle/effects/effect_meshes.lua");
-    ExeEffectMeshes::WriteLua(file, meshes);
-}
-
-void BattleEffectInstaller::WriteEffectCameras(){
-    // The scripts of the cameras are in the data of ff7.exe, and are found from the code that
-    // uses them. Names are the address of the script in memory.
-    std::map<uint32_t, std::vector<int16_t>> scripts;
-    auto exe_path = disk_image_.filePath("ff7.exe");
-    if (exe_path == nullptr || !ExeEffectCameras::Extract(*exe_path, scripts)){
-        std::cerr << "[WARNING] Can't read the camera scripts of the effects from ff7.exe." << std::endl;
-    }
-    std::ofstream file(data_dir_ + "battle/effects/effect_cameras.lua");
-    file << "-- Camera scripts of the battle effects, read from ff7.exe. Game.EffectCameras[name] is a list\n"
-         << "-- of 16 bit words, with the address of the script in the executable as the name (like\n"
-         << "-- 0x8ae268). See engine/scripts/battle/effect_camera.lua for the format.\n"
-         << "Game.EffectCameras = Game.EffectCameras or {}\n";
-    for (const auto& script : scripts){
-        file << "Game.EffectCameras[\"0x" << std::hex << script.first << std::dec << "\"] = {";
-        for (size_t i = 0; i < script.second.size(); ++ i){
-            if (i % 16 == 0) file << "\n    ";
-            file << script.second[i] << ", ";
-        }
-        file << "\n}\n";
-    }
-}
-
 void BattleEffectInstaller::WriteEffectSprites(){
-    // The sprite files (.s) are lists of frames, and every frame a list of quads of a sprite sheet (see
-    // the layout below). They are written twice: all the quads one after the other (the first format,
-    // used by the Cure effect) and the frames with their quads (effect_animations.lua).
+    // The sprite files (.s) are lists of frames, and every frame a list of quads of a sprite sheet: all the quads
+    // are written one after the other, for the effects that pick them by number.
     // Textures are converted too, with the name of the effect folder as a prefix (common_ for the
     // archive root), to battle/images/battle_fx, so they can be used as images of sprites.
     const std::string key_prefix = "ff7/data/battle/";
@@ -324,13 +485,6 @@ void BattleEffectInstaller::WriteEffectSprites(){
          << "-- (ox, oy) and the flags. The names are the folder and the file, like common_iyashi.\n"
          << "-- Textures are in game/battle/images/battle_fx, like common_iyashi00.png.\n"
          << "Game.EffectSprites = Game.EffectSprites or {}\n";
-    // (The list has the quads of all the frames in order, with the position of the corner as ox, oy.)
-    std::ofstream animations(data_dir_ + "battle/effects/effect_animations.lua");
-    animations << "-- Frames of the sprite files (.SPT) of magic.lgp. Game.EffectAnimations[name] is a list of frames and\n"
-               << "-- every frame a list of quads: {x, y, u, v, w, h}, with the position of the corner and the size of the\n"
-               << "-- quad in units of 8 of the effect, and the place in the texture in pixels. The names are the folder\n"
-               << "-- and the file, like common_houden_2.\n"
-               << "Game.EffectAnimations = Game.EffectAnimations or {}\n";
     const std::string dir = output_dir_ + "temp/effects/";
     boost::filesystem::create_directories(data_dir_ + "battle/images/battle_fx/");
     for (size_t f = 0; f < files_.size(); f ++){
@@ -353,66 +507,23 @@ void BattleEffectInstaller::WriteEffectSprites(){
             }
         }
         else if (ext == "s"){
-            File& sprite_file = files_[f].file;
-            const size_t size = sprite_file.GetFileSize();
-            if (size < 8) continue;
-            sprite_file.SetOffset(0);
-            std::vector<unsigned char> bytes(size);
-            for (size_t b = 0; b < size; b ++) bytes[b] = sprite_file.readU8();
-            // Only the files with the header of sprite lists.
-            if (bytes[0] != 0x23 || bytes[1] != 0x20) continue;
-            // After the header (the two characters, and the number of frames as a 32 bit value, at 4)
-            // there are the frames. Each one has two 16 bit values, the second is the number of quads,
-            // and then 20 bytes for every quad: flags (4 bytes), the position of the corner (x and y,
-            // 16 bits), the place in the texture (u and v, 16 bits), 4 more bytes, and the width
-            // (8 bits, twice) and the height (8 bits, twice). Positions and sizes are in units of 8 of
-            // the effect. Layout found in the code that draws them (0x598a7a), and all the files of
-            // magic.lgp end exactly where their last frame ends.
-            struct Quad{int x, y, u, v, w, h;};
-            std::vector<std::vector<Quad>> frames;
-            const uint32_t frame_count = bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (static_cast<uint32_t>(bytes[7]) << 24);
-            size_t p = 8;
-            bool valid = true;
-            for (uint32_t fr = 0; fr < frame_count && valid; ++ fr){
-                if (p + 4 > size){valid = false; break;}
-                const int count = static_cast<int16_t>(bytes[p + 2] | (bytes[p + 3] << 8));
-                p += 4;
-                if (count < 0 || p + static_cast<size_t>(count) * 20 > size){valid = false; break;}
-                std::vector<Quad> quads;
-                for (int q = 0; q < count; ++ q, p += 20){
-                    Quad quad;
-                    quad.x = static_cast<int16_t>(bytes[p + 4] | (bytes[p + 5] << 8));
-                    quad.y = static_cast<int16_t>(bytes[p + 6] | (bytes[p + 7] << 8));
-                    quad.u = static_cast<int16_t>(bytes[p + 8] | (bytes[p + 9] << 8));
-                    quad.v = static_cast<int16_t>(bytes[p + 10] | (bytes[p + 11] << 8));
-                    quad.w = bytes[p + 16];
-                    quad.h = bytes[p + 18];
-                    quads.push_back(quad);
-                }
-                frames.push_back(quads);
+            // Only the files that are sprite lists, with the layout known.
+            std::vector<SpriteFile::Frame> frames;
+            try{
+                frames = SpriteFile(EffectBytes(files_[f].file)).GetFrames();
             }
-            if (!valid || p != size || frames.empty()) continue;
+            catch (const std::runtime_error&){
+                continue;
+            }
             const std::string sprite_name = key + "_" + EffectSafeName(EffectStem(name));
-            // All the quads one after the other, for the effects that pick them by number.
             file << "Game.EffectSprites[\"" << sprite_name << "\"] = {\n";
-            for (const std::vector<Quad>& quads : frames){
-                for (const Quad& quad : quads){
+            for (const SpriteFile::Frame& quads : frames){
+                for (const SpriteFile::Quad& quad : quads){
                     file << "    {u = " << quad.u << ", v = " << quad.v << ", w = " << quad.w << ", h = " << quad.h
                          << ", ox = " << quad.x << ", oy = " << quad.y << "},\n";
                 }
             }
             file << "}\n";
-            // The frames, with their quads.
-            animations << "Game.EffectAnimations[\"" << sprite_name << "\"] = {\n";
-            for (const std::vector<Quad>& quads : frames){
-                animations << "    {";
-                for (size_t q = 0; q < quads.size(); ++ q){
-                    animations << (q > 0 ? ", " : "") << "{" << quads[q].x << ", " << quads[q].y << ", " << quads[q].u << ", "
-                               << quads[q].v << ", " << quads[q].w << ", " << quads[q].h << "}";
-                }
-                animations << "},\n";
-            }
-            animations << "}\n";
         }
     }
 }

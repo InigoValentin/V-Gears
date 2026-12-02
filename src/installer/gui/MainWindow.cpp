@@ -139,8 +139,8 @@ void MainWindow::OpenInstallLog(const QString& dir, bool append){
 
 std::vector<QCheckBox*> MainWindow::OptionBoxes() const{
     return {
-      main_window_->chk_battle_data, main_window_->chk_battle_models, main_window_->chk_kernel,
-      main_window_->chk_images, main_window_->chk_sounds, main_window_->chk_music, main_window_->chk_videos,
+      main_window_->chk_battle_data, main_window_->chk_battle_models, main_window_->chk_battle_effects,
+      main_window_->chk_kernel, main_window_->chk_images, main_window_->chk_sounds, main_window_->chk_music, main_window_->chk_videos,
       main_window_->chk_fields, main_window_->chk_field_models, main_window_->chk_wm, main_window_->chk_wm_models
     };
 }
@@ -149,6 +149,7 @@ InstallOptions MainWindow::CurrentOptions() const{
     InstallOptions o;
     o.battle_data = main_window_->chk_battle_data->isChecked();
     o.battle_models = main_window_->chk_battle_models->isChecked();
+    o.battle_effects = main_window_->chk_battle_effects->isChecked();
     o.kernel = main_window_->chk_kernel->isChecked();
     o.images = main_window_->chk_images->isChecked();
     o.sounds = main_window_->chk_sounds->isChecked();
@@ -164,6 +165,7 @@ InstallOptions MainWindow::CurrentOptions() const{
 void MainWindow::SetOptions(const InstallOptions& o){
     main_window_->chk_battle_data->setChecked(o.battle_data);
     main_window_->chk_battle_models->setChecked(o.battle_models);
+    main_window_->chk_battle_effects->setChecked(o.battle_effects);
     main_window_->chk_kernel->setChecked(o.kernel);
     main_window_->chk_images->setChecked(o.images);
     main_window_->chk_sounds->setChecked(o.sounds);
@@ -209,8 +211,8 @@ void MainWindow::UpdateOptions(){
     apply(main_window_->chk_wm_models, options.wm_models, custom && selectable.wm_models);
     apply(main_window_->chk_videos, main_window_->chk_videos->isChecked(), custom);
     for (QCheckBox* box : {
-      main_window_->chk_battle_data, main_window_->chk_battle_models, main_window_->chk_kernel,
-      main_window_->chk_images, main_window_->chk_sounds, main_window_->chk_music, main_window_->chk_fields,
+      main_window_->chk_battle_data, main_window_->chk_battle_models, main_window_->chk_battle_effects,
+      main_window_->chk_kernel, main_window_->chk_images, main_window_->chk_sounds, main_window_->chk_music, main_window_->chk_fields,
       main_window_->chk_wm, main_window_->chk_copy_data, main_window_->chk_keep_original
     }) box->setEnabled(custom);
     main_window_->chk_clean_install->setEnabled(true);

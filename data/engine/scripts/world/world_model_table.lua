@@ -69,7 +69,7 @@ WorldMapModels = {
         eke = {name = "warship", scale = 0x1b8},
         cmb = {name = "midgulcanon", scale = 0x1000},
         cid = {name = "highwind02", scale = 0x300},
-        dyb = {name = "ultima", scale = 0x200, animation = 4},
+        dyb = {name = "ultima", scale = 0x200, animation = 0},
         cqc = {name = "ruby", scale = 0x280, animation = 1},
         cec = {name = "gernika", scale = 0x1000},
         eje = {name = "underseemk", scale = 0x1000},

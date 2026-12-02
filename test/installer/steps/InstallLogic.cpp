@@ -179,7 +179,8 @@ BOOST_AUTO_TEST_CASE(PresetsRespectTheRules){
 
 BOOST_AUTO_TEST_CASE(PresetContents){
     const InstallOptions all = InstallRules::Preset(InstallPreset::EVERYTHING, true);
-    BOOST_CHECK(all.battle_data && all.battle_models && all.kernel && all.images && all.sounds && all.music);
+    BOOST_CHECK(all.battle_data && all.battle_models && all.battle_effects && all.kernel && all.images);
+    BOOST_CHECK(all.sounds && all.music);
     BOOST_CHECK(all.fields && all.field_models && all.wm && all.wm_models && all.videos);
 
     const InstallOptions world = InstallRules::Preset(InstallPreset::WORLD_MAP, true);
@@ -188,6 +189,10 @@ BOOST_AUTO_TEST_CASE(PresetContents){
 
     const InstallOptions fields = InstallRules::Preset(InstallPreset::FIELDS, true);
     BOOST_CHECK(fields.fields && fields.field_models && !fields.wm);
+
+    const InstallOptions battle = InstallRules::Preset(InstallPreset::BATTLE, true);
+    BOOST_CHECK(battle.kernel && battle.battle_data && battle.battle_models && battle.battle_effects);
+    BOOST_CHECK(!battle.fields && !battle.wm && !battle.images);
 
     const InstallOptions none = InstallRules::Preset(InstallPreset::CUSTOM, true);
     BOOST_CHECK(!none.fields && !none.wm && !none.music && !none.sounds && !none.videos);
@@ -292,7 +297,8 @@ BOOST_AUTO_TEST_CASE(EmptyDirectoryMissesEverything){
     const VerifyResult result = VerifyInstallation(dir.Root());
     BOOST_CHECK(!result.Ok());
     for (const char* group : {
-      "Configuration", "Game files", "Kernel data", "Battle data", "Battle models", "Field maps", "Field models",
+      "Configuration", "Game files", "Kernel data", "Battle data", "Battle models",
+      "Battle effects", "Field maps", "Field models",
       "World map", "World map models", "Sound effects", "Music", "Images", "Fonts"
     }) BOOST_CHECK_MESSAGE(HasProblem(result, group), "no problem reported for " << group);
     BOOST_CHECK_GT(result.checked, 0);

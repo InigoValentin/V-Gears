@@ -168,6 +168,7 @@ namespace VGears{
                             Ogre::LogManager::getSingleton().stream()
                               << "Error: data page Index out of Bounds "
                               << data_index;
+                            continue;
                         }
                         Color colour(data_page.colors.at(data_index));
                         data_index = (dst_y + y) * row_pitch + dst_x + x;
@@ -235,6 +236,7 @@ namespace VGears{
                             Ogre::LogManager::getSingleton().stream()
                               << "Error: data page Index out of Bounds "
                               << data_index;
+                            continue;
                         }
                         uint8 index(data_page.data.at(data_index));
                         palette_tile.indexes[

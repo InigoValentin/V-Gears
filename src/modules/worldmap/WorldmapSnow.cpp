@@ -165,4 +165,9 @@ namespace VGears {
         }
     }
 
+    std::string WorldmapSnow::GetPoleName(const int index) const{
+        if (index < 0 || index >= static_cast<int>(snow_poles_.size())) return "";
+        return snow_poles_[index];
+    }
+
 } // namespace VGears

@@ -19,67 +19,99 @@
 
 #include <iostream>
 #include <sstream>
+#include <vector>
 #include <boost/format.hpp>
 #include "decompiler/world/instruction/WorldKernelCallInstruction.h"
 #include "decompiler/world/WorldEngine.h"
 #include "decompiler/world/WorldCodeGenerator.h"
 #include "decompiler/world/WorldDisassembler.h"
 
+namespace{
+
+    /**
+     * Builds a call with parameters from the stack.
+     *
+     * The parameters of the kernel functions are pushed in order, so the first one is the deepest.
+     *
+     * @param[in,out] stack The value stack.
+     * @param[in] name Name of the function.
+     * @param[in] count Number of parameters to pop.
+     * @return The call.
+     */
+    std::string Call(ValueStack& stack, const std::string& name, const unsigned int count){
+        std::vector<std::string> parameters(count);
+        for (unsigned int i = count; i > 0; -- i) parameters[i - 1] = stack.Pop()->GetString();
+        std::string call = name + "(";
+        for (unsigned int i = 0; i < count; ++ i) call += (i == 0 ? "" : ", ") + parameters[i];
+        return call + ");";
+    }
+}
+
 void WorldKernelCallInstruction::ProcessInst(
     Function& function, ValueStack &stack, Engine *engine, CodeGenerator *code_gen
 ){
     std::string func;
+    // The opcodes 0x204 to 0x2FF run a function of an entity: the type of the entity is in the
+    // stack and the number of the function is the opcode minus 0x204 (0x75B0D0 of ff7.exe).
+    if (opcode_ >= 0x204 && opcode_ < 0x300){
+        const std::string model = stack.Pop()->GetString();
+        code_gen->AddOutputLine(
+          "CallFunction(" + model + ", " + std::to_string(opcode_ - 0x204) + ");"
+        );
+        return;
+    }
     switch (opcode_){
         // A return can be in the middle of a function, and Lua only allows it at the end of a block.
         case 0x203: func = "do return end"; break;
         case 0x317: func = "TriggerBattle(" + stack.Pop()->GetString() + ");"; break;
         case 0x324:
             // x, y, w, h
-            func = "SetWindowDimensions("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ", "
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetWindowDimensions", 4);
             break;
         case 0x32D: func = "WaitForWindowReady();"; break;
         case 0x325: func = "SetWindowMessage(" + stack.Pop()->GetString() + ");"; break;
-        case 0x333:
-            func = "Unknown333("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
-            break;
+        // Turns the active entity to the one of a type, plus an angle.
+        case 0x333: func = Call(stack, "FaceEntity", 2); break;
+        // Turns the active entity to a point.
+        case 0x321: func = Call(stack, "TurnToPoint", 1); break;
+        // Puts the active entity where the one of a type is.
+        case 0x347: func = Call(stack, "MoveToEntity", 1); break;
+        // The active entity goes back to where it was.
+        case 0x30d: func = "UndoActiveEntityMovement();"; break;
+        // The player gets off the vehicle.
+        case 0x331: func = "LeaveVehicle();"; break;
+        // The active entity goes away (the Chocobo that is set free).
+        case 0x332: func = "RemoveActiveEntity();"; break;
+        // If the player can use the active entity.
+        case 0x354: func = Call(stack, "SetActiveEntityInteractive", 1); break;
         case 0x308:
-            func = "SetActiveEntityMeshCoordinates("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetActiveEntityMeshCoordinates", 2);
             break;
         case 0x309:
-            func = "SetActiveEntityMeshCoordinatesInMesh("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetActiveEntityMeshCoordinatesInMesh", 2);
             break;
         case 0x32e: func = "WaitForMessageAcknowledge();"; break;
         case 0x32c:
             // Mode, Permanency.
-            func = "SetWindowParameters("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetWindowParameters", 2);
             break;
         case 0x318:
-            func = "EnterFieldScene("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "EnterFieldScene", 2);
             break;
         case 0x348:
-            func = "FadeIn(" + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "FadeIn", 2);
             break;
         case 0x33b:
-            func = "FadeOut(" + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "FadeOut", 2);
             break;
         case 0x310:
-            func = "SetActivePoint("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetActivePoint", 2);
             break;
         case 0x311:
-            func = "SetLightMeshCoordinates("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetLightMeshCoordinates", 2);
             break;
         case 0x312:
-            func = "SetLightMeshCoordinatesInMesh("
-              + stack.Pop()->GetString() + ", " + stack.Pop()->GetString() + ");";
+            func = Call(stack, "SetLightMeshCoordinatesInMesh", 2);
             break;
         case 0x31D: func = "PlaySoundEffect(" + stack.Pop()->GetString() + ");"; break;
         case 0x328: func = "SetActiveEntityDirection(" + stack.Pop()->GetString() + ");"; break;
@@ -92,7 +124,7 @@ void WorldKernelCallInstruction::ProcessInst(
             break;
         case 0x32b: func = "SetBattleLock(" + stack.Pop()->GetString() + ");"; break;
         case 0x305: func = "SetWaitFrames(" + stack.Pop()->GetString() + ");"; break;
-        case 0x33e: func = "Unknown_AKAO(" + stack.Pop()->GetString() + ");"; break;
+        case 0x33e: func = "SetWorldMusic(" + stack.Pop()->GetString() + ");"; break;
         case 0x306: func = "Wait();"; break;
         case 0x350: func = "SetMeteorTexture(" + stack.Pop()->GetString() + ");"; break;
         case 0x34b:
@@ -183,6 +215,54 @@ void WorldKernelCallInstruction::ProcessInst(
             break;
         case 0x307: func = "SetControlLock(" + stack.Pop()->GetString() + ");"; break;
         case 0x30c: func = "EnterVehicle();"; break;
+        // Animation, and 0 to play it once.
+        case 0x30e: func = Call(stack, "PlayAnimation", 2); break;
+        // Message, first line of the choices and last one.
+        case 0x326: func = Call(stack, "SetWindowPrompt", 3); break;
+        case 0x327: func = "WaitForPromptAcknowledge();"; break;
+        case 0x330: func = Call(stack, "SetActiveEntity", 1); break;
+        // Waits for the end of the last function that was run in another entity.
+        case 0x334: func = "WaitForFunction();"; break;
+        // The height of the active entity over the ground, and the speed at which it sinks (the offset
+        // loses it each frame of a Wait).
+        case 0x30b: func = Call(stack, "SetActiveEntityHeightOffset", 1); break;
+        case 0x30a: func = Call(stack, "SetActiveEntitySinkSpeed", 1); break;
+        // The height of the active entity, which then doesn't follow the ground, and its vertical speed.
+        case 0x34f: func = Call(stack, "SetActiveEntityHeight", 1); break;
+        case 0x33a: func = Call(stack, "SetActiveEntityVerticalSpeed", 1); break;
+        // The camera: its view, if scripts move it, and how much it turns, tilts and zooms each frame.
+        case 0x319: func = Call(stack, "SetCameraView", 1); break;
+        case 0x31c: func = Call(stack, "SetCameraMode", 1); break;
+        case 0x31f: func = Call(stack, "SetCameraTurnSpeed", 1); break;
+        case 0x329: func = Call(stack, "SetCameraTiltSpeed", 1); break;
+        case 0x32a: func = Call(stack, "SetCameraZoomSpeed", 1); break;
+        case 0x32f: func = Call(stack, "SetCameraAngle", 1); break;
+        // An effect on the active entity.
+        case 0x34a: func = Call(stack, "PlayEntityEffect", 1); break;
+        // Starts and stops an effect that follows the active entity, in a slot.
+        case 0x34d: func = Call(stack, "StartEntityTrail", 3); break;
+        case 0x34e: func = Call(stack, "StopEntityTrail", 1); break;
+        // The light of the active point: near it, it colours the world and the sky.
+        case 0x313: func = Call(stack, "SetPointAmbientColor", 3); break;
+        case 0x314: func = Call(stack, "SetPointRadius", 2); break;
+        case 0x315: func = Call(stack, "SetPointSkyTopColor", 3); break;
+        case 0x316: func = Call(stack, "SetPointSkyHorizonColor", 3); break;
+        case 0x351: func = Call(stack, "SetMusicVolume", 1); break;
+        case 0x352: func = Call(stack, "SetScreenShake", 1); break;
+        // Puts the player back where it was saved (after getting off a Chocobo).
+        case 0x353: func = "RestorePlayerPosition();"; break;
+        // The active entity becomes the one of the player.
+        case 0x302: func = "SetPlayerEntity();"; break;
+        // Puts the Midgar Zolom in the swamp.
+        case 0x320: func = "PlaceZolom();"; break;
+        // The active entity stops reacting to the world, in the scenes that carry it away.
+        case 0x339: func = "DetachActiveEntity();"; break;
+        // The submarine goes up to the surface.
+        case 0x33c: func = "SurfaceSubmarine();"; break;
+        // The world is loaded again as if it were entered by a record of FIELD.TBL.
+        case 0x33d: func = Call(stack, "ReloadWorldMap", 1); break;
+        // The time limit of the next battle, in seconds.
+        case 0x355: func = Call(stack, "SetBattleParameter", 1); break;
         default: func = "kernel_unknown_" + AddressValue(opcode_).GetString() + "();"; break;
     }
     code_gen->AddOutputLine(func);

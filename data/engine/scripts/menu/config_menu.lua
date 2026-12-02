@@ -84,8 +84,6 @@ local ROWS = {
 
 --- Values of the options. Choices and orders start at 1, sliders at 0.
 --
--- TODO: These are placeholders. They don't change the game yet. Each option must be connected to
--- its setting as it is implemented.
 -- The settings are saved with the game (save_settings) and loaded with it (load_settings). The keys of
 -- the controller are not: they are saved in controls.cfg.
 MenuSettings.config = MenuSettings.config or {
@@ -191,8 +189,6 @@ end
 -- corners is chosen. Each corner opens a window with three sliders (red, green and blue). The
 -- preview shows the changes, and the colours are applied to all the windows when the cursor goes
 -- back to the list.
---
--- TODO: All the options are placeholders for now.
 UiContainer.ConfigMenu = UiContainer.Menu.new{
 
     id = "config",
@@ -547,6 +543,13 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         self:apply_volumes()
         self:apply_movement()
         self:apply_window_colours()
+        self:apply_message_speed()
+    end,
+
+    --- Applies the speed of the messages of the fields. The one of the battles is read by them.
+    apply_message_speed = function(self)
+        -- The dialogs take it from 0 (fast) to 255 (slow), as the original game.
+        dialog:set_message_speed(math.floor(MenuSettings.config.field_message * 255 / 10))
     end,
 
     --- Applies the movement setting (walk or run by default) to the player.
@@ -635,6 +638,7 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         if value < min or value > max then return end
         values[row.key] = value
         if row.key == "movement" then self:apply_movement() end
+        if row.key == "field_message" then self:apply_message_speed() end
         UiContainer.play_sound("Cursor")
         self:refresh_row(row)
     end,

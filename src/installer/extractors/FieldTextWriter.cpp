@@ -43,7 +43,8 @@ u16 FieldTextWriter::GetU16LE(u32 offset){
           + " bytes)"
         );
     }
-    return *reinterpret_cast<u16*>(&data_[offset]);
+    // Read without assuming that the address is aligned.
+    return static_cast<u16>(data_[offset] | (data_[offset + 1] << 8));
 }
 
 u8 FieldTextWriter::GetU8(u32 offset){

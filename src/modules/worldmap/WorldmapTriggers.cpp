@@ -70,11 +70,6 @@ namespace VGears {
         if (world_map_script == nullptr) return;
 
         const int mesh_index = triangle.mesh_y * WORLD_MAP_SCRIPT_MESH_STRIDE + triangle.mesh_x;
-        // What the function can know about who entered the triangle (see WorldVM.can_enter).
-        ScriptManager::getSingleton().RunString(
-          std::string("System.WorldMap.vehicle = \"") + GetVehicleScriptName(current_vehicle_)
-          + "\"; System.WorldMap.landing = " + (landing_trigger_ ? "true" : "false")
-        );
         ScriptManager::getSingleton().ScriptRequest(
           world_map_script, "on_triangle_enter", 1,
           std::to_string(mesh_index), std::to_string(triangle.function_id - 3), false, false
@@ -94,6 +89,15 @@ namespace VGears {
         return GetWorldMapTerrainName(walkability_type);
     }
 
+    std::string WorldmapModule::GetTerrainTypeAt(const float x, const float z) const{
+        Ogre::Vector3 surface;
+        uint8 walkability_type = 0;
+        if (!FindWalkableSurface(Ogre::Vector3(x, 0.0f, z), surface, false, false, &walkability_type)){
+            return "";
+        }
+        return GetWorldMapTerrainName(walkability_type);
+    }
+
     int WorldmapModule::GetTerrainTriangleUnderEntity(const char* entity_name) const{
         if (entity_name == nullptr) return -1;
         const ::Entity* entity = EntityManager::getSingleton().GetEntity(entity_name);
@@ -105,6 +109,12 @@ namespace VGears {
             return -1;
         }
         return static_cast<int>(triangle_index);
+    }
+
+    int WorldmapModule::GetTriangleFunctionUnderEntity(const char* entity_name) const{
+        const int index = GetTerrainTriangleUnderEntity(entity_name);
+        if (index < 0) return 0;
+        return terrain_.GetTriangles()[index].function_id;
     }
 
 } // namespace VGears

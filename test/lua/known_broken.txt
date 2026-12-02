@@ -1,0 +1,3 @@
+# Lua files in data/ that don't load and are not used by the game, relative to the root of the repository, one per
+# line. The load test (specs/scripts_load.lua) fails for any other file that doesn't load, and also for a file listed
+# here that now loads, so remove it from this list when it's fixed or deleted. It is empty now.

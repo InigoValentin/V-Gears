@@ -15,6 +15,21 @@ local STAY = "stay"
 local CHARACTERS_CURSOR = "MainMenu.Container.Characters.Cursor"
 local CHARACTERS_HELD = "MainMenu.Container.Characters.Held"
 
+--- Text widget and text of each entry, by cursor position.
+local ENTRY_TEXTS = {
+    {"ItemText", "MainMenuItem"}, {"MagicText", "MainMenuMagic"},
+    {"MateriaText", "MainMenuMateria"}, {"EquipText", "MainMenuEquip"},
+    {"StatusText", "MainMenuStatus"}, {"OrderText", "MainMenuOrder"},
+    {"LimitText", "MainMenuLimit"}, {"ConfigText", "MainMenuConfig"},
+    {"PHSText", "MainMenuPHS"}, {"SaveText", "MainMenuSave"}, {"Quit", "MainMenuQuit"},
+}
+
+--- Can an entry be opened? It has to be shown and not locked (see MenuAccess, that counts the
+-- entries from 0).
+local function can_open(position)
+    return MenuAccess.is_visible(position - 1) and not MenuAccess.is_locked(position - 1)
+end
+
 --- The main menu.
 UiContainer.MainMenu = UiContainer.Menu.new{
 
@@ -26,8 +41,8 @@ UiContainer.MainMenu = UiContainer.Menu.new{
         total = 11,
     },
 
-    --- Cursor over the party slots (1-3).
-    -- TODO: Skip empty character slots.
+    --- Cursor over the party slots (1-3). It skips the empty ones when choosing a character (see
+    -- move_character_cursor).
     character_cursor = UiContainer.Cursor.new{
         widget = CHARACTERS_CURSOR,
         total = 3,
@@ -106,29 +121,32 @@ UiContainer.MainMenu = UiContainer.Menu.new{
             end,
             confirm = function(self, cursor)
                 local position = cursor:index()
+                if not can_open(position) then return false end
                 local action = self.entry_actions[position]
                 if action ~= nil then
                     return action(self)
                 end
                 -- Any other entry needs a character.
                 self.select_character_for_menu = position
-                self:set_state("main_character")
+                self:enter_character_selection()
                 ui_manager:get_widget(CHARACTERS_CURSOR):set_visible(true)
             end,
         },
 
         --- Choosing the character to open the entry for.
         main_character = {
-            cursor = function(self) return self.character_cursor end,
-            axis = "vertical",
+            buttons = {
+                [Config.CONTROLS.UP] = function(self) self:move_character_cursor(-1) end,
+                [Config.CONTROLS.DOWN] = function(self) self:move_character_cursor(1) end,
+            },
             cancel = function(self)
                 self:set_state("")
                 ui_manager:get_widget(CHARACTERS_CURSOR):set_visible(false)
             end,
-            confirm = function(self, cursor)
-                local slot = cursor:index()
+            confirm = function(self)
+                local slot = self.character_cursor:index()
                 local action = self.character_actions[self.select_character_for_menu]
-                if action == nil or Party[slot] == nil or Characters[Party[slot]] == nil then
+                if action == nil or not self:has_character(slot) then
                     return false
                 end
                 local result = action(self, slot)
@@ -152,7 +170,7 @@ UiContainer.MainMenu = UiContainer.Menu.new{
             confirm_sound = false,
             cancel = function(self)
                 self:set_order_held(nil)
-                self:set_state("main_character")
+                self:enter_character_selection()
             end,
             confirm = function(self, cursor)
                 local held, slot = self.order_held, cursor:index()
@@ -170,10 +188,73 @@ UiContainer.MainMenu = UiContainer.Menu.new{
                     UiContainer.play_sound("Cursor")
                 end
                 self:set_order_held(nil)
-                self:set_state("main_character")
+                self:enter_character_selection()
             end,
         },
     },
+
+    --- Is there a character in a party slot?
+    has_character = function(self, slot)
+        return Party[slot] ~= nil and Characters[Party[slot]] ~= nil
+    end,
+
+    --- Goes to choose a character. If the cursor was left on an empty slot, it moves to the next
+    -- one with a character.
+    enter_character_selection = function(self)
+        self:set_state("main_character")
+        local cursor = self.character_cursor
+        for offset = 0, cursor.total - 1 do
+            local slot = (cursor:index() - 1 + offset) % cursor.total + 1
+            if self:has_character(slot) then
+                cursor:set(slot)
+                break
+            end
+        end
+        ui_manager:get_widget(CHARACTERS_CURSOR):set_visible(true)
+    end,
+
+    --- Moves the cursor to the previous or next character, skipping the empty slots and wrapping
+    -- around.
+    --
+    -- @param delta -1 for the previous one, 1 for the next one.
+    move_character_cursor = function(self, delta)
+        local cursor = self.character_cursor
+        for step = 1, cursor.total - 1 do
+            local slot = (cursor:index() - 1 + delta * step) % cursor.total + 1
+            if self:has_character(slot) then
+                UiContainer.play_sound("Cursor")
+                cursor:set(slot)
+                return
+            end
+        end
+    end,
+
+    --- Time shown, in minutes.
+    shown_minutes = -1,
+
+    --- Shows the play time, in hours and minutes.
+    update_time = function(self)
+        local minutes = math.floor(timer:get_play_time() / 60)
+        -- It is called every frame while the menu is open: the texts are only set when they change.
+        if minutes == self.shown_minutes then return end
+        self.shown_minutes = minutes
+        ui_manager:get_widget("MainMenu.Container.TimeGil.TimeHours"):set_text(
+            UiContainer.pad_value(math.floor(minutes / 60), 3))
+        ui_manager:get_widget("MainMenu.Container.TimeGil.TimeMinutes"):set_text(
+            UiContainer.zero_pad_value(minutes % 60, 2))
+    end,
+
+    --- Hides the entries that are not available in the game yet, and shows the locked ones gray.
+    populate_entries = function(self)
+        for position, entry in ipairs(ENTRY_TEXTS) do
+            local text = ui_manager:get_widget("MainMenu.Container.Menu." .. entry[1])
+            text:set_visible(MenuAccess.is_visible(position - 1))
+            -- The colour has to be set before the text, as it applies to it when it's set.
+            local shade = can_open(position) and 1 or 0.4
+            text:set_colour(shade, shade, shade)
+            text:set_text("<include name=\"" .. entry[2] .. "\"/>")
+        end
+    end,
 
     --- Shows (or hides, with nil) the blinking cursor that marks the character picked with Order.
     set_order_held = function(self, slot)
@@ -194,6 +275,7 @@ UiContainer.MainMenu = UiContainer.Menu.new{
             and MenuSettings.available == true
             and button == Config.ACTIONS.MENU and event == "Press"
         then
+            if WorldEvents and WorldEvents.menu_button() then return end
             UiContainer.play_sound("Back")
             script:request_end_sync(Script.UI, "MainMenu", "show", 0)
         end
@@ -223,6 +305,7 @@ UiContainer.MainMenu = UiContainer.Menu.new{
     --
     -- Runs when a submenu closes and gives the control back to the main menu.
     on_resume = function(self)
+        self:populate_entries()
         for slot = 1, 3 do
             self:populate_character(slot)
         end
@@ -244,8 +327,12 @@ UiContainer.MainMenu = UiContainer.Menu.new{
 
         -- TODO: Set portraits of the correct char
 
-        ui_manager:get_widget("MainMenu.Container.Menu.SaveText"):set_colour(0.4, 0.4, 0.4)
-        ui_manager:get_widget("MainMenu.Container.Location.Text"):set_text(System["MapChanger"].location_name)
+        self:populate_entries()
+        self.shown_minutes = -1
+        self:update_time()
+        ui_manager:get_widget("MainMenu.Container.Location.Text"):set_text(
+            world_map_module:is_active() and WorldSave.get_location_name() or System["MapChanger"].location_name
+        )
         ui_manager:get_widget("MainMenu.Container.TimeGil.Gil"):set_text(UiContainer.format_money(Inventory.money))
 
         local location = ui_manager:get_widget("MainMenu.Container.Location")

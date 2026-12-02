@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 #include <OgreResourceGroupManager.h>
@@ -25,6 +26,7 @@
 #include "installer/extractors/BattleModelFiles.h"
 #include "installer/extractors/BattleModelTools.h"
 #include "installer/formats/DiskImage.h"
+#include "installer/effects/RecordedEffects.h"
 
 /**
  * Installs the assets of the battle effects: the models and sprites of magic.lgp, and the meshes
@@ -72,6 +74,15 @@ class BattleEffectInstaller{
          */
         void WriteEffectModels();
 
+        /**
+         * Writes to battle/effects/magic a file for each magic spell, with its number: what the effects of ff7.exe that can be run do, tick by tick
+         * (see EffectRecorder), and saves the images they use to battle/images/battle_fx. The effects of the summons
+         * that can be recorded go to battle/effects/summon, and the enemy skills to
+         * battle/effects/enemy_skill, the ones of the enemy attacks to battle/effects/enemy_attack, the ones of the
+         * limit breaks to battle/effects/limit and the impacts of the physical attacks to battle/effects/impact.
+         */
+        void WriteRecordedEffects();
+
     private:
 
         /**
@@ -102,23 +113,24 @@ class BattleEffectInstaller{
         void WriteEffectSprites();
 
         /**
-         * Reads the camera scripts of the battle effects from ff7.exe and writes them to
-         * battle/effects/effect_cameras.lua. Called by {@see WriteEffectModels}.
-         */
-        void WriteEffectCameras();
-
-        /**
          * Reads the camera scripts of the battles (camdat0-2.bin) and writes them to
          * battle/battle_cameras.lua. Called by {@see WriteEffectModels}.
          */
         void WriteBattleCameras();
 
         /**
-         * Reads the meshes of the battle effects that are in the data of ff7.exe (the ground of Ifrit,
-         * the mountain of Ramuh...) and writes them to battle/effects/effect_meshes.lua. Called by
-         * {@see WriteEffectModels}.
+         * Records an effect and writes its file, NUMBER.lua. Failures are only reported.
+         *
+         * @param[in] dir Directory of the file.
+         * @param[in] kind Name of the kind of effect, for the messages.
+         * @param[in] effect Number of the effect.
+         * @param[in] assets Files of the effects.
+         * @param[in] record Records the effect.
          */
-        void WriteEffectMeshes();
+        static void WriteRecordedEffect(
+          const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
+          const std::function<Recording()>& record
+        );
 
         /**
          * The disk image to extract the data from.

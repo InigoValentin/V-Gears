@@ -1,5 +1,165 @@
 # Changelog
 
+## 0.6.0
+
+Changes since 0.5.0. The effects of the battles are now the ones of the original game: the installer runs their code in `ff7.exe` and records what they draw. The world map runs much more of its original scripts, and the game can be saved on it. The menus work as in the original, with the story events that use them.
+
+**The game data has to be installed again.**
+
+### Installer
+
+**Battle effects**
+- The effects of ff7.exe are run in an x86 emulator and recorded to `game/battle/effects`: 50 of the 54 magic spells, the 16 summons (with their creatures, cameras and sounds), 21 of the 24 enemy skills, 148 effects of the enemy attacks, 57 limit break effects and 72 impacts of the physical attacks. What is missing or not exact is listed in the TODO.
+- New part **Extract battle effects** (`battle-effects`) to install them. Recording them takes much longer than the rest of the battle data, so it can be left out.
+- The preset *Battle data and models* is now called *Battle data*, and includes the new part.
+- `--verify` reports missing battle effects.
+
+**World map**
+- The names of the areas, the texts, the battles with Yuffie and with wild Chocobos, and the particles of the world map are installed.
+- The world map scripts are converted with the calls between entities, the distances, the parameters of the windows, the camera, the heights and the sound, and the functions of the system.
+- The main track of the world map is the right one.
+- `--verify` reports the new world map files if they are missing.
+
+**Menus and story**
+- New kernel data: what the characters say about the limit manuals, how much each materia is worth to a thief and the order of the spells in the magic lists.
+- The field scripts convert the calls to the menus that steal, return, remove and restore materia, make the special materia, record the levels, make teams and name chocobos.
+
+**Field scripts**
+- Converted the opcodes after `SPECIAL`, the battle mode, result and encounter table, the HP and MP of the party, the positions and directions, 2BYTE, SIN, COS and GAMEOVER.
+- Converted the movement of the characters towards the party, the spins, the animations to stand, walk and run, and the animation and direction locks. The turns towards another character had their duration and way swapped.
+- Converted the window, background palette and animation, camera and music opcodes, the jumps between scripts and the limits of the math operations.
+- Converted the sound operations (AKAO). The sounds were one number off, and two operations played the side of the sound as the sound.
+- The characters blink, close their eyes, turn see-through and are tinted (BLINK and the EYETX, TRNSP and AMBNT operations of KAWAI). The field models include the textures of the closed eyes.
+- Converted the rest of the model operations of KAWAI: LIGHT and KAWIW (colour fades), SHINE (the glint of chests and materia, an approximation), SBOBJ and RESET (parts of a model). Converted BGMOVIE (the player walks faster in the fields with a movie as background) and MPDSP (hide the picture of the field).
+- Converted the tutorials of the menus (TUTOR): the installer converts the tutorial files of the game to `game/field/tutorials`, and the main menu plays them by itself.
+- Fixed the pauses between messages in scenes like the one in chrin_1b: a wait for an animation that had already ended waited for a whole cycle of the idle animation.
+
+**Converted data**
+- Fixed the defense and magic defense of the enemies, which were half of the ones used in battle.
+- Fixed the animations of the battle models: the movement of the whole model went backward and its rotation was lost, so runs, charges and spins went or faced the wrong way.
+- The battle models say how big they are and how they die as enemies.
+- The weapons have the sounds of their hits, critical hits and misses.
+- Fixed the model of the tentacle of Ruby Weapon, which was saved with a name that the game didn't find.
+
+### Battle
+
+**Effects**
+- Spells, summons, enemy skills, enemy attacks, limits and physical hits show the recorded effects, which replace the ones made by hand.
+- Effects can subtract colour from the scene (smoke and gravity), and the ones that go from the caster to the target start at the caster.
+- Chocobuckle shows its chocobo.
+- Enemies die with the effect of their model: they turn red and fade, and some twist, rise, flatten or shake with white flashes.
+
+**Limit breaks**
+- The limit animations pause and start their effect where their scripts say, and every limit shows the aura.
+- Omnislash goes to the target of each hit.
+- Limits that hit several times keep the defeated enemies until they are over.
+
+**Rules**
+- The enemy scripts change the strength, magic, dexterity, defenses and maximum HP of the enemies. Safer Sephiroth gets the strength that depends on the levels of the party, Knights of the Round and the fight before.
+- The spells are listed in a row for each kind of materia, also with Master Magic, in the order chosen in the config menu.
+- The battle message speed of the config menu sets how long the messages are shown.
+- Life, Life2 and Angel Whisper play on living targets, which they miss.
+- Enemies that escape leave the battle without giving rewards, and the ones that blow themselves up die and give them.
+- Master Magic gives all the spells, and Master Summon all the summons.
+
+**Enemy scripts**
+- Enemy scripts read and write the game variables, in battles started anywhere. Defeated bosses, such as the weapons, are recorded this way.
+
+**Timed battles**
+- The time left is shown during the battle.
+
+### Menus
+
+**Rewritten menus**
+- The materia, equip and item menus are new, with cursors that stay in place. L1 and R1 change the character, Triangle removes a materia or the accessory, and Square goes between the materia and equip menus.
+- The item menu sorts the items, also by hand, and shows the key items in their places.
+- The name menu is the one of the original, where the letters are chosen one by one, and works again.
+- The begin menu works like the rest of the menus.
+
+**Fixes**
+- The magic menu shows what the linked materia add to each ability.
+- The main menu skips the empty places of the party.
+- Fixed the first key item being lost when a game is saved.
+- Young Cloud and Sephiroth show the weapon icon of Cloud.
+
+**Saving and items**
+- Save and PHS are locked and unlocked as the fields and the world map say, and hidden entries of the main menu are not shown.
+- The Tent can only be used where the game can be saved, and the Save Crystal creates a save point.
+- The limit manuals show what the character says.
+- New console commands: `/enable_save`, `/disable_save`, `/enable_phs` and `/disable_phs`.
+
+**Config and sounds**
+- The battle message, field message and magic order options work.
+- Equipping, using items and learning a limit break from a manual have their sounds.
+
+### Field and story
+
+- The play time is counted, shown in the main menu and saved. The countdown of the scenes follows it, also in menus and battles, and is saved.
+- Yuffie steals the materia of the party and gives them back.
+- The scenes with a fixed party take the materia off the characters, and the tutorial removes and restores them.
+- The special materia can be made at Cosmo Canyon.
+- The party can be split in teams before the last battle.
+- Chocobos can be named.
+
+### World map
+
+**Wrapping**
+- The overworld has no edges: leaving it by a side enters it by the other one, and the other side is seen before crossing.
+- The far land fades into the colour of the sky.
+
+**Saving**
+- The game can be saved and loaded on the world map, with the player, the vehicles, the camera and the poles of the snow map.
+- The vehicles stay where they were left after visiting a field, also in saved games, and so do the weapons. The Highwind keeps the height that it was flying at, and a vehicle left at an entrance is solid again once you walk away.
+- The main menu and the save slots show the name of the area.
+
+**Events**
+- The scripts of the player and the vehicles run: messages, questions and instructions, locks of the controls, fades and waits.
+- Vehicles are boarded and left as their scripts say, and the entrances to places depend on the vehicle.
+- Leaving a field can put the player in a vehicle, as in the original.
+- Landing the Highwind on the northern crater goes down into the cave, and the Gold Saucer pushes the Highwind back.
+- Scripts can start battles, after which the events go on and the defeated weapons are gone.
+- The four weapons move and start their battles: Ultimate Weapon flies, Diamond Weapon rises and walks, Ruby Weapon waits in the desert and Emerald Weapon swims under the sea. After a battle that doesn't defeat one, it waits until you move away.
+- The distances of the scripts are measured as in the original, with the height under the sea.
+- The effects of the scripts show: splashes, blasts and the trails behind the weapons, and the lights of Midgar, the northern crater and Cosmo Canyon colour the sky and the world.
+- The menu button in the Highwind goes inside it.
+- Tifa or Cid are seen on the map when Cloud isn't in the party.
+- Scripts move entities up and down, play their animations (the jumps on and off the Chocobo, Ruby Weapon rising), move and shake the camera, fade the screen and change the volume of the music.
+- The sound effects of the scripts are the right ones, and the Buggy and the Tiny Bronco have the sounds of their engines.
+- Walking into the Diamond Weapon or into the rock of the map enters their scenes, with the collision shapes of the original.
+- The battle with the Emerald Weapon has its time limit, with the time on the screen.
+- The scenes after the Ultimate Weapon falls load the world again, the submarine surfaces by itself the first time, you jump back off a Chocobo, and the screen flashes white with two of the sounds.
+
+**Chocobos and the Midgar Zolom**
+- Chocobo Lure materia brings battles with Chocobos on their tracks, with their own music, and a caught Chocobo is ridden after the battle.
+- The Chocobos of the player and the submarines have their colours.
+- The Midgar Zolom swims in its swamp and attacks players who walk or ride a Chocobo through it. Escaping puts the party out of the swamp.
+
+**Random battles**
+- Yuffie can be found in the forests and jungles when the story allows it, and the scene with her follows the battle that is won.
+- There are random battles in the Buggy too.
+
+**Map**
+- The terrain changes as the story advances.
+- The music follows the rules of the original: by story, vehicle and map.
+- Only the parts of the terrain that are in view are drawn.
+- Cloud is seen riding the Chocobo.
+- A sky with clouds, and the Meteor when the story has it.
+- A map of the world over the screen with your position and where the camera looks. The Select button changes it between small, big and hidden.
+- The Warship scenes and everything that the scripts move run at the 30 frames per second of the original, twice as fast as before.
+- Fixed the battles that start under the sea, which were black.
+
+What is still missing is listed in the TODO.
+
+### Build, tests and documentation
+
+- Building the installer needs libx86emu (`libx86emu-dev`).
+- V-Gears and the installer build and run on Windows (MSYS2/MinGW), with a ZIP package that includes the libraries and their licenses. Binary data written by the installer (field models, menu textures, MIDI) is no longer corrupted by Windows line endings.
+- Unit tests for the engine, the file formats, the installer converters, the field decompiler and the Lua scripts (a LuaJIT harness), which run in any order. The battle hit and damage formulas moved to `battle_formulas.lua` and are tested against recorded fights.
+- A CI workflow runs the tests on pushes and pull requests, also with sanitizers and with coverage (`ENABLE_SANITIZERS` and `ENABLE_COVERAGE`).
+- Fixed the bugs that the tests found: the file readers (LGP, textures, LZS, backgrounds, walkmeshes, palettes, cameras, model files, battle scenes) check the sizes and counts they read, so damaged files give an error and not a crash; the console crashed drawing a text that didn't fit; names of 8 characters in the field scripts were read past their end.
+- Building the installer creates the folder of the generated window header first.
+- Updated the data installation guide and the TODO.
+
 ## 0.5.0
 
 Changes since 0.4.0. Most of the work is in the data installer and in reorganizing the code, with the bugs found along the way.

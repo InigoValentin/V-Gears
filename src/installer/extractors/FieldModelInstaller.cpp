@@ -80,6 +80,11 @@ void FieldModelInstaller::ConvertModel(const std::string& model_name){
         }
         ExtendBounds(mesh, bind_bounds, translation_bounds);
         ExportMesh(ModelsDir(), mesh);
+        Ogre::String hrc_name;
+        VGears::StringUtil::splitBase(model->first, hrc_name);
+        Ogre::String exported_name;
+        VGears::StringUtil::splitBase(mesh_name, exported_name);
+        ConvertEyeTextures(hrc_name, exported_name);
         // Models can share a skeleton name with different bones. Drop the model (and its skeleton
         // and mesh) so the next one doesn't reuse them.
         hrc_manager.remove(model->first, "FFVII");
@@ -106,10 +111,74 @@ void FieldModelInstaller::ExtractModelFiles(){
     for (size_t i = 0; i < file_list->size(); i ++){
         const VGears::LGPArchive::FileEntry& entry = files.at(i);
         std::fstream out;
-        out.open(TempDir() + entry.file_name, std::ios::out);
+        out.open(TempDir() + entry.file_name, std::ios::out | std::ios::binary);
         char_file.SetOffset(entry.data_offset);
         for (int j = 0; j < entry.data_size; j ++) out << char_file.readU8();
         out.close();
+    }
+    // The textures of the closed eyes are with the fields.
+    const std::string fields_path = *disk_image_.filePath("data/field/flevel.lgp");
+    VGears::LGPArchive field_lgp(fields_path, "LGP");
+    field_lgp.open(fields_path, true);
+    field_lgp.load();
+    File field_file(fields_path);
+    const VGears::LGPArchive::FileList field_files = field_lgp.GetFiles();
+    for (const VGears::LGPArchive::FileEntry& entry : field_files){
+        const std::string name = entry.file_name;
+        if (name.find("eye") == std::string::npos && name.find("chi_red") == std::string::npos)
+            continue;
+        if (name.size() < 4 || name.compare(name.size() - 4, 4, ".tex") != 0) continue;
+        std::fstream out;
+        out.open(TempDir() + name, std::ios::out | std::ios::binary);
+        field_file.SetOffset(entry.data_offset);
+        for (int j = 0; j < entry.data_size; j ++) out << field_file.readU8();
+        out.close();
+    }
+}
+
+void FieldModelInstaller::ConvertEyeTextures(
+  const std::string& hrc_name, const std::string& base_mesh_name
+){
+    // The textures of the closed eyes of each character, as ff7.exe has them (the table at
+    // 0x8fd898, and the models that use each entry, 0x63edda). They are in flevel.lgp.
+    struct Eyes{
+        const char* models[2];
+        const char* left;
+        const char* right;
+    };
+    static const Eyes EYES[] = {
+      {{"aaaa", nullptr}, "c_eye2.tex", "c_eye2r.tex"},
+      {{"aagb", nullptr}, "t_eye2.tex", "t_eye2r.tex"},
+      {{"auff", "cahc"}, "ea_eye2.tex", "ea_eye2r.tex"},
+      {{"acgd", nullptr}, "b_eye2.tex", "b_eye2r.tex"},
+      // Red XIII shows only one eye.
+      {{"adda", nullptr}, nullptr, "chi_red5.tex"},
+      {{"abda", nullptr}, "ci_eye2.tex", "ci_eye2r.tex"},
+      {{"aehd", nullptr}, "v_eye2.tex", "v_eye2r.tex"},
+      {{"abjb", nullptr}, "y_eye2.tex", "y_eye2r.tex"}
+    };
+    std::string name = hrc_name;
+    VGears::StringUtil::toLowerCase(name);
+    for (const Eyes& eyes : EYES){
+        if (
+          name != eyes.models[0] && (eyes.models[1] == nullptr || name != eyes.models[1])
+        ) continue;
+        const std::pair<const char*, const char*> sides[]
+          = {{eyes.left, "_eye_left.png"}, {eyes.right, "_eye_right.png"}};
+        for (const auto& side : sides){
+            if (side.first == nullptr) continue;
+            const std::string source = TempDir() + side.first;
+            if (!boost::filesystem::exists(source)){
+                write_output_line_(
+                  "[WARNING] Eye texture " + std::string(side.first) + " of model "
+                  + base_mesh_name + " not found; skipping it."
+                );
+                continue;
+            }
+            TexFile tex(source);
+            tex.SavePng(ModelsDir() + base_mesh_name + side.second, 0);
+        }
+        return;
     }
 }
 

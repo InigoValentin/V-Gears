@@ -1,1141 +1,569 @@
 if UiContainer == nil then UiContainer = {} end
 
+local ROOT = "ItemMenu.Container."
+
+--- Rows visible in the item list and in the key items window.
+local LIST_ROWS = 13
+
+--- Number of key items, and how many are shown in each row.
+local KEY_ITEMS = 51
+local KEY_COLUMNS = 2
+
+--- Options of the top bar, in order.
+local BAR = { USE = 1, ORDER = 2, KEY_ITEMS = 3 }
+
+--- Orders of the Order window, by position of the cursor.
+local ORDERS = {
+    Inventory.ORDER.CUSTOM, Inventory.ORDER.FIELD, Inventory.ORDER.BATTLE, Inventory.ORDER.THROW,
+    Inventory.ORDER.TYPE, Inventory.ORDER.NAME, Inventory.ORDER.MOST, Inventory.ORDER.LEAST,
+}
+
+--- Widgets of the cursors: the one that is being moved and, for some, a blinking one that stays
+-- where a choice was made. Both define the same "Position..." animations.
+local CURSORS = {
+    bar = { active = "ItemMenuTopBar.Cursor", held = "ItemMenuTopBar.Held" },
+    items = { active = "ItemList.Cursor", held = "ItemList.Held" },
+    order = { active = "ItemOrder.Cursor" },
+    target = { active = "ItemMenuCharacters.Cursor" },
+    targets = { active = "ItemMenuCharacters.CursorMultiple" },
+    keys = { active = "KeyItems.Cursor" },
+}
+
+--- Cursors and windows shown in each state of the menu. The cursors that are not listed are hidden.
+-- In the custom order, the blinking cursor of the list is shown over the picked item (see
+-- update_picked), and the characters state shows one or all the cursors of the characters.
+local LAYOUT = {
+    [""] = { bar = "active" },
+    items = { bar = "held", items = "active" },
+    order = { bar = "held", order = "active", windows = { "ItemOrder" } },
+    custom = { bar = "held", items = "active" },
+    target = { bar = "held", items = "held" },
+    message = { bar = "held", items = "held", windows = { "Message" } },
+    keys = { bar = "held", keys = "active", windows = { "KeyItems" } },
+}
+
+--- Windows that are only shown in some states.
+local WINDOWS = { "ItemOrder", "KeyItems", "Message" }
+
+--- Gets a widget of the menu.
+-- @param path Path of the widget, from the container of the menu.
+local function widget(path)
+    return ui_manager:get_widget(ROOT .. path)
+end
+
+--- Moves a scroll bar.
+--
+-- @param path Path of the scroll bar.
+-- @param first First visible row.
+-- @param count Rows of the list.
+local function set_scroll(path, first, count)
+    -- Between 3 pixels from the top and 21 from the bottom of the list.
+    local fraction = (first - 1) / (count - LIST_ROWS)
+    widget(path):set_y(fraction * 100, 3 - fraction * 24)
+end
+
 --- The item menu.
-UiContainer.ItemMenu = {
+--
+-- It opens on the list of items. Cancel goes to the top bar, with its options:
+--  * Use goes to the list. OK on an item that can be used from the menu goes to the characters, to
+--    choose who receives it (some items are for all of them).
+--  * Order opens a window to sort the items. Custom moves them by hand: OK picks an item and OK on
+--    another one swaps them.
+--  * Key Items shows the key items.
+-- L1 and R1 move the lists by pages.
+UiContainer.ItemMenu = UiContainer.Menu.new{
 
-    --- Current cursor position in the top bar (1-3).
-    bar_position = 1,
+    id = "item",
+    parent = "main",
 
-    --- Max cursor position in the top bar.
-    bar_position_total = 3,
-
-    --- Current cursor position in the item list (1-13).
-    --
-    -- It doesn't represent the item id or the inventory position, but the highlighted row among
-    -- the ten displayed.
-    item_cursor_position = 1,
-
-    --- Max cursor position in the item list.
-    item_cursor_position_total = 13,
-
-    --- Highlighted inventory position (1-320).
-    item_cursor_item_selected = 1,
-
-    --- Current cursor position in the character section (1-3).
-    char_position = 1,
-
-    --- Max cursor position in the character section.
-    char_position_total = 3,
-
-    --- First inventory entry currently visible in the item list.
-    first_item_in_window = 0,
-
-    --- Key items cursor vertical position (0-9)
-    --
-    -- It doesn't represent the item id or the inventory position, but the highlighted row among
-    -- the ten displayed.
-    key_items_cursor_y_position = 1,
-
-    --- Key items cursor horizontal position (0-1)
-    --
-    -- It doesn't represent the item id or the inventory position, but the highlighted row among
-    -- the ten displayed. 1 if the cursor is in the left column, 2 if it's on the right.
-    key_items_cursor_x_position = 1,
-
-    --- Max vertical cursor position in the key item list.
-    key_items_cursor_y_position_total = 13,
-
-    --- Total number of rows in the key items window.
-    --
-    -- Includes visible and scrolled/scrollable rows. Since there are 51 key items, there are
-    -- 26 rows.
-    key_items_total_rows = 26,
-
-    --- First visible row of key items (0-16)
-    --
-    -- Changes as the key item list scrols vertically.
-    first_key_item_row_in_window = 1,
-
-    --- Current cursor position in the order section (1-8).
-    order_cursor_position = 1,
-
-    --- Max cursor position in the order section.
-    order_cursor_position_total = 8,
-
-    --- Item ID of the currently selected (not highlighted) item.
+    --- ID of the item being used.
     item_in_use = nil,
 
-    --- Indicates it the selected item affect the entire party.
-    item_in_use_party = false,
-
-    -- Slots in the party inventory
-    inventory_size = 320,
-
-    --- True while the items are being ordered by hand (Order > Custom).
-    custom_mode = false,
-
     --- Inventory position of the item picked in the custom order, or nil.
-    custom_held = nil,
+    picked = nil,
 
-    --- Run when the menu is creaded.
-    --
-    -- It does nothing.
-    on_start = function(self)
-        return 0
-    end,
+    --- Column of the cursor in the key items window.
+    key_column = 1,
 
-    --- Handles button events.
-    --
-    -- For the current submenu, handles directional keys, enter and escape events.
-    -- @param button Pressed direction or action name.
-    -- @param event Trigger event. Normally, "Press".
-    on_button = function(self, button, event)
-        if UiContainer.current_menu == "item" then
-            if UiContainer.current_submenu == "bar_selection" then
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    UiContainer.current_menu = "main"
-                    script:request_end_sync(Script.UI, "ItemMenu", "hide", 0)
-                elseif button == Config.CONTROLS.RIGHT then
-                    audio_manager:play_sound("Cursor")
-                    self.bar_position = self.bar_position + 1
-                    if self.bar_position > self.bar_position_total then
-                        self.bar_position = 1
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_default_animation("Position" .. self.bar_position)
-                    -- If highlighted, show key items.
-                    if self.bar_position == 3 then
-                        ui_manager:get_widget("ItemMenu.Container.KeyItems"):set_visible(true)
-                    else
-                        ui_manager:get_widget("ItemMenu.Container.KeyItems"):set_visible(false)
-                    end
-                elseif button == Config.CONTROLS.LEFT then
-                    audio_manager:play_sound("Cursor")
-                    self.bar_position = self.bar_position - 1
-                    if self.bar_position < 1 then
-                        self.bar_position = self.bar_position_total
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_default_animation("Position" .. self.bar_position)
-                    -- If highlighted, show key items.
-                    if self.bar_position == 3 then
-                        ui_manager:get_widget("ItemMenu.Container.KeyItems"):set_visible(true)
-                    else
-                        ui_manager:get_widget("ItemMenu.Container.KeyItems"):set_visible(false)
-                    end
-                elseif button == Config.ACTIONS.CONFIRM then
-                    if self.bar_position == 1 then
-                        self.submenu_items(self)
-                    elseif self.bar_position == 2 then
-                        self.submenu_order(self)
-                    elseif self.bar_position == 3 then
-                        self.submenu_key_items(self)
-                    else
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
+    --- Party slots with a character, by position of the target cursor.
+    target_slots = {},
+
+    --- Cursor over the top bar.
+    bar_cursor = UiContainer.Cursor.new{
+        total = 3,
+        on_move = function() UiContainer.ItemMenu:on_bar_move() end,
+    },
+
+    --- Cursor over the items of the inventory.
+    item_cursor = UiContainer.ListCursor.new{
+        rows = LIST_ROWS,
+        count = MAX_INVENTORY_SLOTS,
+        on_scroll = function() UiContainer.ItemMenu:populate_items() end,
+        on_move = function() UiContainer.ItemMenu:on_item_move() end,
+    },
+
+    --- Cursor over the options of the Order window.
+    order_cursor = UiContainer.Cursor.new{
+        total = #ORDERS,
+        on_move = function(position) UiContainer.ItemMenu:set_cursor("order", "Position" .. position) end,
+    },
+
+    --- Cursor over the characters of the party, to choose who receives an item.
+    target_cursor = UiContainer.Cursor.new{
+        total = 1,
+        on_move = function(position) UiContainer.ItemMenu:on_target_move(position) end,
+    },
+
+    --- Cursor over the rows of the key items.
+    key_cursor = UiContainer.ListCursor.new{
+        rows = LIST_ROWS,
+        count = math.ceil(KEY_ITEMS / KEY_COLUMNS),
+        on_scroll = function() UiContainer.ItemMenu:populate_key_items() end,
+        on_move = function() UiContainer.ItemMenu:on_key_move() end,
+    },
+
+    states = {
+        --- Choosing an option of the top bar.
+        [""] = {
+            cursor = function(self) return self.bar_cursor end,
+            axis = "horizontal",
+            confirm = function(self, cursor)
+                if cursor:index() == BAR.USE then
+                    self:enter("items")
+                elseif cursor:index() == BAR.ORDER then
+                    self.order_cursor.position = 1
+                    self:enter("order")
                 else
-                    return 0
+                    self:enter("keys")
                 end
-            elseif UiContainer.current_submenu == "order_selection" then
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    self.submenu_bar(self)
-                elseif button == Config.CONTROLS.DOWN then
-                    audio_manager:play_sound("Cursor")
-                    self.order_cursor_position = self.order_cursor_position + 1
-                    if self.order_cursor_position > self.order_cursor_position_total then
-                        self.order_cursor_position = 1
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_default_animation("Position" .. self.order_cursor_position)
-                elseif button == Config.CONTROLS.UP then
-                    audio_manager:play_sound("Cursor")
-                    self.order_cursor_position = self.order_cursor_position - 1
-                    if self.order_cursor_position <= 0 then
-                        self.order_cursor_position = self.order_cursor_position_total
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_default_animation("Position" .. self.order_cursor_position)
-                elseif button == Config.ACTIONS.CONFIRM then
-                    audio_manager:play_sound("Cursor")
-                    if self.order_cursor_position == 1 then
-                        -- Custom: the items are moved by hand in the list.
-                        self.submenu_custom(self)
-                        return 0
-                    elseif self.order_cursor_position == 2 then
-                        Inventory.sort(Inventory.ORDER.FIELD)
-                    elseif self.order_cursor_position == 3 then
-                        Inventory.sort(Inventory.ORDER.BATTLE)
-                    elseif self.order_cursor_position == 4 then
-                        Inventory.sort(Inventory.ORDER.THROW)
-                    elseif self.order_cursor_position == 5 then
-                        Inventory.sort(Inventory.ORDER.TYPE)
-                    elseif self.order_cursor_position == 6 then
-                        Inventory.sort(Inventory.ORDER.NAME)
-                    elseif self.order_cursor_position == 7 then
-                        Inventory.sort(Inventory.ORDER.MOST)
-                    elseif self.order_cursor_position == 8 then
-                        Inventory.sort(Inventory.ORDER.LEAST)
-                    end
-                    self.populate_items(self)
-                    self.submenu_bar(self)
-                end
-            elseif UiContainer.current_submenu == "item_selection" then
-                local cursor = ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor")
-                local desc_label = ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText")
-                if button == Config.CONTROLS.DOWN then
-                    if self.item_cursor_item_selected >= self.inventory_size then
-                        -- At the very end, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    self.item_cursor_item_selected = self.item_cursor_item_selected + 1
-                    if self.item_cursor_position == self.item_cursor_position_total then
-                        -- The cursor is at the end. Scroll page, but dont change cursor.
-                        self.first_item_in_window = self.first_item_in_window + 1
-                        self.populate_items(self)
-                    else
-                        -- The cursor is not at the end, move cursor down.
-                        self.item_cursor_position = self.item_cursor_position + 1
-                    end
-                    cursor:set_default_animation("Position" .. self.item_cursor_position)
-                    -- If an item is selected, show description
-                    self.show_item_description(self)
-                elseif button == Config.CONTROLS.UP then
-                    if self.item_cursor_item_selected <= 1 then
-                        -- At the very begining, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    self.item_cursor_item_selected = self.item_cursor_item_selected - 1
-                    if self.item_cursor_position == 1 then
-                        -- The cursor is at the end. Scroll page, but dont change cursor.
-                        self.first_item_in_window = self.first_item_in_window - 1
-                        self.populate_items(self)
-                    else
-                        -- The cursor is not at the end, move cursor down.
-                        self.item_cursor_position = self.item_cursor_position - 1
-                    end
-                    cursor:set_default_animation("Position" .. self.item_cursor_position)
-                    -- If an item is selected, show description
-                    self.show_item_description(self)
-                elseif button == Config.ACTIONS.R1 then
-                    if self.first_item_in_window + self.item_cursor_position_total < self.inventory_size - self.item_cursor_position_total then
-                        audio_manager:play_sound("Cursor")
-                        self.item_cursor_item_selected = self.item_cursor_item_selected + self.item_cursor_position_total
-                        self.first_item_in_window = self.first_item_in_window + self.item_cursor_position_total
-                        self.populate_items(self)
-                        self.show_item_description(self)
-                    else
-                        audio_manager:play_sound("Error")
-                    end
-                elseif button == Config.ACTIONS.L1 then
-                    if self.first_item_in_window - self.item_cursor_position_total >= 0 then
-                        audio_manager:play_sound("Cursor")
-                        self.item_cursor_item_selected = self.item_cursor_item_selected - self.item_cursor_position_total
-                        self.first_item_in_window = self.first_item_in_window - self.item_cursor_position_total
-                        self.populate_items(self)
-                        self.show_item_description(self)
-                    else
-                        audio_manager:play_sound("Error")
-                    end
-                elseif button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    if self.custom_mode then
-                        if self.custom_held ~= nil then
-                            -- Drop the picked item.
-                            self.custom_held = nil
-                        else
-                            -- Back to the order options.
-                            self.submenu_order(self)
-                        end
-                    else
-                        self.submenu_bar(self)
-                        UiContainer.current_submenu = "bar_selection"
-                        ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_visible(false)
-                    end
-                elseif button == Config.ACTIONS.CONFIRM and event == "Press" and self.custom_mode then
-                    self.custom_confirm(self)
-                elseif button == Config.ACTIONS.CONFIRM then
-                    local selected = Inventory[self.item_cursor_item_selected]
-                    if selected ~= nil and Game.Items[selected.item].menu == 1 then
-                        audio_manager:play_sound("Cursor")
-                        self.item_in_use = selected.item
-                        if (Game.Items[selected.item].target.default_multiple) == 1 then
-                            self.item_in_use_party = true
-                            self.submenu_chars(self, true)
-                        else
-                            self.item_in_use_party = false
-                            self.submenu_chars(self, false)
-                        end
-                    else
-                        audio_manager:play_sound("Error")
-                    end
-                end
-            elseif UiContainer.current_submenu == "char_selection" then
-                if button == Config.CONTROLS.DOWN then
-                    if self.item_in_use_party == true then
-                        return 0
-                    else
-                        audio_manager:play_sound("Cursor")
-                        self.char_position = self.char_position + 1
-                        if self.char_position > self.char_position_total then
-                            self.char_position = 1
-                        end
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_default_animation("Position" .. self.char_position)
-                    end
-                elseif button == Config.CONTROLS.UP then
-                    if self.item_in_use_party == true then
-                        return 0
-                    else
-                        audio_manager:play_sound("Cursor")
-                        self.char_position = self.char_position - 1
-                        if self.char_position < 1 then
-                            self.char_position = self.char_position_total
-                        end
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_default_animation("Position" .. self.char_position)
-                    end
-                elseif button == Config.ACTIONS.CANCEL then
-                    audio_manager:play_sound("Back")
-                    self.submenu_items(self)
-                elseif button == Config.ACTIONS.CONFIRM then
-                    local use_result = false
-                    if self.item_in_use_party == true then
-                        use_result = self.use_item(self, self.item_in_use, nil)
-                    else
-                        use_result = self.use_item(self, self.item_in_use, self.char_position)
-                    end
-                    if use_result == false then
-                        audio_manager:play_sound("Error")
-                    else
-                        -- TODO: Audio here? or in use_item?
-                    end
-                end
-            elseif UiContainer.current_submenu == "key_item_selection" then
-                if button == Config.CONTROLS.DOWN then
-                    if self.key_items_cursor_y_position == self.key_items_cursor_y_position_total and self.first_key_item_row_in_window == self.key_items_total_rows - self.key_items_cursor_y_position then
-                        -- Last key item selected, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    if self.key_items_cursor_y_position == self.key_items_cursor_y_position_total then
-                        -- Scroll down by 1, don't move cursor
-                        self.first_key_item_row_in_window = self.first_key_item_row_in_window + 1
-                        self.populate_key_items(self)
-                    else
-                        -- Move cursor down by 1.
-                        self.key_items_cursor_y_position = self.key_items_cursor_y_position + 1
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_default_animation("Position" .. self.key_items_cursor_y_position .. "-" .. self.key_items_cursor_x_position)
-                    -- Show description of the selected item, if any.
-                    local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-                    if (Inventory.key[k_selected_id] == true) then
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-                    else
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-                    end
-                elseif button == Config.CONTROLS.UP then
-                    if self.key_items_cursor_y_position == 1 and self.first_key_item_row_in_window == 1 then
-                        -- First item, do nothing.
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    if self.key_items_cursor_y_position == 1 then
-                        -- Scroll down by 1, don't move cursor
-                        self.first_key_item_row_in_window = self.first_key_item_row_in_window - 1
-                        self.populate_key_items(self)
-                    else
-                        -- Move cursor up by 1.
-                        self.key_items_cursor_y_position = self.key_items_cursor_y_position - 1
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_default_animation("Position" .. self.key_items_cursor_y_position .. "-" .. self.key_items_cursor_x_position)
-                    -- Show description of the selected item, if any.
-                    local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-                    if (Inventory.key[k_selected_id] == true) then
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-                    else
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-                    end
-                elseif button == Config.CONTROLS.RIGHT then
-                    local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-                    if k_selected_id >= 50 then
-                        -- Already in last item, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    k_selected_id = k_selected_id + 1
-                    if self.key_items_cursor_x_position == 1 then
-                        -- If on the left, move to the right. No scrolling.
-                        self.key_items_cursor_x_position = 2
-                    else
-                        -- If on the right, move to left and one row down...
-                        self.key_items_cursor_x_position = 1
-                        if self.key_items_cursor_y_position == self.key_items_cursor_y_position_total then
-                            -- ... by scrolling down by 1, not moving cursor.
-                            self.first_key_item_row_in_window = self.first_key_item_row_in_window + 1
-                            self.populate_key_items(self)
-                        else
-                            --  ... by moving the cursor down.
-                            self.key_items_cursor_y_position = self.key_items_cursor_y_position + 1
-                        end
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_default_animation("Position" .. self.key_items_cursor_y_position .. "-" .. self.key_items_cursor_x_position)
-                    -- Show description of the selected item, if any.
-                    if (Inventory.key[k_selected_id] == true) then
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-                    else
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-                    end
-                elseif button == Config.CONTROLS.LEFT then
-                    local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-                    if k_selected_id <= 0 then
-                        -- Already in first item, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    k_selected_id = k_selected_id - 1
-                    if self.key_items_cursor_x_position == 2 then
-                        -- If on the right, move to the left. No scrolling.
-                        self.key_items_cursor_x_position = 1
-                    else
-                        -- If on the left, move to right and one row up...
-                        self.key_items_cursor_x_position = 2
-                        if self.key_items_cursor_y_position == 1 then
-                            -- ... by scrolling up by 1, not moving cursor.
-                            self.first_key_item_row_in_window = self.first_key_item_row_in_window - 1
-                            self.populate_key_items(self)
-                        else
-                            --  ... by moving the cursor up.
-                            self.key_items_cursor_y_position = self.key_items_cursor_y_position - 1
-                        end
-                    end
-                    ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_default_animation("Position" .. self.key_items_cursor_y_position .. "-" .. self.key_items_cursor_x_position)
-                    -- Show description of the selected item, if any.
-                    if (Inventory.key[k_selected_id] == true) then
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-                    else
-                        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-                    end
-                elseif button == Config.ACTIONS.R1 then
-                    if self.first_key_item_row_in_window + self.key_items_cursor_y_position_total < self.key_items_total_rows - self.key_items_cursor_y_position_total then
-                        audio_manager:play_sound("Cursor")
-                        self.first_key_item_row_in_window = self.first_key_item_row_in_window + self.key_items_cursor_y_position_total
-                        self.populate_items(self)
-                        -- Show description of the selected item, if any.
-                        local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-                        if (Inventory.key[k_selected_id] == true) then
-                            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-                        else
-                            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-                        end
-                    else
-                        audio_manager:play_sound("Error")
-                    end
-                elseif button == Config.ACTIONS.L1 then
-                    if self.first_key_item_row_in_window + self.key_items_cursor_y_position_total > 1 then
-                        audio_manager:play_sound("Cursor")
-                        self.first_key_item_row_in_window = self.first_key_item_row_in_window - self.key_items_cursor_y_position_total
-                        self.populate_items(self)
-                        -- Show description of the selected item, if any.
-                        local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-                        if (Inventory.key[k_selected_id] == true) then
-                            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-                        else
-                            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-                        end
-                    else
-                        audio_manager:play_sound("Cursor")
-                    end
-                elseif button == Config.ACTIONS.CANCEL then
-                    audio_manager:play_sound("Back")
-                    self.submenu_bar(self)
-                end
+            end,
+            cancel = function(self)
+                script:request_end_sync(Script.UI, "ItemMenu", "hide", 0)
+            end,
+        },
 
-            end
-            -- The blinking cursor of the custom order follows the list when it scrolls.
-            if self.custom_mode then self.update_held(self) end
+        --- Choosing the item to use.
+        items = {
+            cursor = function(self) return self.item_cursor end,
+            axis = "vertical",
+            confirm_sound = false,
+            confirm = function(self)
+                local entry = Inventory[self.item_cursor:index()]
+                if entry == nil or not Characters.can_use_menu_item(entry.item) then return false end
+                if Characters.is_save_crystal(entry.item) then return self:use_save_crystal() end
+                self.item_in_use = entry.item
+                UiContainer.play_sound("Cursor")
+                self:enter("target")
+            end,
+            cancel = function(self) self:enter("") end,
+            buttons = {
+                [Config.ACTIONS.L1] = function(self) self:move_page(self.item_cursor, -1) end,
+                [Config.ACTIONS.R1] = function(self) self:move_page(self.item_cursor, 1) end,
+            },
+        },
+
+        --- Choosing the character that receives the item.
+        target = {
+            -- The items of the whole party have no cursor to move.
+            cursor = function(self)
+                if Characters.is_party_item(self.item_in_use) then return nil end
+                return self.target_cursor
+            end,
+            axis = "vertical",
+            confirm_sound = false,
+            confirm = function(self) return self:use_item() end,
+            cancel = function(self) self:enter("items") end,
+        },
+
+        --- Showing what a character says about a limit manual. OK or Cancel close it.
+        message = {
+            confirm = function(self) self:close_message() end,
+            cancel = function(self) self:close_message() end,
+        },
+
+        --- Choosing how to sort the items.
+        order = {
+            cursor = function(self) return self.order_cursor end,
+            axis = "vertical",
+            confirm = function(self, cursor)
+                local order = ORDERS[cursor:index()]
+                if order == Inventory.ORDER.CUSTOM then
+                    self.picked = nil
+                    self:enter("custom")
+                else
+                    Inventory.sort(order)
+                    self:populate_items()
+                    self:enter("")
+                end
+            end,
+            cancel = function(self) self:enter("") end,
+        },
+
+        --- Sorting the items by hand.
+        custom = {
+            cursor = function(self) return self.item_cursor end,
+            axis = "vertical",
+            confirm_sound = false,
+            confirm = function(self) self:swap_items() end,
+            cancel = function(self)
+                if self.picked ~= nil then
+                    -- Drop the picked item.
+                    self.picked = nil
+                    self:update_picked()
+                else
+                    self:enter("order")
+                end
+            end,
+            buttons = {
+                [Config.ACTIONS.L1] = function(self) self:move_page(self.item_cursor, -1) end,
+                [Config.ACTIONS.R1] = function(self) self:move_page(self.item_cursor, 1) end,
+            },
+        },
+
+        --- Looking at the key items.
+        keys = {
+            cursor = function(self) return self.key_cursor end,
+            axis = "vertical",
+            cancel = function(self) self:enter("") end,
+            buttons = {
+                [Config.CONTROLS.LEFT] = function(self) self:move_key_column(-1) end,
+                [Config.CONTROLS.RIGHT] = function(self) self:move_key_column(1) end,
+                [Config.ACTIONS.L1] = function(self) self:move_page(self.key_cursor, -1) end,
+                [Config.ACTIONS.R1] = function(self) self:move_page(self.key_cursor, 1) end,
+            },
+        },
+    },
+
+    -----------------------------------------------------------------------------------------------
+    -- Opening, closing and states
+    -----------------------------------------------------------------------------------------------
+
+    --- Opens the item menu.
+    show = function(self)
+        self:activate()
+        self.picked = nil
+        -- The cursors start at the first position, or where they were left if the cursor memory is on.
+        if not UiContainer.cursor_memory() then
+            self.item_cursor.position, self.item_cursor.first = 1, 1
+            self.key_cursor.position, self.key_cursor.first = 1, 1
+            self.key_column = 1
+            self.target_cursor.position = 1
         end
+        self.bar_cursor.position = BAR.USE
+        self:set_cursor("bar", "Position" .. BAR.USE)
+        self:set_cursor("keys", "Position" .. self.key_cursor.position .. "-" .. self.key_column)
+        self:populate_characters()
+        self:populate_items()
+        self:populate_key_items()
+        self:enter("items")
+        ui_manager:get_widget("ItemMenu"):set_visible(true)
         return 0
     end,
 
-    --- Opens the main menu.
-    --
-    -- Populates and updates displayed data before opening.
-    show = function(self)
-        ui_manager:get_widget("ItemMenu"):set_visible(true)
-        UiContainer.current_menu = "item"
-        self.char_position_total = 0
-        for c = 1, 3 do
-            if Party[c] ~= nil then
-                self.char_position_total = self.char_position_total + 1
-                UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(c), Characters[Party[c]])
-                ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(c) .. ".Portrait"):set_image("characters/" .. tostring(Party[c]) .. ".png")
-            else
-                UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(c), nil)
-            end
+    --- Closes the item menu and goes back to the main menu.
+    hide = function(self)
+        ui_manager:get_widget("ItemMenu"):set_visible(false)
+        self:deactivate()
+        return 0
+    end,
+
+    --- Changes the state, showing the cursors and windows it has and the matching description.
+    enter = function(self, state)
+        self:set_state(state)
+        local layout = LAYOUT[state]
+        UiContainer.show_layout(ROOT, CURSORS, layout, WINDOWS)
+        self:set_description("")
+
+        if state == "" then
+            self.bar_cursor:refresh()
+        elseif state == "items" or state == "custom" then
+            self.item_cursor:refresh()
+        elseif state == "order" then
+            self.order_cursor:refresh()
+        elseif state == "keys" then
+            self.key_cursor:refresh()
+        elseif state == "target" then
+            self:show_item_description(self.item_cursor:index())
+            self:open_targets()
         end
-        self.populate_items(self)
-        self.populate_key_items(self)
-        self.submenu_items(self)
-        return 0;
     end,
 
-    --- Initializes the selection of the menu section in the top bar.
-    submenu_bar = function(self)
-        UiContainer.current_submenu = "bar_selection"
-        self.custom_mode = false
-        self.custom_held = nil
-        self.update_held(self)
-        ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.CursorMultiple"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_visible(true)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_default_animation("Position" .. self.bar_position)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-        ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder"):set_visible(false)
+    --- Moves the widgets of a cursor (the moving one and the blinking one) to a position.
+    --
+    -- @param name Key of CURSORS.
+    -- @param animation Name of the animation of the position.
+    set_cursor = function(self, name, animation)
+        UiContainer.place_cursor(ROOT, CURSORS[name], animation)
     end,
 
-    --- Initializes the sorting mode window.
-    submenu_order = function(self)
-        UiContainer.current_submenu = "order_selection"
-        self.custom_mode = false
-        self.custom_held = nil
-        self.update_held(self)
-        self.order_cursor_position = 1
-        ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.CursorMultiple"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-        ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder"):set_visible(true)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_visible(true)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_default_animation("Position" .. self.order_cursor_position)
+    --- Shows a text in the bar of the description.
+    set_description = function(self, text)
+        widget("ItemMenuSecondBar.ItemText"):set_text(text)
     end,
 
-    --- Starts the custom order: the cursor goes over the list of items, and they can be swapped.
-    submenu_custom = function(self)
-        self.custom_mode = true
-        self.custom_held = nil
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_visible(false)
-        self.submenu_items(self)
+    --- Puts the cursor of the top bar on its position. The key items are shown while their option is
+    -- highlighted.
+    on_bar_move = function(self)
+        local position = self.bar_cursor:index()
+        self:set_cursor("bar", "Position" .. position)
+        widget("KeyItems"):set_visible(position == BAR.KEY_ITEMS)
     end,
 
-    --- Confirm in the custom order: picks the highlighted item, or swaps it with the picked one.
+    --- Moves a list by a page, keeping the row of the cursor.
+    --
+    -- @param cursor The cursor of the list (a ListCursor).
+    -- @param delta -1 for the previous page, 1 for the next one.
+    move_page = function(self, cursor, delta)
+        local first = math.max(1, math.min(cursor.count - cursor.rows + 1, cursor.first + delta * cursor.rows))
+        if first == cursor.first then
+            UiContainer.play_sound("Error")
+            return
+        end
+        UiContainer.play_sound("Cursor")
+        cursor.first = first
+        if cursor.on_scroll ~= nil then cursor.on_scroll(first) end
+        cursor:refresh()
+    end,
+
+    -----------------------------------------------------------------------------------------------
+    -- Items
+    -----------------------------------------------------------------------------------------------
+
+    --- Puts the list cursor on its position and shows the description of the item.
+    on_item_move = function(self)
+        self:set_cursor("items", "Position" .. self.item_cursor.position)
+        self:show_item_description(self.item_cursor:index())
+        if self:get_state() == "custom" then self:update_picked() end
+    end,
+
+    --- Shows the description of an item of the inventory, or clears it if the slot is empty.
+    show_item_description = function(self, slot)
+        local entry = Inventory[slot]
+        self:set_description(entry ~= nil and Game.Items[entry.item].description or "")
+    end,
+
+    --- OK in the custom order: picks the highlighted item, or swaps it with the picked one.
     --
     -- Items can only be swapped with other items, so the list never gets empty places in the
     -- middle.
-    custom_confirm = function(self)
-        local index = self.item_cursor_item_selected
-        if self.custom_held == nil then
-            if Inventory[index] == nil then
-                audio_manager:play_sound("Error")
-                return
-            end
-            audio_manager:play_sound("Cursor")
-            self.custom_held = index
-        elseif self.custom_held == index then
-            audio_manager:play_sound("Back")
-            self.custom_held = nil
+    swap_items = function(self)
+        local index = self.item_cursor:index()
+        if self.picked == index then
+            UiContainer.play_sound("Back")
+            self.picked = nil
         elseif Inventory[index] == nil then
-            audio_manager:play_sound("Error")
+            UiContainer.play_sound("Error")
+            return
+        elseif self.picked == nil then
+            UiContainer.play_sound("Cursor")
+            self.picked = index
         else
-            audio_manager:play_sound("Cursor")
-            Inventory[self.custom_held], Inventory[index] = Inventory[index], Inventory[self.custom_held]
-            self.custom_held = nil
-            self.populate_items(self)
-            self.show_item_description(self)
+            UiContainer.play_sound("Cursor")
+            Inventory[self.picked], Inventory[index] = Inventory[index], Inventory[self.picked]
+            self.picked = nil
+            self:populate_items()
+            self:show_item_description(index)
         end
+        self:update_picked()
     end,
 
-    --- Places the blinking cursor of the item picked in the custom order, or hides it.
-    update_held = function(self)
-        local held = ui_manager:get_widget("ItemMenu.Container.ItemList.Held")
-        local row = nil
-        if self.custom_held ~= nil then row = self.custom_held - self.first_item_in_window end
-        if row == nil or row < 1 or row > self.item_cursor_position_total then
+    --- Shows the blinking cursor on the item picked in the custom order, if it is visible.
+    update_picked = function(self)
+        local held = widget(CURSORS.items.held)
+        local row = self.picked ~= nil and self.picked - self.item_cursor.first + 1 or 0
+        if row < 1 or row > LIST_ROWS then
             held:set_visible(false)
             return
         end
+        UiContainer.place_cursor(ROOT, {held = CURSORS.items.held}, "Position" .. row)
         held:set_visible(true)
-        held:set_default_animation("Blink" .. tostring(row))
-        held:play_animation("Blink" .. tostring(row))
     end,
 
-    --- Shows the description of the highlighted inventory item, or clears it if the slot is empty.
-    show_item_description = function(self)
-        local label = ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText")
-        local entry = Inventory[self.item_cursor_item_selected]
-        if entry ~= nil then
-            label:set_text(Game.Items[entry.item].description)
-        else
-            label:set_text("")
-        end
-    end,
-
-    --- Initializes the item selection selection mode.
-    submenu_items = function(self)
-        UiContainer.current_submenu = "item_selection"
-        ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_visible(true)
-        ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_default_animation("Position" .. self.item_cursor_position)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.CursorMultiple"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_visible(false)
-        --ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_visible(false)
-        -- Show description of the very first item, if any.
-        -- TODO: Selected, not first
-        -- Show description of the selected item, if any.
-        local k_selected_id = (self.first_key_item_row_in_window + self.key_items_cursor_y_position) * 2 + self.key_items_cursor_x_position
-        if (Inventory.key[k_selected_id] == true) then
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-        else
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-        end
-
-
-        self.show_item_description(self)
-    end,
-
-    --- Initializes the character selection mode.
-    submenu_chars = function(self, multiple)
-        UiContainer.current_submenu = "char_selection"
-        --ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_visible(false)
-        --ui_manager:get_widget("ItemMenu.Container.ItemMenuTopBar.Cursor"):set_visible(false)
-        if (multiple == true) then
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_visible(false)
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.CursorMultiple"):set_visible(true)
-        else
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.CursorMultiple"):set_visible(false)
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_visible(true)
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_default_animation("Position" .. self.char_position)
-        end
-        ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_visible(false)
-    end,
-
-    --- Initializes the key item selection mode.
-    submenu_key_items = function(self)
-        UiContainer.current_submenu = "key_item_selection"
-        ui_manager:get_widget("ItemMenu.Container.ItemList.Cursor"):set_visible(true)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemMenuCharacters.CursorMultiple"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.ItemOrder.Cursor"):set_visible(false)
-        ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_visible(true)
-        ui_manager:get_widget("ItemMenu.Container.KeyItems.Cursor"):set_default_animation("Position" .. self.key_items_cursor_y_position .. "-" .. self.key_items_cursor_x_position)
-        -- Show description of the selected item, if any.
-        local k_selected_id = 2 * (self.first_key_item_row_in_window + self.key_items_cursor_y_position - 2) + self.key_items_cursor_x_position - 1
-        if (Inventory.key[k_selected_id] == true) then
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text(Game.Key_Items[k_selected_id].description)
-        else
-            ui_manager:get_widget("ItemMenu.Container.ItemMenuSecondBar.ItemText"):set_text("")
-        end
-    end,
-
-    --- Uses an item from the menu.
-    --
-    -- Checks the item conditions. If they are valid, uses the item and discounts 1 from the
-    -- inventory.
-    --
-    -- @param item The ID of the item being used.
-    -- @param character_pos Position in the party of the character on which to use the item (1-3).
-    -- If nil, the item affects the whole party.
-    use_item = function(self, item, character_pos)
-        char_id = -1
-        if character_pos then
-            -- Normal item, use in one character.
-            char_id = Party[character_pos]
-        end
-
-        -- TODO: When HP MAX is fixed, use it instead of base.
-        if Game.Items[item].dmg_formula == 2 then
-            -- HP or MP heal: Potion, Hi-Potion, X-Potion, Ether, Turbo Ether, Phoenix Down
-            if Game.Items[item].dmg_modifier == 6 then
-                -- Partial restore: Potion, Hi-Potion, Ether
-                if Game.Items[item].restore == 0 then
-                    -- Partial HP restore: Potion, Hi potion. Based on power.
-                    if char_id == -1 then
-                        return false
-                    end
-                    if Characters[char_id].stats.hp.current < Characters[char_id].stats.hp.base then
-                        Characters[char_id].stats.hp.current = Characters[char_id].stats.hp.current + (25 * Game.Items[item].power)
-                        if Characters[char_id].stats.hp.current > Characters[char_id].stats.hp.base then
-                            Characters[char_id].stats.hp.current = Characters[char_id].stats.hp.base
-                        end
-                        UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                        UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                    else
-                        return false
-                    end
-                elseif Game.Items[item].restore == 1 then
-                    -- Partial MP restore: Ether. Based on power.
-                    if Characters[char_id].stats.mp.current < Characters[char_id].stats.mp.base then
-                        Characters[char_id].stats.mp.current = Characters[char_id].stats.mp.current + (25 * Game.Items[item].power)
-                        if Characters[char_id].stats.mp.current > Characters[char_id].stats.mp.base then
-                            Characters[char_id].stats.mp.current = Characters[char_id].stats.mp.base
-                        end
-                        UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                        UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                    else
-                        return false
-                    end
-                end
-            elseif Game.Items[item].dmg_modifier == 4 then
-                -- Full restore: X-Potion, Turbo Ether or partial resurrect: Phoenix Down.
-                if Game.Items[item].restore == 0 then
-                    -- Full HP restore: X-Potion. Power ignored.
-                    if char_id == -1 then
-                        return false
-                    end
-                    if Characters[char_id].stats.hp.current < Characters[char_id].stats.hp.base then
-                        Characters[char_id].stats.hp.current = Characters[char_id].stats.hp.base
-                        UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                        UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                    else
-                        return false
-                    end
-                elseif Game.Items[item].restore == 1 then
-                    -- Full MP restore: Turbo ether. Power ignored.
-                    if Characters[char_id].stats.mp.current < Characters[char_id].stats.mp.base then
-                        Characters[char_id].stats.mp.current = Characters[char_id].stats.mp.base
-                        UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                        UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                    else
-                        return false
-                    end
-                else
-                    -- Resurrect: Phoenix down. Power / 32 is the percent of max HP.
-                    if Characters[char_id].stats.hp.current == 0 then
-                        Characters[char_id].stats.hp.current = math.floor(Game.Items[item].power * Characters[char_id].stats.hp.current / 32)
-                        if Characters[char_id].stats.hp.current > Characters[char_id].stats.hp.base then
-                            Characters[char_id].stats.hp.current = Characters[char_id].stats.hp.base
-                        end
-                        UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                        UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                    else
-                        return false
-                    end
-                end
-            end
-        elseif Game.Items[item].dmg_formula == 0 and Game.Items[item].dmg_modifier == 0 then
-            -- Full HP and MP restore: Elixir, Megalixir
-            if Game.Items[item].target.default_multiple == 0 then
-                --Full HP and MP restore for single target: Elixir.
-                if Characters[char_id].stats.hp.current < Characters[char_id].stats.hp.base or Characters[char_id].stats.mp.current < Characters[char_id].stats.mp.base then
-                    Characters[char_id].stats.hp.current = Characters[char_id].stats.hp.base
-                    Characters[char_id].stats.mp.current = Characters[char_id].stats.mp.base
-                    UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                    UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                else
-                    return false
-                end
-            else
-                --Full HP and MP restore for party: MegaElixir.
-                local useable = false;
-                for c = 1, 3 do
-                    if Characters[c] ~= nil then
-                        if Characters[c].stats.hp.current < Characters[c].stats.hp.base then
-                            useable = true
-                        elseif Characters[c].stats.mp.current < Characters[c].stats.mp.base then
-                            useable = true
-                        end
-                    end
-                end
-                if useable == true then
-                    for pos = 1, 3 do
-                        if Characters[Party[pos]] ~= nil then
-                            Characters[Party[pos]].stats.hp.current = Characters[Party[pos]].stats.hp.base
-                            Characters[Party[pos]].stats.mp.current = Characters[Party[pos]].stats.mp.base
-                            UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(pos), Characters[Party[pos]])
-                            UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(pos), Characters[Party[pos]])
-                        end
-                    end
-                else
-                    return false
-                end
-            end
-        elseif Game.Items[item].dmg_formula == 4 then
-            -- Status change: Hyper, Tranquilizer
-            if #(Game.Items[item].status) > 0 then
-                for _, status in ipairs(Game.Items[item].status) do
-                    if status.status == 5 then
-                        -- Fury. Cure saddness or induce fury.
-                        local sadness_key = -1
-                        local fury_key = -1
-                        for st_key, st_val in ipairs(Characters[char_id].status) do
-                            if st_val == 4 then
-                                sadness_key = st_key
-                            elseif st_val == 5 then
-                                fury_key = st_key
-                            end
-                        end
-                        -- If fury already, donothing. If sad, cure. Else, apply fury.
-                        if fury_key ~= -1 then
-                            return false
-                        elseif sadness_key ~= -1 then
-                            table.remove(Characters[char_id].status, sadness_key)
-                            UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                            UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                        else
-                            table.insert(Characters[char_id].status, 5)
-                            UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                            UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                        end
-                    elseif status.status == 4 then
-                        -- Saddness. Cure fury or induce sadness.
-                        local sadness_key = -1
-                        local fury_key = -1
-                        for st_key, st_val in ipairs(Characters[char_id].status) do
-                            if st_val == 4 then
-                                sadness_key = st_key
-                            elseif st_val == 5 then
-                                fury_key = st_key
-                            end
-                        end
-                        -- If fury already, donothing. If sad, cure. Else, apply fury.
-                        if sadness_key ~= -1 then
-                            return false
-                        elseif fury_key ~= -1 then
-                            table.remove(Characters[char_id].status, fury_key)
-                            UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                            UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                        else
-                            table.insert(Characters[char_id].status, 4)
-                            UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(character_pos), Characters[char_id])
-                            UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(character_pos), Characters[char_id])
-                        end
-                    end
-                end
-
-            end
-        elseif Game.Items[item].id == 70 then
-            -- Tent. Can't be differenciated by other means other than ID. Full HP and MP restore for party.
-                local useable = false;
-                for c = 1, 3 do
-                    if Characters[c] ~= nil then
-                        if Characters[c].stats.hp.current < Characters[c].stats.hp.base then
-                            useable = true
-                        elseif Characters[c].stats.mp.current < Characters[c].stats.mp.base then
-                            useable = true
-                        end
-                    end
-                end
-                if useable == true then
-                    for pos = 1, 3 do
-                        if Characters[Party[pos]] ~= nil then
-                            Characters[Party[pos]].stats.hp.current = Characters[Party[pos]].stats.hp.base
-                            Characters[Party[pos]].stats.mp.current = Characters[Party[pos]].stats.mp.base
-                            UiContainer.populate_character_data("ItemMenu.Container.ItemMenuCharacters.Character" .. tostring(pos), Characters[Party[pos]])
-                            UiContainer.populate_character_data("MainMenu.Container.Characters.Character" .. tostring(pos), Characters[Party[pos]])
-                        end
-                    end
-                else
-                    return false
-                end
-        elseif Game.Items[item].id == 71 then
-            -- Power source. Can't be differenciated by other means other than ID. STR bonus + 1.
-            if not Characters.add_stat_bonus(char_id, "str") then
-                return false
-            end
-        elseif Game.Items[item].id == 72 then
-            -- Guard source. Can't be differenciated by other means other than ID. VIT bonus + 1.
-            if not Characters.add_stat_bonus(char_id, "vit") then
-                return false
-            end
-        elseif Game.Items[item].id == 73 then
-            -- Magic source. Can't be differenciated by other means other than ID. MAG bonus + 1.
-            if not Characters.add_stat_bonus(char_id, "mag") then
-                return false
-            end
-        elseif Game.Items[item].id == 74 then
-            -- Mind source. Can't be differenciated by other means other than ID. SPR bonus + 1.
-            if not Characters.add_stat_bonus(char_id, "spr") then
-                return false
-            end
-        elseif Game.Items[item].id == 75 then
-            -- Speed source. Can't be differenciated by other means other than ID. DEX bonus + 1.
-            if not Characters.add_stat_bonus(char_id, "dex") then
-                return false
-            end
-        elseif Game.Items[item].id == 76 then
-            -- Luck source. Can't be differenciated by other means other than ID. LCK bonus + 1.
-            if not Characters.add_stat_bonus(char_id, "lck") then
-                return false
-            end
-        elseif Game.Items[item].id == 87 then
-            -- Omnislash. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 0) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[0].limit.learned[l][1] == 0 or Characters[0].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[0].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[0].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 88 then
-            -- Catastrophe. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 1) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[1].limit.learned[l][1] == 0 or Characters[1].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[1].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[1].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 89 then
-            -- Final Heaven. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 2) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[2].limit.learned[l][1] == 2 or Characters[2].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[2].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[2].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 90 then
-            -- Great Gospel. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 3) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[3].limit.learned[l][1] == 0 or Characters[3].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[3].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[3].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 91 then
-            -- Cosmo Memory. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 4) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[4].limit.learned[l][1] == 0 or Characters[4].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[4].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[4].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 92 then
-            -- All Creation. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 5) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[5].limit.learned[l][1] == 0 or Characters[5].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[5].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[5].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 93 then
-            -- Chaos. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 7) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[7].limit.learned[l][1] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[7].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[0].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 94 then
-            -- Highwind. Can't be differenciated by other means other than ID.
-            -- Functionality hardcoded here.
-            if (char_id ~= 8) then
-                -- TODO: Show some message
-                return false
-            end
-            for l = 1, 3 do
-                if Characters[8].limit.learned[l][1] == 0 or Characters[8].limit.learned[l][2] == 0 then
-                    -- Some limit not learned yet. Show some message.
-                    return false
-                end
-            end
-            if Characters[8].limit.learned[4][1] == 1 then
-                -- Already learned
-                return false
-            end
-            Characters[8].limit.learned[4][1] = 1
-        elseif Game.Items[item].id == 98 then
-            -- Save Crystal. Can't be differenciated by other means other than ID.
-            -- TODO: Implement.
-            return false
-        end
-
-        -- If this point has been reached, an item has been succesfully used.
-        -- Discount it from the inventory.
-        Inventory.remove_item(item, 1)
-        self.populate_items(self)
-
-        -- If it was the last item, go back to the list
-        if Inventory.get_item_quantity(item) == 0 then
-            self.submenu_items(self)
-        end
-        return true
-    end,
-
-
-    --- Populates the visible inventory entries.
-    --
-    -- 13 entries visible at a time.
+    --- Fills the rows of the item list and moves its scroll bar.
     populate_items = function(self)
-        local first_item_in_window = self.first_item_in_window
-        for i = 1, self.item_cursor_position_total do
-            local w_icon = ui_manager:get_widget("ItemMenu.Container.ItemList.Icon" .. tostring(i))
-            local w_name = ui_manager:get_widget("ItemMenu.Container.ItemList.Name" .. tostring(i))
-            local w_colon = ui_manager:get_widget("ItemMenu.Container.ItemList.Colon" .. tostring(i))
-            local w_qty = ui_manager:get_widget("ItemMenu.Container.ItemList.Qty" .. tostring(i))
-            local inventory_index = i + first_item_in_window
-            if Inventory[inventory_index] == nil then
-                w_icon:set_visible(false)
-                w_name:set_visible(false)
-                w_colon:set_visible(false)
-                w_qty:set_visible(false)
-            else
-                local useable = Game.Items[Inventory[inventory_index].item].menu
-                local type = Game.Items[Inventory[inventory_index].item].type
-                -- TODO: Get icon.
-                w_icon:set_visible(true)
-                w_name:set_visible(true)
-                w_colon:set_visible(true)
-                w_qty:set_visible(true)
-                -- TODO: Gray for unuseable
-                if (useable == 1) then
-                    w_name:set_colour(1.0, 1.0, 1.0)
-                    w_colon:set_colour(1.0, 1.0, 1.0)
-                    w_qty:set_colour(1.0, 1.0, 1.0)
-                else
-                    w_name:set_colour(0.6, 0.6, 0.6)
-                    w_colon:set_colour(0.6, 0.6, 0.6)
-                    w_qty:set_colour(0.6, 0.6, 0.6)
-                end
-                -- Item icon
-                if type == Inventory.ITEM_TYPE.ITEM then
-                    w_icon:set_image("icons/item_item.png")
-                elseif type == Inventory.ITEM_TYPE.ARMOR then
-                    w_icon:set_image("icons/item_armor.png")
-                elseif type == Inventory.ITEM_TYPE.ACCESSORY then
-                    w_icon:set_image("icons/item_accessory.png")
-                elseif type == Inventory.ITEM_TYPE.WEAPON then
-                    local users = Game.Items[Inventory[inventory_index].item].users
-                    for _, v in ipairs(users) do
-                        if v >= 0 and v <= 8 then
-                            w_icon:set_image("icons/item_weapon_" .. v .. ".png")
-                            break;
-                        end
-                    end
-
-                end
-
-                w_name:set_text(Game.Items[Inventory[inventory_index].item].name)
-                w_qty:set_text(tostring(Inventory[inventory_index].quantity))
-                w_colon:set_text(":") -- Refresh text to apply colour.
+        local first = self.item_cursor.first
+        for row = 1, LIST_ROWS do
+            local entry = Inventory[first + row - 1]
+            local icon = widget("ItemList.Icon" .. row)
+            local name = widget("ItemList.Name" .. row)
+            local colon = widget("ItemList.Colon" .. row)
+            local quantity = widget("ItemList.Qty" .. row)
+            for _, part in ipairs({icon, name, colon, quantity}) do part:set_visible(entry ~= nil) end
+            if entry ~= nil then
+                local item = Game.Items[entry.item]
+                -- The items that can't be used from the menu are gray. The colour has to be set
+                -- before the text, as it applies to it when it's set.
+                local shade = Characters.can_use_menu_item(entry.item) and 1 or 0.6
+                for _, text in ipairs({name, colon, quantity}) do text:set_colour(shade, shade, shade) end
+                name:set_text(item.name)
+                colon:set_text(":")
+                quantity:set_text(tostring(entry.quantity))
+                local image = self:item_icon(item)
+                if image ~= nil then icon:set_image(image) end
             end
         end
-        -- Set scroll bar position
-        local scroll = ui_manager:get_widget("ItemMenu.Container.ItemList.Scroll")
-        -- first_item_in_window == 1 then Top -> 0%3
-        -- first_item_in_window == inventory_size - first_item_in_window then top = 100%-21
-        local percent = math.floor(self.first_item_in_window * 100 / (self.inventory_size - self.item_cursor_position_total))
-        local fixed = -1 * math.floor(self.first_item_in_window * 17 / (self.inventory_size - self.item_cursor_position_total)) + 3
-        scroll:set_y(percent, fixed)
-        return
+        set_scroll("ItemList.Scroll", first, MAX_INVENTORY_SLOTS)
     end,
 
-    --- Populates the visible key items entries.
+    --- Gets the icon of an item.
+    item_icon = function(self, item)
+        if item.type == Inventory.ITEM_TYPE.ITEM then return "icons/item_item.png"
+        elseif item.type == Inventory.ITEM_TYPE.ARMOR then return "icons/item_armor.png"
+        elseif item.type == Inventory.ITEM_TYPE.ACCESSORY then return "icons/item_accessory.png"
+        elseif item.type == Inventory.ITEM_TYPE.WEAPON then
+            -- The icon of the kind of weapon of its user.
+            for _, user in ipairs(item.users) do
+                if user >= 0 and user <= 10 then return UiContainer.weapon_icon(user) end
+            end
+        end
+        return nil
+    end,
+
+    --- Uses the Save Crystal and closes the whole menu, so the field can ask about it.
     --
-    -- 26 entries visible at a time (13 rows).
-    populate_key_items = function(self)
-        local first_key_item_row_in_window = self.first_key_item_row_in_window
-        for i = 1, self.key_items_cursor_y_position_total do
-            local label_left = ui_manager:get_widget("ItemMenu.Container.KeyItems.KeyItem" .. tostring(i) .. "-1")
-            local label_right = ui_manager:get_widget("ItemMenu.Container.KeyItems.KeyItem" .. tostring(i) .. "-2")
-            local left_item_index = (first_key_item_row_in_window + i - 2) * 2
-            local right_item_index = left_item_index + 1
-            if Inventory.has_key_item(left_item_index) == true then -- Left column
-                label_left:set_text(Game.Key_Items[left_item_index].name)
-            else
-                label_left:set_text("")
-            end
-            if Inventory.has_key_item(right_item_index) == true then -- Right column
-                label_right:set_text(Game.Key_Items[right_item_index].name)
-            else
-                label_right:set_text("")
-            end
-        end
-        -- Set scroll bar position
-        local scroll = ui_manager:get_widget("ItemMenu.Container.KeyItems.Scroll")
-        -- first_key_item_row_in_window == 1 then Top -> 0%3
-        -- first_key_item_row_in_window == key_items_total_rows - first_key_item_row_in_window = 100%-21
-        local percent = math.ceil((self.first_key_item_row_in_window - 1) * 100 / (self.key_items_total_rows - self.key_items_cursor_y_position_total))
-        local fixed = -1 * math.floor((self.first_key_item_row_in_window - 1) * 13 / (self.key_items_total_rows - self.key_items_cursor_y_position_total)) + 3
-        scroll:set_y(percent, fixed)
-        return
+    -- @return False if it can't be used.
+    use_save_crystal = function(self)
+        if not Characters.use_save_crystal() then return false end
+        UiContainer.play_sound(UiContainer.Sound.ITEM)
+        -- The main menu closes and takes the control from this one. Taking it before that would
+        -- let it handle this same button press.
+        script:request_end_sync(Script.UI, "MainMenu", "hide", 0)
+        ui_manager:get_widget("ItemMenu"):set_visible(false)
     end,
 
-    --- Hides the item menu and goes back to the main menu.
-    hide = function(self)
-        ui_manager:get_widget("ItemMenu"):set_visible(false)
-        UiContainer.current_menu = "main"
-        UiContainer.current_submenu = ""
-        UiContainer.resume_menu("main")
-        return 0;
+    -----------------------------------------------------------------------------------------------
+    -- Characters
+    -----------------------------------------------------------------------------------------------
+
+    --- Shows the data of the party.
+    populate_characters = function(self)
+        for slot = 1, Party.MAX do
+            local path = "ItemMenuCharacters.Character" .. slot
+            local id = Party[slot]
+            if id ~= nil and Characters[id] ~= nil then
+                UiContainer.populate_character_data(ROOT .. path, Characters[id])
+                widget(path .. ".Portrait"):set_image("characters/" .. tostring(id) .. ".png")
+            else
+                UiContainer.populate_character_data(ROOT .. path, nil)
+            end
+        end
+    end,
+
+    --- Shows the cursor (or cursors) to choose who receives the item in use.
+    open_targets = function(self)
+        self.target_slots = {}
+        for slot = 1, Party.MAX do
+            local present = Party[slot] ~= nil and Characters[Party[slot]] ~= nil
+            if present then self.target_slots[#self.target_slots + 1] = slot end
+            widget(CURSORS.targets.active .. ".Cursor" .. slot):set_visible(present)
+        end
+        local party = Characters.is_party_item(self.item_in_use)
+        widget(CURSORS.targets.active):set_visible(party)
+        widget(CURSORS.target.active):set_visible(not party)
+        self.target_cursor.total = #self.target_slots
+        if self.target_cursor.position > #self.target_slots then self.target_cursor.position = 1 end
+        self.target_cursor:refresh()
+    end,
+
+    --- Puts the cursor of the characters on one of them.
+    --
+    -- @param position Position in target_slots.
+    on_target_move = function(self, position)
+        local slot = self.target_slots[position]
+        if slot ~= nil then self:set_cursor("target", "Position" .. slot) end
+    end,
+
+    --- Uses the item on the chosen character, or on the party.
+    --
+    -- @return False if it had no effect (Error sound).
+    use_item = function(self)
+        local target = Party[self.target_slots[self.target_cursor:index()]]
+        local used = Characters.use_menu_item(self.item_in_use, target)
+        if used then
+            self:populate_characters()
+            self:populate_items()
+        end
+        -- The character says something about the limit manuals.
+        local message = Characters.get_limit_manual_message(self.item_in_use, target, used)
+        if used then
+            -- Only the manuals have a message.
+            UiContainer.play_sound(message ~= nil and UiContainer.Sound.LIMIT_LEARNED or UiContainer.Sound.ITEM)
+        end
+        if message ~= nil then
+            widget("Message.Text"):set_text(message)
+            self:enter("message")
+        elseif used then
+            self:leave_empty_targets()
+        end
+        if not used then return false end
+    end,
+
+    --- Goes back to the list if there are no more of the item in use.
+    leave_empty_targets = function(self)
+        if Inventory.get_item_quantity(self.item_in_use) == 0 then self:enter("items") end
+    end,
+
+    --- Closes the message of a character.
+    close_message = function(self)
+        if Inventory.get_item_quantity(self.item_in_use) == 0 then self:enter("items")
+        else self:enter("target")
+        end
+    end,
+
+    -----------------------------------------------------------------------------------------------
+    -- Key items
+    -----------------------------------------------------------------------------------------------
+
+    --- ID of the key item under the cursor.
+    key_index = function(self)
+        return (self.key_cursor:index() - 1) * KEY_COLUMNS + self.key_column - 1
+    end,
+
+    --- Puts the cursor of the key items on its position and shows the description.
+    on_key_move = function(self)
+        -- The last row is not complete.
+        if self:key_index() >= KEY_ITEMS then self.key_column = 1 end
+        self:set_cursor("keys", "Position" .. self.key_cursor.position .. "-" .. self.key_column)
+        local id = self:key_index()
+        self:set_description(Inventory.has_key_item(id) == true and Game.Key_Items[id].description or "")
+    end,
+
+    --- Moves the cursor of the key items left or right, going on to the previous or next row at the
+    -- ends.
+    --
+    -- @param delta -1 for left, 1 for right.
+    move_key_column = function(self, delta)
+        local id = self:key_index() + delta
+        if id < 0 or id >= KEY_ITEMS then
+            UiContainer.play_sound("Error")
+            return
+        end
+        local column = id % KEY_COLUMNS + 1
+        local row = math.floor(id / KEY_COLUMNS) + 1
+        local cursor = self.key_cursor
+        self.key_column = column
+        UiContainer.play_sound("Cursor")
+        if row ~= cursor:index() then
+            local sound = cursor.sound
+            cursor.sound = false
+            cursor:move(row - cursor:index())
+            cursor.sound = sound
+        else
+            self:on_key_move()
+        end
+    end,
+
+    --- Fills the key items window and moves its scroll bar.
+    populate_key_items = function(self)
+        local first = self.key_cursor.first
+        for row = 1, LIST_ROWS do
+            for column = 1, KEY_COLUMNS do
+                local id = (first + row - 2) * KEY_COLUMNS + column - 1
+                local owned = id < KEY_ITEMS and Inventory.has_key_item(id) == true
+                widget("KeyItems.KeyItem" .. row .. "-" .. column):set_text(
+                    owned and Game.Key_Items[id].name or "")
+            end
+        end
+        set_scroll("KeyItems.Scroll", first, self.key_cursor.count)
     end,
 }

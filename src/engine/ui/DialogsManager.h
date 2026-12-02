@@ -275,6 +275,13 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         void Initialise();
 
         /**
+         * Sets how fast the texts of the field windows are written, as in the original game.
+         *
+         * @param[in] speed From 0 (fast) to 255 (slow).
+         */
+        void SetMessageSpeed(const float speed);
+
+        /**
          * Processes an input event.
          *
          * @param[in] event Event to process.
@@ -338,6 +345,20 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         bool ShowScriptMessage(const char* text);
 
         /**
+         * Shows a text in a window that nothing closes, as the tutorials of the menus do.
+         *
+         * @param[in] text The text.
+         * @param[in] x Left of the window.
+         * @param[in] y Top of the window.
+         * @param[in] width Width of the window.
+         * @param[in] height Height of the window.
+         * @return Name of the window, to close it with dialog_close. Empty if there is none free.
+         */
+        std::string ScriptShowTextAt(
+          const char* text, const int x, const int y, const int width, const int height
+        );
+
+        /**
          * Sets or unsets a dialog window as numeric
          *
          * @param[in] d_name Name of the dialog.
@@ -398,6 +419,22 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         void Hide(const char* d_name);
 
         /**
+         * Moves a window (WMOVE).
+         *
+         * @param[in] d_name Name of the window.
+         * @param[in] x Horizontal distance.
+         * @param[in] y Vertical distance.
+         */
+        void ScriptMove(const char* d_name, const int x, const int y);
+
+        /**
+         * Gives a window its default place, size and mode (WREST).
+         *
+         * @param[in] d_name Name of the window.
+         */
+        void ScriptReset(const char* d_name);
+
+        /**
          * Sets a variable in a dialog
          *
          * @param[in] d_name Name of the dialog.
@@ -433,6 +470,14 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
          * lines (0-index). 0 if the dialog doesn't exist.
          */
         int GetCursor(const char* d_name) const;
+
+        /**
+         * Checks if a dialog is closed, for the scripts that can't wait for it (see Sync).
+         *
+         * @param[in] d_name Dialog name.
+         * @return True if it's closed or it doesn't exist.
+         */
+        bool IsClosed(const char* d_name) const;
 
         /**
          * Sets the map name from a text ID.
@@ -565,5 +610,10 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
          * Stored solely to not re-set the text if the time is the same.
          */
         unsigned int timer_seconds_;
+
+        /**
+         * How fast the texts of the field windows are written, from 0 (fast) to 255 (slow).
+         */
+        float message_speed_;
 };
 

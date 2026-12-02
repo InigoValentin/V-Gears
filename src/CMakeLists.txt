@@ -592,6 +592,8 @@ if(APPLE) # Apple specific options
 endif()
 if(WIN32) # Check usage and remove if uneccessary
     add_definitions(-DWIN32 -D__WIN32__ -D_WINDOWS)
+    # V-Gears is linked statically: do not mark its classes dllimport.
+    add_definitions(-DVGEARS_STATIC_LIB)
     add_definitions(-W -mthreads -fmessage-length=0 -fexceptions -fident)
     # Linker options
     add_definitions(
@@ -606,10 +608,7 @@ if (MSVC)
     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP /Zm193")
     add_definitions(-D_CRT_SECURE_NO_WARNINGS)
 endif()
-if (UNIX AND $ENV{COVERAGE}==1) # Coverage options (disables optimization)
-      SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -O0") # debug, no optimisation
-      SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage") # enabling coverage
-endif()
+# Coverage and sanitizers: see CMake/Instrumentation.cmake (ENABLE_COVERAGE, ENABLE_SANITIZERS).
 # Prefer target-level compile definitions and options below (kept conservative).
 
 
@@ -630,6 +629,7 @@ add_subdirectory(modules)
 # The folders of the installer. Its target is defined later, in installer/CMakeLists.txt.
 add_subdirectory(installer/cli)
 add_subdirectory(installer/decompiler)
+add_subdirectory(installer/effects)
 add_subdirectory(installer/extractors)
 add_subdirectory(installer/formats)
 add_subdirectory(installer/gui)
@@ -674,11 +674,12 @@ set(_ui_src "${CMAKE_CURRENT_SOURCE_DIR}/installer/gui/MainWindow.ui")
 # Place generated headers under the build tree parallel to the source dir
 # CMAKE_CURRENT_BINARY_DIR is <build>/src so append 'installer' (not
 # 'src/installer').
-set(_ui_out "${CMAKE_CURRENT_BINARY_DIR}/installer/ui_MainWindow.h")
+set(_ui_out "${CMAKE_CURRENT_BINARY_DIR}/installer_ui/ui_MainWindow.h")
 find_program(QT_UIC_EXECUTABLE NAMES uic uic-qt5 PATHS /usr/lib/qt5/bin /usr/bin /usr/local/bin)
 if(QT_UIC_EXECUTABLE AND EXISTS "${_ui_src}")
     add_custom_command(
         OUTPUT "${_ui_out}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/installer_ui"
         COMMAND ${QT_UIC_EXECUTABLE} -o "${_ui_out}" "${_ui_src}"
         DEPENDS "${_ui_src}"
         COMMENT "Generating ui_MainWindow.h via uic"
@@ -701,12 +702,15 @@ set(VGEARS_OGRE_PLUGIN_DIR "${_vgears_default_plugin_dir}" CACHE PATH "Directory
 message(STATUS "Ogre plugin directory: ${VGEARS_OGRE_PLUGIN_DIR}")
 
 add_library(libvgears STATIC ${VGEARS_SOURCE_FILES})
+if(BUILD_INSTALLER)
+    target_include_directories(libvgears PRIVATE ${VGEARS_X86EMU_INCLUDE_DIR})
+endif()
 target_sources(libvgears PRIVATE installer/extractors/SfxDump.c)
 # Ensure generated ui headers are created before compiling libvgears
 if(DEFINED _GENERATED_UI_TARGET)
     add_dependencies(libvgears ${_GENERATED_UI_TARGET})
     # Generated ui headers live in <build>/src/installer
-    target_include_directories(libvgears PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/installer")
+    target_include_directories(libvgears PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/installer_ui")
 endif()
 
 # Ensure platform macro for scummsys.h selection on Unix
@@ -734,7 +738,7 @@ target_include_directories(libvgears
         ${QT_INCLUDE_DIRS}
 )
 if(DEFINED _GENERATED_UI_TARGET)
-    target_include_directories(libvgears BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/installer")
+    target_include_directories(libvgears BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/installer_ui")
 endif()
     target_link_libraries(libvgears PUBLIC ${VGEARS_LUAJIT_LIBRARIES})
 target_compile_definitions(libvgears PUBLIC TIXML_USE_STL)
@@ -842,6 +846,14 @@ endif()
 # `BOOST_LINK_LIBS` should have been computed earlier (imported targets,
 # find_package, or the robust per-component fallback). Append whatever was found
 # into the final link list for the executable.
+# The component search at the top may have found only some of the libraries V-Gears links (it only looks for the ones
+# Ogre needs on some platforms): add the missing ones from the Boost CMake config.
+find_package(Boost CONFIG QUIET COMPONENTS filesystem program_options)
+foreach(_comp IN ITEMS filesystem program_options)
+    if(TARGET Boost::${_comp} AND NOT "Boost::${_comp}" IN_LIST BOOST_LINK_LIBS)
+        list(APPEND BOOST_LINK_LIBS Boost::${_comp})
+    endif()
+endforeach()
 list(APPEND VGEARS_LIBRARIES ${BOOST_LINK_LIBS} ${OIS_LIBRARIES} ${TinyXML_LIBRARIES})
 if(QT_LINK_LIBS)
     list(APPEND VGEARS_LIBRARIES ${QT_LINK_LIBS})
@@ -882,6 +894,10 @@ endif()
 
 target_link_libraries(v-gears ${VGEARS_LIBRARIES})
 
+# On Windows, copy the DLLs it needs next to it (see CMake/WindowsDeploy.cmake).
+include(WindowsDeploy)
+vgears_deploy_windows_dlls(v-gears)
+
 # Attach include dirs/defs/options to executable as well (uses same sources).
 target_include_directories(v-gears
     PRIVATE
@@ -902,7 +918,7 @@ target_include_directories(v-gears
 # depends on it and can see the generated headers.
 if(DEFINED _GENERATED_UI_TARGET)
     add_dependencies(v-gears ${_GENERATED_UI_TARGET})
-    target_include_directories(v-gears PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/installer")
+    target_include_directories(v-gears PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/installer_ui")
 endif()
 
 # Ensure platform macro for scummsys.h selection on Unix when building the main

@@ -53,7 +53,7 @@ void FieldControlFlowInstruction::ProcessInst(
         case OPCODES::PREQ: ProcessPartyRequest(code_gen, "request"); break;
         case OPCODES::PRQSW: ProcessPartyRequest(code_gen, "start_sync"); break;
         case OPCODES::PRQEW: ProcessPartyRequest(code_gen, "end_sync"); break;
-        case OPCODES::RETTO: ProcessRETTO(code_gen); break;
+        case OPCODES::RETTO: ProcessRETTO(code_gen, eng, md.GetEntityName()); break;
         case OPCODES::WAIT: ProcessWAIT(code_gen); break;
         default:
             code_gen->AddOutputLine(FieldCodeGenerator::FormatInstructionNotImplemented(
@@ -147,13 +147,33 @@ void FieldControlFlowInstruction::ProcessREQEW(
     }
 }
 
-void FieldControlFlowInstruction::ProcessRETTO(CodeGenerator* code_gen){
-    auto entity_index = params_[0]->GetUnsigned();
-    auto priority = params_[1]->GetUnsigned();
-    code_gen->AddOutputLine((
-      boost::format("-- return_to(script_id_in_current_entity=%2%, priority=%1%)")
-      % entity_index % priority
-    ).str());
+void FieldControlFlowInstruction::ProcessRETTO(
+  CodeGenerator* code_gen, const FieldEngine& engine, const std::string& entity
+){
+    // Operands: the priority and the index of a script of the entity, which goes on instead of
+    // this one.
+    const auto priority = params_[0]->GetUnsigned();
+    const auto index = params_[1]->GetUnsigned();
+    try{
+        FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+        const auto& current = engine.EntityByName(entity);
+        const auto& script_name = cg->GetFormatter().GetFriendlyFunctionName(
+          current.GetName(), current.FunctionByIndex(index)
+        );
+        // The last priority is the one of the main loop: it is replaced too, so it doesn't start
+        // again.
+        if (priority == 7) code_gen->AddOutputLine("self.on_update_finished = true");
+        code_gen->AddOutputLine((
+          boost::format("script:request(Script.ENTITY, \"%1%\", \"%2%\", %3%)")
+          % current.GetName() % script_name % priority
+        ).str());
+        code_gen->AddOutputLine("do return 0 end");
+    }
+    catch (const DecompilerException&){
+        code_gen->AddOutputLine((
+          boost::format("-- ERROR call to non existing function index %1%") % index
+        ).str());
+    }
 }
 
 void FieldControlFlowInstruction::ProcessWAIT(CodeGenerator* code_gen){

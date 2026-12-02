@@ -39,19 +39,10 @@ dispatch_menu = function(menu_id, parameter)
     if menu_id == 5 then
         ending_credits()
     elseif menu_id == 6 then
-        if parameter == 64 then
-            name_chocobo()
-        else
-            name_character(parameter)
-        end
+        -- It names a chocobo with the parameters from 100 on.
+        name_character(parameter)
     elseif menu_id == 7 then
-        if parameter == 1 then
-            Party.split_teams(3)
-        elseif parameter == 2 then
-            Party.split_teams(2)
-        else
-            Party.choose_party()
-        end
+        Party.choose_party(parameter)
     elseif menu_id == 8 then
         open_shop(parameter)
     elseif menu_id == 9 then
@@ -60,6 +51,14 @@ dispatch_menu = function(menu_id, parameter)
         open_menu("save")
     elseif menu_id == 15 then
         Party.steal_materia()
+    elseif menu_id == 16 then
+        Party.return_stolen_materia()
+    elseif menu_id == 22 then
+        Party.check_special_materia(parameter)
+    elseif menu_id == 23 then
+        Party.make_special_materia(parameter)
+    elseif menu_id == 24 then
+        Party.record_levels()
     elseif menu_id == 17 then
         Characters.unequip_materia(parameter)
     elseif menu_id == 18 then
@@ -270,17 +269,177 @@ end
 -- as 192.9997 once scaled, and the scripts compare it with the exact value (blin68_1 asks for it to
 -- talk to a character).
 axyzi = function(bx, by, bz, bt, id, ax, ay, az, at, scale)
-    local entity = entity_manager:get_entity_from_index(id)
-    if entity == nil then
-        do return end
-    end
+    store_position(entity_manager:get_entity_from_index(id), bx, by, bz, bt, ax, ay, az, at, scale)
+    return 0
+end
+
+--- Stores the coordinates and walkmesh triangle of a member of the party in memory (PXYZI), as
+-- axyzi does.
+--
+-- @param slot Slot of the party (0 is the first one).
+pxyzi = function(bx, by, bz, bt, slot, ax, ay, az, at, scale)
+    store_position(get_party_entity(slot), bx, by, bz, bt, ax, ay, az, at, scale)
+    return 0
+end
+
+--- Stores the coordinates and walkmesh triangle of an entity, see axyzi. Nothing is stored if there
+-- is no entity.
+store_position = function(entity, bx, by, bz, bt, ax, ay, az, at, scale)
+    if entity == nil then return end
     local x, y, z = entity:get_position()
     local t = entity:get_move_triangle_id()
     Banks[bx][ax] = math.floor(x * scale + 0.5)
     Banks[by][ay] = math.floor(y * scale + 0.5)
     Banks[bz][az] = math.floor(z * scale + 0.5)
     Banks[bt][at] = t
-    return 0
+end
+
+--- Gets the entity of the character in a slot of the party.
+--
+-- @param slot Slot of the party (0 is the first one).
+-- @return The entity, nil if the slot is empty or its character has none in the field.
+get_party_entity = function(slot)
+    local id = Party[slot + 1]
+    if id == nil then return nil end
+    return entity_manager:get_entity_from_character_id(id)
+end
+
+--- Gets the entity of a member of the party for another one to move or turn towards it.
+--
+-- @return The entity, nil if there is none or if it is the one that asks.
+local function get_other_party_entity(entity, slot)
+    local target = get_party_entity(slot)
+    if target == nil or target:get_name() == entity:get_name() then return nil end
+    return target
+end
+
+--- Turns an entity towards a member of the party, and waits for the turn (PTURA).
+--
+-- @param entity Entity that turns.
+-- @param slot Slot of the party (0 is the first one).
+-- @param way Entity.CLOCKWISE, Entity.ANTICLOCKWISE or Entity.CLOSEST.
+-- @param seconds Time the turn lasts.
+turn_to_party_member = function(entity, slot, way, seconds)
+    local target = get_other_party_entity(entity, slot)
+    if target == nil then return end
+    entity:turn_to_entity(target, way, seconds)
+    entity:turn_sync()
+end
+
+--- Turns an entity towards a member of the party at once (PDIRA).
+--
+-- @param entity Entity that turns.
+-- @param slot Slot of the party (0 is the first one).
+face_party_member = function(entity, slot)
+    local target = get_other_party_entity(entity, slot)
+    if target ~= nil then entity:face_entity(target) end
+end
+
+--- Walks to a member of the party, and waits until the entity is there (PMOVA).
+--
+-- @param entity Entity that walks.
+-- @param slot Slot of the party (0 is the first one).
+move_to_party_member = function(entity, slot)
+    local target = get_other_party_entity(entity, slot)
+    if target == nil then return end
+    entity:move_to_entity(target)
+    entity:move_sync()
+end
+
+--- Stores the direction of an entity (GETDIR), from 0 to 255 as in the original game.
+--
+-- @param bank Bank of the destination.
+-- @param address Address of the destination.
+-- @param id Index of the entity in the field.
+getdir = function(bank, address, id)
+    store_direction(entity_manager:get_entity_from_index(id), bank, address)
+end
+
+--- Stores the direction of a member of the party (PGTDR), as getdir does.
+--
+-- @param slot Slot of the party (0 is the first one).
+pgtdr = function(bank, address, slot)
+    store_direction(get_party_entity(slot), bank, address)
+end
+
+--- Stores the direction of an entity, see getdir. Nothing is stored if there is no entity.
+store_direction = function(entity, bank, address)
+    if entity == nil then return end
+    Banks[bank][address] = math.floor(entity:get_rotation() * 256 / 360 + 0.5) % 256
+end
+
+--- Gets the character in a slot of the party (GETPC).
+--
+-- @param slot Slot of the party. From 3 on, the same number is returned, as ff7.exe does.
+-- @return ID of the character, 255 if the slot is empty.
+get_party_character = function(slot)
+    if slot >= 3 then return slot end
+    return Party[slot + 1] or 255
+end
+
+--- Adds HP or MP to a member of the party, up to the maximum and down to 0.
+local function change_party_points(slot, points, amount)
+    local id = Party[slot + 1]
+    if id == nil or Characters[id] == nil then return end
+    local value = Characters[id].stats[points]
+    value.current = math.max(0, math.min(value.max or value.base, value.current + amount))
+end
+
+--- Adds HP to a member of the party (HPU, and HPD with a negative amount).
+--
+-- @param slot Slot of the party (0 is the first one).
+-- @param amount HP to add.
+change_party_hp = function(slot, amount)
+    change_party_points(slot, "hp", amount)
+end
+
+--- Adds MP to a member of the party (MPU, and MPD with a negative amount).
+--
+-- @param slot Slot of the party (0 is the first one).
+-- @param amount MP to add.
+change_party_mp = function(slot, amount)
+    change_party_points(slot, "mp", amount)
+end
+
+--- Gives all their HP and MP to the members of the party (HMPMAX).
+restore_party = function()
+    for slot = 0, 2 do
+        change_party_hp(slot, 65535)
+        change_party_mp(slot, 65535)
+    end
+end
+
+--- Calculates SIN or COS as the field opcodes do: (value * multiplier + addition) / 4096, with the
+-- value from -4096 to 4096 and 4096 units in a turn. The operands are signed words.
+local function field_trigonometry(trigonometry, angle, multiplier, addition)
+    local function signed(value)
+        value = value % 65536
+        if value >= 32768 then return value - 65536 end
+        return value
+    end
+    local value = trigonometry(math.rad(signed(angle) * 360 / 4096)) * 4096
+    -- Truncated towards zero, as ff7.exe does.
+    if value < 0 then value = math.ceil(value) else value = math.floor(value) end
+    return math.floor((value * signed(multiplier) + signed(addition)) / 4096)
+end
+
+--- Sine of an angle (SIN), see field_trigonometry.
+field_sin = function(angle, multiplier, addition)
+    return field_trigonometry(math.sin, angle, multiplier, addition)
+end
+
+--- Cosine of an angle (COS), see field_trigonometry.
+field_cos = function(angle, multiplier, addition)
+    return field_trigonometry(math.cos, angle, multiplier, addition)
+end
+
+--- Ends the game (GAMEOVER). The script that calls it doesn't go on.
+game_over = function()
+    player_lock(true)
+    UiContainer.GameOver.from_field = true
+    script:request(Script.UI, "GameOver", "show", 0)
+    -- Until another map is loaded.
+    while true do script:wait(1) end
 end
 
 --- Stores the X and Y position of an entity in two variables.
@@ -309,30 +468,27 @@ end
 
 --- Displays a window where a name can be assigned to a character.
 --
--- @param id ID of the character to name.
+-- @param id ID of the character to name. 100 or more to name a chocobo, as the field menu does.
 name_character = function(id)
-    -- TODO: Implement.
-    if Characters[id] == nil then
+    local chocobo = id >= UiContainer.NameMenu.CHOCOBO
+    if not chocobo and Characters[id] == nil then
         print("Tried to rename invalid character with ID " .. tostring(id))
         return 0
     end
     -- Cait Sith and Vincent get their data before they are named.
-    Characters.load_recruit_record(id)
-    -- While the name menu is not enabled, the character just gets its default name.
-    if not UiContainer.NameMenu.enabled then
-        UiContainer.NameMenu:apply_default_name(id)
-        -- The level of the character is set once it has a name.
-        Characters.join(id)
-        return 0
-    end
-    UiContainer.NameMenu.id = id
-    UiContainer.NameMenu.chocobo = false
-    script:request(Script.UI, "NameMenu", "show", 0)
+    if not chocobo then Characters.load_recruit_record(id) end
+    -- The button that talked to the character is down: wait for it, or it would act in the menu.
+    while entity_manager:is_key_on(32 + 64) do script:wait(0) end
+    UiContainer.NameMenu.id_character = chocobo and UiContainer.NameMenu.CHOCOBO or id
+    script:request_end_sync(Script.UI, "NameMenu", "show", 0)
+    while UiContainer.current_menu == "name" do script:wait(0) end
+    while entity_manager:is_key_on(32 + 64) do script:wait(0) end
 end
 
---- Displays a window where a name can be assigned to a chocobo.
+--- Displays a window where a name can be assigned to a chocobo. The name is left in the field
+-- variables (bank 11, addresses 0 to 6), from where the scripts copy it.
 name_chocobo = function()
-    -- TODO: Implement.
+    name_character(UiContainer.NameMenu.CHOCOBO)
 end
 
 --- Automatically opens a menu.
@@ -374,6 +530,7 @@ end
 --
 -- @param id ID of the track in the field.
 play_map_music = function(id)
+    if music_locked then return end
     local track_id = audio_manager:get_track_id(id)
     -- A track of the field with no music (-1, an empty AKAO frame of the field file) is silence: the
     -- scenes use it between two tracks, and some fields (trackin) have no music at all.
@@ -395,6 +552,7 @@ end
 -- @param fade_out Fade out parameter of the original opcode (20 means no fade).
 -- @param fade_in Fade in parameter of the original opcode (0 means no fade).
 change_map_music = function(id, fade_out, fade_in)
+    if music_locked then return end
     local track_id = audio_manager:get_track_id(id)
     -- A track with no music is silence (see play_map_music).
     if track_id == -1 then
@@ -408,6 +566,79 @@ change_map_music = function(id, fade_out, fade_in)
     end
 end
 
+--- Plays a sound of the field in a channel.
+--
+-- @param channel Channel, from 1 to 5.
+-- @param pan Side it comes from, from 0 (left) to 127 (right).
+-- @param sound Number of the sound as the scripts give it, 0 to stop the channel.
+field_sound = function(channel, pan, sound)
+    if sound == 0 then
+        audio_manager:stop_channel(channel)
+    else
+        -- ff7.exe plays the sound before the number that it is given (0x73b320), and the
+        -- sounds are named from 0.
+        audio_manager:play_channel_sound(tostring(sound - 1), channel, pan)
+    end
+end
+
+--- Plays up to four sounds of the field at once, in the channels 1 to 4 (SOUND and AKAO).
+--
+-- @param pan Side they come from, see field_sound.
+field_sounds = function(pan, first, second, third, fourth)
+    field_sound(1, pan, first)
+    if second ~= nil then field_sound(2, pan, second) end
+    -- ff7.exe leaves the last two channels alone when they have no sound.
+    if third ~= nil and third ~= 0 then field_sound(3, pan, third) end
+    if fourth ~= nil and fourth ~= 0 then field_sound(4, pan, fourth) end
+end
+
+--- Reads a number from 0 to 255 as a signed byte.
+signed_byte = function(value)
+    value = value % 256
+    if value >= 128 then return value - 256 end
+    return value
+end
+
+--- Indicates that a script has locked the music of the field (MULCK).
+music_locked = false
+
+--- Locks or unlocks the changes of music of the field. Loading a field unlocks them.
+--
+-- @param lock True to lock them.
+music_lock = function(lock)
+    music_locked = lock
+end
+
+--- Sets the music the field goes on with after the next battle (FMUSC).
+--
+-- @param id ID of the track in the field.
+set_resume_music = function(id)
+    if music_locked then return end
+    local track_id = audio_manager:get_track_id(id)
+    if track_id ~= -1 then audio_manager:set_resume_music(tostring(track_id)) end
+end
+
+--- Scrolls the camera to a member of the party (SCRLP).
+--
+-- @param slot Slot of the party (0 is the first one).
+-- @param mode Type of the scroll, see Background2D.
+-- @param seconds Time the scroll lasts.
+scroll_to_party_member = function(slot, mode, seconds)
+    local entity = get_party_entity(slot)
+    if entity ~= nil then background2d:scroll_to_entity(entity, mode, seconds) end
+end
+
+--- Changes the colour of a corner of the windows (SWCOL).
+--
+-- @param corner Corner as ff7.exe counts them: top left, top right, bottom left and bottom right.
+set_window_colour = function(corner, red, green, blue)
+    -- The settings have the bottom corners the other way round.
+    local index = ({1, 2, 4, 3})[corner + 1]
+    if index == nil then return end
+    MenuSettings.config.window_colours[index] = {red, green, blue}
+    UiContainer.ConfigMenu:apply_window_colours()
+end
+
 --- Sets the map name
 --
 -- It's not set from a literal text, but from a dialog identifier.
@@ -416,6 +647,79 @@ end
 set_map_name = function(text_id)
     dialog:set_map_name(text_id)
     System["MapChanger"].location_name = dialog:get_map_name()
+end
+
+--- Sets the speed of the messages of the fields (SMSPD).
+--
+-- @param speed The value of the opcode, from 0 to 255. The higher, the faster.
+set_field_message_speed = function(speed)
+    MenuSettings.config.field_message = math.floor((255 - speed) * 10 / 255 + 0.5)
+    dialog:set_message_speed(255 - speed)
+end
+
+--- Gets the speed of the messages of the fields (GMSPD), as set_field_message_speed takes it.
+--
+-- @return A value from 0 to 255.
+get_field_message_speed = function()
+    return 255 - math.floor(MenuSettings.config.field_message * 255 / 10)
+end
+
+--- Gives the party one of each materia (FLMAT).
+fill_materia = function()
+    for id = 0, 79 do
+        if Game.Materia[id] ~= nil then Materia.add(id) end
+    end
+end
+
+--- Gives the party 99 of each item, weapon, armor and accessory (FLITM).
+fill_items = function()
+    for id = 0, MAX_INVENTORY_SLOTS - 1 do
+        if Game.Items[id] ~= nil then Inventory.add_item(id, 99) end
+    end
+end
+
+--- Removes all the items, weapons, armors and accessories of the party (CLITM).
+clear_items = function()
+    for slot = 1, MAX_INVENTORY_SLOTS do Inventory[slot] = nil end
+end
+
+--- Sets the name of a character to a text of the field (SPCNM).
+--
+-- @param id ID of the character.
+-- @param text_id ID of the text.
+set_character_name = function(id, text_id)
+    if Characters[id] == nil then
+        print("Tried to rename invalid character with ID " .. tostring(id))
+        return
+    end
+    Characters[id].name = text_manager:get_dialog_text(text_id)
+    export_character_names()
+end
+
+--- Resets the variables of the game, as RSGLB does: the saved banks, the party, which is left with
+-- Cloud alone, the entries of the menu and the clocks.
+reset_game_variables = function()
+    for _, bank in ipairs({1, 2, 3, 4, 7, 11, 12, 13, 14, 15}) do
+        for address = 0, Banks.SIZE do
+            Banks[bank][address] = 0
+            if BitBanks[bank] ~= nil and BitBanks[bank][address] ~= nil then
+                for bit = 0, 7 do BitBanks[bank][address][bit] = 0 end
+            end
+        end
+    end
+    set_party(0, nil, nil)
+    for id = 0, 8 do
+        if Characters[id] ~= nil then set_character_enable(id, id == 0) end
+    end
+    -- All the entries of the menu are shown. The other value is set by ff7.exe too, and what it is
+    -- for is not known.
+    Banks[2][28] = 65535
+    Banks[13][104] = 255
+    timer:set_play_time(0)
+    timer:set_timer(0)
+    Battle.set_lock(false)
+    movie_player:set_lock(false)
+    music_lock(false)
 end
 
 --- Shows a choice dialog and stores the result in the selected bank address.
@@ -463,6 +767,9 @@ System["MapChanger"] = {
             if world_record then
                 enter_world_map(world_record, self.point_name)
             else
+                MenuAccess.lock_for_field()
+                Battle.set_lock(false)
+                music_lock(false)
                 map(target)
             end
             player_lock(false) -- enable menu and pc movement after load map

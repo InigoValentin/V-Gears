@@ -52,6 +52,11 @@ class DataInstaller{
             bool battle_models;
 
             /**
+             * Option to record the battle effects.
+             */
+            bool battle_effects;
+
+            /**
              * Option to install kernel data.
              */
             bool kernel;
@@ -264,6 +269,11 @@ class DataInstaller{
              * Converts the battle effect meshes.
              */
             EFFECT_MODELS_CONVERT,
+
+            /**
+             * Records the battle effects.
+             */
+            BATTLE_EFFECTS,
 
             /**
              * Parses item and materia prices from ff7.exe.
@@ -485,6 +495,11 @@ class DataInstaller{
          * Runs a step of the battle data: scenes, attacks, enemies and formations.
          */
         void BattleDataStep();
+
+        /**
+         * Records the battle effects.
+         */
+        void BattleEffectStep();
 
         /**
          * Runs a step of the battle models.

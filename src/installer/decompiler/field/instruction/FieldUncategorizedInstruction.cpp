@@ -29,7 +29,13 @@ void FieldUncategorizedInstruction::ProcessInst(
 ){
     FunctionMetaData md(func.metadata);
     switch (opcode_){
-        case OPCODES::MPDSP: code_gen->WriteTodo(md.GetEntityName(), "MPDSP"); break;
+        case OPCODES::MPDSP:
+            // 1 hides the picture of the field, 0 shows it (0x63a4a0).
+            code_gen->AddOutputLine((
+              boost::format("entity_manager:set_field_display(%1%)")
+              % (params_[0]->GetUnsigned() == 0 ? "true" : "false")
+            ).str());
+            break;
         case OPCODES::SETX: code_gen->WriteTodo(md.GetEntityName(), "SETX"); break;
         case OPCODES::GETX: code_gen->WriteTodo(md.GetEntityName(), "GETX"); break;
         case OPCODES::SEARCHX: code_gen->WriteTodo(md.GetEntityName(), "SEARCHX"); break;

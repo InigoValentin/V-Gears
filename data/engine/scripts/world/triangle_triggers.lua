@@ -61,12 +61,11 @@ System.WorldMap = {
         local world_function = function_index
           and self["world_function_" .. tostring(function_index)]
         if world_function then
-            -- A place can only be entered by the vehicles that the settings say (WorldMapSettings.entry).
-            local record = WorldVM and WorldVM.find_field_entry(world_function)
-            if record and not WorldVM.can_enter(record, self.vehicle, self.landing) then
-                return
+            -- The scripts say which vehicles can enter each place (ReadSpecial(8)).
+            -- The events run it, so it can wait; directly if they are not on.
+            if not (WorldEvents and WorldEvents.run_triangle(world_function)) then
+                world_function(self)
             end
-            world_function(self)
         else
             print(
                 "No world-map function for mesh " .. mesh_index
@@ -187,6 +186,15 @@ local function world_map_for_record(record)
     return 0
 end
 
+--- What has to be ready before the module builds a world map.
+prepare_world_map = function()
+    -- Every field script starts with EntityContainer = {}, which deletes the scripts of the vehicles.
+    local vehicles = loadfile("./engine/scripts/world/vehicles.lua")
+    if vehicles then vehicles() else print("Could not reload the scripts of the vehicles") end
+    console("camera_free true")
+    MenuSettings.pause_available = true
+end
+
 --- Goes from a field to the world map by a field exit.
 -- @param record FIELD.TBL record of the exit. The scripts of the world know where the player and the
 -- vehicles are by it.
@@ -194,13 +202,9 @@ enter_world_map = function(record, point_name)
     -- The "wm<N>" of the fields is one less than the record that the scripts of the world use (the exit of
     -- Fort Condor is wm5 and its record is 6, the one of the submarine station wm41 and its record 42).
     record = record + 1
-    -- Every field script starts with EntityContainer = {}, which deletes the scripts of the vehicles.
-    local vehicles = loadfile("./engine/scripts/world/vehicles.lua")
-    if vehicles then vehicles() else print("Could not reload the scripts of the vehicles") end
+    prepare_world_map()
     System.WorldMap.arrival = record
     System.WorldMap.arrival_name = point_name
-    console("camera_free true")
-    MenuSettings.pause_available = true
     world_map_module:enter(world_map_for_record(record))
 end
 
@@ -227,6 +231,8 @@ EnterFieldScene = function(field_table_id, scenario)
             direction = world_map_module:get_model_heading(player:get_name()),
         }
     end
+    -- The vehicles stay where they are.
+    if WorldSave then WorldSave.keep_vehicles() end
     console("camera_free false")
     load_field_map_request(entry.field, "")
     return 0

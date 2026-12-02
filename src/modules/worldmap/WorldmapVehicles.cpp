@@ -116,11 +116,49 @@ namespace VGears {
 
     void WorldmapModule::UpdateVehicleAnimations(const bool moving){
         const ::Entity* active_entity = EntityManager::getSingleton().ScriptGetPlayerEntity();
-        PlayVehicleAnimation(chocobo_entity_, active_entity, moving, CHOCOBO_ANIMATIONS);
-        PlayVehicleAnimation(buggy_entity_, active_entity, moving, BUGGY_ANIMATIONS);
-        PlayVehicleAnimation(tiny_bronco_entity_, active_entity, moving, TINY_BRONCO_ANIMATIONS);
-        PlayVehicleAnimation(highwind_entity_, active_entity, moving, HIGHWIND_ANIMATIONS);
-        PlayVehicleAnimation(submarine_entity_, active_entity, moving, SUBMARINE_ANIMATIONS);
+        if (scripted_animations_.count(chocobo_entity_) == 0){
+            PlayVehicleAnimation(chocobo_entity_, active_entity, moving, CHOCOBO_ANIMATIONS);
+        }
+        if (scripted_animations_.count(buggy_entity_) == 0){
+            PlayVehicleAnimation(buggy_entity_, active_entity, moving, BUGGY_ANIMATIONS);
+        }
+        if (scripted_animations_.count(tiny_bronco_entity_) == 0){
+            PlayVehicleAnimation(tiny_bronco_entity_, active_entity, moving, TINY_BRONCO_ANIMATIONS);
+        }
+        if (scripted_animations_.count(highwind_entity_) == 0){
+            PlayVehicleAnimation(highwind_entity_, active_entity, moving, HIGHWIND_ANIMATIONS);
+        }
+        if (scripted_animations_.count(submarine_entity_) == 0){
+            PlayVehicleAnimation(submarine_entity_, active_entity, moving, SUBMARINE_ANIMATIONS);
+        }
+        UpdateChocoboRider(active_entity, moving);
+    }
+
+    void WorldmapModule::UpdateChocoboRider(const ::Entity* active_entity, const bool moving){
+        if (chocobo_rider_ == nullptr || chocobo_entity_ == nullptr) return;
+        if (cloud_animating_){
+            // An animation of Cloud on foot: the rider is where he is, until he gets on something.
+            if (active_entity == player_entity_){
+                chocobo_rider_->SetPosition(player_entity_->GetPosition()
+                  - Ogre::Vector3(0, player_height_offset_, 0));
+                chocobo_rider_->GetModel()->getParentSceneNode()->getParentSceneNode()->setOrientation(
+                  player_entity_->GetModel()->getParentSceneNode()->getParentSceneNode()->getOrientation()
+                );
+                return;
+            }
+            cloud_animating_ = false;
+        }
+        const bool riding = active_entity == chocobo_entity_ && chocobo_entity_->IsVisible();
+        chocobo_rider_->SetVisible(riding);
+        if (!riding) return;
+        chocobo_rider_->SetPosition(chocobo_entity_->GetPosition());
+        chocobo_rider_->GetModel()->getParentSceneNode()->getParentSceneNode()->setOrientation(
+          chocobo_entity_->GetModel()->getParentSceneNode()->getParentSceneNode()->getOrientation()
+        );
+        // The third and fourth animations of the model, as long as the ones of the Chocobo: they go with
+        // its idle and running ones (bja and bjb for Cloud).
+        const Ogre::String animation = chocobo_rider_->GetAnimationName(moving ? 3 : 2);
+        if (!animation.empty()) chocobo_rider_->PlayAnimationContinue(animation);
     }
 
     void WorldmapModule::UpdateFlight(
@@ -247,14 +285,6 @@ namespace VGears {
                 if (!FindWalkableSurface(vehicle_position, ground, false, false)) return false;
                 if (vehicle_position.y - ground.y > HIGHWIND_MAX_LANDING_HEIGHT) return false;
                 vehicle_entity->SetPosition(Ogre::Vector3(vehicle_position.x, ground.y, vehicle_position.z));
-                // Landing on the terrain of the northern cave enters it (the function of the triangle runs).
-                uint8 landing_terrain = 0;
-                size_t landing_triangle = 0;
-                if (FindWalkableSurface(vehicle_position, ground, false, false, &landing_terrain, &landing_triangle)
-                  && landing_terrain == VGears::WorldmapFileSerializer::NORTHERND_CAVE
-                  && terrain_.GetTriangles()[landing_triangle].function_id >= 3){
-                    landing_after_unboard_ = &terrain_.GetTriangles()[landing_triangle];
-                }
             }
             player_entity_->SetPosition(surface);
             // The boarding scripts hide Cloud and make him non-solid.
@@ -263,14 +293,6 @@ namespace VGears {
             vehicle_entity->SetTalkable(true);
             entity_manager.ScriptSetPlayerEntity("WorldMapCloud");
             ClearVehicleTerrains();
-            if (landing_after_unboard_ != nullptr){
-                // The Highwind is what entered (the vehicle of the trigger).
-                current_vehicle_ = VehicleType::HIGHWIND;
-                landing_trigger_ = true;
-                TriggerTriangleFunction(*landing_after_unboard_);
-                landing_trigger_ = false;
-                landing_after_unboard_ = nullptr;
-            }
             current_vehicle_ = VehicleType::ON_FOOT;
             return true;
         }

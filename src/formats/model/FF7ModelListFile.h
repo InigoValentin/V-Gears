@@ -113,7 +113,7 @@ namespace VGears{
                 /**
                  * The model type.
                  */
-                ModelType type;
+                ModelType type = UNKNOWN;
 
                 /**
                  * HRC file name.

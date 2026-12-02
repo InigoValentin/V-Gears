@@ -2,20 +2,21 @@
     <script file="engine/scripts/core/config.lua" />
     <script file="engine/scripts/core/data.lua" />
     <script file="engine/scripts/battle/battle.lua" />
+    <script file="engine/scripts/battle/battle_formulas.lua" />
     <script file="game/kernel/accessories.lua" />
     <script file="game/kernel/armors.lua" />
     <script file="game/kernel/attacks.lua" />
     <script file="game/kernel/characters.lua" />
     <script file="game/kernel/commands.lua" />
     <script file="game/battle/battle_cameras.lua" />
-    <script file="game/battle/effects/effect_cameras.lua" />
-    <script file="game/battle/effects/effect_meshes.lua" />
-    <script file="game/battle/effects/effect_animations.lua" />
     <script file="game/battle/effects/effect_sprites.lua" />
     <script file="game/kernel/growth.lua" />
     <script file="game/kernel/items.lua" />
     <script file="game/kernel/key_items.lua" />
+    <script file="game/kernel/limit_manuals.lua" />
+    <script file="game/kernel/magic_order.lua" />
     <script file="game/kernel/materia.lua" />
+    <script file="game/kernel/materia_steal.lua" />
     <script file="game/kernel/shops.lua" />
     <script file="game/kernel/summons.lua" />
     <script file="game/kernel/weapons.lua" />
@@ -29,19 +30,25 @@
     <script file="game/kernel/initial_savemap.lua" />
 
     <script file="engine/scripts/field/field.lua" />
+    <script file="engine/scripts/menu/tutorial.lua" />
     <script file="engine/scripts/world/triangle_triggers.lua" />
     <script file="engine/scripts/world/vehicles.lua" />
     <script file="engine/scripts/world/world_model_table.lua" />
     <script file="engine/scripts/world/world_settings.lua" />
     <script file="engine/scripts/world/world_music.lua" />
     <script file="engine/scripts/world/world_vm.lua" />
+    <script file="engine/scripts/world/world_save.lua" />
     <script file="engine/scripts/world/script_stubs.lua" />
+    <script file="engine/scripts/world/world_events.lua" />
+    <script file="engine/scripts/world/world_chocobo.lua" />
+    <script file="engine/scripts/world/world_zolom.lua" />
+    <script file="engine/scripts/world/world_yuffie.lua" />
     <script file="engine/scripts/battle/battle_ai.lua" />
     <script file="engine/scripts/battle/battle_ai_vm.lua" />
     <script file="engine/scripts/battle/battle_camera.lua" />
-    <script file="engine/scripts/battle/effect_camera.lua" />
-    <script file="engine/scripts/battle/effect_mesh.lua" />
     <script file="engine/scripts/battle/effect_sprite.lua" />
+    <script file="engine/scripts/battle/effect_recorded.lua" />
+    <script file="engine/scripts/battle/effect_death.lua" />
     <script file="engine/scripts/menu/menu_helpers.lua" />
     <script file="engine/scripts/menu/menu_lib.lua" />
 
@@ -50,4 +57,5 @@
 
     <system_script name="MapChanger" />
     <system_script name="WorldMap" />
+    <system_script name="WorldEvents" />
 </scripts>

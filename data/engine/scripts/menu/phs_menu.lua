@@ -15,6 +15,11 @@ local TOTAL_CELLS = PARTY_SLOTS + RESERVE_SLOTS
 -- nine characters fit in the party (3) and the reserve (9).
 local MAX_CHARACTER_ID = 8
 
+--- Frames each of the two texts of a menu opened by a field is shown, and frames per second of
+-- the menus.
+local HELP_FRAMES = 128
+local FRAME_RATE = 60
+
 local function is_party_cell(cell)
     return cell <= PARTY_SLOTS
 end
@@ -98,6 +103,10 @@ end
 -- The party can only be left once it has three characters, or all the available ones if there are
 -- fewer.
 --
+-- When a field script opens it, Start also closes it, and the help alternates with the reason it
+-- was opened. For the teams of the last dungeon (see set_mode), the party can need two characters,
+-- and the locked ones can't be moved at all.
+--
 -- This menu never changes the leader of the field (see Party.get_leader). If the leader leaves the
 -- party, the character of the first slot becomes the leader.
 UiContainer.PhsMenu = UiContainer.Menu.new{
@@ -121,9 +130,21 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
     --- IDs of the available characters that aren't in the party, in the order they are shown.
     reserve = {},
 
+    --- Characters the party needs when a field script opens the menu.
+    size = PARTY_SLOTS,
+
+    --- Number of teams (2 or 3) being made, or nil.
+    split = nil,
+
     states = {
         [""] = {
-            buttons = direction_buttons(),
+            buttons = (function()
+                local buttons = direction_buttons()
+                buttons[Config.ACTIONS.START] = function(self, event)
+                    if event == "Press" then self:on_start() end
+                end
+                return buttons
+            end)(),
             confirm = function(self)
                 return self:on_confirm(self.cursor:index())
             end,
@@ -137,6 +158,49 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
             end,
         },
     },
+
+    --- Sets what the menu is for when a field script opens it.
+    --
+    -- @param mode Parameter of the field menu (see Party.choose_party).
+    set_mode = function(self, mode)
+        mode = mode or 0
+        self.size, self.split = PARTY_SLOTS, nil
+        if mode >= 1 and mode <= PARTY_SLOTS then self.size = mode
+        elseif mode == 4 or mode == 5 then self.split = 2
+        elseif mode == 6 or mode == 7 then self.split = 3
+        elseif mode == 8 then self.size, self.split = 2, 3
+        end
+    end,
+
+    --- Start was pressed: closes the menu opened by a field, if the party is ready.
+    on_start = function(self)
+        if not self.standalone then return end
+        if not self:is_party_complete() then
+            UiContainer.play_sound("Error")
+            return
+        end
+        UiContainer.play_sound("Cursor")
+        self:set_held(nil)
+        script:request_end_sync(Script.UI, "PhsMenu", "hide", 0)
+    end,
+
+    --- Name of the help text shown.
+    help_text = nil,
+
+    --- Writes the help. When a field opened the menu, two texts take turns.
+    update_help = function(self)
+        local request = self.size == 2 and "PhsMenuHelpTwo" or "PhsMenuHelp"
+        local text = request
+        if self.standalone then
+            local frame = math.floor((timer:get_play_time() - self.opened_at) * FRAME_RATE)
+            if math.floor(frame / HELP_FRAMES) % 2 == 0 then
+                text = self.split ~= nil and "PhsMenuSplit" .. self.split or "PhsMenuSelectStart"
+            end
+        end
+        if text == self.help_text then return end
+        self.help_text = text
+        ui_manager:get_widget(ROOT .. "Help.Help"):set_text("<include name=\"" .. text .. "\"/>")
+    end,
 
     --- Gets the character in a cell.
     -- @return Character ID, or nil if the cell is empty.
@@ -183,11 +247,13 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
         end
     end,
 
-    --- Has the party all the characters it can have?
+    --- Has the party all the characters it needs?
     --
-    -- Three are needed, unless there are fewer characters available.
+    -- Three are needed, unless there are fewer characters available. A field can ask for fewer,
+    -- and then there can't be more.
     is_party_complete = function(self)
         local available = party_count() + self:reserve_count()
+        if self.standalone then return party_count() == math.min(self.size, available) end
         return party_count() >= math.min(PARTY_SLOTS, available)
     end,
 
@@ -210,8 +276,10 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
         local character = self:get_character(cell)
         if self.held == nil then
             -- Pick a character.
-            -- A locked character can only be moved inside the party.
-            if character == nil or (is_locked(character) and not is_party_cell(cell)) then return false end
+            -- A locked character can only be moved inside the party, and not at all while making
+            -- teams, as the scripts need the leader to stay first.
+            if character == nil then return false end
+            if is_locked(character) and (self.split ~= nil or not is_party_cell(cell)) then return false end
             self:set_held(cell)
             return
         end
@@ -234,7 +302,8 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
         local a = self:get_character(from)
         local b = self:get_character(to)
         -- Locked characters can swap slots in the party, but can't leave it or join it.
-        if (is_locked(a) or is_locked(b)) and not (is_party_cell(from) and is_party_cell(to)) then
+        local inside = is_party_cell(from) and is_party_cell(to) and self.split == nil
+        if (is_locked(a) or is_locked(b)) and not inside then
             return false
         end
 
@@ -316,6 +385,9 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
         self:set_held(nil)
         self:populate()
         self.cursor:set(1)
+        self.opened_at = timer:get_play_time()
+        self.help_text = nil
+        self:update_help()
         ui_manager:get_widget("PhsMenu"):set_visible(true)
         return 0
     end,
@@ -326,6 +398,7 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
         ui_manager:get_widget("PhsMenu"):set_visible(false)
         if self.standalone then
             self.standalone = false
+            self:set_mode(0)
             self:deactivate("")
             MenuSettings.available = self.menu_was_available
             MenuSettings.pause_available = true

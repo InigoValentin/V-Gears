@@ -38,6 +38,14 @@ void TextHandler::LoadFieldText(const std::string file_name){
     texts.LoadTexts();
 }
 
+void TextHandler::LoadWorldTexts(){
+    float width = 0.0f;
+    float height = 0.0f;
+    if (GetDialog("world_0", width, height) != NULL) return;
+    XmlTextFile texts("./game/world/texts.xml");
+    texts.LoadTexts();
+}
+
 void TextHandler::SetLanguage(const Ogre::String& language){
     language_ = language;
     UnloadTexts();
@@ -129,7 +137,7 @@ std::string TextHandler::GetPartyCharacterName(int position){
         if (current_party_[position - 1] < 0) return "";
         else return GetCharacterName(current_party_[position - 1]);
     }
-    else return std::string("UNKNOWN_PARTY_POS_" + position);
+    else return "UNKNOWN_PARTY_POS_" + std::to_string(position);
 }
 
 void TextHandler::SetCharacterName(int id, const char* name){

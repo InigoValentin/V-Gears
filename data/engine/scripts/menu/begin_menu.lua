@@ -1,6 +1,6 @@
 if UiContainer == nil then UiContainer = {} end
 
---- The begin menu
+--- The begin menu, shown when the game starts: new game, load, and some entries to test things.
 UiContainer.BeginMenu = UiContainer.Menu.new{
 
     id = "begin",
@@ -24,7 +24,6 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
     actions = {
         -- 1: New game
         function(self)
-            audio_manager:play_sound("Window")
             generate_control_key()
             load_field_map_request("md1stin", "")
             console("camera_free false")
@@ -35,7 +34,6 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
 
         -- 2: Load, show save menu.
         function(self)
-            audio_manager:play_sound("Cursor")
             UiContainer.SaveMenu.operation = "load"
             script:request_end_sync(Script.UI, "SaveMenu", "show", 0)
         end,
@@ -137,26 +135,30 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         end,
     },
 
-    --- Handles button events.
-    --
-    -- Handles directional Up, Down and Enter keys.
-    -- @param button Pressed direction or action name.
-    -- @param event Trigger event. Normally, "Press".
-    on_button = function(self, button, event)
-        if self:is_active() then
-            if button == Config.ACTIONS.CONFIRM and event == "Press" then
-                local action = self.actions[self.cursor:index()]
-                if action ~= nil then action(self) end
-            else
-                self.cursor:handle(button, "vertical")
-            end
-        end
-        return 0
-    end,
+    states = {
+        [""] = {
+            cursor = function(self) return self.cursor end,
+            axis = "vertical",
+            -- The sound is played before the action, that may take a while.
+            confirm_sound = false,
+            confirm = function(self, cursor)
+                local position = cursor:index()
+                -- A new game has its own sound.
+                UiContainer.play_sound(position == 1 and "Window" or "Cursor")
+                -- The time of the begin menu isn't played time. Loading a game sets its own.
+                timer:set_play_time(0)
+                Timer.set(0)
+                self.actions[position](self)
+            end,
+        },
+    },
 
     --- Opens the begin menu.
     show = function(self)
         self:activate()
+        -- The cursor starts at the first entry, or where it was left if the cursor memory is on.
+        if not UiContainer.cursor_memory() then self.cursor.position = 1 end
+        self.cursor:refresh()
         ui_manager:get_widget("BeginMenu"):set_visible(true)
         return 0
     end,

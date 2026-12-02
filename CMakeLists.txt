@@ -1,11 +1,12 @@
 # Minimum required CMake and project declaration
 cmake_minimum_required(VERSION 3.5)
 # Enable both C and CXX languages so C and C++ toolchains are configured.
-project(V-Gears VERSION 0.5.0 LANGUAGES C CXX)
+project(V-Gears VERSION 0.6.0 LANGUAGES C CXX)
 
 # Provide a central common include for project-wide policies and defaults.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/CMake")
 include(ProjectCommon)
+include(Instrumentation)
 
 # Configure CMake options
 option(USE_COTIRE "Enable cotire precompiled header support" ON)
@@ -76,6 +77,18 @@ else()
     endif()
     set(VGEARS_LUAJIT_INCLUDE_DIRS ${VGEARS_LUAJIT_INCLUDE_DIR})
     set(VGEARS_LUAJIT_LIBRARIES ${VGEARS_LUAJIT_LIBRARY})
+endif()
+
+# libx86emu runs the battle effect code of ff7.exe in the installer.
+if(BUILD_INSTALLER)
+    find_path(VGEARS_X86EMU_INCLUDE_DIR NAMES x86emu.h)
+    find_library(VGEARS_X86EMU_LIBRARY NAMES x86emu)
+    if(NOT VGEARS_X86EMU_INCLUDE_DIR OR NOT VGEARS_X86EMU_LIBRARY)
+        message(FATAL_ERROR
+            "libx86emu development files were not found. Install libx86emu-dev "
+            "or set VGEARS_X86EMU_INCLUDE_DIR and VGEARS_X86EMU_LIBRARY."
+        )
+    endif()
 endif()
 
 # Where each part is installed. Set before src/, whose install rules use it.

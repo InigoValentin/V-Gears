@@ -14,6 +14,13 @@
  */
 
 #include <boost/test/unit_test.hpp>
+#include <OgreImage.h>
+#include <boost/filesystem.hpp>
+#include <fstream>
+#include <iterator>
+#include "EngineHost.h"
+#include "TestLog.h"
+#include "ImageCodec.h"
 #include "installer/extractors/WindowFonts.h"
 
 namespace{
@@ -166,4 +173,34 @@ BOOST_AUTO_TEST_CASE(WindowFontsTimerFont){
     BOOST_CHECK_EQUAL(Pixel(image, 111, 47), 0xFF00FFFF);
     // Past the right edge of the texture.
     BOOST_CHECK_EQUAL(Pixel(image, 112, 0), 0x000000FF);
+}
+
+BOOST_AUTO_TEST_CASE(WindowFontsSavePngWritesAnImageOfTheSameSize){
+    TestLog::Ensure();
+    EngineHost::Get();
+    // The codec of the images is a plugin of Ogre, that the tests don't load. Without it there is nothing to check.
+    if (!ImageCodec::Load()){
+        BOOST_TEST_MESSAGE("The Ogre plugin Codec_STBI is not available: SavePng is not tested.");
+        return;
+    }
+    const boost::filesystem::path file = boost::filesystem::temp_directory_path() / boost::filesystem::unique_path("vgears-font-%%%%-%%%%.png");
+    WindowFonts::RgbaImage image;
+    image.width = 4;
+    image.height = 2;
+    image.pixels.assign(4 * 2 * 4, 0);
+    // A red pixel in the second row.
+    image.pixels[(1 * 4 + 2) * 4] = 255;
+    image.pixels[(1 * 4 + 2) * 4 + 3] = 255;
+    WindowFonts::SavePng(image, file.string());
+    BOOST_REQUIRE(boost::filesystem::exists(file));
+    Ogre::Image saved;
+    std::ifstream in(file.string().c_str(), std::ios::binary);
+    std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    Ogre::DataStreamPtr stream(new Ogre::MemoryDataStream(bytes.data(), bytes.size(), false));
+    saved.load(stream, "png");
+    BOOST_CHECK_EQUAL(saved.getWidth(), 4u);
+    BOOST_CHECK_EQUAL(saved.getHeight(), 2u);
+    BOOST_CHECK_CLOSE(saved.getColourAt(2, 1, 0).r, 1.0f, 1.0f);
+    BOOST_CHECK_SMALL(saved.getColourAt(0, 0, 0).a, 0.01f);
+    boost::filesystem::remove(file);
 }

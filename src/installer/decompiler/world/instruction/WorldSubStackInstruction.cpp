@@ -40,6 +40,13 @@ void WorldSubStackInstruction::ProcessInst(
         stack.Push(new VarValue("UnknownFunction1B(" + operand + ")"));
         return;
     }
+    if (opcode_ == 0x18 || opcode_ == 0x19){
+        // Distance from the active entity to a light (0x18) or to the entity of a type (0x19).
+        const std::string operand = stack.Pop()->GetString();
+        const std::string name = opcode_ == 0x18 ? "DistanceToPoint" : "DistanceToEntity";
+        stack.Push(new VarValue(name + "(" + operand + ")"));
+        return;
+    }
     if (opcode_ == 0x17){
         // Logic not.
         const std::string condition = WorldEngine::AsCondition(stack.Pop());

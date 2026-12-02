@@ -42,7 +42,7 @@ void FieldCameraInstruction::ProcessInst(
     case OPCODES::VWOFT: ProcessVWOFT(code_gen); break;
     case OPCODES::FADE: ProcessFADE(code_gen); break;
     case OPCODES::FADEW: code_gen->AddOutputLine("screen_fade:wait()"); break;
-    case OPCODES::SCRLP: code_gen->WriteTodo(md.GetEntityName(), "SCRLP"); break;
+    case OPCODES::SCRLP: ProcessSCRLP(code_gen); break;
     case OPCODES::MVCAM:
         // The movie is the background of the field: the models are drawn over it.
         code_gen->AddOutputLine(
@@ -107,6 +107,28 @@ void FieldCameraInstruction::ProcessSCRLC(CodeGenerator* code_gen){
       FieldCodeGenerator::ValueType::Float, 30.0f
     );
     code_gen->AddOutputLine("background2d:scroll_to_player(" + mode + ", " + seconds + ")");
+}
+
+void FieldCameraInstruction::ProcessSCRLP(CodeGenerator* code_gen){
+    // As SCRLA, to the character in a slot of the party. Operands: two banks, the frames, the slot
+    // and the type of the scroll.
+    std::string mode;
+    switch (params_[4]->GetUnsigned()){
+        case 1: mode = "Background2D.NONE"; break;
+        case 2: mode = "Background2D.LINEAR"; break;
+        case 3: mode = "Background2D.SMOOTH"; break;
+        default:
+            code_gen->AddOutputLine("-- SCRLP without effect");
+            return;
+    }
+    FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
+    code_gen->AddOutputLine((
+      boost::format("scroll_to_party_member(%1%, %2%, %3%)")
+      % params_[3]->GetUnsigned() % mode
+      % FieldCodeGenerator::FormatValueOrVariable(
+        cg->GetFormatter(), params_[1]->GetUnsigned(), params_[2]->GetUnsigned(), FieldCodeGenerator::ValueType::Float, 30.0f
+      )
+    ).str());
 }
 
 void FieldCameraInstruction::ProcessSCRLA(CodeGenerator* code_gen, const FieldEngine& engine){

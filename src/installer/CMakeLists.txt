@@ -16,6 +16,7 @@ include_directories (
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
     ${ZLIB_INCLUDE_DIRS}
+    ${VGEARS_X86EMU_INCLUDE_DIR}
     ${OGRE_INCLUDE_DIRS}
     ${QT_QTCORE_INCLUDE_DIR}
     ${QT_QTGUI_INCLUDE_DIR}
@@ -40,10 +41,22 @@ if (UNIX) # For SUDM. TODO: Add elses?
 endif()
 
 
+# Recording the battle effects emulates the game, which takes many minutes without optimisation: those sources are
+# optimised in all the builds.
+if (NOT MSVC)
+    foreach(_effect_source EffectRecorder X86Machine X87)
+        set_source_files_properties(
+            ${PROJECT_SOURCE_DIR}/src/installer/effects/${_effect_source}.cpp PROPERTIES COMPILE_FLAGS "-O2"
+        )
+    endforeach()
+endif()
+
+
 # Generate v-gears-installer executable.
 add_executable (v-gears-installer ${INSTALLER_SOURCE_FILES} ${UIS} ${MOCS} ${RCC_SOURCES})
 target_compile_definitions(v-gears-installer PRIVATE VGEARS_INSTALLER_VERSION="${PROJECT_VERSION}")
 SET_PROPERTY(TARGET v-gears-installer PROPERTY FOLDER "build/v-gears-installer")
+vgears_deploy_windows_dlls(v-gears-installer)
 if (APPLE)
     target_link_libraries(v-gears-installer "-framework CoreFoundation -framework Cocoa -framework IOKit")
 endif()
@@ -63,6 +76,7 @@ target_link_libraries(v-gears-installer
     ${BOOST_LINK_LIBS}
     ${OGRE_LIBRARIES}
     ${ZLIB_LIBRARIES}
+    ${VGEARS_X86EMU_LIBRARY}
 )
 
 # If OgreBites was found by the top-level CMake as a deterministic fallback

@@ -4,8 +4,13 @@ vgears_sources(
     WorldmapData.cpp
     WorldmapEncounters.cpp
     WorldmapEntities.cpp
+    WorldmapEffects.cpp
+    WorldmapMinimap.cpp
+    WorldmapParticles.cpp
+    WorldmapSky.cpp
     WorldmapModule.cpp
     WorldmapSnow.cpp
+    WorldmapState.cpp
     WorldmapSubmarine.cpp
     WorldmapTerrain.cpp
     WorldmapTextures.cpp

@@ -272,7 +272,7 @@ class CodeGenerator {
         /**
          * Current indentation level.
          */
-        uint indent_level_;
+        unsigned int indent_level_;
 
         /**
          * Graph vertex currently being processed.

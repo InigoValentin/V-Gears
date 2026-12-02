@@ -1,61 +1,120 @@
 <screen name="NameMenu" script="engine/scripts/menu/name_menu.lua" visible="false">
     <sprite name="Background" x="0" y="0" width="100%" height="100%" colour="0 0 0" visible="true"/>
+    <!-- Positions are the ones of the original game, as percents of its 320 x 240 screen. -->
     <widget name="Container" width="40%" height="40%" x="0" y="0" align="left" valign="top" scale="2.5 2.5" visible="true">
-        <widget name="Help" x="0" y="0" width="100%" height="24" visible="true">
+        <widget name="Help" x="0%" y="0%" width="100%" height="14.17%" visible="true">
             <prototype name="Window" />
-            <text_area name="Help" text_name="NameMenuHelp" x="16" y="6" font="FFVIIFont" visible="true" />
+            <text_area name="Help" text_name="NameMenuHelp" x="8%" y="40%" font="FFVIIFont" visible="true" />
         </widget>
-        <widget name="Character" width="100%" x="0" y="24" height="70" visible="true">
-            <prototype name="Window"/>
-            <sprite name="Portrait" image="other/choco.png" x="10" y="12" width="42" height="48" visible="true" />
-            <widget name="Name" width="72" height="16" x="80" y="50%-8" visible="true">
-                <text_area name="Char1" x="1" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char2" x="11" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char3" x="21" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char4" x="31" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char5" x="41" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char6" x="51" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char7" x="61" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char8" x="71" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char9" x="81" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char10" x="91" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char11" x="101" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <text_area name="Char12" x="111" y="0" width="8" height="16" visible="true" font="FFVIIFont" />
-                <sprite name="Score1" x="0" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score2" x="10" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score3" x="20" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score4" x="30" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score5" x="40" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score6" x="50" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score7" x="60" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score8" x="70" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score9" x="80" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score10" x="90" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score11" x="100" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
-                <sprite name="Score12" x="110" y="11" width="8" height="0.3" colour="0.6 0.6 0.6" visible="true"/>
+        <widget name="Character" x="0%" y="14.17%" width="100%" height="25%" visible="true">
+            <prototype name="Window" />
+            <sprite name="Portrait" image="other/choco.png" x="6%" y="9%" width="48" height="58" visible="true" />
+            <widget name="Name" x="0" y="0" width="100%" height="100%" visible="true">
+                <text_area name="Char1" x="26.25%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line1" x="26.25%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char2" x="29.69%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line2" x="29.69%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char3" x="33.12%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line3" x="33.12%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char4" x="36.56%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line4" x="36.56%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char5" x="40%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line5" x="40%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char6" x="43.44%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line6" x="43.44%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char7" x="46.88%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line7" x="46.88%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char8" x="50.31%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line8" x="50.31%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
+                <text_area name="Char9" x="53.75%" y="36.67%" font="FFVIIFont" visible="true" />
+                <sprite name="Line9" x="53.75%" y="61.67%" width="10" height="1" colour="0.8 0.8 0.8" visible="true"/>
             </widget>
         </widget>
-        <widget name="Options" x="100%-80" y="100%-58" width="80" height="58" visible="true">
+        <widget name="KeysWindow" x="0%" y="39.17%" width="72.81%" height="60.83%" visible="true">
             <prototype name="Window" />
-            <text_area name="Clear" text_name="NameMenuClear" x="15" y="100%-50" font="FFVIIFont" visible="true" />
-            <text_area name="Default" text_name="NameMenuDefault" x="15" y="100%-35" font="FFVIIFont" visible="true" />
-            <text_area name="Confirm" text_name="NameMenuConfirm" x="15" y="100%-20" font="FFVIIFont" visible="true" />
-            <sprite name="Cursor" image="icons/cursor.png" x="-10" y="100%-48" width="24" height="17" visible="true">
-                <animation name="Position1" length="0" y="0:100%-50" />
-                <animation name="Position2" length="0" y="0:100%-35" />
-                <animation name="Position3" length="0" y="0:100%-20" />
-            </sprite>
         </widget>
-        <widget name="Confirm" x="50%-60" y="50%-40" width="120" height="80" visible="false" >
+        <widget name="OptionsWindow" x="72.81%" y="39.17%" width="27.19%" height="60.83%" visible="true">
             <prototype name="Window" />
-            <text_area name="Ask" text_name="NameMenuConfirmMsg" x="20" y="10" width="100" height="12" font="FFVIIFont" visible="true" />
-            <text_area name="Name" x="22" y="30" font="FFVIIFont" visible="true" colour="0 0.8 1"/>
-            <text_area name="Yes" text_name="Yes" x="20" y="55" font="FFVIIFont" visible="true" />
-            <text_area name="No" text_name="No" x="80" y="55" font="FFVIIFont" visible="true" />
-            <sprite name="Cursor" image="icons/cursor.png" x="-4" y="55" width="24" height="17" visible="true">
-                <animation name="Position1" length="0" x="0:-4" />
-                <animation name="Position2" length="0" x="0:56" />
-            </sprite>
+        </widget>
+        <widget name="Keys" x="0" y="0" width="100%" height="100%" visible="true">
+            <text_area name="Key1" x="12.5%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key2" x="17.81%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key3" x="23.12%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key4" x="28.44%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key5" x="33.75%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key6" x="39.06%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key7" x="44.38%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key8" x="49.69%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key9" x="55%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key10" x="60.31%" y="43.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Key11" x="12.5%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key12" x="17.81%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key13" x="23.12%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key14" x="28.44%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key15" x="33.75%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key16" x="39.06%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key17" x="44.38%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key18" x="49.69%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key19" x="55%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key20" x="60.31%" y="50.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Key21" x="12.5%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key22" x="17.81%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key23" x="23.12%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key24" x="28.44%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key25" x="33.75%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key26" x="39.06%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key27" x="44.38%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key28" x="49.69%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key29" x="55%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key30" x="60.31%" y="57.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Key31" x="12.5%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key32" x="17.81%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key33" x="23.12%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key34" x="28.44%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key35" x="33.75%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key36" x="39.06%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key37" x="44.38%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key38" x="49.69%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key39" x="55%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key40" x="60.31%" y="65%" font="FFVIIFont" visible="true" />
+            <text_area name="Key41" x="12.5%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key42" x="17.81%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key43" x="23.12%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key44" x="28.44%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key45" x="33.75%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key46" x="39.06%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key47" x="44.38%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key48" x="49.69%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key49" x="55%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key50" x="60.31%" y="72.08%" font="FFVIIFont" visible="true" />
+            <text_area name="Key51" x="12.5%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key52" x="17.81%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key53" x="23.12%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key54" x="28.44%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key55" x="33.75%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key56" x="39.06%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key57" x="44.38%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key58" x="49.69%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key59" x="55%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key60" x="60.31%" y="79.17%" font="FFVIIFont" visible="true" />
+            <text_area name="Key61" x="12.5%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key62" x="17.81%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key63" x="23.12%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key64" x="28.44%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key65" x="33.75%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key66" x="39.06%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key67" x="44.38%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key68" x="49.69%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key69" x="55%" y="86.25%" font="FFVIIFont" visible="true" />
+            <text_area name="Key70" x="60.31%" y="86.25%" font="FFVIIFont" visible="true" />
+            <sprite name="Cursor" image="icons/cursor.png" x="0" y="0" width="24" height="17" visible="true"/>
+        </widget>
+        <widget name="Options" x="0" y="0" width="100%" height="100%" visible="true">
+            <text_area name="Space" text_name="NameMenuSpace" x="79.38%" y="68.75%" font="FFVIIFont" visible="true" />
+            <text_area name="Delete" text_name="NameMenuDelete" x="79.38%" y="75.83%" font="FFVIIFont" visible="true" />
+            <text_area name="Select" text_name="NameMenuSelect" x="79.38%" y="82.92%" font="FFVIIFont" visible="true" />
+            <text_area name="Default" text_name="NameMenuDefault" x="79.38%" y="90%" font="FFVIIFont" visible="true" />
+            <sprite name="Cursor" image="icons/cursor.png" x="0" y="0" width="24" height="17" visible="false"/>
         </widget>
     </widget>
 </screen>

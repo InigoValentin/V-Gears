@@ -1,400 +1,625 @@
 if UiContainer == nil then UiContainer = {} end
 
---- The item menu.
-UiContainer.MateriaMenu = {
+local ROOT = "MateriaMenu.Container."
 
-    --- Current header cursor row (1: Check/Weapon, 2: Order/Armor).
-    header_position_row = 1,
+--- Rows visible in the materia list and in the abilities list.
+local LIST_ROWS = 10
 
-    --- Current header cursor position (1: Check/Order, 2-9: Weapon/Armor slots).
-    header_position = 1,
+--- Number of commands in each column of the Check window.
+local COMMAND_ROWS = 4
 
-    --- Current header cursor max row.
-    header_position_row_total = 2,
+--- Rows of the header: the weapon (with Check) and the armor (with Order).
+local PARTS = { "weapon", "armor" }
 
-    --- Current header cursor max position.
-    header_position_total = 9,
+--- Options of the Order menu, in order.
+local ORDER = { ARRANGE = 1, EXCHANGE = 2, REMOVE_ALL = 3, TRASH = 4 }
+
+--- Descriptions of the options of the Order menu.
+local ORDER_HELP = {
+    "Sort the materia in the inventory",
+    "Exchange materia between the characters and the inventory",
+    "Remove all the materia equipped on the character",
+    "Trash materia",
+}
+
+--- Cursors of the menu. Each one has a widget for the cursor that is being moved and, except the
+-- abilities one, a blinking one that stays where a choice was made while the player is deeper in the
+-- menu. Both widgets define the same "Position..." animations.
+local CURSORS = {
+    header = { active = "Character.Cursor", held = "Character.Held" },
+    commands = { active = "Details.Commands.Box.Cursor", held = "Details.Commands.Box.Held" },
+    order = { active = "OrderMenu.Cursor", held = "OrderMenu.Held" },
+    list = { active = "List.Cursor", held = "List.Held" },
+    abilities = { active = "Abilities.Cursor" },
+}
+
+--- Cursors and windows shown in each state of the menu. The cursors that are not listed are hidden.
+local LAYOUT = {
+    [""] = { header = "active" },
+    commands = { header = "held", commands = "active" },
+    abilities = { header = "held", commands = "held", abilities = "active", windows = { "Abilities" } },
+    list = { header = "held", list = "active" },
+    -- The Order window covers the header, so its cursor is not shown with it.
+    order = { order = "active", windows = { "OrderMenu" } },
+    trash = { order = "held", list = "active", windows = { "OrderMenu" } },
+    trash_confirm = { order = "held", list = "held", windows = { "OrderMenu", "TrashWindow" } },
+}
+
+--- Windows that are only shown in some states.
+local WINDOWS = { "Abilities", "OrderMenu", "TrashWindow" }
+
+--- Effects of the materia on the stats, in the order they are shown.
+local STATS = {
+    { key = "str", name = "StatStr", suffix = "" },
+    { key = "vit", name = "StatVit", suffix = "" },
+    { key = "mag", name = "StatMag", suffix = "" },
+    { key = "spr", name = "StatSpr", suffix = "" },
+    { key = "dex", name = "StatDex", suffix = "" },
+    { key = "lck", name = "StatLck", suffix = "" },
+    { key = "hp", name = "StatHP", suffix = "%" },
+    { key = "mp", name = "StatMP", suffix = "%" },
+}
+
+--- Rows for the effects in the details window.
+local EFFECT_ROWS = 7
+
+--- Gets a widget of the menu.
+-- @param path Path of the widget, from the container of the menu.
+local function widget(path)
+    return ui_manager:get_widget(ROOT .. path)
+end
+
+--- Gets the level of a materia.
+--
+-- @param data Definition of the materia (an entry of Game.Materia).
+-- @param ap AP of the materia.
+-- @return Level, and maximum level.
+local function materia_level(data, ap)
+    local levels = data.levels_ap or {}
+    local level = 0
+    for _, level_ap in ipairs(levels) do
+        if level_ap > ap then break end
+        level = level + 1
+    end
+    return level, #levels
+end
+
+--- Shows the stars of the level of a materia.
+--
+-- @param prefix Path of the star widgets, without the number.
+-- @param type Type of the materia.
+local function populate_stars(prefix, type, level, max_level)
+    for star = 1, 5 do
+        local sprite = widget(prefix .. star)
+        sprite:set_visible(star <= max_level)
+        if star <= max_level then
+            sprite:set_image((star <= level and "icons/materia_star_" or "icons/materia_star_empty_")
+                .. tostring(type) .. ".png")
+        end
+    end
+end
+
+--- Gets the text for the ability of an independent materia.
+local function independent_text(materia, level)
+    local ability = materia.ability
+    local bonus = 0
+    for l = 1, level do
+        bonus = ability.param[l] or bonus
+    end
+    local value = "<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
+    local percent = {
+        [Materia.ABILITY.MP_PLUS] = "StatMP",
+        [Materia.ABILITY.HP_PLUS] = "StatHP",
+        [Materia.ABILITY.STR_PLUS] = "StatStr",
+        [Materia.ABILITY.VIT_PLUS] = "StatVit",
+        [Materia.ABILITY.MAG_PLUS] = "StatMag",
+        [Materia.ABILITY.DEX_PLUS] = "StatDex",
+        [Materia.ABILITY.LCK_PLUS] = "StatLck",
+    }
+    local plain = {
+        [Materia.ABILITY.EXP_PLUS] = "<include name=\"StatEXP\"/> +",
+        [Materia.ABILITY.MONEY_PLUS] = "<include name=\"Currency\"/> +",
+        [Materia.ABILITY.ENCOUNTER_DOWN] = "<include name=\"MateriaEncounters\"/> -",
+        [Materia.ABILITY.ENCOUNTER_UP] = "<include name=\"MateriaEncountersChocobo\"/> -",
+    }
+    if percent[ability.id] ~= nil then
+        return "<include name=\"" .. percent[ability.id] .. "\"/> +" .. value
+    elseif plain[ability.id] ~= nil then
+        return plain[ability.id]
+    elseif ability.id == Materia.ABILITY.COVER then
+        return materia.name .. " +" .. value
+    end
+    return materia.name
+end
+
+--- Gets the abilities a materia gives, as shown in its details.
+--
+-- @return List of {text = text to show, enabled = false if the level is not reached yet}.
+local function materia_abilities(materia, level)
+    local list = {}
+    local function add(text, enabled) list[#list + 1] = {text = text, enabled = enabled ~= false} end
+    if materia.type == Materia.TYPE.MAGIC then
+        local levels = {}
+        for attack_level in pairs(materia.magic) do levels[#levels + 1] = attack_level end
+        table.sort(levels)
+        for _, attack_level in ipairs(levels) do
+            add(Game.Attacks[materia.magic[attack_level]].name, level >= attack_level)
+        end
+    -- Master Summon has too many to show them: its description says what it does.
+    elseif materia.type == Materia.TYPE.SUMMON and Game.Attacks[materia.summon] ~= nil then
+        add(Game.Attacks[materia.summon].name)
+    elseif materia.type == Materia.TYPE.COMMAND then
+        for attack_level, command in ipairs(materia.command) do
+            add(Game.Commands[command].name, level >= attack_level)
+        end
+    elseif materia.type == Materia.TYPE.INDEPENDENT and materia.ability ~= nil then
+        add(independent_text(materia, level))
+    elseif materia.type == Materia.TYPE.SUPPORT then
+        add(materia.name)
+    end
+    return list
+end
+
+--- The materia menu.
+--
+-- At first the cursor is in the header: Check and the slots of the weapon, and Order and the slots
+-- of the armor. The window at the bottom left shows the details of what is highlighted.
+--
+--  * Check goes over the commands of the character. OK on one with a list (magic, summons or enemy
+--    skills) shows it.
+--  * Order opens a window to arrange the inventory, exchange materia between characters, remove all
+--    the materia of the character or trash materia (choosing one in the list and confirming).
+--  * A slot goes to the materia list, to put the chosen materia in it (swapping it with the one it
+--    had, or removing it if an empty position is chosen).
+--
+-- In the header, L1 and R1 change to another character of the party, the menu button (triangle)
+-- removes the materia of the highlighted slot, and the extra button (square) goes to the equip menu.
+--
+-- While the player is in one of those, a blinking cursor stays where the choice was made.
+UiContainer.MateriaMenu = UiContainer.Menu.new{
+
+    id = "materia",
+    parent = "main",
 
     --- ID of the character the menu is open for.
     char_id = -1,
 
-    --- Cursor position in the materia list.
-    list_position = 1,
-
-    --- Max cursor postion in the materia list.
-    list_position_total = 10,
-
-    --- First visible position in the materia list
-    list_first_visible = 1,
-
-    --- Max materias in the list
-    list_size = 200,
+    --- Position of the cursor in the header: row (see PARTS) and column. Column 1 is Check or
+    -- Order, the rest are the slots.
+    header_row = 1,
+    header_column = 1,
 
     --- Commands of the character, shown in the Check window.
     commands = {},
 
+    --- Entries of the list of spells, summons or enemy skills of a command.
+    abilities = {},
+
+    --- Cursor over the materia of the inventory.
+    list_cursor = UiContainer.ListCursor.new{
+        rows = LIST_ROWS,
+        count = MAX_MATERIA_SLOTS,
+        on_scroll = function() UiContainer.MateriaMenu:populate_list() end,
+        on_move = function() UiContainer.MateriaMenu:on_list_move() end,
+    },
+
     --- Cursor over the commands of the Check window (columns of four, filled top to bottom).
     command_cursor = UiContainer.Cursor.new{
-        widget = "MateriaMenu.Container.Details.Commands.Box.Cursor",
         total = 1,
-        on_move = function() UiContainer.MateriaMenu:populate_command_help() end,
+        on_move = function() UiContainer.MateriaMenu:on_command_move() end,
     },
 
     --- Cursor over the options of the Order menu.
     order_cursor = UiContainer.Cursor.new{
-        widget = "MateriaMenu.Container.OrderMenu.Cursor",
-        total = 4,
-        wrap = true,
-        on_move = function() UiContainer.MateriaMenu:populate_order_help() end,
+        total = #ORDER_HELP,
+        on_move = function() UiContainer.MateriaMenu:on_order_move() end,
     },
-
-    --- Descriptions of the options of the Order menu.
-    ORDER_HELP = {
-        "Sort the materia in the inventory",
-        "Exchange materia between the characters and the inventory",
-        "Remove all the materia equipped on the character",
-        "Trash materia",
-    },
-
-    --- Options of the Order menu that are not available yet.
-    ORDER_DISABLED = {},
-
-    --- True while the materia list is used to choose a materia to trash (Order > Trash).
-    trash_mode = false,
-
-    --- Entries of the list of spells, summons or enemy skills of a command.
-    abilities = {},
 
     --- Cursor over the abilities list.
     ability_cursor = UiContainer.ListCursor.new{
-        widget = "MateriaMenu.Container.Abilities.Cursor",
-        rows = 10,
+        rows = LIST_ROWS,
         on_scroll = function() UiContainer.MateriaMenu:populate_abilities() end,
-        on_move = function() UiContainer.MateriaMenu:populate_ability_help() end,
+        on_move = function() UiContainer.MateriaMenu:on_ability_move() end,
     },
 
-    --- Run when the menu is creaded.
-    --
-    -- It does nothing.
-    on_start = function(self)
-        return 0
-    end,
+    states = {
+        --- Moving over the header.
+        [""] = {
+            confirm = function(self) return self:confirm_header() end,
+            cancel = function(self)
+                script:request_end_sync(Script.UI, "MateriaMenu", "hide", 0)
+            end,
+            buttons = {
+                [Config.CONTROLS.UP] = function(self) self:move_header(-1, 0) end,
+                [Config.CONTROLS.DOWN] = function(self) self:move_header(1, 0) end,
+                [Config.CONTROLS.LEFT] = function(self) self:move_header(0, -1) end,
+                [Config.CONTROLS.RIGHT] = function(self) self:move_header(0, 1) end,
+                [Config.ACTIONS.L1] = function(self, event)
+                    if event == "Press" then self:change_character(-1) end
+                end,
+                [Config.ACTIONS.R1] = function(self, event)
+                    if event == "Press" then self:change_character(1) end
+                end,
+                -- Square.
+                [Config.ACTIONS.EXTRA] = function(self, event)
+                    if event == "Press" then self:open_equip_menu() end
+                end,
+                -- Triangle.
+                [Config.ACTIONS.MENU] = function(self, event)
+                    if event == "Press" then self:remove_materia() end
+                end,
+            },
+        },
 
-    --- Handles button events.
-    --
-    -- For the current submenu, handles directional keys, enter and escape events.
-    -- @param button Pressed direction or action name.
-    -- @param event Trigger event. Normally, "Press".
-    on_button = function(self, button, event)
-        if UiContainer.current_menu == "materia" then
-            if UiContainer.current_submenu == "" then
-                -- TODO: Handle L1/R1 (change character)
-                -- TODO: Handle square: Materia menu
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    UiContainer.current_menu = "main"
-                    script:request_end_sync(Script.UI, "MateriaMenu", "hide", 0)
-                elseif button == Config.CONTROLS.DOWN then
-                    audio_manager:play_sound("Cursor")
-                    self.header_position_row = self.header_position_row + 1
-                    if self.header_position_row > self.header_position_row_total then
-                        self.header_position_row = 1
-                    end
-                    ui_manager:get_widget("MateriaMenu.Container.Character.Cursor"):set_default_animation("Position" .. self.header_position_row .. "-" .. self.header_position)
-                    self.populate_details(self, false)
-                elseif button == Config.CONTROLS.UP then
-                    audio_manager:play_sound("Cursor")
-                    self.header_position_row = self.header_position_row - 1
-                    if self.header_position_row < 1 then
-                        self.header_position_row = self.header_position_row_total
-                    end
-                    ui_manager:get_widget("MateriaMenu.Container.Character.Cursor"):set_default_animation("Position" .. self.header_position_row .. "-" .. self.header_position)
-                    self.populate_details(self, false)
-                elseif button == Config.CONTROLS.RIGHT then
-                    audio_manager:play_sound("Cursor")
-                    self.header_position = self.header_position + 1
-                    if self.header_position > self.header_position_total then
-                        self.header_position = 1
-                    end
-                    ui_manager:get_widget("MateriaMenu.Container.Character.Cursor"):set_default_animation("Position" .. self.header_position_row .. "-" .. self.header_position)
-                    self.populate_details(self, false)
-                elseif button == Config.CONTROLS.LEFT then
-                    audio_manager:play_sound("Cursor")
-                    self.header_position = self.header_position - 1
-                    if self.header_position < 1 then
-                        self.header_position = self.header_position_total
-                    end
-                    ui_manager:get_widget("MateriaMenu.Container.Character.Cursor"):set_default_animation("Position" .. self.header_position_row .. "-" .. self.header_position)
-                    self.populate_details(self, false)
-                elseif button == Config.ACTIONS.CONFIRM then
-                    if self.header_position_row == 1 and self.header_position == 1 then
-                        if #self.commands == 0 then
-                            audio_manager:play_sound("Error")
-                        else
-                            audio_manager:play_sound("Cursor")
-                            self.submenu_commands(self)
-                        end
-                    elseif self.header_position_row == 2 and self.header_position == 1 then
-                        audio_manager:play_sound("Cursor")
-                        self.submenu_order(self)
-                    else
-                        -- TODO: Check for  avalid slot before entering list
-                        if self.header_position_row == 1 and #(Game.Items[Characters[self.char_id].weapon.id].slots) > self.header_position - 2 then
-                            self.submenu_list(self)
-                        elseif self.header_position_row == 2 and #(Game.Items[Characters[self.char_id].armor.id].slots) > self.header_position -2  then
-                            self.submenu_list(self)
-                        else
-                            audio_manager:play_sound("Error")
-                            return 0
-                        end
-                        audio_manager:play_sound("Cursor")
-                    end
-                -- TODO: Triangle->Remove
-                else
-                    return 0
-                end
-            elseif UiContainer.current_submenu == "order" then
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    self.submenu_none(self)
-                elseif button == Config.ACTIONS.CONFIRM and event == "Press" then
-                    self.run_order(self)
-                elseif event == "Press" or event == "Repeat" then
-                    self.order_cursor:handle(button, "vertical")
-                end
-            elseif UiContainer.current_submenu == "commands" then
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    self.submenu_none(self)
-                elseif button == Config.ACTIONS.CONFIRM and event == "Press" then
-                    self.open_command(self)
-                elseif event == "Press" or event == "Repeat" then
-                    self:move_command_cursor(button)
-                end
-            elseif UiContainer.current_submenu == "abilities" then
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    self.submenu_commands(self)
-                elseif event == "Press" or event == "Repeat" then
-                    self.ability_cursor:handle(button, "vertical")
-                end
-            elseif UiContainer.current_submenu == "list" then
-                if button == Config.CONTROLS.DOWN then
-                    if self.list_first_visible + self.list_position > self.list_size then
-                        -- At the very end, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    if self.list_position == self.list_position_total then
-                        -- The cursor is at the end. Scroll page, but dont change cursor.
-                        self.list_first_visible = self.list_first_visible + 1
-                        self.populate_list(self)
-                    else
-                        -- The cursor is not at the end, move cursor down.
-                        self.list_position = self.list_position + 1
-                    end
-                    ui_manager:get_widget("MateriaMenu.Container.List.Cursor"):set_default_animation("Position" .. self.list_position)
-                    -- Show details
-                    self.populate_details(self, true)
-                elseif button == Config.CONTROLS.UP then
-                    if self.list_first_visible == 1 and self.list_position == 1 then
-                        -- At the very begining, do nothing
-                        audio_manager:play_sound("Error")
-                        return 0
-                    end
-                    audio_manager:play_sound("Cursor")
-                    if self.list_position == 1 then
-                        -- The cursor is at the end. Scroll page, but dont change cursor.
-                        self.list_first_visible = self.list_first_visible - 1
-                        self.populate_list(self)
-                    else
-                        -- The cursor is not at the end, move cursor down.
-                        self.list_position = self.list_position - 1
-                    end
-                    ui_manager:get_widget("MateriaMenu.Container.List.Cursor"):set_default_animation("Position" .. self.list_position)
-                    -- Show details
-                    self.populate_details(self, true)
-                elseif button == Config.ACTIONS.R1 then
-                    if self.list_first_visible + self.list_position_total < self.list_size - self.list_position_total then
-                        audio_manager:play_sound("Cursor")
-                        self.list_first_visible = self.list_first_visible + self.list_position_total
-                        self.populate_list(self)
-                        self.populate_details(self, true)
-                    else
-                        audio_manager:play_sound("Error")
-                    end
-                elseif button == Config.ACTIONS.L1 then
-                    if self.list_first_visible - self.list_position_total > 1 then
-                        audio_manager:play_sound("Cursor")
-                        self.list_first_visible = self.list_first_visible - self.list_position_total
-                        self.populate_list(self)
-                        self.populate_details(self, true)
-                    else
-                        audio_manager:play_sound("Error")
-                    end
-                elseif button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    if self.trash_mode then
-                        self.submenu_order(self)
-                        self.order_cursor:set(4)
-                    else
-                        self.submenu_none(self)
-                    end
-                elseif button == Config.ACTIONS.CONFIRM then
-                    if self.trash_mode then
-                        self.submenu_trash_confirm(self)
-                    else
-                        -- TODO: Replace for "Equip materia" sound.
-                        audio_manager:play_sound("Cursor")
-                        self.equip_materia(self)
-                    end
-                end
-            elseif UiContainer.current_submenu == "trash_confirm" then
-                if button == Config.ACTIONS.CANCEL and event == "Press" then
-                    audio_manager:play_sound("Back")
-                    self.submenu_trash(self)
-                elseif button == Config.ACTIONS.CONFIRM and event == "Press" then
-                    self.trash_materia(self)
-                end
-            end
-        end
-        return 0
-    end,
+        --- Choosing the materia to put in a slot.
+        list = {
+            cursor = function(self) return self.list_cursor end,
+            axis = "vertical",
+            confirm_sound = false,
+            confirm = function(self)
+                UiContainer.play_sound(UiContainer.Sound.EQUIP)
+                self:equip_materia()
+                self:enter("")
+            end,
+            cancel = function(self) self:enter("") end,
+            buttons = {
+                [Config.ACTIONS.L1] = function(self) self:move_list_page(-1) end,
+                [Config.ACTIONS.R1] = function(self) self:move_list_page(1) end,
+            },
+        },
 
-    --- Opens the materia menu.
-    --
-    -- Populates and updates displayed data before opening.
+        --- Choosing an option of the Order menu.
+        order = {
+            cursor = function(self) return self.order_cursor end,
+            axis = "vertical",
+            confirm_sound = false,
+            confirm = function(self, cursor) return self:run_order(cursor:index()) end,
+            cancel = function(self) self:enter("") end,
+        },
+
+        --- Choosing the materia to trash.
+        trash = {
+            cursor = function(self) return self.list_cursor end,
+            axis = "vertical",
+            confirm = function(self)
+                if Materia[self.list_cursor:index()] == nil then return false end
+                self:enter("trash_confirm")
+            end,
+            cancel = function(self) self:enter("order") end,
+            buttons = {
+                [Config.ACTIONS.L1] = function(self) self:move_list_page(-1) end,
+                [Config.ACTIONS.R1] = function(self) self:move_list_page(1) end,
+            },
+        },
+
+        --- Confirming that a materia is trashed.
+        trash_confirm = {
+            confirm_sound = false,
+            confirm = function(self)
+                UiContainer.play_sound(UiContainer.Sound.EQUIP)
+                Materia[self.list_cursor:index()] = nil
+                self:populate_list()
+                self:enter("trash")
+            end,
+            cancel = function(self) self:enter("trash") end,
+        },
+
+        --- Moving over the commands of the Check window.
+        commands = {
+            confirm = function(self) return self:open_command() end,
+            cancel = function(self) self:enter("") end,
+            buttons = {
+                [Config.CONTROLS.UP] = function(self) self:move_command_cursor(-1, 0) end,
+                [Config.CONTROLS.DOWN] = function(self) self:move_command_cursor(1, 0) end,
+                [Config.CONTROLS.LEFT] = function(self) self:move_command_cursor(0, -1) end,
+                [Config.CONTROLS.RIGHT] = function(self) self:move_command_cursor(0, 1) end,
+            },
+        },
+
+        --- Looking at the list of a command.
+        abilities = {
+            cursor = function(self) return self.ability_cursor end,
+            axis = "vertical",
+            cancel = function(self) self:enter("commands") end,
+        },
+    },
+
+    -----------------------------------------------------------------------------------------------
+    -- Opening, closing and states
+    -----------------------------------------------------------------------------------------------
+
+    --- Opens the materia menu for UiContainer.current_character_id.
     show = function(self)
         self.char_id = UiContainer.current_character_id
+        self:activate()
+        -- The cursors start at the first position, or where they were left if the cursor memory is on.
+        if not UiContainer.cursor_memory() then
+            self.header_row, self.header_column = 1, 1
+            self.command_cursor.position = 1
+            self.list_cursor.position, self.list_cursor.first = 1, 1
+        end
+        self:refresh_character()
+        -- Put all the cursor widgets on their positions, even the ones that are not visible yet.
+        self:set_cursor("list", "Position" .. self.list_cursor.position)
+        self:set_cursor("commands", "Position" .. self.command_cursor.position)
+        self:enter("")
         ui_manager:get_widget("MateriaMenu"):set_visible(true)
-        UiContainer.current_menu = "materia"
-        UiContainer.current_submenu = ""
-        self.header_position_row = 1
-        self.header_position = 1
-        self.list_position = 1
-        self.list_first_visible = 1
-        self.populate_list(self)
-        self.submenu_none(self)
-        self.populate_commands(self)
-        return 0;
+        return 0
     end,
 
-    --- Enters or returns to the main equip menu.
-    submenu_none = function(self)
-        UiContainer.current_submenu = ""
-        self.trash_mode = false
-        ui_manager:get_widget("MateriaMenu.Container.TrashWindow"):set_visible(false)
-        UiContainer.populate_character_data("MateriaMenu.Container.Character", Characters[self.char_id])
-        ui_manager:get_widget("MateriaMenu.Container.Character.Portrait"):set_image("characters/" .. tostring(self.char_id) .. ".png")
-        self.populate_equip(self)
-        -- TODO: Do something for chars 9 and 10
-        ui_manager:get_widget("MateriaMenu.Container.Character.WpnIcon"):set_image("icons/item_weapon_" .. tostring(self.char_id) .. ".png")
-        ui_manager:get_widget("MateriaMenu.Container.List.Cursor"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Abilities"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.OrderMenu"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Commands.Box.Cursor"):set_visible(false)
-        --TODO: Uncomment when implemented: ui_manager:get_widget("MateriaMenu.Container.Order.Cursor"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Character.Cursor"):set_visible(true)
-        self.populate_details(self, false)
+    --- Closes the materia menu and goes back to the main menu.
+    hide = function(self)
+        ui_manager:get_widget("MateriaMenu"):set_visible(false)
+        self:deactivate()
+        return 0
+    end,
+
+    --- Goes to the equip menu of the same character.
+    open_equip_menu = function(self)
+        UiContainer.play_sound("Cursor")
+        UiContainer.current_character_id = self.char_id
+        -- The equip menu takes the control when it opens. Taking it from this one before that would
+        -- let it handle this same button press, and come back here.
+        script:request_end_sync(Script.UI, "EquipMenu", "show", 0)
+        ui_manager:get_widget("MateriaMenu"):set_visible(false)
     end,
 
     --- Refreshes the menu after the exchange menu closed (the equipment and stats may have changed).
     on_exchange_closed = function(self)
-        UiContainer.populate_character_data("MateriaMenu.Container.Character", Characters[self.char_id])
-        self.populate_equip(self)
-        self.populate_list(self)
-        self.populate_order_help(self)
+        self:refresh_character()
+        self:enter("order")
     end,
 
-    --- Opens the Order menu (Arrange, Exchange, Remove all, Trash).
-    submenu_order = function(self)
-        UiContainer.current_submenu = "order"
-        self.trash_mode = false
-        ui_manager:get_widget("MateriaMenu.Container.TrashWindow"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.List.Cursor"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.OrderMenu"):set_visible(true)
-        for option = 1, 4 do
-            local item = ui_manager:get_widget("MateriaMenu.Container.OrderMenu.Item" .. option)
-            if self.ORDER_DISABLED[option] then item:set_colour(0.6, 0.6, 0.6) else item:set_colour(1, 1, 1) end
+    --- Shows everything about the current character: data, equipment, commands and the inventory.
+    --
+    -- The cursors are moved if their position doesn't exist for the character.
+    refresh_character = function(self)
+        self.commands = Characters.get_commands(self.char_id)
+        self.command_cursor.total = #self.commands
+        if self.command_cursor.position > #self.commands then self.command_cursor.position = 1 end
+        self.header_column = math.min(self.header_column, self:header_columns(self.header_row))
+        self:set_cursor("header", self:header_position())
+        self:populate_character()
+        self:populate_equip()
+        self:populate_list()
+    end,
+
+    --- Updates the character after its materia changed.
+    on_materia_changed = function(self)
+        -- The materia change the stats, and the current HP and MP can't be over the new maximums.
+        Characters.recalculate_stats(self.char_id)
+        self:refresh_character()
+    end,
+
+    --- Shows the previous or next character of the party.
+    --
+    -- @param delta -1 for the previous one, 1 for the next one.
+    -- @return False if there is no other character.
+    change_character = function(self, delta)
+        local id = UiContainer.party_member(self.char_id, delta)
+        if id == nil then
+            UiContainer.play_sound("Error")
+            return false
         end
-        self.order_cursor:set(1)
+        UiContainer.play_sound("Cursor")
+        self.char_id = id
+        UiContainer.current_character_id = id
+        self:refresh_character()
+        self:enter("")
+        return true
     end,
 
-    --- Enters (or returns to) the materia list to choose the materia to trash.
-    submenu_trash = function(self)
-        self.trash_mode = true
-        -- The Order popup stays open (with Trash highlighted) while choosing.
-        ui_manager:get_widget("MateriaMenu.Container.TrashWindow"):set_visible(false)
-        self.submenu_list(self)
+    --- Changes the state, showing the cursors and windows it has and the matching details.
+    enter = function(self, state)
+        self:set_state(state)
+        local layout = LAYOUT[state]
+        UiContainer.show_layout(ROOT, CURSORS, layout, WINDOWS)
+
+        if state == "" then
+            self:populate_header_details()
+        elseif state == "list" or state == "trash" then
+            self:on_list_move()
+        elseif state == "order" then
+            self:populate_header_details()
+            self.order_cursor:refresh()
+        elseif state == "trash_confirm" then
+            self:populate_trash_window()
+        elseif state == "commands" then
+            self:populate_commands()
+            self.command_cursor:refresh()
+        elseif state == "abilities" then
+            self.ability_cursor:refresh()
+        end
     end,
 
-    --- Opens the window that shows the highlighted materia before it is trashed.
-    submenu_trash_confirm = function(self)
-        local materia = Materia[self.list_first_visible + self.list_position - 1]
-        if materia == nil then
-            audio_manager:play_sound("Error")
+    --- Moves the widgets of a cursor (the moving one and the blinking one) to a position.
+    --
+    -- @param name Key of CURSORS.
+    -- @param animation Name of the animation of the position.
+    set_cursor = function(self, name, animation)
+        UiContainer.place_cursor(ROOT, CURSORS[name], animation)
+    end,
+
+    -----------------------------------------------------------------------------------------------
+    -- Header
+    -----------------------------------------------------------------------------------------------
+
+    --- Equipment shown in a row of the header (the weapon or the armor of the character).
+    equipment = function(self, row)
+        return Characters[self.char_id][PARTS[row]]
+    end,
+
+    --- Number of positions of a row of the header: Check or Order, and the slots.
+    header_columns = function(self, row)
+        return 1 + #(Game.Items[self:equipment(row).id].slots)
+    end,
+
+    --- Name of the animation of the header cursor for its position.
+    header_position = function(self)
+        return "Position" .. self.header_row .. "-" .. self.header_column
+    end,
+
+    --- Moves the materia of the highlighted slot to the first empty position of the inventory.
+    --
+    -- Plays an Error sound if there is no materia in the slot (or the cursor is not on one), or
+    -- the inventory is full.
+    remove_materia = function(self)
+        local equipment = self:equipment(self.header_row)
+        local slot = self.header_column - 2
+        if slot >= 0 and equipment.materia[slot] ~= nil then
+            for index = 1, MAX_MATERIA_SLOTS do
+                if Materia[index] == nil then
+                    UiContainer.play_sound(UiContainer.Sound.EQUIP)
+                    Materia[index], equipment.materia[slot] = equipment.materia[slot], nil
+                    self:on_materia_changed()
+                    self:enter("")
+                    return
+                end
+            end
+        end
+        UiContainer.play_sound("Error")
+    end,
+
+    --- Moves the cursor over the header.
+    --
+    -- Both directions wrap around. Changing the row keeps the column, or goes to the last slot if
+    -- the row has fewer.
+    --
+    -- @param delta_row Rows to move.
+    -- @param delta_column Columns to move.
+    move_header = function(self, delta_row, delta_column)
+        if delta_row ~= 0 then
+            self.header_row = (self.header_row - 1 + delta_row) % #PARTS + 1
+            self.header_column = math.min(self.header_column, self:header_columns(self.header_row))
+        else
+            local columns = self:header_columns(self.header_row)
+            self.header_column = (self.header_column - 1 + delta_column) % columns + 1
+        end
+        UiContainer.play_sound("Cursor")
+        self:set_cursor("header", self:header_position())
+        self:populate_header_details()
+    end,
+
+    --- OK on the header: opens Check, Order or the list for a slot.
+    confirm_header = function(self)
+        if self.header_column > 1 then
+            self:enter("list")
+        elseif self.header_row == 1 then
+            if #self.commands == 0 then return false end
+            self:enter("commands")
+        else
+            self.order_cursor.position = 1
+            self:enter("order")
+        end
+    end,
+
+    --- Shows the details of what is highlighted in the header: the commands, a materia or nothing.
+    populate_header_details = function(self)
+        if self.header_column == 1 then
+            if self.header_row == 1 then
+                self:populate_commands()
+            else
+                self:hide_details()
+            end
+        else
+            self:populate_materia_details(self:equipment(self.header_row).materia[self.header_column - 2])
+        end
+    end,
+
+    -----------------------------------------------------------------------------------------------
+    -- Materia list
+    -----------------------------------------------------------------------------------------------
+
+    --- Puts the cursors of the list on their position and shows the highlighted materia.
+    on_list_move = function(self)
+        self:set_cursor("list", "Position" .. self.list_cursor.position)
+        self:populate_materia_details(Materia[self.list_cursor:index()])
+    end,
+
+    --- Moves the list by a page, keeping the row of the cursor.
+    --
+    -- @param delta -1 for the previous page, 1 for the next one.
+    move_list_page = function(self, delta)
+        local cursor = self.list_cursor
+        local first = math.max(1, math.min(cursor.count - cursor.rows + 1, cursor.first + delta * cursor.rows))
+        if first == cursor.first then
+            UiContainer.play_sound("Error")
             return
         end
-        audio_manager:play_sound("Cursor")
-        UiContainer.current_submenu = "trash_confirm"
+        UiContainer.play_sound("Cursor")
+        cursor.first = first
+        self:populate_list()
+        self:on_list_move()
+    end,
+
+    --- Fills the rows of the materia list and moves its scroll bar.
+    populate_list = function(self)
+        local first = self.list_cursor.first
+        for row = 1, LIST_ROWS do
+            local materia = Materia[first + row - 1]
+            local icon = widget("List.Icon" .. row)
+            local name = widget("List.Name" .. row)
+            icon:set_visible(materia ~= nil)
+            name:set_visible(materia ~= nil)
+            if materia ~= nil then
+                local data = Game.Materia[materia.id]
+                icon:set_image("icons/materia_" .. tostring(data.type) .. ".png")
+                name:set_text(data.name)
+            end
+        end
+        -- Between 3 pixels from the top and 21 from the bottom of the list.
+        local fraction = (first - 1) / (MAX_MATERIA_SLOTS - LIST_ROWS)
+        widget("List.Scroll"):set_y(fraction * 100, 3 - fraction * 24)
+    end,
+
+    --- Puts the highlighted materia of the list in the slot of the header cursor. The materia that
+    -- was in the slot goes to the list. Any of the two can be empty.
+    equip_materia = function(self)
+        local equipment = self:equipment(self.header_row)
+        local slot = self.header_column - 2
+        local index = self.list_cursor:index()
+        equipment.materia[slot], Materia[index] = Materia[index], equipment.materia[slot]
+        self:on_materia_changed()
+    end,
+
+    --- Fills the window that shows the highlighted materia before it is trashed.
+    populate_trash_window = function(self)
+        local materia = Materia[self.list_cursor:index()]
         local data = Game.Materia[materia.id]
-        local window = "MateriaMenu.Container.TrashWindow."
-        local levels = data.levels_ap or {}
-        local level = 0
-        for _, level_ap in ipairs(levels) do
-            if level_ap > (materia.ap or 0) then break end
-            level = level + 1
+        widget("TrashWindow.Icon"):set_image("icons/materia_" .. tostring(data.type) .. ".png")
+        widget("TrashWindow.Name"):set_text(data.name)
+        populate_stars("TrashWindow.Star", data.type, materia_level(data, materia.ap or 0))
+        widget("TrashWindow.AP"):set_text(UiContainer.pad_value(materia.ap or 0, 8))
+    end,
+
+    -----------------------------------------------------------------------------------------------
+    -- Order menu
+    -----------------------------------------------------------------------------------------------
+
+    --- Puts the cursors of the Order menu on their position and shows the help of the option.
+    on_order_move = function(self)
+        self:set_cursor("order", "Position" .. self.order_cursor:index())
+        widget("Help.Help"):set_text(ORDER_HELP[self.order_cursor:index()])
+    end,
+
+    --- Runs an option of the Order menu.
+    --
+    -- @param option One of ORDER.
+    -- @return False if it can't be run (Error sound).
+    run_order = function(self, option)
+        if option == ORDER.REMOVE_ALL then
+            if not self:remove_all_materia() then return false end
+            UiContainer.play_sound(UiContainer.Sound.EQUIP)
+            self:enter("")
+            return
         end
-        ui_manager:get_widget(window .. "Icon"):set_image("icons/materia_" .. tostring(data.type) .. ".png")
-        ui_manager:get_widget(window .. "Name"):set_text(data.name)
-        for star = 1, 5 do
-            local widget = ui_manager:get_widget(window .. "Star" .. star)
-            if star > #levels then
-                widget:set_visible(false)
-            else
-                widget:set_image((star <= level and "icons/materia_star_" or "icons/materia_star_empty_")
-                    .. tostring(data.type) .. ".png")
-                widget:set_visible(true)
-            end
-        end
-        ui_manager:get_widget(window .. "AP"):set_text(UiContainer.pad_value(materia.ap or 0, 8))
-        ui_manager:get_widget("MateriaMenu.Container.TrashWindow"):set_visible(true)
-    end,
-
-    --- Discards the materia shown in the trash window and goes back to the list.
-    trash_materia = function(self)
-        Materia[self.list_first_visible + self.list_position - 1] = nil
-        audio_manager:play_sound("Cursor")
-        self.populate_list(self)
-        self.submenu_trash(self)
-    end,
-
-    --- Shows the description of the highlighted option of the Order menu.
-    populate_order_help = function(self)
-        ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text(self.ORDER_HELP[self.order_cursor:index()] or "")
-    end,
-
-    --- Runs the highlighted option of the Order menu.
-    run_order = function(self)
-        local option = self.order_cursor:index()
-        if self.ORDER_DISABLED[option] then
-            audio_manager:play_sound("Error")
-        elseif option == 1 then
-            audio_manager:play_sound("Cursor")
-            self.arrange_materia(self)
-        elseif option == 2 then
-            audio_manager:play_sound("Cursor")
+        UiContainer.play_sound("Cursor")
+        if option == ORDER.ARRANGE then
+            self:arrange_materia()
+        elseif option == ORDER.EXCHANGE then
             script:request_end_sync(Script.UI, "ExchangeMenu", "show", 0)
-        elseif option == 4 then
-            audio_manager:play_sound("Cursor")
-            self.submenu_trash(self)
-        elseif option == 3 then
-            if self.remove_all_materia(self) then
-                audio_manager:play_sound("Cursor")
-            else
-                audio_manager:play_sound("Error")
-            end
+        elseif option == ORDER.TRASH then
+            self:enter("trash")
         end
     end,
 
@@ -424,10 +649,9 @@ UiContainer.MateriaMenu = {
         for slot = 1, MAX_MATERIA_SLOTS do
             Materia[slot] = sorted[slot] ~= nil and sorted[slot].materia or nil
         end
-        self.list_first_visible = 1
-        self.list_position = 1
-        ui_manager:get_widget("MateriaMenu.Container.List.Cursor"):set_default_animation("Position1")
-        self.populate_list(self)
+        self.list_cursor.position, self.list_cursor.first = 1, 1
+        self:set_cursor("list", "Position1")
+        self:populate_list()
     end,
 
     --- Moves all the materia equipped on the character to the inventory.
@@ -437,8 +661,8 @@ UiContainer.MateriaMenu = {
     -- @return False if nothing was removed.
     remove_all_materia = function(self)
         local equipped = {}
-        local character = Characters[self.char_id]
-        for _, equipment in ipairs({character.weapon, character.armor}) do
+        for row = 1, #PARTS do
+            local equipment = self:equipment(row)
             for slot = 0, 7 do
                 if equipment.materia[slot] ~= nil then equipped[#equipped + 1] = {equipment, slot} end
             end
@@ -454,57 +678,41 @@ UiContainer.MateriaMenu = {
             Materia[free[i]] = place[1].materia[place[2]]
             place[1].materia[place[2]] = nil
         end
-        -- The materia change the stats, and the current HP and MP can't be over the new maximums.
-        Characters.recalculate_stats(self.char_id)
-        self.submenu_none(self)
-        self.populate_list(self)
+        self:on_materia_changed()
         return true
     end,
 
-    --- Enters (or returns to) the navigable list of commands of the Check window.
-    submenu_commands = function(self)
-        UiContainer.current_submenu = "commands"
-        ui_manager:get_widget("MateriaMenu.Container.Abilities"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Commands.Box.Cursor"):set_visible(true)
-        self.command_cursor.total = #self.commands
-        if self.command_cursor.position > #self.commands then self.command_cursor.position = 1 end
-        self.command_cursor:refresh()
-    end,
-
-    --- Number of commands in each column of the Check window.
-    COMMAND_ROWS = 4,
+    -----------------------------------------------------------------------------------------------
+    -- Commands and abilities
+    -----------------------------------------------------------------------------------------------
 
     --- Moves the command cursor. The commands fill the columns from top to bottom.
     --
     -- Up and down wrap inside the column, left and right wrap around the columns keeping the row
     -- (or going to the last command of a shorter column).
-    move_command_cursor = function(self, button)
-        local rows = self.COMMAND_ROWS
+    --
+    -- @param delta_row Rows to move.
+    -- @param delta_column Columns to move.
+    move_command_cursor = function(self, delta_row, delta_column)
         local index = self.command_cursor:index() - 1
-        local column, row = math.floor(index / rows), index % rows
-        local columns = math.ceil(#self.commands / rows)
-        local function length(c) return math.min(rows, #self.commands - c * rows) end
-        if button == Config.CONTROLS.UP then
-            row = (row - 1) % length(column)
-        elseif button == Config.CONTROLS.DOWN then
-            row = (row + 1) % length(column)
-        elseif button == Config.CONTROLS.LEFT then
-            column = (column - 1) % columns
-            row = math.min(row, length(column) - 1)
-        elseif button == Config.CONTROLS.RIGHT then
-            column = (column + 1) % columns
-            row = math.min(row, length(column) - 1)
+        local column, row = math.floor(index / COMMAND_ROWS), index % COMMAND_ROWS
+        local columns = math.ceil(#self.commands / COMMAND_ROWS)
+        local function length(c) return math.min(COMMAND_ROWS, #self.commands - c * COMMAND_ROWS) end
+        if delta_row ~= 0 then
+            row = (row + delta_row) % length(column)
         else
-            return
+            column = (column + delta_column) % columns
+            row = math.min(row, length(column) - 1)
         end
-        audio_manager:play_sound("Cursor")
-        self.command_cursor:set(column * rows + row + 1)
+        UiContainer.play_sound("Cursor")
+        self.command_cursor:set(column * COMMAND_ROWS + row + 1)
     end,
 
-    --- Shows the description of the highlighted command.
-    populate_command_help = function(self)
+    --- Puts the cursors of the commands on their position and shows the help of the command.
+    on_command_move = function(self)
+        self:set_cursor("commands", "Position" .. self.command_cursor:index())
         local command = Game.Commands[self.commands[self.command_cursor:index()]]
-        ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text(command ~= nil and command.description or "")
+        widget("Help.Help"):set_text(command ~= nil and command.description or "")
     end,
 
     --- Gets the kind of list a command opens.
@@ -520,22 +728,19 @@ UiContainer.MateriaMenu = {
         return nil
     end,
 
-    --- Opens the list of a command (spells, summons or enemy skills), if it has one.
+    --- Opens the list of a command (spells, summons or enemy skills).
+    --
+    -- @return False if the command has no list, or it is empty.
     open_command = function(self)
         local command = Game.Commands[self.commands[self.command_cursor:index()]]
         local kind = self:command_list_kind(command)
         local entries = kind ~= nil and self:build_abilities(kind) or {}
-        if #entries == 0 then
-            audio_manager:play_sound("Error")
-            return
-        end
-        audio_manager:play_sound("Cursor")
+        if #entries == 0 then return false end
         self.abilities = entries
-        UiContainer.current_submenu = "abilities"
-        ui_manager:get_widget("MateriaMenu.Container.Abilities"):set_visible(true)
         self.ability_cursor.count = #entries
-        self.ability_cursor:reset()
+        self.ability_cursor.position, self.ability_cursor.first = 1, 1
         self:populate_abilities()
+        self:enter("abilities")
     end,
 
     --- Gets the spells, summons or enemy skills the character can use in battle.
@@ -586,538 +791,182 @@ UiContainer.MateriaMenu = {
         ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text(data ~= nil and data.description or "")
     end,
 
-    submenu_list = function(self)
-        UiContainer.current_submenu = "list"
-        ui_manager:get_widget("MateriaMenu.Container.List.Cursor"):set_visible(true)
-        self.populate_details(self, true)
+    --- Fills the rows of the abilities list.
+    populate_abilities = function(self)
+        for row = 1, LIST_ROWS do
+            local entry = self.abilities[self.ability_cursor.first + row - 1]
+            local data = entry ~= nil and Game.Attacks[entry.attack] or nil
+            local name, mp = "", ""
+            if data ~= nil then
+                name = data.name
+                if entry.times ~= nil and entry.times < 255 then name = name .. " x" .. tostring(entry.times) end
+                mp = UiContainer.pad_value(data.mp or 0, 3)
+            end
+            widget("Abilities.Name" .. row):set_text(name)
+            widget("Abilities.Mp" .. row):set_text(mp)
+        end
     end,
 
-    --- Populate the equipment section.
-    --
-    -- It fills the header with weapn and armor names, slots, and current materia.
+    --- Puts the abilities cursor on its position and shows the description of the ability.
+    on_ability_move = function(self)
+        self:set_cursor("abilities", "Position" .. self.ability_cursor.position)
+        local entry = self.abilities[self.ability_cursor:index()]
+        local data = entry ~= nil and Game.Attacks[entry.attack] or nil
+        widget("Help.Help"):set_text(data ~= nil and data.description or "")
+    end,
+
+    -----------------------------------------------------------------------------------------------
+    -- Widgets
+    -----------------------------------------------------------------------------------------------
+
+    --- Shows the data of the character.
+    populate_character = function(self)
+        UiContainer.populate_character_data(ROOT .. "Character", Characters[self.char_id])
+        widget("Character.Portrait"):set_image("characters/" .. tostring(self.char_id) .. ".png")
+        widget("Character.WpnIcon"):set_image(UiContainer.weapon_icon(self.char_id))
+    end,
+
+    --- Fills the header with the weapon and armor names, slots, and equipped materia.
     populate_equip = function(self)
-        local weapon = Game.Items[Characters[self.char_id].weapon.id]
-        local armor = Game.Items[Characters[self.char_id].armor.id]
-        ui_manager:get_widget("MateriaMenu.Container.Character.WpnLbl"):set_text(weapon.name)
-        ui_manager:get_widget("MateriaMenu.Container.Character.ArmLbl"):set_text(armor.name)
-        for i = 1, 8 do
-            -- Show/hide slots
-            -- TODO: Change image for no-growth slots?
-            if #(weapon.slots) >= i then
-                ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Slot" .. tostring(i)):set_visible(true)
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Slot" .. tostring(i)):set_visible(false)
-            end
-            if #(armor.slots) >= i then
-                ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Slot" .. tostring(i)):set_visible(true)
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Slot" .. tostring(i)):set_visible(false)
-            end
-            -- Show/hide linkers
-            if i % 2 ~= 0 then
-                if #(weapon.slots) > i  and weapon.slots[i] == 1 then
-                    ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Link" .. tostring(math.floor(i / 2) + 1)):set_visible(true)
-                else
-                    ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Link" .. tostring(math.floor(i / 2) + 1)):set_visible(false)
+        for row, prefix in ipairs({"Wpn", "Arm"}) do
+            local equipment = self:equipment(row)
+            local item = Game.Items[equipment.id]
+            local slots = "Character." .. (row == 1 and "WeaponSlots." or "ArmorSlots.")
+            widget("Character." .. prefix .. "Lbl"):set_text(item.name)
+            for i = 1, 8 do
+                -- TODO: Change image for no-growth slots?
+                widget(slots .. "Slot" .. i):set_visible(#item.slots >= i)
+                -- A link joins an odd slot with the next one.
+                if i % 2 ~= 0 then
+                    widget(slots .. "Link" .. math.floor(i / 2) + 1):set_visible(
+                        #item.slots > i and item.slots[i] == 1)
                 end
-                if #(armor.slots) > i  and armor.slots[i] == 1 then
-                    ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Link" .. tostring(math.floor(i / 2) + 1)):set_visible(true)
-                else
-                    ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Link" .. tostring(math.floor(i / 2) + 1)):set_visible(false)
+                local materia = equipment.materia[i - 1]
+                local icon = widget(slots .. "Mat" .. i)
+                icon:set_visible(materia ~= nil)
+                if materia ~= nil then
+                    icon:set_image("icons/materia_" .. tostring(Game.Materia[materia.id].type) .. ".png")
                 end
-            end
-            -- Show/hide/set materia
-            if Characters[self.char_id].weapon.materia[i - 1] ~= nil then
-                local mat_type =  Game.Materia[Characters[self.char_id].weapon.materia[i - 1].id].type
-                ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Mat" .. tostring(i)):set_image("icons/materia_" .. tostring(mat_type) .. ".png")
-                ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Mat" .. tostring(i)):set_visible(true)
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Character.WeaponSlots.Mat" .. tostring(i)):set_visible(false)
-            end
-            if Characters[self.char_id].armor.materia[i - 1] ~= nil then
-                local mat_type =  Game.Materia[Characters[self.char_id].armor.materia[i - 1].id].type
-                ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Mat" .. tostring(i)):set_image("icons/materia_" .. tostring(mat_type) .. ".png")
-                ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Mat" .. tostring(i)):set_visible(true)
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Character.ArmorSlots.Mat" .. tostring(i)):set_visible(false)
             end
         end
     end,
 
-    --- Hiddes the materia details.
+    --- Shows one of the panels of the details window.
     --
-    -- Must be called when the cursor goes into an empty slot
+    -- @param panel "Empty", "Commands", "EnemySkill" or "Materia".
+    show_panel = function(self, panel)
+        for _, name in ipairs({"Empty", "Commands", "EnemySkill", "Materia"}) do
+            widget("Details." .. name):set_visible(name == panel)
+        end
+    end,
+
+    --- Empties the details window and the help.
     hide_details = function(self)
-        -- TODO
-        ui_manager:get_widget("MateriaMenu.Container.Details.Empty"):set_visible(true)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Commands"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text("")
+        self:show_panel("Empty")
+        widget("Help.Help"):set_text("")
     end,
 
-    --- Show details of an enemy skill materia.
-    --
-    -- Must be called when the cursor goes over an enemy skill materia
-    --
-    -- @param materia Selected Enemy Skill materia.
-    populate_e_skill_details = function(self, materia)
-        if materia.id ~= Materia.ENEMY_SKILL_ID then
-            print("ERROR: Tried to get enemy skill info form non-enemy skill materia with ID " .. tostring(materia.id))
-            return 0
-        elseif materia.skills == nil then
-            print("ERROR: Enemy skill materia has no skill information")
-            --return 0
-        end
-        ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text(Game.Materia[materia.id].description)
-        ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill.Name"):set_text(Game.Materia[materia.id].name)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Empty"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Commands"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill"):set_visible(true)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia"):set_visible(false)
-        for s = 1, 24 do
-            if materia.skills[s] ~= nil and materia.skills[s] == true then
-                ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill.Stars.Star" .. tostring(s)):set_image("icons/materia_star_3.png")
-                ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill.Skills.Skill" .. tostring(s)):set_text(Game.Attacks[71 + s].name)
-                ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill.Skills.Skill" .. tostring(s)):set_visible(true)
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill.Stars.Star" .. tostring(s)):set_image("icons/materia_star_empty_3.png")
-                ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill.Skills.Skill" .. tostring(s)):set_visible(false)
-            end
-        end
-
-
-    end,
-
-    --- Displays the command list in the details window
+    --- Shows the commands the character has in battle in the details window.
     populate_commands = function(self)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Empty"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Commands"):set_visible(true)
-        ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text("")
-        -- The commands the character has in battle.
-        local commands = Characters.get_commands(self.char_id)
-        self.commands = commands
+        self:show_panel("Commands")
+        widget("Help.Help"):set_text("")
         for i = 1, 12 do
-            local widget = ui_manager:get_widget("MateriaMenu.Container.Details.Commands.Box.Command" .. i)
-            local command = Game.Commands[commands[i]]
+            local text = widget("Details.Commands.Box.Command" .. i)
+            local command = Game.Commands[self.commands[i]]
+            text:set_visible(command ~= nil)
             if command ~= nil then
-                widget:set_text(command.name)
-                widget:set_visible(true)
                 -- Commands with a list but nothing in it (no enemy skill learned...) are dimmed.
                 local kind = self:command_list_kind(command)
-                if kind ~= nil and #self:build_abilities(kind) == 0 then
-                    widget:set_colour(0.6, 0.6, 0.6)
-                else
-                    widget:set_colour(1, 1, 1)
-                end
-            else
-                widget:set_visible(false)
+                local shade = (kind ~= nil and #self:build_abilities(kind) == 0) and 0.6 or 1
+                -- The colour has to be set before the text, as it applies to it when it's set.
+                text:set_colour(shade, shade, shade)
+                text:set_text(command.name)
             end
         end
     end,
 
-    --- Populated the details of the selected header item (check, materia, or none).
+    --- Shows the skills learned by an enemy skill materia.
     --
-    -- @param from_list If true, data will be read from the item higlighted in the list on the
-    -- right. If false, data wil be red from the currently equipped items.
-    populate_details = function(self, from_list)
-        local id
-        local ap
-        local ap_next
-        local level
-        local max_level
-        local master = false
-        local materia -- Materia static information, as in Game.Materia[]
-        local materia_selected -- Materia instance information, as in Materia[]
-        if from_list == false then
-            -- Get data from equiped materia
-            if self.header_position_row == 1 then
-                -- "Check" highlighted
-                if self.header_position == 1 then
-                    self.populate_commands(self)
-                    return 0
-                end
-                -- Weapon materia
-                local weapon_id = Characters[self.char_id].weapon.id
-                local weapon = Game.Items[weapon_id]
-                if #(weapon.slots) < self.header_position -1 or Characters[self.char_id].weapon.materia[self.header_position - 2] == nil then
-                    -- No slot or no materia in slot. Clear and exit
-                    self.hide_details(self)
-                    return 0
-                end
-                materia_selected = Characters[self.char_id].weapon.materia[self.header_position - 2]
-                id = Characters[self.char_id].weapon.materia[self.header_position - 2].id
-                ap = Characters[self.char_id].weapon.materia[self.header_position - 2].ap
-                materia = Game.Materia[id]
-            elseif self.header_position_row == 2 then
-                -- "Order" highlighted
-                if self.header_position == 1 then
-                    self.hide_details(self)
-                    return 0
-                end
-                -- Armor materia
-                local armor_id = Characters[self.char_id].armor.id
-                local armor = Game.Items[armor_id]
-                if #(armor.slots) < self.header_position - 1 or Characters[self.char_id].armor.materia[self.header_position - 2] == nil then
-                    -- No slot or no materia in slot. Clear and exit
-                    self.hide_details(self)
-                    return 0
-                end
-                materia_selected = Characters[self.char_id].armor.materia[self.header_position - 2]
-                id = Characters[self.char_id].armor.materia[self.header_position - 2].id
-                ap = Characters[self.char_id].armor.materia[self.header_position - 2].ap
-                materia = Game.Materia[id]
-            else
-                -- This should not happen, but just in case.
-                self.hide_details(self)
-                return 0
-            end
-        else
-            --Get materia data from list.
-            local mat_position = self.list_first_visible + self.list_position - 1
-            if Materia[mat_position] == nil then
-                self.hide_details(self)
-                return 0
-            end
-            materia_selected = Materia[mat_position]
-            id = Materia[mat_position].id
-            ap = Materia[mat_position].ap
-            materia = Game.Materia[Materia[mat_position].id]
+    -- @param materia Enemy Skill materia (an entry of Materia, or equipped).
+    populate_e_skill_details = function(self, materia)
+        local data = Game.Materia[materia.id]
+        local skills = materia.skills or {}
+        self:show_panel("EnemySkill")
+        widget("Help.Help"):set_text(data.description)
+        widget("Details.EnemySkill.Name"):set_text(data.name)
+        for s = 1, 24 do
+            local learned = skills[s] == true
+            widget("Details.EnemySkill.Stars.Star" .. s):set_image(
+                learned and "icons/materia_star_3.png" or "icons/materia_star_empty_3.png")
+            local name = widget("Details.EnemySkill.Skills.Skill" .. s)
+            name:set_visible(learned)
+            if learned then name:set_text(Game.Attacks[Characters.FIRST_E_SKILL_ATTACK + s - 1].name) end
         end
+    end,
 
-        -- Materia should be set, but just in case, one last check.
+    --- Shows the details of a materia.
+    --
+    -- @param instance Materia (an entry of Materia, or equipped), or nil to empty the window.
+    populate_materia_details = function(self, instance)
+        local materia = instance ~= nil and Game.Materia[instance.id] or nil
         if materia == nil then
-            self.hide_details(self)
+            self:hide_details()
+            return
+        end
+        if instance.id == Materia.ENEMY_SKILL_ID then
+            self:populate_e_skill_details(instance)
             return
         end
 
-        -- Check for enemy skill. It is handled by another function.
-        if id == Materia.ENEMY_SKILL_ID then
-            self.populate_e_skill_details(self, materia_selected)
-            return 0
-        end
+        self:show_panel("Materia")
+        widget("Help.Help"):set_text(materia.description)
+        local ap = instance.ap or 0
+        local level, max_level = materia_level(materia, ap)
+        local ap_next = level < max_level and materia.levels_ap[level + 1] - ap or 0
 
-        ui_manager:get_widget("MateriaMenu.Container.Details.Empty"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Commands"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.EnemySkill"):set_visible(false)
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia"):set_visible(true)
-        ui_manager:get_widget("MateriaMenu.Container.Help.Help"):set_text(Game.Materia[id].description)
+        local panel = "Details.Materia."
+        widget(panel .. "Icon"):set_image("icons/materia_" .. tostring(materia.type) .. ".png")
+        widget(panel .. "Name"):set_text(materia.name)
+        populate_stars(panel .. "Stars.Star", materia.type, level, max_level)
+        widget(panel .. "AP"):set_text(UiContainer.pad_value(ap, 6))
+        widget(panel .. "APNext"):set_text(UiContainer.pad_value(ap_next, 6))
 
-        -- Get level and max level, and check for master.
-        level = 0
-        for lv, lv_ap in ipairs(materia.levels_ap) do
-            if lv_ap > ap then
-                break
-            end
-            level = level + 1
-        end
-        max_level = #(materia.levels_ap)
-        if level == max_level then
-            master = true
-            ap_next = 0
-        else
-            ap_next = materia.levels_ap[level + 1] - ap
-        end
-        -- Start displaying data
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Icon"):set_image("icons/materia_" .. tostring(materia.type) .. ".png")
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Name"):set_text(materia.name)
-        for l = 1, 5 do
-            if l > max_level then
-                -- No such level, hide star.
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Stars.Star" .. tostring(l)):set_visible(false)
-            else
-                if l <= level then
-                    ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Stars.Star" .. tostring(l)):set_image("icons/materia_star_" .. tostring(materia.type) .. ".png")
-                else
-                    ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Stars.Star" .. tostring(l)):set_image("icons/materia_star_empty_" .. tostring(materia.type) .. ".png")
-                end
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Stars.Star" .. tostring(l)):set_visible(true)
-            end
-        end
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia.AP"):set_text(UiContainer.pad_value(ap, 6))
-        ui_manager:get_widget("MateriaMenu.Container.Details.Materia.APNext"):set_text(UiContainer.pad_value(ap_next, 6))
-        --ui_manager:get_widget("MateriaMenu.Container.Details.Materia.AP"):set_text(UiContainer.pad_value(200000, 6))
-        --ui_manager:get_widget("MateriaMenu.Container.Details.Materia.APNext"):set_text(UiContainer.pad_value(30000, 6))
-
-        -- Hide all attacks
+        local abilities = materia_abilities(materia, level)
         for a = 1, 5 do
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(a)):set_visible(false)
+            local text = widget(panel .. "Abilities.Ability" .. a)
+            local ability = abilities[a]
+            text:set_visible(ability ~= nil)
+            if ability ~= nil then
+                local shade = ability.enabled and 1 or 0.6
+                text:set_colour(shade, shade, shade)
+                text:set_text(ability.text)
+            end
         end
 
-        -- Show attacks, vary by type
-        if materia.type == Materia.TYPE.MAGIC then
-            local attack_index = 1
-            for attack_level, attack_id in pairs(materia.magic) do
-                if level >= attack_level then
-                    ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_colour(1, 1, 1)
-                else
-                    ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_colour(0.6, 0.6, 0.6)
-                end
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_text(Game.Attacks[attack_id].name)
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_visible(true)
-                attack_index = attack_index + 1
-            end
-        elseif materia.type == Materia.TYPE.SUMMON then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_colour(1, 1, 1)
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_text(Game.Attacks[materia.summon].name)
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_visible(true)
-        elseif materia.type == Materia.TYPE.COMMAND then
-            local attack_index = 1
-            for attack_level, attack_id in ipairs(materia.command) do
-                if level >= attack_level then
-                    ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_colour(1, 1, 1)
-                else
-                    ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_colour(0.6, 0.6, 0.6)
-                end
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_text(Game.Commands[attack_id].name)
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability" .. tostring(attack_index)):set_visible(true)
-                attack_index = attack_index + 1
-            end
-        elseif materia.type == Materia.TYPE.INDEPENDENT then
-            local bonus = 0
-            for l = 1, max_level do
-                if l <= level and materia.ability.param[l] ~= nil then
-                    bonus = materia.ability.param[l]
-                end
-            end
-            if materia.ability ~= nil then
-                local text = "TEXT"
-                if materia.ability.id == Materia.ABILITY.MP_PLUS then
-                    text = "<include name=\"StatMP\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.HP_PLUS then
-                    text = "<include name=\"StatHP\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.STR_PLUS then
-                    text = "<include name=\"StatStr\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.VIT_PLUS then
-                    text = "<include name=\"StatVit\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.MAG_PLUS then
-                    text = "<include name=\"StatMag\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.DEX_PLUS then
-                    text = "<include name=\"StatDex\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.LCK_PLUS then
-                    text = "<include name=\"StatLck\"/> +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.EXP_PLUS then
-                    text = "<include name=\"StatEXP\"/> +"
-                elseif materia.ability.id == Materia.ABILITY.MONEY_PLUS then
-                    text = "<include name=\"Currency\"/> +"
-                elseif materia.ability.id == Materia.ABILITY.ENCOUNTER_DOWN then
-                    text = "<include name=\"MateriaEncounters\"/> -"
-                elseif materia.ability.id == Materia.ABILITY.ENCOUNTER_UP then
-                    text = "<include name=\"MateriaEncountersChocobo\"/> -"
-                elseif materia.ability.id == Materia.ABILITY.PREEMPTIVE then
-                    text = materia.name
-                elseif materia.ability.id == Materia.ABILITY.LONG_RANGE then
-                    text = materia.name
-                elseif materia.ability.id == Materia.ABILITY.MEGA_ALL then
-                    text = materia.name
-                elseif materia.ability.id == Materia.ABILITY.COUNTER_ATTACK then
-                    text = materia.name
-                elseif materia.ability.id == Materia.ABILITY.COVER then
-                    text = materia.name .. " +<colour value=\"1 1 0\">" .. tostring(bonus) .. "</colour>%"
-                elseif materia.ability.id == Materia.ABILITY.UNDERWATER then
-                    text = materia.name
-                elseif materia.ability.id == Materia.ABILITY.HP_MP then
-                    text = materia.name
-                end
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_colour(1, 1, 1)
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_text(text)
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_visible(true)
-            end
-        elseif materia.type == Materia.TYPE.SUPPORT then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_colour(1, 1, 1)
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_text(materia.name)
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Abilities.Ability1"):set_visible(true)
-        end
-
-        -- Hide all effects
-        for a = 1, 7 do
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(a)):set_visible(false)
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(a)):set_visible(false)
-        end
-
-        -- Show effects, if any.
-        local effect_index = 1
-        if materia.stats.str ~= nil and materia.stats.str ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatStr\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.str < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.str, 2) .. "</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.str, 2) .. "</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.vit ~= nil and materia.stats.vit ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatVit\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.vit < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.vit, 2) .. "</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.vit, 2) .. "</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.mag ~= nil and materia.stats.mag ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatMag\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.mag < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.mag, 2) .. "</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.mag, 2) .. "</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.spr ~= nil and materia.stats.spr ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatSpr\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.spr < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.spr, 2) .. "</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.spr, 2) .. "</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.dex ~= nil and materia.stats.dex ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatDex\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.dex < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.dex, 2) .. "</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.dex, 2) .. "</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.lck ~= nil and materia.stats.lck ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatLck\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.lck < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.lck, 2) .. "</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.lck, 2) .. "</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.hp ~= nil and materia.stats.hp ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatHP\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.hp < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.hp, 2) .. "%</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.hp, 2) .. "%</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-        if materia.stats.mp ~= nil and materia.stats.mp ~= 0 then
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_text("<include name=\"StatMP\" />")
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Stat" .. tostring(effect_index)):set_visible(true)
-            if materia.stats.mp < 0 then
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 0 0\">-" .. UiContainer.pad_value(-1 * materia.stats.mp, 2) .. "%</colour>")
-            else
-                ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_text("<colour value=\"1 1 0\">+" .. UiContainer.pad_value(materia.stats.mp, 2) .. "%</colour>")
-            end
-            ui_manager:get_widget("MateriaMenu.Container.Details.Materia.Effects.Val" .. tostring(effect_index)):set_visible(true)
-            effect_index = effect_index + 1
-        end
-    end,
-
-    --- Populates the materia list.
-    populate_list = function(self)
-        local pos = 1
-        for i = self.list_first_visible, self.list_first_visible + self.list_position_total - 1 do
-            if Materia[i] ~= nil then
-                local type = Game.Materia[Materia[i].id].type
-                local name = Game.Materia[Materia[i].id].name
-                ui_manager:get_widget("MateriaMenu.Container.List.Icon" .. tostring(pos)):set_image("icons/materia_" .. tostring(type) .. ".png")
-                ui_manager:get_widget("MateriaMenu.Container.List.Icon" .. tostring(pos)):set_visible(true)
-                ui_manager:get_widget("MateriaMenu.Container.List.Name" .. tostring(pos)):set_text(name)
-                ui_manager:get_widget("MateriaMenu.Container.List.Name" .. tostring(pos)):set_visible(true)
-            else
-                ui_manager:get_widget("MateriaMenu.Container.List.Icon" .. tostring(pos)):set_visible(false)
-                ui_manager:get_widget("MateriaMenu.Container.List.Name" .. tostring(pos)):set_visible(false)
-            end
-            pos = pos + 1
-        end
-         -- Set scroll bar position
-        local scroll = ui_manager:get_widget("MateriaMenu.Container.List.Scroll")
-        -- first_item_in_window == 1 then Top -> 0%3
-        -- first_item_in_window == inventory_size - first_item_in_window then top = 100%-21
-        local percent = math.floor((self.list_first_visible - 1) * 100 / (self.list_size - self.list_position_total))
-        local fixed = 3 + (-1 * math.floor(self.list_first_visible - 1) * 25 / (self.list_size - self.list_position_total))
-        scroll:set_y(percent, fixed)
-    end,
-
-    --- Equips the materia selected in the list at the currently selected slot.
-    --
-    -- It can also be used to swap or remove materia.
-    equip_materia = function(self)
-        local equip
-        local equip_slot = self.header_position - 2 -- 0-8
-        local list_pos = self.list_first_visible + self.list_position - 1
-        local materia_equip = {id = nil, ap = 0}
-        local materia_list = {id = nil, ap = 0}
-        --- Get info about the seleceted materias (equipped and in the list)
-        if self.header_position_row == 1 then
-            equip = Inventory.ITEM_TYPE.WEAPON
-            if equip_slot + 1 > #(Game.Items[Characters[self.char_id].weapon.id].slots) then
-                print("BEEP No slot " .. tostring(equip_slot) .. " in current weapon.")
-                return 0
-            end
-            if Characters[self.char_id].weapon.materia[equip_slot] ~= nil then
-                materia_equip = Characters[self.char_id].weapon.materia[equip_slot]
-            end
-        elseif self.header_position_row == 2 then
-            equip = Inventory.ITEM_TYPE.ARMOR
-            if equip_slot + 1 > #(Game.Items[Characters[self.char_id].armor.id].slots) then
-                print("BEEP No slot " .. tostring(equip_slot) .. " in current armor.")
-                return 0
-            end
-            if Characters[self.char_id].armor.materia[equip_slot] ~= nil then
-                materia_equip = Characters[self.char_id].armor.materia[equip_slot]
+        -- Effects on the stats, if any.
+        local effects = {}
+        for _, stat in ipairs(STATS) do
+            local value = materia.stats[stat.key]
+            if value ~= nil and value ~= 0 then
+                local colour = value < 0 and "1 0 0" or "1 1 0"
+                local sign = value < 0 and "-" or "+"
+                effects[#effects + 1] = {
+                    name = "<include name=\"" .. stat.name .. "\" />",
+                    value = "<colour value=\"" .. colour .. "\">" .. sign
+                        .. UiContainer.pad_value(math.abs(value), 2) .. stat.suffix .. "</colour>",
+                }
             end
         end
-        if Materia[list_pos] ~= nil then
-            materia_list = Materia[list_pos]
-        end
-        --- Equipped materia to the list (can be null)
-        Materia[list_pos] = materia_equip
-        if Materia[list_pos].id == nil then
-            Materia[list_pos] = nil
-        end
-        --- Materia from list to weapon or armor
-        if equip == Inventory.ITEM_TYPE.WEAPON then
-            Characters[self.char_id].weapon.materia[equip_slot] = materia_list
-            if Characters[self.char_id].weapon.materia[equip_slot].id == nil then
-                Characters[self.char_id].weapon.materia[equip_slot] = nil
-            end
-        elseif equip == Inventory.ITEM_TYPE.ARMOR then
-            Characters[self.char_id].armor.materia[equip_slot] = materia_list
-            if Characters[self.char_id].armor.materia[equip_slot].id == nil then
-                Characters[self.char_id].armor.materia[equip_slot] = nil
+        for row = 1, EFFECT_ROWS do
+            local name = widget(panel .. "Effects.Stat" .. row)
+            local value = widget(panel .. "Effects.Val" .. row)
+            local effect = effects[row]
+            name:set_visible(effect ~= nil)
+            value:set_visible(effect ~= nil)
+            if effect ~= nil then
+                name:set_text(effect.name)
+                value:set_text(effect.value)
             end
         end
-        -- The materia change the stats, and the current HP and MP can't be over the new maximums.
-        Characters.recalculate_stats(self.char_id)
-        -- Reload character data and list.
-        self.populate_equip(self)
-        self.populate_list(self)
-        self.submenu_none(self)
-    end,
-
-    --- Hides the item menu and goes back to the main menu.
-    hide = function(self)
-        ui_manager:get_widget("MateriaMenu"):set_visible(false)
-        UiContainer.current_menu = "main"
-        UiContainer.current_submenu = ""
-        UiContainer.resume_menu("main")
-        return 0;
     end,
 }

@@ -107,3 +107,5 @@ void Manager::Clear(const Module module){
 }
 
 void Manager::ScriptSetPaused(const bool paused){paused_ = paused;}
+
+bool Manager::IsPaused() const{return paused_;}

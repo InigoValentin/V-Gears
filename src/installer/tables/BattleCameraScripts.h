@@ -26,7 +26,7 @@
 #include <ostream>
 #include <string>
 #include <vector>
-#include "ExeEffectCameras.h"
+#include "ExeSections.h"
 
 /**
  * Reads the camera scripts of the battles (camdat0.bin, camdat1.bin and camdat2.bin of data/battle).
@@ -213,20 +213,20 @@ namespace BattleCameraScripts{
      */
     inline bool ReadIntro(const std::string& path, Set& set){
         set = Set();
-        ExeEffectCameras::Image image;
-        if (!ExeEffectCameras::LoadImage(path, image)) return false;
+        ExeSections::Image image;
+        if (!ExeSections::LoadImage(path, image)) return false;
         const uint32_t tables[2] = {0x8f70d0, 0x8f7270};
         const size_t count = (tables[1] - tables[0]) / 4;
         size_t valid = 0;
         for (int kind = 0; kind < 2; ++ kind){
             const bool position = kind == 0;
             std::vector<uint32_t>& list = position ? set.position : set.look;
-            const int64_t table = ExeEffectCameras::FileOffset(image.sections, tables[kind]);
+            const int64_t table = ExeSections::FileOffset(image.sections, tables[kind]);
             if (table < 0) return false;
             for (size_t i = 0; i < count; ++ i){
                 list.push_back(0);
                 const uint32_t address = ReadU32(image.data, table + 4 * i);
-                const int64_t offset = ExeEffectCameras::FileOffset(image.sections, address);
+                const int64_t offset = ExeSections::FileOffset(image.sections, address);
                 std::vector<uint8_t> script;
                 // They start with an opcode, and none is long.
                 if (offset < 0 || image.data[offset] < 0xd5

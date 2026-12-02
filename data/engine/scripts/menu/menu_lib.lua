@@ -96,6 +96,66 @@ UiContainer.play_sound = function(name)
     audio_manager:play_sound(name)
 end
 
+--- Sounds of the menus, apart from the usual "Cursor", "Back" and "Error". The numbers are the ones
+-- of the sounds of ff7.exe minus one.
+UiContainer.Sound = {
+    --- Materia or equipment changes.
+    EQUIP = "446",
+    --- An item is used.
+    ITEM = "262",
+    --- A character learns a limit break from its manual.
+    LIMIT_LEARNED = "383",
+}
+
+---------------------------------------------------------------------------------------------------
+-- Cursors that stay blinking
+---------------------------------------------------------------------------------------------------
+
+-- Many menus keep a blinking cursor where a choice was made while the player is deeper in the menu.
+-- Each of those cursors is a table {active = path of the widget of the cursor that moves, held =
+-- path of the blinking one (optional)}, with paths from a root widget. Both widgets define the same
+-- "Position..." animations, the ones of the blinking one with the blinking.
+
+--- Moves the widgets of a cursor (the moving one and the blinking one) to a position.
+--
+-- @param root Path of the widget the paths of the cursor start at, ending in a dot.
+-- @param cursor Table of the cursor.
+-- @param animation Name of the animation of the position.
+UiContainer.place_cursor = function(root, cursor, animation)
+    if cursor.active ~= nil then
+        ui_manager:get_widget(root .. cursor.active):set_default_animation(animation)
+    end
+    if cursor.held ~= nil then
+        -- The blinking animations loop, so the new one has to be played to take effect now.
+        local held = ui_manager:get_widget(root .. cursor.held)
+        held:set_default_animation(animation)
+        held:play_animation(animation)
+    end
+end
+
+--- Shows the cursors and windows of a state of a menu, and hides the rest.
+--
+-- @param root Path of the widget the paths start at, ending in a dot.
+-- @param cursors All the cursors of the menu, by name.
+-- @param layout Table of the state: for each cursor to show, its name with "active" or "held", and
+-- optionally windows, the list of the windows to show.
+-- @param windows Paths of all the windows that depend on the state. Optional.
+UiContainer.show_layout = function(root, cursors, layout, windows)
+    for name, cursor in pairs(cursors) do
+        if cursor.active ~= nil then
+            ui_manager:get_widget(root .. cursor.active):set_visible(layout[name] == "active")
+        end
+        if cursor.held ~= nil then
+            ui_manager:get_widget(root .. cursor.held):set_visible(layout[name] == "held")
+        end
+    end
+    local shown = {}
+    for _, window in ipairs(layout.windows or {}) do shown[window] = true end
+    for _, window in ipairs(windows or {}) do
+        ui_manager:get_widget(root .. window):set_visible(shown[window] == true)
+    end
+end
+
 --- Resolves a widget given its full path, or returns the argument if it is already a widget.
 local function resolve_widget(widget)
     if type(widget) == "string" then

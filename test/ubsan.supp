@@ -1,0 +1,6 @@
+# UndefinedBehaviorSanitizer suppressions for the tests (used with ENABLE_SANITIZERS).
+#
+# Ogre::Singleton<T>'s constructor does static_cast<T*>(this) while the derived object is still being built. That is
+# the usual Ogre singleton pattern and works, but the vptr check reports it for every singleton of the engine
+# (SavemapHandler, the managers...). It is in Ogre's header, not in V-Gears.
+vptr:OgreSingleton.h

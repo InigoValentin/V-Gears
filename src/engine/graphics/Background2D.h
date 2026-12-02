@@ -334,6 +334,33 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         void SetPalette(const Ogre::String& name);
 
         /**
+         * Adds to some colors of a palette (ADPAL2), see BackgroundPalette::AddColors.
+         */
+        void ScriptPaletteAddColors(
+          int source, int destination, int start, int count, int red, int green, int blue
+        );
+
+        /**
+         * Copies colors between palettes (CPPAL2), see BackgroundPalette::CopyColors.
+         */
+        void ScriptPaletteCopyColors(
+          int source, int source_start, int destination, int destination_start, int count
+        );
+
+        /**
+         * Rotates the colors of a palette (RTPAL), see BackgroundPalette::Rotate.
+         */
+        void ScriptPaletteRotate(int source, int destination, int shift, int count);
+
+        /**
+         * Moves the states of an area that are on to the next or previous ones (BGROL, BGROL2).
+         *
+         * @param[in] area ID of the area.
+         * @param[in] direction Positive for the next states, negative for the previous ones.
+         */
+        void ScriptAreaRoll(const int area, const int direction);
+
+        /**
          * Palette opcodes of the scripts, see BackgroundPalette.
          */
         void ScriptPaletteStore(int page, int slot, int count);

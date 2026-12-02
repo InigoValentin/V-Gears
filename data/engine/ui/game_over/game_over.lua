@@ -15,6 +15,9 @@ UiContainer.GameOver = {
     --- Indicates that the screen is fully shown and can be dismissed.
     ready = false,
 
+    --- Indicates that the game has been ended by a script of a field, and not by a lost battle.
+    from_field = false,
+
     --- Shows the game over screen.
     show = function(self)
         self.active = true
@@ -55,7 +58,9 @@ UiContainer.GameOver = {
                 stats.hp.current = stats.hp.max or stats.hp.base
             end
         end
-        Battle.finish()
+        -- A script of a field can end the game with no battle.
+        if not self.from_field then Battle.finish() end
+        self.from_field = false
         MenuSettings.pause_available = false
         UiContainer.current_menu = ""
         script:request_end_sync(Script.UI, "BeginMenu", "show", 0)

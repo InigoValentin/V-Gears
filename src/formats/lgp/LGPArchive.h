@@ -182,17 +182,17 @@ namespace VGears{
                 /**
                  * The file offset from the beginning of the archive.
                  */
-                uint32 file_offset;
+                uint32 file_offset = 0;
 
                 /**
                  * Unknown data.
                  */
-                uint8  unknown1;
+                uint8  unknown1 = 0;
 
                 /**
                  * Unknown data.
                  */
-                uint16 unknown2;
+                uint16 unknown2 = 0;
 
                 /**
                  * NAme of the data file
@@ -202,12 +202,12 @@ namespace VGears{
                 /**
                  * Size of the data, in bytes.
                  */
-                uint32 data_size;
+                uint32 data_size = 0;
 
                 /**
                  * Data offset.
                  */
-                uint32 data_offset;
+                uint32 data_offset = 0;
             };
 
             typedef std::vector<FileEntry> FileList;

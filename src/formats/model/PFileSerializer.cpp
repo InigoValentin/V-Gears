@@ -15,6 +15,7 @@
 
 #include "formats/model/PFileSerializer.h"
 #include <OgreLogManager.h>
+#include <cstring>
 
 namespace VGears{
 
@@ -36,6 +37,8 @@ namespace VGears{
 
     void PFileSerializer::ReadFileHeader(Ogre::DataStreamPtr &stream){
         size_t header_size(sizeof(header_));
+        // What the file doesn't have is zero.
+        memset(&header_, 0, header_size);
         stream->read(&header_, header_size);
         flipFromLittleEndian(&header_, 4, header_size / 4);
     }
@@ -48,7 +51,7 @@ namespace VGears{
     }
 
     void PFileSerializer::readObject(Ogre::DataStreamPtr &stream, Colour &dest){
-        uint32 colour;
+        uint32 colour(0);
         ReadUInt32(stream, colour);
         dest.setAsARGB(colour);
     }
@@ -76,19 +79,23 @@ namespace VGears{
 
     void PFileSerializer::ImportPFile(Ogre::DataStreamPtr &stream, PFile* dest){
         ReadFileHeader(stream);
-        ReadVector(stream, dest->GetVertices(), header_.num_vertices);
-        ReadVector(stream, dest->GetNormals(), header_.num_normals);
-        ReadVector(stream, dest->GetUnknown1(), header_.num_unknown1);
+        // The counts come from the file: each list is limited to what the rest of the data can hold, so a damaged
+        // file can't make it reserve gigabytes. The sizes are the ones of each object in the stream.
+        ReadVector(stream, dest->GetVertices(), FitCount(stream, header_.num_vertices, 12));
+        ReadVector(stream, dest->GetNormals(), FitCount(stream, header_.num_normals, 12));
+        ReadVector(stream, dest->GetUnknown1(), FitCount(stream, header_.num_unknown1, 12));
         ReadVector(
-          stream, dest->GetTextureCoordinates(), header_.num_texture_coordinates
+          stream, dest->GetTextureCoordinates(), FitCount(stream, header_.num_texture_coordinates, 8)
         );
-        ReadVector(stream, dest->GetVertexColors(), header_.num_vertex_colors);
-        ReadVector(stream, dest->GetPolygonColors(), header_.num_polygons);
-        ReadVector(stream, dest->GetEdges(), header_.num_edges);
-        ReadVector(stream, dest->GetPolygonDefinitions() ,header_.num_polygons);
-        stream->skip(header_.num_materials * sizeof(MaterialInformation));
-        ReadVector(stream, dest->GetGroups(), header_.num_groups);
-        ReadVector(stream, dest->GetBBoxes(), header_.num_bboxes);
+        ReadVector(stream, dest->GetVertexColors(), FitCount(stream, header_.num_vertex_colors, 4));
+        ReadVector(stream, dest->GetPolygonColors(), FitCount(stream, header_.num_polygons, 4));
+        ReadVector(stream, dest->GetEdges(), FitCount(stream, header_.num_edges, 4));
+        ReadVector(
+          stream, dest->GetPolygonDefinitions(), FitCount(stream, header_.num_polygons, sizeof(PolygonDefinition))
+        );
+        SkipBytes(stream, static_cast<size_t>(header_.num_materials) * sizeof(MaterialInformation));
+        ReadVector(stream, dest->GetGroups(), FitCount(stream, header_.num_groups, sizeof(Group)));
+        ReadVector(stream, dest->GetBBoxes(), FitCount(stream, header_.num_bboxes, 4 + 24));
     }
 
 }

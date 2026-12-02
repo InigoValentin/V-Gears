@@ -63,7 +63,12 @@ local stubbed_functions = {
     "WaitForMessageAcknowledge", "SetWindowDimensions", "SetWindowMessage", "SetWindowParameters",
     "SetControlLock", "PlaySoundEffect", "EnterVehicle", "FadeOut", "FadeIn",
     "SetSubmarineColor", "SetChocoboType", "SetWorldProgress", "SetMeteorTexture", "Unknown333",
-    "Unknown_AKAO", "SetBattleLock", "TriggerBattle", "UnknownFunction1B",
+    "SetWorldMusic", "Unknown_AKAO", "SetBattleLock", "TriggerBattle", "UnknownFunction1B",
+    "PlayAnimation", "SetActiveEntityHeightOffset", "SetActiveEntitySinkSpeed", "SetActiveEntityHeight",
+    "SetActiveEntityVerticalSpeed", "SetCameraView", "SetCameraMode", "SetCameraTurnSpeed",
+    "SetCameraTiltSpeed", "SetCameraZoomSpeed", "SetCameraAngle", "PlayEntityEffect", "StartEntityTrail",
+    "StopEntityTrail", "SetPointAmbientColor", "SetPointSkyTopColor", "SetPointSkyHorizonColor", "SetPointRadius",
+    "SetMusicVolume", "SetScreenShake",
 }
 for _, name in ipairs(stubbed_functions) do
     if rawget(_G, name) == nil then

@@ -137,6 +137,18 @@ void ScriptManager::InitBinds(){
       "set_blend", &Entity::ScriptSetBlend,
       "set_alpha", &Entity::ScriptSetAlpha,
       "set_texture", &Entity::ScriptSetTexture,
+      "set_tint", &Entity::ScriptSetTint,
+      "twist_bones", &Entity::ScriptTwistBones,
+      "reset_look", &Entity::ScriptResetLook,
+      "set_transparent", &Entity::ScriptSetTransparent,
+      "set_colour_offset", &Entity::ScriptSetColourOffset,
+      "set_eyes", &Entity::ScriptSetEyes,
+      "set_blinking", &Entity::ScriptSetBlinking,
+      "set_colour_fade", &Entity::ScriptSetColourFade,
+      "set_shine", &Entity::ScriptSetShine,
+      "set_part_visible", &Entity::ScriptSetPartVisible,
+      "show_all_parts", &Entity::ScriptShowAllParts,
+      "start_colour_fade", &Entity::ScriptStartColourFade,
       "get_bone_position", &Entity::ScriptGetBonePosition,
       "get_bone_end", &Entity::ScriptGetBoneEnd,
       "attach_model", sol::overload(
@@ -177,6 +189,11 @@ void ScriptManager::InitBinds(){
       "get_animation_name", &Entity::GetAnimationName,
       "play_animation_index", &Entity::ScriptPlayAnimationIndex,
       "set_default_animation", &Entity::ScriptSetDefaultAnimation,
+      "set_stand_animation", &Entity::ScriptSetStandAnimation,
+      "set_walk_animation", &Entity::ScriptSetWalkAnimation,
+      "set_run_animation", &Entity::ScriptSetRunAnimation,
+      "set_direction_fixed", &Entity::ScriptSetDirectionFixed,
+      "stop_animation", &Entity::ScriptStopAnimation,
       "set_default_animation_index", &Entity::ScriptSetDefaultAnimationIndex
     );
     sol::table entity_type = lua["Entity"];
@@ -185,6 +202,7 @@ void ScriptManager::InitBinds(){
     BindYielding(entity_type, "jump_sync", &Entity::ScriptJumpSync);
     BindYielding(entity_type, "offset_sync", &Entity::ScriptOffsetSync);
     BindYielding(entity_type, "turn_sync", &Entity::ScriptTurnSync);
+    BindYielding(entity_type, "kawai_sync", &Entity::ScriptKawaiSync);
     BindYielding(entity_type, "animation_sync", &Entity::ScriptAnimationSync);
     entity_type["BLEND_NORMAL"] = Entity::BLEND_NORMAL;
     entity_type["BLEND_ADDITIVE"] = Entity::BLEND_ADDITIVE;
@@ -195,6 +213,7 @@ void ScriptManager::InitBinds(){
     entity_type["CLOCKWISE"] = TD_CLOCKWISE;
     entity_type["ANTICLOCKWISE"] = TD_ANTICLOCKWISE;
     entity_type["CLOSEST"] = TD_CLOSEST;
+    entity_type["DIRECT"] = TD_DIRECT;
     entity_type["UP_TO_DOWN"] = LM_UP_TO_DOWN;
     entity_type["DOWN_TO_UP"] = LM_DOWN_TO_UP;
     entity_type["LEFT_TO_RIGHT"] = LM_LEFT_TO_RIGHT;
@@ -225,6 +244,8 @@ void ScriptManager::InitBinds(){
       "set_player_slip", &EntityManager::ScriptSetPlayerSlip,
       "is_player_locked", &EntityManager::IsPlayerLocked,
       "set_player_default_run", &EntityManager::SetPlayerDefaultRun,
+      "set_player_speed_scale", &EntityManager::ScriptSetPlayerSpeedScale,
+      "set_field_display", &EntityManager::ScriptSetFieldDisplay,
       "random_encounters_on", &EntityManager::SetRandomEncounters,
       "set_encounter_table", &EntityManager::ScriptSetEncounterTable,
       "roll_encounter_battle", &EntityManager::ScriptRollEncounterBattle,
@@ -239,6 +260,14 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<AudioManager>(
       "AudioManager",
       "play_music", &AudioManager::ScriptPlayMusic,
+      "set_resume_music", &AudioManager::ScriptSetResumeMusic,
+      "play_channel_sound", &AudioManager::ScriptPlayChannelSound,
+      "stop_channel", &AudioManager::ScriptStopChannel,
+      "set_channel_volume", &AudioManager::ScriptSetChannelVolume,
+      "set_channel_pan", &AudioManager::ScriptSetChannelPan,
+      "set_channel_pitch", &AudioManager::ScriptSetChannelPitch,
+      "set_track_volume", &AudioManager::ScriptSetTrackVolume,
+      "stop_sounds", &AudioManager::ScriptStopSounds,
       "play_sound", sol::overload(
         sol::resolve<void(const char*)>(&AudioManager::ScriptPlaySound),
         sol::resolve<void(const char*, const int)>(&AudioManager::ScriptPlaySound)
@@ -260,7 +289,10 @@ void ScriptManager::InitBinds(){
       "stop_music", &AudioManager::MusicStop,
       "is_music_playing", &AudioManager::ScriptIsMusicPlaying,
       "set_music_volume", &AudioManager::ScriptSetMusicVolume,
-      "set_sound_volume", &AudioManager::ScriptSetSoundVolume
+      "set_sound_volume", &AudioManager::ScriptSetSoundVolume,
+      "play_loop_sound", &AudioManager::ScriptPlayLoopSound,
+      "stop_loop_sound", &AudioManager::ScriptStopLoopSound,
+      "set_music_scale", &AudioManager::ScriptSetMusicScale
     );
 
     // Commands for the input manager (controller settings).
@@ -276,7 +308,8 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<CameraManager>(
       "CameraManager",
       "set_camera", &CameraManager::ScriptSetCamera,
-      "project_to_ui", &CameraManager::ScriptProjectToUi
+      "project_to_ui", &CameraManager::ScriptProjectToUi,
+      "get_view", &CameraManager::ScriptGetView
     );
 
     // Commands for the savemap handler.
@@ -383,6 +416,10 @@ void ScriptManager::InitBinds(){
       "palette_copy", &Background2D::ScriptPaletteCopy,
       "palette_multiply", &Background2D::ScriptPaletteMultiply,
       "palette_add", &Background2D::ScriptPaletteAdd,
+      "palette_add_colors", &Background2D::ScriptPaletteAddColors,
+      "palette_copy_colors", &Background2D::ScriptPaletteCopyColors,
+      "palette_rotate", &Background2D::ScriptPaletteRotate,
+      "area_roll", &Background2D::ScriptAreaRoll,
       "shake", &Background2D::ScriptShake,
       "set_layer_parallax", &Background2D::ScriptSetLayerParallax,
       "set_layer_scroll", &Background2D::ScriptSetLayerScroll,
@@ -400,6 +437,7 @@ void ScriptManager::InitBinds(){
       "MoviePlayer",
       "set", &MoviePlayer::ScriptSet,
       "stop", &MoviePlayer::ScriptStop,
+      "set_lock", &MoviePlayer::ScriptSetLock,
       "use_movie_camera", &MoviePlayer::ScriptUseMovieCamera,
       "get_frame", &MoviePlayer::ScriptGetFrame,
       "is_playing", &MoviePlayer::ScriptIsPlaying
@@ -427,7 +465,9 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<TextHandler>(
       "TextHandler",
       "set_character_name", &TextHandler::SetCharacterName,
-      "set_party", &TextHandler::SetParty
+      "set_party", &TextHandler::SetParty,
+      "load_world_texts", &TextHandler::LoadWorldTexts,
+      "get_dialog_text", &TextHandler::GetDialogText
     );
 
     // Dialog commands
@@ -437,14 +477,19 @@ void ScriptManager::InitBinds(){
       "set_numeric", &DialogsManager::SetNumeric,
       "set_number", &DialogsManager::SetNumber,
       "update_timer", &DialogsManager::UpdateTimer,
+      "set_message_speed", &DialogsManager::SetMessageSpeed,
       "set_mode", &DialogsManager::SetMode,
       "dialog_set_text", &DialogsManager::SetText,
       "show_message", &DialogsManager::ShowScriptMessage,
+      "show_text_at", &DialogsManager::ScriptShowTextAt,
       "dialog_close", &DialogsManager::Hide,
+      "dialog_move", &DialogsManager::ScriptMove,
+      "dialog_reset", &DialogsManager::ScriptReset,
       "set_variable", &DialogsManager::SetVariable,
       "set_clickable", &DialogsManager::SetClickable,
       "set_cursor", &DialogsManager::SetCursor,
       "get_cursor", &DialogsManager::GetCursor,
+      "is_closed", &DialogsManager::IsClosed,
       "set_map_name", &DialogsManager::ScriptSetMapName,
       "get_map_name", &DialogsManager::GetMapName
     );
@@ -502,7 +547,9 @@ void ScriptManager::InitBinds(){
       "Timer",
       "get_game_time_total", &Timer::GetGameTimeTotal,
       "set_timer", &Timer::SetGameTimer,
-      "get_timer", &Timer::GetGameTimer
+      "get_timer", &Timer::GetGameTimer,
+      "set_play_time", &Timer::SetPlayTime,
+      "get_play_time", &Timer::GetPlayTime
     );
 
     // Commands that control script execution
@@ -510,7 +557,9 @@ void ScriptManager::InitBinds(){
       "Script",
       "request", sol::resolve<void(
         const ScriptManager::Type, const char*, const char*, const int
-      )>(&ScriptManager::ScriptRequest)
+      )>(&ScriptManager::ScriptRequest),
+      "press_button", &ScriptManager::ScriptPressButton,
+      "block_input", &ScriptManager::ScriptBlockInput
     );
     sol::table script_type = lua["Script"];
     BindYielding(script_type, "wait", &ScriptManager::ScriptWait);

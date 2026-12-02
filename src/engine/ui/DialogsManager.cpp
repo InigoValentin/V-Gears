@@ -40,7 +40,8 @@ DialogsManager::DialogsManager():
   limit_area_(NULL),
   map_name_(""),
   timer_window_id_(-1),
-  timer_seconds_(0)
+  timer_seconds_(0),
+  message_speed_(127)
 {LOG_TRIVIAL("DialogsManager created.");}
 
 DialogsManager::~DialogsManager(){
@@ -77,7 +78,7 @@ void DialogsManager::Initialise(){
         data->window = widget->GetChild("Window");
         data->text_area = text_area;
         //data->text_area->SetTextPrintSpeed(256);
-        data->text_area->SetTextPrintSpeed(25);
+        data->text_area->SetTextPrintSpeed(message_speed_);
         //data->text_area->SetTextScrollTime(0.267f);
         data->text_area->SetTextScrollTime(0.1f);
         data->cursor = widget->GetChild("Cursor");
@@ -85,6 +86,11 @@ void DialogsManager::Initialise(){
         messages_.push_back(data);
     }
     LOG_TRIVIAL("DialogsManager initialized.");
+}
+
+void DialogsManager::SetMessageSpeed(const float speed){
+    message_speed_ = speed;
+    for (MessageData* data : messages_) data->text_area->SetTextPrintSpeed(message_speed_);
 }
 
 void DialogsManager::Input(const VGears::Event& input){
@@ -155,6 +161,29 @@ void DialogsManager::OpenDialog(const char* d_name, int x, int y, int w, int h){
     );
 }
 
+void DialogsManager::ScriptMove(const char* d_name, const int x, const int y){
+    const int id = GetMessageId(d_name);
+    if (id == -1) return;
+    MessageData* data = messages_[id];
+    data->x += x;
+    data->y += y;
+    if (data->state != MS_CLOSED){
+        data->widget->SetX(0, data->x);
+        data->widget->SetY(0, data->y);
+    }
+}
+
+void DialogsManager::ScriptReset(const char* d_name){
+    const int id = GetMessageId(d_name);
+    if (id == -1) return;
+    // The values of ff7.exe (0x630954): the second window is at the bottom.
+    messages_[id]->x = 8;
+    messages_[id]->y = (Ogre::String(d_name) == "1") ? 149 : 8;
+    messages_[id]->w = 304;
+    messages_[id]->h = 74;
+    ResetMessageMode(id);
+}
+
 void DialogsManager::SetText(const char* d_name, const char* text){
     int id = GetMessageId(d_name);
     if (id == -1){
@@ -183,6 +212,26 @@ void DialogsManager::SetText(const char* d_name, const char* text){
     }
     // The text of a timer window is the time, not the text of the message.
     if (static_cast<int>(id) == timer_window_id_) RenderTimer();
+}
+
+std::string DialogsManager::ScriptShowTextAt(
+  const char* text, const int x, const int y, const int width, const int height
+){
+    if (text == nullptr || limit_area_ == nullptr) return "";
+    for (size_t i = 0; i < messages_.size(); ++ i){
+        if (messages_[i]->widget->GetName() == "Timer") continue;
+        if (messages_[i]->state != MS_CLOSED) continue;
+        MessageData* data = messages_[i];
+        data->clickable = false;
+        data->closeable = false;
+        data->show_cursor = false;
+        data->show_window = true;
+        data->auto_close = false;
+        ShowMessage(static_cast<int>(i), x, y, width, height);
+        data->text_area->SetText(std::string(text));
+        return data->widget->GetName();
+    }
+    return "";
 }
 
 bool DialogsManager::ShowScriptMessage(const char* text){
@@ -379,6 +428,11 @@ int DialogsManager::GetCursor(const char* d_name) const{
         return 0;
     }
     return messages_[id]->cursor_row_selected;
+}
+
+bool DialogsManager::IsClosed(const char* d_name) const{
+    const int id = GetMessageId(d_name);
+    return id == -1 || messages_[id]->state == MS_CLOSED;
 }
 
 void DialogsManager::ShowMessage(
