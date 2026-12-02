@@ -111,7 +111,7 @@ void FieldModelInstaller::ExtractModelFiles(){
     for (size_t i = 0; i < file_list->size(); i ++){
         const VGears::LGPArchive::FileEntry& entry = files.at(i);
         std::fstream out;
-        out.open(TempDir() + entry.file_name, std::ios::out);
+        out.open(TempDir() + entry.file_name, std::ios::out | std::ios::binary);
         char_file.SetOffset(entry.data_offset);
         for (int j = 0; j < entry.data_size; j ++) out << char_file.readU8();
         out.close();
@@ -129,7 +129,7 @@ void FieldModelInstaller::ExtractModelFiles(){
             continue;
         if (name.size() < 4 || name.compare(name.size() - 4, 4, ".tex") != 0) continue;
         std::fstream out;
-        out.open(TempDir() + name, std::ios::out);
+        out.open(TempDir() + name, std::ios::out | std::ios::binary);
         field_file.SetOffset(entry.data_offset);
         for (int j = 0; j < entry.data_size; j ++) out << field_file.readU8();
         out.close();

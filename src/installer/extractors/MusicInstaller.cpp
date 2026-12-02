@@ -71,7 +71,7 @@ bool MusicInstaller::InstallMusics(){
     File midi(*disk_image_.filePath("data/midi/midi.lgp"));
 
     std::fstream out;
-    out.open(data_dir_ + "audio/music/" + std::to_string(index) + ".mid", std::ios::out);
+    out.open(data_dir_ + "audio/music/" + std::to_string(index) + ".mid", std::ios::out | std::ios::binary);
     midi.SetOffset(f.data_offset);
     for (int j = 0; j < f.data_size; j ++) out << midi.readU8();
     out.close();

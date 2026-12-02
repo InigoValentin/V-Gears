@@ -48,7 +48,7 @@ void MediaImageInstaller::InstallSprites(){
 
         // Save the TEX File
         std::fstream out;
-        out.open(img_dir + name, std::ios::out);
+        out.open(img_dir + name, std::ios::out | std::ios::binary);
         menu.SetOffset(entry.data_offset);
         for (int j = 0; j < entry.data_size; j ++) out << menu.readU8();
         out.close();

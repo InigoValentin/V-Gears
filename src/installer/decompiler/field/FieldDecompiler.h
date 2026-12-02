@@ -43,7 +43,7 @@ class FieldDecompiler: public Decompiler{
             /**
              * Index of the line entity in the field.
              */
-            uint index = 0;
+            unsigned int index = 0;
 
             /**
              * First point of the line.
@@ -64,12 +64,12 @@ class FieldDecompiler: public Decompiler{
             /**
              * Character identifier of the entity.
              */
-            uint char_id;
+            unsigned int char_id;
 
             /**
              * Index of the entity in the field.
              */
-            uint index;
+            unsigned int index;
 
             /**
              * Name of the entity.
