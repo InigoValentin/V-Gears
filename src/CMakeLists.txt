@@ -679,6 +679,7 @@ find_program(QT_UIC_EXECUTABLE NAMES uic uic-qt5 PATHS /usr/lib/qt5/bin /usr/bin
 if(QT_UIC_EXECUTABLE AND EXISTS "${_ui_src}")
     add_custom_command(
         OUTPUT "${_ui_out}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/installer_ui"
         COMMAND ${QT_UIC_EXECUTABLE} -o "${_ui_out}" "${_ui_src}"
         DEPENDS "${_ui_src}"
         COMMENT "Generating ui_MainWindow.h via uic"
