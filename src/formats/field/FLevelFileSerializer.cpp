@@ -13,6 +13,9 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
+#include <cstring>
+#include <vector>
 #include <OgreLogManager.h>
 #include <OgreException.h>
 #include "formats/field/FLevelFileSerializer.h"
@@ -137,12 +140,21 @@ namespace VGears{
             // Hope this is actually correct :)
             section_size = length;
         }
-        // A damaged file can say that a section is bigger than what is left of it.
-        section_size = FitCount(stream, section_size, 1);
-        Ogre::MemoryDataStream *buffer(
-          new Ogre::MemoryDataStream(section_size)
-        );
-        stream->read(buffer->getPtr(), section_size);
+        // A damaged file can say that a section is bigger than what is left of it, and the size of the stream can't be
+        // used to know it (for a compressed one it is the size of the compressed data): read in chunks until the
+        // section or the stream ends.
+        std::vector<char> data;
+        const size_t chunk_size(1 << 16);
+        while (data.size() < section_size && !stream->eof()){
+            const size_t wanted(std::min(chunk_size, section_size - data.size()));
+            const size_t old_size(data.size());
+            data.resize(old_size + wanted);
+            const size_t got(stream->read(data.data() + old_size, wanted));
+            data.resize(old_size + got);
+            if (got == 0) break;
+        }
+        Ogre::MemoryDataStream *buffer(new Ogre::MemoryDataStream(data.size()));
+        if (!data.empty()) memcpy(buffer->getPtr(), data.data(), data.size());
         out_buffer = Ogre::DataStreamPtr(buffer);
     }
 

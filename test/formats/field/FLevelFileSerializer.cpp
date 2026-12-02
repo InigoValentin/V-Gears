@@ -100,6 +100,16 @@ namespace{
         return d;
     }
 
+    // A stream of data that is bigger than what its size says, like the one of a compressed file (LZSDataStream): its size
+    // is the one of the compressed data, and the readers can't use it as the size of what is left to read.
+    class ShortSizeStream: public Ogre::MemoryDataStream{
+        public:
+            ShortSizeStream(const Bytes& data, size_t reported_size): Ogre::MemoryDataStream(data.size()){
+                std::memcpy(getPtr(), data.data(), data.size());
+                mSize = reported_size;
+            }
+    };
+
     VGears::FLevelFilePtr Import(const Bytes& data){
         TestLog::Ensure();
         Ogre3DInstance();
@@ -175,4 +185,21 @@ BOOST_AUTO_TEST_CASE(TestFLevelTruncatedFilesDoNotCrash){
         catch (const Ogre::Exception&){}
         catch (const std::exception&){}
     }
+}
+
+BOOST_AUTO_TEST_CASE(TestFLevelReadsAllTheSectionsOfAStreamWithASmallerSize){
+    // The sections have more data than the size of the stream says: none of them can be cut (the fields lost the pages of
+    // their backgrounds like that).
+    Bytes script(5000);
+    for (size_t i = 0; i < script.size(); ++ i) script[i] = static_cast<uint8_t>(i * 7);
+    const Bytes encounters = {9, 8, 7};
+    const Bytes data = Field(script, encounters, WalkmeshSection(256));
+    TestLog::Ensure();
+    Ogre3DInstance();
+    VGears::FLevelFilePtr field(new VGears::FLevelFile(nullptr, "short_size.lgp", 0, "fields", true));
+    VGears::FLevelFileSerializer serializer;
+    Ogre::DataStreamPtr stream(new ShortSizeStream(data, data.size() / 2));
+    serializer.ImportFLevelFile(stream, field.getPointer());
+    BOOST_CHECK(field->GetRawScript() == std::vector<u8>(script.begin(), script.end()));
+    BOOST_CHECK(field->GetRawEncounter() == std::vector<u8>(encounters.begin(), encounters.end()));
 }
