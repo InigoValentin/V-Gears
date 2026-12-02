@@ -135,6 +135,12 @@ class GameFrameListener :
         Ogre::RenderWindow* window_;
 
         /**
+         * Size of the window the last time the game was fitted to it.
+         */
+        unsigned int fitted_width_ = 0;
+        unsigned int fitted_height_ = 0;
+
+        /**
          * The input manager.
          */
         OIS::InputManager* input_manager_;

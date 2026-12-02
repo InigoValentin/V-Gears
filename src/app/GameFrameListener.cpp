@@ -71,6 +71,13 @@ GameFrameListener::~GameFrameListener(){
 
 bool GameFrameListener::frameStarted(const Ogre::FrameEvent& evt){
     Timer::getSingleton().AddTime(evt.timeSinceLastFrame);
+    // Delivers the window events (resize, close) to the window listeners.
+    Ogre::WindowEventUtilities::messagePump();
+    // The resize events do not reach the game on every window system, so the size the window
+    // really has is also read here.
+    window_->windowMovedOrResized();
+    if (window_->getWidth() != fitted_width_ || window_->getHeight() != fitted_height_)
+        windowResized(window_);
     if(VGears::g_ApplicationState == VGears::G_EXIT) return false;
     if(keyboard_) keyboard_->capture();
     if(mouse_) mouse_->capture();
@@ -112,14 +119,17 @@ bool GameFrameListener::frameEnded(const Ogre::FrameEvent& evt){
 void GameFrameListener::windowMoved(Ogre::RenderWindow* rw){}
 
 void GameFrameListener::windowResized(Ogre::RenderWindow *rw){
+    fitted_width_ = rw->getWidth();
+    fitted_height_ = rw->getHeight();
     if(mouse_){
         const OIS::MouseState& ms = mouse_->getMouseState();
         ms.width = (int)rw->getWidth();
         ms.height = (int)rw->getHeight();
     }
+    // The camera manager fits the viewport first, the others use its size.
+    CameraManager::getSingleton().OnResize();
     Console::getSingleton().OnResize();
     UiManager::getSingleton().OnResize();
-    CameraManager::getSingleton().OnResize();
     EntityManager::getSingleton().OnResize();
 }
 

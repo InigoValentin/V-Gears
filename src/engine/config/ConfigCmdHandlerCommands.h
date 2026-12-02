@@ -19,6 +19,8 @@
 #include <OgreRoot.h>
 #include <OgreStringConverter.h>
 #include "engine/ui/Console.h"
+#include "engine/ui/UiManager.h"
+#include "engine/graphics/CameraManager.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/script/ScriptManager.h"
 #include "common/Logger.h"
@@ -380,8 +382,10 @@ void CmdResolution(const Ogre::StringVector& params){
         window->resize(
           Ogre::StringConverter::parseInt(params[1]), Ogre::StringConverter::parseInt(params[2])
         );
-        window->getViewport(0)->setDimensions(0.0f, 0.0f, 1.0f, 1.0f);
     }
+    // The window system resizes the window later. The resize event reaches the game through the
+    // window listener, which fits the game to the size the window really has.
+    Console::getSingleton().AddTextToOutput("Resolution requested.");
 }
 
 /**

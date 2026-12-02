@@ -58,8 +58,30 @@ CameraManager::CameraManager():
     //camera_->lookAt(Ogre::Vector3(0, 0, 0));
     Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode()
       ->lookAt(Ogre::Vector3(0, 0, 0), Ogre::Node::TS_LOCAL);
-    viewport_ = VGears::ApplicationInterface::Get()->getRenderWindow()->addViewport(camera_, 0);
+    Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
+    Ogre::SceneManager* bars_scene = Ogre::Root::getSingleton().createSceneManager(
+      Ogre::ST_GENERIC, "Bars"
+    );
+    bars_viewport_ = window->addViewport(bars_scene->createCamera("BarsCamera"), 0);
+    bars_viewport_->setBackgroundColour(Ogre::ColourValue(0, 0, 0));
+    bars_viewport_->setOverlaysEnabled(false);
+    bars_viewport_->setSkiesEnabled(false);
+    viewport_ = window->addViewport(camera_, 1);
     viewport_->setBackgroundColour(Ogre::ColourValue(0, 0, 0));
+    FitViewport();
+}
+
+void CameraManager::FitViewport(){
+    Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
+    const float window_width = static_cast<float>(window->getWidth());
+    const float window_height = static_cast<float>(window->getHeight());
+    if (window_width <= 0.0f || window_height <= 0.0f) return;
+    // Relative size of the 4:3 area.
+    float width = 1.0f;
+    float height = 1.0f;
+    if (window_width * 3.0f > window_height * 4.0f) width = (window_height * 4.0f / 3.0f) / window_width;
+    else height = (window_width * 3.0f / 4.0f) / window_height;
+    viewport_->setDimensions((1.0f - width) / 2.0f, (1.0f - height) / 2.0f, width, height);
     camera_->setAspectRatio(
       Ogre::Real(viewport_->getActualWidth()) / Ogre::Real(viewport_->getActualHeight())
     );
@@ -112,11 +134,7 @@ void CameraManager::Input(const VGears::Event& event, Ogre::Real time_since_last
     }
 }
 
-void CameraManager::OnResize(){
-    camera_->setAspectRatio(
-      Ogre::Real(viewport_->getActualWidth()) / Ogre::Real(viewport_->getActualHeight())
-    );
-}
+void CameraManager::OnResize(){FitViewport();}
 
 void CameraManager::UpdateDebug(){}
 

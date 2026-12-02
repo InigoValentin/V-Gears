@@ -16,7 +16,9 @@
 #include <OgreFontManager.h>
 #include <OgreRenderWindow.h>
 #include "engine/ApplicationInterface.h"
+#include <OgreViewport.h>
 #include "engine/ui/Console.h"
+#include "engine/graphics/CameraManager.h"
 #include "engine/graphics/DebugDraw.h"
 #include "common/Logger.h"
 #include "engine/script/ScriptManager.h"
@@ -348,10 +350,12 @@ void Console::UpdateNotification(){
 }
 
 void Console::OnResize(){
-    // Calculate width and height of console depending on size of application
-    Ogre::RenderTarget *render_target(VGears::ApplicationInterface::Get()->getRenderWindow());
-    console_width_ = render_target->getWidth();
-    console_height_ = static_cast<int>(render_target->getHeight() / 2.5f);
+    // The console is drawn in the game viewport, which is the 4:3 area of the window.
+    Ogre::Viewport *viewport(CameraManager::getSingleton().getViewport());
+    // The console is measured like the debug output, for a 768 pixels high screen.
+    const float scale = DEBUG_DRAW.AutoPixelScale();
+    console_width_ = static_cast<int>(viewport->getActualWidth() / scale);
+    console_height_ = static_cast<int>(viewport->getActualHeight() / scale / 2.5f);
     line_width_ = (console_width_ - 20) / 8;
     LOG_TRIVIAL(
       "Resized console width to " + Ogre::StringConverter::toString(console_width_)
