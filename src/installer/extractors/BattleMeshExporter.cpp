@@ -41,11 +41,14 @@ void BattleMeshExporter::Export(const std::string outdir, const Ogre::MeshPtr &m
     }
     Ogre::MeshSerializer mesh_serializer;
     Ogre::SkeletonPtr skeleton(mesh->getSkeleton());
-    Ogre::SkeletonSerializer skeleton_serializer;
-    skeleton_serializer.exportSkeleton(
-      skeleton.get(), data_dir_ + "battle/models/" + outdir + base_mesh_name + ".skeleton"
-    );
-    mesh->setSkeletonName(outdir + base_mesh_name + ".skeleton");
+    // A mesh with no skeleton (a model that has none) is exported as it is.
+    if (skeleton != nullptr){
+        Ogre::SkeletonSerializer skeleton_serializer;
+        skeleton_serializer.exportSkeleton(
+          skeleton.get(), data_dir_ + "battle/models/" + outdir + base_mesh_name + ".skeleton"
+        );
+        mesh->setSkeletonName(outdir + base_mesh_name + ".skeleton");
+    }
     mesh_serializer.exportMesh(mesh.get(), data_dir_ + "battle/models/" + outdir + mesh->getName());
     Ogre::MaterialSerializer mat_ser;
     bool queued = false;

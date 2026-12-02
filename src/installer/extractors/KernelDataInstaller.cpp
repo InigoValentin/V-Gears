@@ -18,8 +18,12 @@
 #include "installer/extractors/KernelDataInstaller.h"
 
 KernelDataInstaller::KernelDataInstaller(DiskImage& disk_image):
-  kernel_(*disk_image.filePath("data/kernel/KERNEL.BIN")), exe_path_(*disk_image.filePath("ff7.exe")
-){
+  KernelDataInstaller(*disk_image.filePath("data/kernel/KERNEL.BIN"), *disk_image.filePath("ff7.exe"))
+{}
+
+KernelDataInstaller::KernelDataInstaller(const std::string& kernel_path, const std::string& exe_path):
+  kernel_(kernel_path), exe_path_(exe_path)
+{
     for (int i = 0; i < 416; i ++) prices_[i] = 50;
 }
 

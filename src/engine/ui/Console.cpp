@@ -254,7 +254,8 @@ void Console::Update(){
         height_ += delta_time * 1500;
         if (height_ >= console_height_) height_ = static_cast<float>(console_height_);
     }
-    else if (to_visible_ == false && height_ > 0){
+    // Also when it has not grown yet (hidden again before a frame), or it would stay visible with no height.
+    else if (to_visible_ == false && visible_){
         height_ -= delta_time * 1500;
         if (height_ <= 0){
             height_ = 0;
@@ -283,8 +284,11 @@ void Console::UpdateDraw(){
     int y = static_cast<int>(-console_height_ + height_);
     int empty = rows - display_line_;
     if (empty > 0) y += empty * 16;
-    std::list<OutputLine>::iterator i;
-    for (i = output_line_.begin(); i != output_line_.end(); ++ i, ++ row){
+    // Drawing a text can log an error (when there is no room for more text), and the console is a listener of the log: it adds a
+    // line to the output, and takes the oldest one out while this goes through them. A copy is not affected.
+    const std::list<OutputLine> lines(output_line_);
+    std::list<OutputLine>::const_iterator i;
+    for (i = lines.begin(); i != lines.end(); ++ i, ++ row){
         if (row > (int)display_line_ - rows && row <= (int)display_line_){
             DEBUG_DRAW.SetColour((*i).colour);
             DEBUG_DRAW.Text(5.0f, static_cast<float>(y), (*i).text);

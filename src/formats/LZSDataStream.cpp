@@ -59,7 +59,8 @@ namespace VGears{
     }
 
     size_t LZSDataStream::read(void *buf, size_t count){
-        assert(buf && "NullPointer");
+        // Nothing to read needs no buffer (an empty list of values gives a null pointer).
+        assert((buf || count == 0) && "NullPointer");
         size_t  read_total(0);
         while (count && !eof()){
             if (!buffer_.Available()){

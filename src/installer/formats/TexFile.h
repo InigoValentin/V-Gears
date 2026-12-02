@@ -489,6 +489,9 @@ class TexFile{
          */
         std::vector<std::vector<Ogre::ColourValue>> palettes_;
 
+        /** The colour of a pixel with a palette. Transparent if the pixel, the palette or the colour do not exist. */
+        Ogre::ColourValue ColourAt(int index, unsigned int palette) const;
+
         // Pixel data.
 
         /**

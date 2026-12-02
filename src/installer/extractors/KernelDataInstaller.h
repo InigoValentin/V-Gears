@@ -38,6 +38,14 @@ class KernelDataInstaller{
         KernelDataInstaller(DiskImage& disk_image);
 
         /**
+         * Constructor from the files themselves.
+         *
+         * @param[in] kernel_path Path of KERNEL.BIN.
+         * @param[in] exe_path Path of ff7.exe.
+         */
+        KernelDataInstaller(const std::string& kernel_path, const std::string& exe_path);
+
+        /**
          * Destructor.
          */
         ~KernelDataInstaller();
@@ -563,11 +571,11 @@ class KernelDataInstaller{
         /**
          * Attack names, required for other sections.
          */
-        std::string attack_names_[128];
+        std::string attack_names_[256];
 
         /**
          * Command names, required for other sections.
          */
-        std::string command_names_[128];
+        std::string command_names_[256];
 
 };

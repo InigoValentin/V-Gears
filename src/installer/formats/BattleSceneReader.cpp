@@ -162,7 +162,9 @@ namespace{
       std::vector<std::vector<u8>>& scripts
     ){
         const u32 size = static_cast<u32>(bytes.size());
-        if (start + 32 > size || end > size) return;
+        // The block must have its table of offsets, and end after where it starts: a damaged scene can have the
+        // blocks of the enemies in any order, and the sizes would be negative.
+        if (start + 32 > size || end > size || end < start + 32) return;
         u16 entries[16];
         for (int k = 0; k < 16; k ++) entries[k] = ReadU16(bytes, start + 2 * k);
         for (int k = 0; k < 16; k ++){

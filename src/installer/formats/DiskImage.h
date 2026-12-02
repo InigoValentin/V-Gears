@@ -103,6 +103,15 @@ struct DiskImage{
         DiskImage();
 
         /**
+         * Makes the disk image of a folder that has the files of the disk already extracted (as extractImage leaves
+         * them), so the installers can read them without a real image.
+         *
+         * @param[in] content_path The folder with data/ and ff7.exe.
+         * @return A valid PC image whose content is the folder.
+         */
+        static DiskImage FromExtractedFolder(const std::string& content_path);
+
+        /**
          * Constructs a new disk image from an ISO path.
          *
          * @param[in] path The path to the ISO file.

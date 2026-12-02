@@ -19,6 +19,7 @@
 #include <iterator>
 #include "formats/FF7NameLookup.h"
 #include "installer/extractors/KernelDataInstaller.h"
+#include "installer/extractors/KernelDataParts.h"
 
 using namespace KernelData;
 
@@ -347,14 +348,12 @@ void KernelDataInstaller::ReadSaveMapCharacter(File& savemap_file, SaveMap::Char
     for (int m = 0; m < 8; m ++){
         character.weapon_materia[m].id = savemap_file.readU8();
         // TODO: Identify Enemy Skill, do special treatment
-        character.weapon_materia[m].ap // WARNING: AP has only three bytes.
-          = savemap_file.readU8() + (savemap_file.readU8() << 8) + (savemap_file.readU8() << 16);
+        character.weapon_materia[m].ap = ReadU24(savemap_file); // WARNING: AP has only three bytes.
     }
     for (int m = 0; m < 8; m ++){
         character.armor_materia[m].id = savemap_file.readU8();
         // TODO: Identify Enemy Skill, do special treatment
-        character.armor_materia[m].ap // WARNING: AP has only three bytes.
-          = savemap_file.readU8() + (savemap_file.readU8() << 8) + (savemap_file.readU8() << 16);
+        character.armor_materia[m].ap = ReadU24(savemap_file); // WARNING: AP has only three bytes.
     }
     character.exp_to_next = savemap_file.readU32LE();
 }

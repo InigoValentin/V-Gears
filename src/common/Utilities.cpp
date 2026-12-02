@@ -125,6 +125,12 @@ const Ogre::ColourValue GetColourValue(
 }
 
 void ParsePercent(float& value_percent, float& value, const Ogre::String& string){
+    // An empty text (an attribute with no value) is nothing: it used to throw out_of_range.
+    if (string.empty()){
+        value_percent = 0;
+        value = 0;
+        return;
+    }
     if (string.at(string.size() - 1) == '%'){
         value_percent = Ogre::StringConverter::parseReal(string.substr(0, string.size() - 1));
         value = 0;
@@ -144,6 +150,7 @@ void ParsePercent(float& value_percent, float& value, const Ogre::String& string
 
 float ParseKeyFrameTime(const float length, const Ogre::String& string){
     float res = 0;
+    if (string.empty()) return res;
     if (string.at(string.size() - 1) == '%')
         res = length * Ogre::StringConverter::parseReal(string.substr(0, string.size() - 1)) / 100;
     else res = Ogre::StringConverter::parseReal(string);

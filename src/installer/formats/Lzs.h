@@ -58,8 +58,11 @@ namespace Lzs{
                 }
             }
             else{
-                const unsigned char reference1 = compressed[input_offset ++];
-                const unsigned char reference2 = compressed[input_offset ++];
+                // A reference cut short by the end of the data is read with zeros, as the engine does.
+                const unsigned char reference1 = input_offset < input_buffer_size ? compressed[input_offset] : 0;
+                ++ input_offset;
+                const unsigned char reference2 = input_offset < input_buffer_size ? compressed[input_offset] : 0;
+                ++ input_offset;
                 const unsigned short int reference_offset = reference1 | ((reference2 & 0xF0) << 4);
                 const unsigned char reference_length = (reference2 & 0xF) + 3;
                 int real_offset = output_offset - ((output_offset - 18 - reference_offset) & 0xFFF);
