@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 Changes since 0.5.0. The effects of the battles are now the ones of the original game: the installer runs their code in `ff7.exe` and records what they draw. The world map runs much more of its original scripts, and the game can be saved on it. The menus work as in the original, with the story events that use them.
 
@@ -150,9 +150,14 @@ Changes since 0.5.0. The effects of the battles are now the ones of the original
 
 What is still missing is listed in the TODO.
 
-### Build and documentation
+### Build, tests and documentation
 
 - Building the installer needs libx86emu (`libx86emu-dev`).
+- V-Gears and the installer build and run on Windows (MSYS2/MinGW), with a ZIP package that includes the libraries and their licenses. Binary data written by the installer (field models, menu textures, MIDI) is no longer corrupted by Windows line endings.
+- Unit tests for the engine, the file formats, the installer converters, the field decompiler and the Lua scripts (a LuaJIT harness), which run in any order. The battle hit and damage formulas moved to `battle_formulas.lua` and are tested against recorded fights.
+- A CI workflow runs the tests on pushes and pull requests, also with sanitizers and with coverage (`ENABLE_SANITIZERS` and `ENABLE_COVERAGE`).
+- Fixed the bugs that the tests found: the file readers (LGP, textures, LZS, backgrounds, walkmeshes, palettes, cameras, model files, battle scenes) check the sizes and counts they read, so damaged files give an error and not a crash; the console crashed drawing a text that didn't fit; names of 8 characters in the field scripts were read past their end.
+- Building the installer creates the folder of the generated window header first.
 - Updated the data installation guide and the TODO.
 
 ## 0.5.0
