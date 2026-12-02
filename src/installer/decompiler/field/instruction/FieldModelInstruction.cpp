@@ -978,17 +978,17 @@ void FieldModelInstruction::ProcessLADER(
       cg->GetFormatter(), params_[2]->GetUnsigned(), params_[6]->GetSigned(),
       FieldCodeGenerator::ValueType::Float, scale
     );
-    uint end_triangle = atoi(FieldCodeGenerator::FormatValueOrVariable(
+    unsigned int end_triangle = atoi(FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[3]->GetUnsigned(), params_[7]->GetUnsigned()
     ).c_str());
-    uint keys = params_[8]->GetUnsigned();
-    uint animation = params_[9]->GetUnsigned();
+    unsigned int keys = params_[8]->GetUnsigned();
+    unsigned int animation = params_[9]->GetUnsigned();
     //float orientation = params_[10]->GetUnsigned() / (256.0f / 360.0f);
     const auto& orientation = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), 0, params_[10]->GetSigned(),
       FieldCodeGenerator::ValueType::Float, 256.0f / 360.0f
     );
-    uint speed = params_[11]->GetUnsigned();
+    unsigned int speed = params_[11]->GetUnsigned();
     // TODO: Orientation and speed not set.
     code_gen->AddOutputLine((
       boost::format(

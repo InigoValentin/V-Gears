@@ -24,7 +24,7 @@
 #include "engine/audio/AudioMix.h"
 
 // Include OpenAL
-#if defined(__WIN32__) || defined(_WIN32)
+#if (defined(__WIN32__) || defined(_WIN32)) && !(defined(__has_include) && __has_include(<AL/al.h>))
     #include <al.h>
     #include <alc.h>
 #else

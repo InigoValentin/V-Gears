@@ -264,7 +264,7 @@ void FieldMapWriter::WriteEntities(
   const Ogre::Vector3& first_entity_point, TiXmlElement& map
 ){
     const size_t field_id = FieldData::FieldId(field->getName(), map_list_);
-    std::vector<std::pair<uint, std::unique_ptr<TiXmlElement>>> ordered_entities;
+    std::vector<std::pair<unsigned int, std::unique_ptr<TiXmlElement>>> ordered_entities;
     // The lines. Their entities are not written again as scripts.
     std::vector<std::string> line_entities;
     const float line_scale = LINE_SCALE_FACTOR / FieldData::ScaleFactor(scale_factors_, field_id);

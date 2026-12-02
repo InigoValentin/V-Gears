@@ -29,6 +29,36 @@ install(
     DESTINATION ${VGEARS_INSTALL_DOCDIR}
 )
 
+# Licenses of the third-party software. The notices are in THIRD_PARTY_LICENSES.md, and the texts in licenses/.
+install(FILES ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md DESTINATION ${VGEARS_INSTALL_DOCDIR})
+
+# Windows: the executables need DLLs, the Ogre plugins and the Qt platform plugin next to them (see
+# WindowsDeploy.cmake, which copies them to the build directory after each build). The packages include them, with the
+# licenses of the libraries they come from. Build everything before running cpack or cmake --install.
+if(WIN32)
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(_vgears_bin_dir "${CMAKE_BINARY_DIR}/bin_debug")
+    else()
+        set(_vgears_bin_dir "${CMAKE_BINARY_DIR}/bin")
+    endif()
+    # The DLLs and the platform plugin (platforms/qwindows.dll) are copied in the same layout.
+    install(
+        DIRECTORY ${_vgears_bin_dir}/
+        DESTINATION ${VGEARS_INSTALL_BINDIR}
+        FILES_MATCHING PATTERN "*.dll"
+    )
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/licenses/windows/ DESTINATION licenses)
+    # The package is useless without them: stop at install time, not when a user runs it.
+    install(CODE "
+        foreach(_required OgreMain.dll RenderSystem_GL.dll Codec_STBI.dll platforms/qwindows.dll)
+            if(NOT EXISTS \"${_vgears_bin_dir}/\${_required}\")
+                message(FATAL_ERROR \"Missing ${_vgears_bin_dir}/\${_required}: build v-gears and v-gears-installer \\
+before packaging, and leave VGEARS_DEPLOY_DLLS on.\")
+            endif()
+        endforeach()
+    ")
+endif()
+
 # Desktop integration. The icon names must match the Icon key of the desktop files, and the installer's desktop file
 # name must match QApplication::setDesktopFileName so the shell shows the right icon for its window.
 if(UNIX AND NOT APPLE)
@@ -59,7 +89,20 @@ set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/COPYING.txt")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 set(CPACK_STRIP_FILES ON)
 set(CPACK_PACKAGE_CHECKSUM SHA256)
-set(CPACK_PACKAGE_FILE_NAME "v-gears-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+# MinGW leaves CMAKE_SYSTEM_PROCESSOR empty in some setups: use the host's, or the pointer size.
+set(_vgears_arch "${CMAKE_SYSTEM_PROCESSOR}")
+if(NOT _vgears_arch)
+    set(_vgears_arch "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+endif()
+if(NOT _vgears_arch)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(_vgears_arch "x86_64")
+    else()
+        set(_vgears_arch "x86")
+    endif()
+endif()
+string(REPLACE "AMD64" "x86_64" _vgears_arch "${_vgears_arch}")
+set(CPACK_PACKAGE_FILE_NAME "v-gears-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${_vgears_arch}")
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     string(APPEND CPACK_PACKAGE_FILE_NAME "-debug")
 endif()
