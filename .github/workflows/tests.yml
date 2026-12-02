@@ -18,7 +18,7 @@ env:
   PACKAGES: >-
     build-essential cmake ccache pkg-config qtbase5-dev zlib1g-dev libarchive-dev libogre-1.12-dev libois-dev
     libvorbis-dev libboost-dev libboost-program-options-dev libboost-test-dev libboost-filesystem-dev
-    libboost-thread-dev libopenal-dev libtinyxml-dev libluajit-5.1-dev libx86emu-dev lcov
+    libboost-thread-dev libopenal-dev libtinyxml-dev libluajit-5.1-dev luajit libx86emu-dev lcov
 
 jobs:
   tests:
@@ -61,6 +61,11 @@ jobs:
       - name: Build the tests
         # -j3: the heaviest translation units need about 3 GB each, and the runner has 16 GB.
         run: cmake --build build --target v-gears-tests v-gears-installer-tests -j3
+
+      - name: Check that the image codec of Ogre is installed
+        # The tests that write images skip themselves without the Codec_STBI plugin, which would leave them out of the
+        # report without a failure. With this variable a missing plugin fails them.
+        run: echo "VGEARS_REQUIRE_IMAGE_CODEC=1" >> "$GITHUB_ENV"
 
       - name: Run the tests
         # With the sanitizers, CTest sets their options itself (see test/CMakeLists.txt).

@@ -110,7 +110,8 @@ void TexFile::Read(File file){
     }
     else {
         // Palleted_images.
-        palette_count_ = palette_size_ / palette_colour_count_;
+        // A damaged file can say that a palette has no colours.
+        palette_count_ = palette_colour_count_ == 0 ? 0 : palette_size_ / palette_colour_count_;
         // Read palette data.
         for (int c = 0; c < palette_count_; c ++){
             std::vector<Ogre::ColourValue> palette_colours;
@@ -131,6 +132,18 @@ void TexFile::Read(File file){
 
 TexFile::~TexFile(){}
 
+Ogre::ColourValue TexFile::ColourAt(const int index, const unsigned int palette) const{
+    if (has_palette_ == 0){
+        if (index < 0 || static_cast<size_t>(index) >= pixel_colour_.size()) return Ogre::ColourValue::ZERO;
+        return pixel_colour_[index];
+    }
+    // A palette or a colour that doesn't exist is transparent.
+    if (index < 0 || static_cast<size_t>(index) >= pixel_ref_.size() || palette >= palettes_.size()) return Ogre::ColourValue::ZERO;
+    const std::vector<Ogre::ColourValue>& colours = palettes_[palette];
+    if (colours.size() <= pixel_ref_[index]) return Ogre::ColourValue::ZERO;
+    return colours[pixel_ref_[index]];
+}
+
 void TexFile::SavePng(
   std::string file_name, unsigned int x, unsigned int y, unsigned int w, unsigned int h,
   unsigned int palette
@@ -148,32 +161,7 @@ void TexFile::SavePng(
     for (int c_y = y; c_y < height_ && c_y < y + h; c_y ++){
         for (int c_x = x; c_x < width_ && c_x < x + w; c_x ++){
             int i = (width_ * c_y) + c_x;
-            float r;
-            float g;
-            float b;
-            float a;
-            if (has_palette_ == 0){
-                r = pixel_colour_.at(i).r;
-                g = pixel_colour_.at(i).g;
-                b = pixel_colour_.at(i).b;
-                a = pixel_colour_.at(i).a;
-            }
-            else{
-                if (palettes_.at(palette).size() <= pixel_ref_.at(i)){
-                    // If invalid index, use alpha
-                    r = 0;
-                    g = 0;
-                    b = 0;
-                    a = 0;
-                }
-                else{
-                    r = palettes_.at(palette).at(pixel_ref_.at(i)).r;
-                    g = palettes_.at(palette).at(pixel_ref_.at(i)).g;
-                    b = palettes_.at(palette).at(pixel_ref_.at(i)).b;
-                    a = palettes_.at(palette).at(pixel_ref_.at(i)).a;
-                }
-            }
-            image.setColourAt(Ogre::ColourValue(r, g, b, a), target_x, target_y, 0);
+            image.setColourAt(ColourAt(i, palette), target_x, target_y, 0);
             target_x ++;
             if (target_x >= w){
                 target_y ++;
@@ -207,23 +195,7 @@ void TexFile::SavePng(
     for (int c_y = y1; c_y < height_ && c_y < y1 + h; c_y ++){
         for (int c_x = x1; c_x < width_ && c_x < x1 + w1; c_x ++){
             int i = (width_ * c_y) + c_x;
-            float r;
-            float g;
-            float b;
-            float a;
-            if (has_palette_ == 0){
-                r = pixel_colour_.at(i).r;
-                g = pixel_colour_.at(i).g;
-                b = pixel_colour_.at(i).b;
-                a = pixel_colour_.at(i).a;
-            }
-            else{
-                r = palettes_.at(palette).at(pixel_ref_.at(i)).r;
-                g = palettes_.at(palette).at(pixel_ref_.at(i)).g;
-                b = palettes_.at(palette).at(pixel_ref_.at(i)).b;
-                a = palettes_.at(palette).at(pixel_ref_.at(i)).a;
-            }
-            image.setColourAt(Ogre::ColourValue(r, g, b, a), target_x, target_y, 0);
+            image.setColourAt(ColourAt(i, palette), target_x, target_y, 0);
             target_x ++;
             if (target_x >= w1){
                 target_y ++;
@@ -236,23 +208,7 @@ void TexFile::SavePng(
     for (int c_y = y2; c_y < height_ && c_y < y2 + h; c_y ++){
         for (int c_x = x2; c_x < width_ && c_x < x2 + w2; c_x ++){
             int i = (width_ * c_y) + c_x;
-            float r;
-            float g;
-            float b;
-            float a;
-            if (has_palette_ == 0){
-                r = pixel_colour_.at(i).r;
-                g = pixel_colour_.at(i).g;
-                b = pixel_colour_.at(i).b;
-                a = pixel_colour_.at(i).a;
-            }
-            else{
-                r = palettes_.at(palette).at(pixel_ref_.at(i)).r;
-                g = palettes_.at(palette).at(pixel_ref_.at(i)).g;
-                b = palettes_.at(palette).at(pixel_ref_.at(i)).b;
-                a = palettes_.at(palette).at(pixel_ref_.at(i)).a;
-            }
-            image.setColourAt(Ogre::ColourValue(r, g, b, a), target_x, target_y, 0);
+            image.setColourAt(ColourAt(i, palette), target_x, target_y, 0);
             target_x ++;
             if (target_x >= w1 + w2){
                 target_y ++;

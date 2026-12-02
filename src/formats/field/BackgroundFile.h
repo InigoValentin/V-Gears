@@ -238,7 +238,7 @@ namespace VGears{
                 /**
                  * Indicates if the layer is used.
                  */
-                bool enabled;
+                bool enabled = false;
 
                 /**
                  * Layer width.
@@ -291,7 +291,7 @@ namespace VGears{
                 /**
                  * Indicates if the page is used.
                  */
-                bool enabled;
+                bool enabled = false;
 
                 /**
                  * Unknown data.

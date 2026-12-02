@@ -18,12 +18,29 @@
 #include <ostream>
 #include <string>
 #include <vector>
+#include "common/File.h"
 #include "installer/extractors/KernelDataTypes.h"
 
 /*
  * Reading and writing of the data that several kinds of kernel records have.
  */
 namespace KernelData{
+
+    /**
+     * Reads a number of 3 bytes (the points of a materia and its status effects), the least significant first.
+     *
+     * The bytes are read one after the other: adding the results of three reads in one expression would read them in
+     * an order that the compiler chooses.
+     *
+     * @param[in,out] file The file to read from.
+     * @return The number.
+     */
+    inline u32 ReadU24(File& file){
+        const u32 low = file.readU8();
+        const u32 middle = file.readU8();
+        const u32 high = file.readU8();
+        return low | (middle << 8) | (high << 16);
+    }
 
     /**
      * Reads who can be targeted, as in the records of attacks, items and weapons.

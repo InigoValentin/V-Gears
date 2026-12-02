@@ -137,7 +137,7 @@ std::string TextHandler::GetPartyCharacterName(int position){
         if (current_party_[position - 1] < 0) return "";
         else return GetCharacterName(current_party_[position - 1]);
     }
-    else return std::string("UNKNOWN_PARTY_POS_" + position);
+    else return "UNKNOWN_PARTY_POS_" + std::to_string(position);
 }
 
 void TextHandler::SetCharacterName(int id, const char* name){

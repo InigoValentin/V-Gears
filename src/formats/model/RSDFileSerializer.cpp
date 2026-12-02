@@ -36,6 +36,8 @@ namespace VGears{
 
     const String RSDFileSerializer::PARSE_DELIMITER("[]=");
 
+    const size_t RSDFileSerializer::MAX_TEXTURES(1024);
+
     RSDFileSerializer::RSDFileSerializer(){}
 
     RSDFileSerializer::~RSDFileSerializer(){}
@@ -80,6 +82,14 @@ namespace VGears{
                 );
             }
             texture_count_ = StringConverter::parseUnsignedInt(parts.back());
+            if (texture_count_ > MAX_TEXTURES){
+                Ogre::LogManager::getSingleton().stream() << line;
+                OGRE_EXCEPT(
+                  Ogre::Exception::ERR_INVALIDPARAMS,
+                  "texture count is too big",
+                  "RSDFileSerializer::parseLine"
+                );
+            }
             dest->GetTextureNames().resize(texture_count_, "");
             has_texture_count_ = true;
         }
@@ -107,6 +117,8 @@ namespace VGears{
                 Ogre::LogManager::getSingleton().stream()
                   << "Warning: Index Out of Bounds in texture name array '"
                   << line << "' RSDFileSerializer::parseLine";
+                // It would write outside the list.
+                return;
             }
             dest->GetTextureNames()[texture_index] = texture_name;
         }

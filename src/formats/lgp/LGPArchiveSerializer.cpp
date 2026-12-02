@@ -29,6 +29,8 @@ namespace VGears{
         ReadFileHeader(stream);
         uint32 file_count(0);
         ReadUInt32(stream, file_count);
+        // Each entry of the file table is 27 bytes: name, offset, and 3 more.
+        file_count = static_cast<uint32>(FitCount(stream, file_count, FILE_NAME_LENGTH + 4 + 1 + 2));
         FileList& files(dest->GetFiles());
         ReadVector(stream, files, file_count);
         ReadFolders(stream, files);

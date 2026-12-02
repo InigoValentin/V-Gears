@@ -61,7 +61,7 @@ void XmlScreenFile::LoadScreenRecursive(
                 Ogre::String name = GetString(node, "name");
                 if (name != ""){
                     TiXmlNode* node2 = UiManager::getSingleton().GetPrototype(name);
-                    if (node != nullptr){
+                    if (node2 != nullptr){
                         node2 = node2->FirstChild();
                         if (node2 != nullptr) LoadScreenRecursive(node2, base_name, widget);
                     }
@@ -115,10 +115,11 @@ void XmlScreenFile::LoadScreenRecursive(
                         Ogre::StringVector colour_string = Ogre::StringUtil::split(colours, ",");
                         Ogre::Vector3 colour[4];
                         for (unsigned int i = 0; i < 4; ++ i){
-                            Ogre::StringUtil::trim(colour_string[i]);
-                            colour[i] = (i < colour_string.size())
-                              ? Ogre::StringConverter::parseVector3(colour_string[i])
-                              : Ogre::Vector3(1, 1, 1);
+                            if (i < colour_string.size()){
+                                Ogre::StringUtil::trim(colour_string[i]);
+                                colour[i] = Ogre::StringConverter::parseVector3(colour_string[i]);
+                            }
+                            else colour[i] = Ogre::Vector3(1, 1, 1);
                         }
                         widget2->SetColours(
                           colour[0].x, colour[0].y, colour[0].z,
@@ -338,7 +339,8 @@ void XmlScreenFile::LoadScreenRecursive(
                     for (unsigned int i = 0; i < key_frame.size(); ++ i){
                         Ogre::StringUtil::trim(key_frame[i]);
                         Ogre::StringVector data = Ogre::StringUtil::split(key_frame[i], ":");
-                        if (data.size() > 1){
+                        // A scissor needs the four coordinates; a shorter one is ignored.
+                        if (data.size() > 1 && Ogre::StringUtil::split(data[1], " ").size() >= 4){
                             UiKeyFrameVector2 key1, key2, key3, key4;
                             key1.time = ParseKeyFrameTime(anim_length, data[0]);
                             key2.time = key1.time;

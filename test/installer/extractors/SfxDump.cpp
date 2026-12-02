@@ -67,3 +67,106 @@ BOOST_AUTO_TEST_CASE(SfxDumpWritesLoopedWaveFile){
 
     boost::filesystem::remove_all(temp_dir);
 }
+namespace{
+
+    // The files of the sounds in a folder of its own, and the folder for the converted ones.
+    struct SfxFolder{
+
+        boost::filesystem::path dir = boost::filesystem::temp_directory_path() / boost::filesystem::unique_path("vgears-sfx-%%%%-%%%%");
+
+        SfxFolder(){
+            boost::filesystem::create_directories(dir / "out");
+        }
+
+        ~SfxFolder(){boost::filesystem::remove_all(dir);}
+
+        template<typename T> static void Put(std::ofstream& file, const T& value){
+            file.write(reinterpret_cast<const char*>(&value), sizeof value);
+        }
+
+        // A table with a sound of the length and the loop, with or without its format record.
+        std::string Table(const uint32_t length, const bool loop, const bool with_format = true, const size_t extra_cut = 0){
+            const std::string path = (dir / "t.fmt").string();
+            std::ofstream file(path.c_str(), std::ios::binary);
+            FfWav_header header = {length, 0, loop ? 1u : 0u, 0, 2, 3};
+            Put(file, header);
+            if (with_format){
+                ADPCMWAVEFORMAT format = {0};
+                file.write(reinterpret_cast<const char*>(&format), sizeof format - extra_cut);
+            }
+            return path;
+        }
+
+        std::string Data(const size_t bytes){
+            const std::string path = (dir / "t.dat").string();
+            std::ofstream file(path.c_str(), std::ios::binary);
+            file << std::string(bytes, 'x');
+            return path;
+        }
+
+        std::string Out(){return (dir / "out").string();}
+    };
+
+}
+
+BOOST_FIXTURE_TEST_SUITE(TestSfxDumpErrors, SfxFolder)
+
+BOOST_AUTO_TEST_CASE(InvalidPathsAreRefused){
+    BOOST_CHECK_EQUAL(SfxDumpConvert(nullptr, "a", "b"), 1);
+    BOOST_CHECK_EQUAL(SfxDumpConvert("a", nullptr, "b"), 1);
+    BOOST_CHECK_EQUAL(SfxDumpConvert("a", "b", nullptr), 1);
+    BOOST_CHECK_EQUAL(SfxDumpConvert("a", "b", ""), 1);
+}
+
+BOOST_AUTO_TEST_CASE(MissingFilesAreAnError){
+    BOOST_CHECK_EQUAL(SfxDumpConvert((dir / "none.fmt").string().c_str(), (dir / "none.dat").string().c_str(), Out().c_str()), 1);
+    const std::string table = Table(4, false);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), (dir / "none.dat").string().c_str(), Out().c_str()), 1);
+}
+
+BOOST_AUTO_TEST_CASE(ASoundWithoutLoopHasNoLoopChunkAndTheFolderMayEndInASlash){
+    const std::string table = Table(4, false);
+    const std::string data = Data(4);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), data.c_str(), (Out() + "/").c_str()), 0);
+    BOOST_CHECK_EQUAL(boost::filesystem::file_size(dir / "out" / "0.wav"), sizeof(Riff_header) + sizeof(Fmt_chunk) + sizeof(Data_chunk) + 4);
+}
+
+BOOST_AUTO_TEST_CASE(AnEmptyTableConvertsNothing){
+    const std::string table = (dir / "empty.fmt").string();
+    std::ofstream(table.c_str()).close();
+    const std::string data = Data(0);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), data.c_str(), Out().c_str()), 0);
+    BOOST_CHECK(boost::filesystem::is_empty(dir / "out"));
+}
+
+BOOST_AUTO_TEST_CASE(ATruncatedTableIsAnError){
+    const std::string table = (dir / "cut.fmt").string();
+    {
+        std::ofstream file(table.c_str(), std::ios::binary);
+        file << "abc";
+    }
+    const std::string data = Data(0);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), data.c_str(), Out().c_str()), 1);
+}
+
+BOOST_AUTO_TEST_CASE(ATruncatedFormatRecordIsAnError){
+    const std::string table = Table(4, true, true, 4);
+    const std::string data = Data(4);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), data.c_str(), Out().c_str()), 1);
+    const std::string no_format = Table(4, true, false);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(no_format.c_str(), data.c_str(), Out().c_str()), 1);
+}
+
+BOOST_AUTO_TEST_CASE(TruncatedAudioIsAnError){
+    const std::string table = Table(100, true);
+    const std::string data = Data(10);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), data.c_str(), Out().c_str()), 1);
+}
+
+BOOST_AUTO_TEST_CASE(AFolderThatDoesNotExistIsAnError){
+    const std::string table = Table(4, true);
+    const std::string data = Data(4);
+    BOOST_CHECK_EQUAL(SfxDumpConvert(table.c_str(), data.c_str(), (dir / "missing" / "deep").string().c_str()), 1);
+}
+
+BOOST_AUTO_TEST_SUITE_END()

@@ -73,16 +73,20 @@ void File::GetFileBuffer(u8* buffer, const u32 &start, const u32 &length) const{
 
 u8 File::GetU8(u32 offset) const{return offset < buffer_.size() ? buffer_[offset] : 0;}
 
+// The bytes of a value that starts so near the end of the 32 bit range that it would wrap around to the start of the
+// file are past the end too, so they are zeros.
+static u8 ByteAt(const File& file, unsigned long long offset){return offset > 0xFFFFFFFFull ? 0 : file.GetU8(static_cast<u32>(offset));}
+
 u16 File::GetU16LE(u32 offset) const{
-    return GetU8(offset) | (GetU8(offset + 1) << 8);
+    return ByteAt(*this, offset) | (ByteAt(*this, static_cast<unsigned long long>(offset) + 1) << 8);
 }
 
 u32 File::GetU32LE(u32 offset) const{
     return
-      static_cast<u32>(GetU8(offset))
-      | (static_cast<u32>(GetU8(offset + 1)) << 8)
-      | (static_cast<u32>(GetU8(offset + 2)) << 16)
-      | (static_cast<u32>(GetU8(offset + 3)) << 24);
+      static_cast<u32>(ByteAt(*this, offset))
+      | (static_cast<u32>(ByteAt(*this, static_cast<unsigned long long>(offset) + 1)) << 8)
+      | (static_cast<u32>(ByteAt(*this, static_cast<unsigned long long>(offset) + 2)) << 16)
+      | (static_cast<u32>(ByteAt(*this, static_cast<unsigned long long>(offset) + 3)) << 24);
 }
 
 u8 File::readU8(){

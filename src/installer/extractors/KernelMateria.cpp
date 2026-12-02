@@ -20,6 +20,17 @@
 
 using namespace KernelData;
 
+namespace{
+
+    /**
+     * The name in a table of names, or nothing if the index is not in it (the data of a materia can refer to any
+     * of the 256 values of a byte, and to the position minus 19).
+     */
+    template<typename Names> std::string NameAt(const Names& names, const int index){
+        return (index < 0 || index >= static_cast<int>(sizeof(names) / sizeof(names[0]))) ? std::string() : names[index];
+    }
+}
+
 int KernelDataInstaller::ReadMateria(){
 
     // Empty the item list
@@ -40,8 +51,7 @@ int KernelDataInstaller::ReadMateria(){
         // Read data from the materia data section.
         for (int i = 0; i < 4; i ++) data.level_up_ap[i] = materia_file.readU16LE();
         data.stat_raw = materia_file.readU8();
-        data.status_raw // WARNING: Status has only three bytes.
-          = materia_file.readU8() + (materia_file.readU8() << 8) + (materia_file.readU8() << 16);
+        data.status_raw = ReadU24(materia_file); // WARNING: Status has only three bytes.
         data.element = materia_file.readU8();
         data.type_raw = materia_file.readU8();
         for (int i = 0; i < 6; i ++) data.attribute[i] = materia_file.readU8();
@@ -195,7 +205,7 @@ void KernelDataInstaller::WriteMagicMateria(std::ostream& file, const MateriaDat
     for (int a = 0; a < 6; a ++){
         if (materia.attribute[a] != 0xFF){
             file << "        [" << a + 1 << "] = " << static_cast<int>(materia.attribute[a])
-              << ", -- " << attack_names_[static_cast<int>(materia.attribute[a])] << "\n";
+              << ", -- " << NameAt(attack_names_, static_cast<int>(materia.attribute[a])) << "\n";
         }
     }
     file << "    }\n";
@@ -203,7 +213,7 @@ void KernelDataInstaller::WriteMagicMateria(std::ostream& file, const MateriaDat
 
 void KernelDataInstaller::WriteSummonMateria(std::ostream& file, const MateriaData& materia){
     file << "    summon = " << static_cast<int>(materia.attribute[0]) << ", -- "
-      << attack_names_[static_cast<int>(materia.attribute[0])] << "\n";
+      << NameAt(attack_names_, static_cast<int>(materia.attribute[0])) << "\n";
     file << "    times = {";
     for (int a = 1; a < 6; a ++)
         file << "[" << a << "] = " << static_cast<int>(materia.attribute[a]) << ", ";
@@ -220,7 +230,7 @@ void KernelDataInstaller::WriteCommandMateria(std::ostream& file, const MateriaD
             WriteMateriaCommandList(file, materia);
             file << "    },\n    command_replace = "
               << static_cast<int>(materia.attribute[0] - 19) << " -- "
-              << command_names_[static_cast<int>(materia.attribute[0] - 19)] << "\n";
+              << NameAt(command_names_, static_cast<int>(materia.attribute[0]) - 19) << "\n";
             break;
         case 0x06: // Normal command.
         case 0x07: // E.Skill.
@@ -240,7 +250,7 @@ void KernelDataInstaller::WriteMateriaCommandList(
     for (int a = 0; a < 6; a ++){
         if (materia.attribute[a] != 0xFF){
             file << "        [" << a + 1 << "] = " << static_cast<int>(materia.attribute[a])
-              << ", -- " << command_names_[static_cast<int>(materia.attribute[a])] << "\n";
+              << ", -- " << NameAt(command_names_, static_cast<int>(materia.attribute[a])) << "\n";
         }
     }
 }

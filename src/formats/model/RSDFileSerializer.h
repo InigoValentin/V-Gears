@@ -94,6 +94,11 @@ namespace VGears{
             static const String TAG_TEXTURE_NAME;
 
             /**
+             * Most textures an RSD file can have: a bigger count means that the file is damaged.
+             */
+            static const size_t MAX_TEXTURES;
+
+            /**
              * Delimiter for line parsing.
              */
             static const String PARSE_DELIMITER;

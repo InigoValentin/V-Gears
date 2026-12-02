@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <iostream>
 #include <bitset>
 #include <cstdint>
@@ -101,7 +102,10 @@ int DaFile::GetSignExtendedShort(int val, int len){
 void DaFile::Read(){
     bit_offset_ = 0;
     da_file_.SetOffset(0);
-    int num_animations = da_file_.readU32LE();
+    // Every animation has a header of 12 bytes at least: the count of a file that is not valid can't be bigger.
+    const u32 maximum = static_cast<u32>(da_bytes_.size() / 12);
+    const u32 count = da_file_.readU32LE();
+    const int num_animations = static_cast<int>(std::min(count, maximum));
     bit_offset_ += 32;
     for (int a = 0; a < num_animations; a ++){
     //for (int a = 0; a < 1; a ++){ // TODO DEBUG
@@ -134,9 +138,16 @@ DaFile::Animation DaFile::ReadAnimation(){
     bit_offset_ += 32;
     anim.key = da_file_.readU8();
     bit_offset_ += 8;
+    // The models have a few dozen bones: more is not an animation.
+    if (anim.bone_count > 1000){
+        anim.frame_count = 0;
+        return anim;
+    }
     Frame frame = ReadFirstFrame(anim.bone_count, anim.key);
     anim.frames.push_back(frame);
     for (int i = 1; i < anim.frame_count; i ++){
+        // What is read past the end of the file is zeros: when the data has ended, so has the animation.
+        if (static_cast<size_t>(bit_offset_ / 8) >= da_bytes_.size()) break;
         frame = ReadFrame(anim.bone_count, anim.key, frame);
         anim.frames.push_back(frame);
     }

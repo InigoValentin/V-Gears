@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <OgreLogManager.h>
 #include <OgreException.h>
 #include "formats/field/CameraMatrixFileSerializer.h"
@@ -26,8 +27,17 @@ namespace VGears{
     void CameraMatrixFileSerializer::ImportCameraMatrixFile(
       Ogre::DataStreamPtr &stream, CameraMatrixFile* dest
     ){
+        // A camera is TOTAL_DATA_SIZE bytes. Less than that is not a camera, and skipping past the end of some
+        // streams is an error.
+        if ((stream->size() != 0 || stream->eof()) && stream->size() < stream->tell() + TOTAL_DATA_SIZE){
+            OGRE_EXCEPT(
+              Ogre::Exception::ERR_INVALIDPARAMS,
+              "The camera matrix data is too short",
+              "CameraMatrixFileSerializer::ImportCameraMatrixFile"
+            );
+        }
         // Read matrix.
-        sint16 matrix_sint16[CAMERA_MATRIX_ROW_COUNT][CAMERA_MATRIX_COL_COUNT];
+        sint16 matrix_sint16[CAMERA_MATRIX_ROW_COUNT][CAMERA_MATRIX_COL_COUNT] = {};
         ReadInt16(stream, matrix_sint16[0][0]);
         ReadInt16(stream, matrix_sint16[1][0]);
         ReadInt16(stream, matrix_sint16[2][0]);
@@ -50,7 +60,7 @@ namespace VGears{
         camera_matrix[1][2] = static_cast<float>(matrix_sint16[1][2]) / 4096.0f;
         camera_matrix[2][2] = static_cast<float>(matrix_sint16[2][2]) / 4096.0f;
         // Read POS
-        sint32 pos[CAMERA_MATRIX_ROW_COUNT];
+        sint32 pos[CAMERA_MATRIX_ROW_COUNT] = {};
         readInts(
           stream, reinterpret_cast<uint32*>(pos), CAMERA_MATRIX_ROW_COUNT
        );
@@ -72,15 +82,18 @@ namespace VGears{
         camera_matrix[2][2] = -camera_matrix[2][2];
         dest->SetMatrix(camera_matrix);
         dest->SetPosition(position);
-        Pixel offset;
+        Pixel offset = {0, 0};
         readObject(stream, offset);
         dest->SetOffset(offset);
-        uint16 focal_length;
+        uint16 focal_length(0);
         ReadShort(stream, focal_length);
         dest->SetFocalLength(focal_length);
         size_t count(1);
         while (!stream->eof()){
-            stream->skip(TOTAL_DATA_SIZE);
+            // The last camera can be cut short: skip what is left of it.
+            const size_t remaining(stream->size() > stream->tell() ? stream->size() - stream->tell() : 0);
+            if (remaining == 0) break;
+            stream->skip(std::min<size_t>(TOTAL_DATA_SIZE, remaining));
             ++ count;
         }
         dest->SetCount(count);

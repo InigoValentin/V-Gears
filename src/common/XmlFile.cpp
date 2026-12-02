@@ -30,7 +30,7 @@ bool XmlFile::GetBool(TiXmlNode* node, const Ogre::String& tag, bool def) const{
     bool ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseBool(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseBool(*string, def);
     }
     return ret;
 }
@@ -39,7 +39,7 @@ int XmlFile::GetInt(TiXmlNode* node, const Ogre::String& tag, int def) const{
     int ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseInt(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseInt(*string, def);
     }
     return ret;
 }
@@ -48,7 +48,7 @@ float XmlFile::GetFloat(TiXmlNode* node, const Ogre::String& tag, float def) con
     float ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseReal(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseReal(*string, def);
     }
     return ret;
 }
@@ -81,7 +81,7 @@ const Ogre::Vector2 XmlFile::GetVector2(
     Ogre::Vector2 ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseVector2(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseVector2(*string, def);
     }
     return ret;
 }
@@ -92,7 +92,7 @@ const Ogre::Vector3 XmlFile::GetVector3(
     Ogre::Vector3 ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseVector3(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseVector3(*string, def);
     }
     return ret;
 }
@@ -103,7 +103,7 @@ const Ogre::Vector4 XmlFile::GetVector4(
     Ogre::Vector4 ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseVector4(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseVector4(*string, def);
     }
     return ret;
 }
@@ -114,7 +114,7 @@ const Ogre::Matrix4 XmlFile::GetMatrix4(
     Ogre::Matrix4 ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseMatrix4(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseMatrix4(*string, def);
     }
     return ret;
 }
@@ -125,7 +125,7 @@ const Ogre::Quaternion XmlFile::GetQuaternion(
     Ogre::Quaternion ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseQuaternion(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseQuaternion(*string, def);
     }
     return ret;
 }
@@ -137,7 +137,7 @@ const Ogre::ColourValue XmlFile::GetColourValue(
     Ogre::ColourValue ret = def;
     if (node->Type() == TiXmlNode::TINYXML_ELEMENT){
         const std::string* string = node->ToElement()->Attribute(tag);
-        if (string != nullptr) ret = Ogre::StringConverter::parseColourValue(*string);
+        if (string != nullptr) ret = Ogre::StringConverter::parseColourValue(*string, def);
     }
     return ret;
 }

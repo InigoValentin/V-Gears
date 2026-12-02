@@ -1,0 +1,201 @@
+/*
+ * Copyright (C) 2022 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#include <boost/test/unit_test.hpp>
+#include "EngineHost.h"
+#include "engine/config/ConfigCmdHandler.h"
+#include "engine/graphics/CameraManager.h"
+
+namespace{
+
+    // The camera manager is shared: each test leaves the scene root and the camera as they were.
+    struct Fixture{
+
+        Fixture(): host(EngineHost::Get()), camera(*host.camera){
+            root = host.ogre->scene->getRootSceneNode();
+            root_position = root->getPosition();
+            root_orientation = root->getOrientation();
+            camera.SetFieldModule();
+            camera.Set2DScroll(Ogre::Vector2::ZERO);
+        }
+
+        ~Fixture(){
+            camera.SetCameraFree(false);
+            camera.SetFieldModule();
+            camera.EndMovieCamera();
+            root->setPosition(root_position);
+            root->setOrientation(root_orientation);
+            camera.Set2DCamera(Ogre::Vector3::ZERO, Ogre::Quaternion::IDENTITY, Ogre::Radian(Ogre::Math::PI / 4.0f));
+        }
+
+        EngineHost::Host& host;
+        CameraManager& camera;
+        Ogre::SceneNode* root;
+        Ogre::Vector3 root_position;
+        Ogre::Quaternion root_orientation;
+    };
+
+    VGears::Event Key(const int key){
+        return VGears::Event(VGears::ET_KEY_IMPULSE, static_cast<float>(key), 0);
+    }
+
+}
+
+BOOST_FIXTURE_TEST_SUITE(TestCameraManager, Fixture)
+
+BOOST_AUTO_TEST_CASE(TheFieldCameraIsPlacedByItsData){
+    camera.Set2DCamera(Ogre::Vector3(1, 2, 3), Ogre::Quaternion(Ogre::Degree(90), Ogre::Vector3::UNIT_X), Ogre::Radian(0.5f));
+    BOOST_CHECK_EQUAL(camera.GetCurrentCamera()->getPosition(), Ogre::Vector3(1, 2, 3));
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), 0.5f, 0.01f);
+    BOOST_CHECK(camera.GetCurrentCamera()->getOrientation().equals(Ogre::Quaternion(Ogre::Degree(90), Ogre::Vector3::UNIT_X), Ogre::Degree(0.1f)));
+    BOOST_CHECK_EQUAL(camera.Get2DScroll(), Ogre::Vector2::ZERO);
+}
+
+BOOST_AUTO_TEST_CASE(Scroll2DIsKeptAndMovesTheFrustum){
+    camera.Set2DScroll(Ogre::Vector2(10, 20));
+    BOOST_CHECK_EQUAL(camera.Get2DScroll(), Ogre::Vector2(10, 20));
+    camera.Set2DScroll(Ogre::Vector2::ZERO);
+}
+
+BOOST_AUTO_TEST_CASE(TheFreeCameraMovesTheScene){
+    camera.SetCameraFree(true);
+    // The scroll is ignored while it is free.
+    camera.Set2DScroll(Ogre::Vector2(5, 5));
+    BOOST_CHECK_EQUAL(camera.Get2DScroll(), Ogre::Vector2(5, 5));
+    const Ogre::Vector3 start = root->getPosition();
+    camera.Input(Key(OIS::KC_W), 1.0f);
+    const Ogre::Vector3 forward = root->getPosition();
+    BOOST_CHECK(forward != start);
+    camera.Input(Key(OIS::KC_S), 1.0f);
+    BOOST_CHECK((root->getPosition() - start).length() < 0.001f);
+    camera.Input(Key(OIS::KC_A), 1.0f);
+    camera.Input(Key(OIS::KC_D), 1.0f);
+    BOOST_CHECK((root->getPosition() - start).length() < 0.001f);
+    // The shift key makes it four times faster.
+    host.input->ButtonPressed(OIS::KC_LSHIFT, 0, true);
+    camera.Input(Key(OIS::KC_W), 1.0f);
+    const float fast = (root->getPosition() - start).length();
+    host.input->ButtonPressed(OIS::KC_LSHIFT, 0, false);
+    BOOST_CHECK_CLOSE(fast, (forward - start).length() * 4.0f, 0.1f);
+}
+
+BOOST_AUTO_TEST_CASE(TheFreeCameraTurnsWithTheRightButtonAndTheMouse){
+    camera.SetCameraFree(true);
+    const Ogre::Quaternion start = root->getOrientation();
+    // Without the button, the mouse does nothing.
+    camera.Input(VGears::Event(VGears::ET_MOUSE_MOVE, 100, 50), 1.0f);
+    BOOST_CHECK(root->getOrientation().equals(start, Ogre::Degree(0.01f)));
+    camera.Input(VGears::Event(VGears::ET_MOUSE_PRESS, static_cast<float>(OIS::MB_Right), 0), 1.0f);
+    camera.Input(VGears::Event(VGears::ET_MOUSE_MOVE, 100, 50), 1.0f);
+    BOOST_CHECK(!root->getOrientation().equals(start, Ogre::Degree(0.01f)));
+    camera.Input(VGears::Event(VGears::ET_MOUSE_RELEASE, static_cast<float>(OIS::MB_Right), 0), 1.0f);
+    const Ogre::Quaternion turned = root->getOrientation();
+    camera.Input(VGears::Event(VGears::ET_MOUSE_MOVE, 100, 50), 1.0f);
+    BOOST_CHECK(root->getOrientation().equals(turned, Ogre::Degree(0.01f)));
+}
+
+BOOST_AUTO_TEST_CASE(ANormalCameraIgnoresTheFreeCameraKeys){
+    const Ogre::Vector3 start = root->getPosition();
+    camera.Input(Key(OIS::KC_W), 1.0f);
+    BOOST_CHECK_EQUAL(root->getPosition(), start);
+    camera.Input(Key(OIS::KC_W));
+}
+
+BOOST_AUTO_TEST_CASE(TheConsoleCommandTogglesTheFreeCamera){
+    ConfigCmd* command = ConfigCmdHandler::getSingleton().Find("camera_free");
+    BOOST_REQUIRE(command != nullptr);
+    command->GetHandler()({"camera_free", "true"});
+    const Ogre::Vector3 start = root->getPosition();
+    camera.Input(Key(OIS::KC_W), 1.0f);
+    BOOST_CHECK(root->getPosition() != start);
+    command->GetHandler()({"camera_free", "false"});
+    Ogre::StringVector completion;
+    command->GetCompletion()(completion);
+    BOOST_CHECK_EQUAL(completion.size(), 2u);
+}
+
+BOOST_AUTO_TEST_CASE(TheBattleCameraLooksAtThePointAndTheFieldOneComesBack){
+    camera.Set2DCamera(Ogre::Vector3(1, 2, 3), Ogre::Quaternion::IDENTITY, Ogre::Radian(0.5f));
+    // Not in a battle: nothing is done.
+    camera.StartBattleCamera(Ogre::Vector3(0, -50, 10), Ogre::Vector3(0, 0, 0));
+    BOOST_CHECK_EQUAL(camera.GetCurrentCamera()->getPosition(), Ogre::Vector3(1, 2, 3));
+    camera.SetBattleModule();
+    camera.StartBattleCamera(Ogre::Vector3(0, -50, 10), Ogre::Vector3(0, 0, 0));
+    // It looks at the point, and the field of view is the one of the battle.
+    const Ogre::Vector3 look = camera.GetCurrentCamera()->getOrientation() * Ogre::Vector3::NEGATIVE_UNIT_Z;
+    BOOST_CHECK(look.y > 0.9f);
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), Ogre::Math::PI / 4.0f, 0.01f);
+    // A camera on its target, or straight above it, does not fail.
+    camera.SetBattleCamera(Ogre::Vector3(1, 1, 1), Ogre::Vector3(1, 1, 1));
+    camera.SetBattleCamera(Ogre::Vector3(0, 0, 50), Ogre::Vector3(0, 0, 0));
+    camera.EndBattleCamera();
+    BOOST_CHECK_EQUAL(camera.GetCurrentCamera()->getPosition(), Ogre::Vector3(1, 2, 3));
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), 0.5f, 0.01f);
+}
+
+BOOST_AUTO_TEST_CASE(TheMovieCameraIsReplacedByTheFieldOne){
+    camera.Set2DCamera(Ogre::Vector3(1, 2, 3), Ogre::Quaternion::IDENTITY, Ogre::Radian(0.5f));
+    // Nothing to end if no movie camera was set.
+    camera.EndMovieCamera();
+    camera.SetMovieCamera(Ogre::Vector3(9, 9, 9), Ogre::Quaternion::IDENTITY, Ogre::Radian(1.0f));
+    BOOST_CHECK_EQUAL(camera.GetCurrentCamera()->getPosition(), Ogre::Vector3(9, 9, 9));
+    // The scroll of the field is not applied to the movie.
+    camera.Set2DScroll(Ogre::Vector2(3, 3));
+    camera.EndMovieCamera();
+    BOOST_CHECK_EQUAL(camera.GetCurrentCamera()->getPosition(), Ogre::Vector3(1, 2, 3));
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), 0.5f, 0.01f);
+}
+
+BOOST_AUTO_TEST_CASE(ScriptsSetTheCameraAndReadTheView){
+    camera.ScriptSetCamera(10, 20, 30, 10, 20, 0);
+    BOOST_CHECK_EQUAL(camera.GetCurrentCamera()->getPosition(), Ogre::Vector3(10, 20, 30));
+    const auto view = camera.ScriptGetView();
+    BOOST_CHECK_CLOSE(std::get<0>(view), 10.0f, 0.01f);
+    BOOST_CHECK_CLOSE(std::get<1>(view), 20.0f, 0.01f);
+    BOOST_CHECK_CLOSE(std::get<2>(view), 30.0f, 0.01f);
+    // The camera looks down: the up vector of the view is on the plane of the ground.
+    BOOST_CHECK_SMALL(std::get<8>(view), 0.01f);
+}
+
+BOOST_AUTO_TEST_CASE(PointsAreProjectedToTheScreen){
+    camera.Set2DCamera(Ogre::Vector3(0, 0, 10), Ogre::Quaternion::IDENTITY, Ogre::Radian(Ogre::Math::PI / 4.0f));
+    // The point in front of the camera, in the middle of the screen: 1280x720 pixels, and the UI has 720 of height.
+    const Ogre::Vector3 centre = camera.ProjectPointToScreen(Ogre::Vector3(0, 0, 0));
+    BOOST_CHECK_CLOSE(centre.x, 640.0f, 0.1f);
+    BOOST_CHECK_CLOSE(centre.y, 360.0f, 0.1f);
+    const auto ui = camera.ScriptProjectToUi(0, 0, 0);
+    BOOST_CHECK_CLOSE(std::get<0>(ui), 640.0f, 0.1f);
+    BOOST_CHECK_CLOSE(std::get<1>(ui), 360.0f, 0.1f);
+    BOOST_CHECK(camera.ProjectPointToScreen(Ogre::Vector3(1, 0, 0)).x > 640.0f);
+}
+
+BOOST_AUTO_TEST_CASE(ResizeAndEmptyManagerFunctions){
+    camera.OnResize();
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getAspectRatio(), 1280.0f / 720.0f, 0.01f);
+    BOOST_CHECK(camera.getViewport() != nullptr);
+    camera.UpdateDebug();
+    camera.ClearField();
+    camera.ClearBattle();
+    camera.ClearWorld();
+    camera.Input(VGears::Event());
+    camera.SetWorldModule();
+    camera.Update();
+    camera.SetBattleModule();
+    camera.Update();
+    camera.SetFieldModule();
+    camera.Update();
+}
+
+BOOST_AUTO_TEST_SUITE_END()

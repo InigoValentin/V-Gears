@@ -2,6 +2,7 @@
     <script file="engine/scripts/core/config.lua" />
     <script file="engine/scripts/core/data.lua" />
     <script file="engine/scripts/battle/battle.lua" />
+    <script file="engine/scripts/battle/battle_formulas.lua" />
     <script file="game/kernel/accessories.lua" />
     <script file="game/kernel/armors.lua" />
     <script file="game/kernel/attacks.lua" />

@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <vector>
 #include <boost/format.hpp>
 #include <boost/algorithm/string/split.hpp>
@@ -116,7 +117,10 @@ void FieldDisassembler::DoDisassemble(){
     // Loop through the scripts for each entity.
     std::set<std::string> used_entity_names;
     for (size_t entity_number = 0; entity_number < header_.entity_scripts.size(); entity_number ++){
-        std::string original_name = header_.field_entity_names[entity_number].data();
+        // The name takes 8 bytes and has no terminator when it has 8 characters: reading it as a C string would go on
+        // into whatever follows it.
+        const auto& raw_name = header_.field_entity_names[entity_number];
+        std::string original_name(raw_name.data(), std::find(raw_name.begin(), raw_name.end(), '\0') - raw_name.begin());
         // If the entity name was blank in the file then use a consistent generated name
         if (original_name.empty()) original_name = "entity_" + std::to_string(entity_number);
         std::string entity_name = formatter_.GetFriendlyEntityName(original_name);
@@ -240,7 +244,9 @@ void FieldDisassembler::AddFunc(
     else{
         // Keep going until all of the scriptis fectched, i.e if bailed at a
         // return, then call again until everything is parsed.
-        while (stream_->GetPosition() != next_script_entry_point + section_pointers_size_)
+        // A script whose code goes past where the next one starts (the slots of a damaged script are not in order)
+        // would never reach the position and the loop would never end.
+        while (stream_->GetPosition() < next_script_entry_point + section_pointers_size_)
             is_line = ReadOpCodesToPositionOrReturn(next_script_entry_point + section_pointers_size_, point_a, point_b);
     }
     // A script that doesn't end with a return runs into the code of the script that starts where it
@@ -269,6 +275,9 @@ void FieldDisassembler::AddFunc(
     else if (is_end) meta_data = "end_";
 
     const size_t new_num_instructions = insts_.size();
+    // A script without a single instruction (the slots of a damaged script can point anywhere) is not a script, and
+    // the rest of the decompiler needs at least one instruction in each function.
+    if (new_num_instructions == old_num_instructions) throw ScriptHeaderInvalidException();
     func->num_instructions = new_num_instructions - old_num_instructions;
     func->end_addr = insts_.back()->GetAddress();
     if (!func_name.empty()) func->name = func_name;

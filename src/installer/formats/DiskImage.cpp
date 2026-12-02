@@ -28,6 +28,19 @@ DiskImage::DiskImage():
   is_extracted(false)
 {}
 
+DiskImage DiskImage::FromExtractedFolder(const std::string& content_path){
+    DiskImage image;
+    image.id = "Extracted folder";
+    image.platform = PLATFORM_PC;
+    image.valid = true;
+    image.supported = true;
+    image.error_message = "";
+    image.path = content_path;
+    image.content_path = content_path;
+    image.is_extracted = true;
+    return image;
+}
+
 DiskImage::DiskImage(std::string path): DiskImage(){
     const DiskIdentifier::Identification found = DiskIdentifier::Identify(path);
     if (!found.open_error.empty()) error_message = "Failed to read image file: " + found.open_error;

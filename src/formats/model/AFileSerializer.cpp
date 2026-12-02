@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cstring>
 #include <iostream>
 #include <OgreException.h>
 #include <OgreLogManager.h>
@@ -39,6 +40,8 @@ namespace VGears{
 
     void AFileSerializer::ReadFileHeader(Ogre::DataStreamPtr &stream){
         size_t header_size(sizeof(header_));
+        // What the file doesn't have is zero.
+        memset(&header_, 0, header_size);
         stream->read(&header_, header_size);
         flipFromLittleEndian(&header_, 4, header_size / 4);
     }
@@ -60,7 +63,12 @@ namespace VGears{
             );
         }
         dest->SetBoneCount(header_.bone_count);
-        ReadVector(stream, dest->GetFrames(), header_.frame_count);
+        // A frame has the rotation and translation of the root, and a rotation for each bone (3 floats each). The
+        // last frame can be cut short, in some original files.
+        const size_t frame_count(
+          FitCount(stream, header_.frame_count, (2 + static_cast<size_t>(header_.bone_count)) * 3 * 4, true)
+        );
+        ReadVector(stream, dest->GetFrames(), frame_count);
     }
 
 }

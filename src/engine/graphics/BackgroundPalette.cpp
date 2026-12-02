@@ -44,6 +44,7 @@ namespace{
                 return true;
             }
             bool Ok() const{return ok_;}
+            size_t Remaining() const{return size_ - pos_;}
         private:
             const char* data_;
             size_t size_;
@@ -81,6 +82,13 @@ bool BackgroundPalette::Load(const Ogre::String& name){
     }
     const int page_count = reader.U16();
     const int colors = reader.U16();
+    // The counts come from the file: the colors of the pages have to be in the data (2 bytes each), or it would
+    // reserve gigabytes for a damaged file.
+    if (static_cast<size_t>(page_count) * colors * 2 > reader.Remaining()){
+        LOG_ERROR("Background palette: '" + name + "' is truncated.");
+        Clear();
+        return false;
+    }
     pages_.assign(page_count, std::vector<uint16_t>(colors, 0));
     for (auto& page : pages_){
         for (auto& color : page) color = reader.U16();
@@ -94,6 +102,12 @@ bool BackgroundPalette::Load(const Ogre::String& name){
         tile.height = reader.U16();
         tile.page = reader.U16();
         tile.first_hidden = reader.U8() != 0;
+        // The same for the indexes of the tile (a byte each).
+        if (static_cast<size_t>(tile.width) * tile.height > reader.Remaining()){
+            LOG_ERROR("Background palette: '" + name + "' is truncated.");
+            Clear();
+            return false;
+        }
         tile.indexes.resize(static_cast<size_t>(tile.width) * tile.height);
         reader.Read(tile.indexes.data(), tile.indexes.size());
         tiles_.push_back(std::move(tile));

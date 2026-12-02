@@ -252,6 +252,8 @@ const Ogre::String& UiWidget::GetCurrentAnimationName() const{
     return Ogre::BLANKSTRING;
 }
 
+UiAnimation::State UiWidget::GetAnimationState() const{return animation_state_;}
+
 void UiWidget::PlayAnimation(
   const Ogre::String& animation, UiAnimation::State state, const float start, const float end
 ){
@@ -589,7 +591,7 @@ void UiWidget::ScriptSetWidth(float width){
     SetUpdateTransformation();
 }
 
-float UiWidget::ScriptGetHeight(){return width_;}
+float UiWidget::ScriptGetHeight(){return height_;}
 
 void UiWidget::ScriptSetHeight(float height){
     height_ = height;

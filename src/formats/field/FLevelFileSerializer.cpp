@@ -46,6 +46,8 @@ namespace VGears{
         const size_t start_position(stream->tell());
         header_.version = 0;
         ReadFileHeader(stream);
+        // The count comes from the file: there can't be more offsets than what the data can hold.
+        header_.section_count = static_cast<uint32>(FitCount(stream, header_.section_count, 4));
         // Read section offsets.
         std::vector<uint32> section_offsetsVec(header_.section_count);
         std::vector<uint32> section_sizesVec(header_.section_count);
@@ -59,6 +61,15 @@ namespace VGears{
                 section_sizesVec[i] = 0;
             }
             else{
+                // The sections must be in order, with room for the length of each one: otherwise the size would be
+                // negative (and a giant number as an unsigned one).
+                if (section_offsetsVec[i + 1] < section_offsetsVec[i] || section_offsetsVec[i + 1] - section_offsetsVec[i] < 4){
+                    OGRE_EXCEPT(
+                      Ogre::Exception::ERR_INVALIDPARAMS,
+                      "FLevel sections overlap",
+                      "FLevelFileSerializer::importFLevelFile"
+                    );
+                }
                 section_sizesVec[i]
                   = section_offsetsVec[i + 1] - section_offsetsVec[i] - 4;
             }
@@ -75,7 +86,7 @@ namespace VGears{
                );
             }
             else if (section_gap){
-                stream->skip(section_gap);
+                SkipBytes(stream, section_gap);
                 Ogre::LogManager::getSingleton().stream()
                   << "Warning: skiping gap in front of section " << i
                   << " gap size " << section_gap
@@ -126,6 +137,8 @@ namespace VGears{
             // Hope this is actually correct :)
             section_size = length;
         }
+        // A damaged file can say that a section is bigger than what is left of it.
+        section_size = FitCount(stream, section_size, 1);
         Ogre::MemoryDataStream *buffer(
           new Ogre::MemoryDataStream(section_size)
         );

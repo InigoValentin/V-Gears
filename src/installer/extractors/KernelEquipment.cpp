@@ -215,7 +215,7 @@ void KernelDataInstaller::WriteArmors(std::string file_name){
           << static_cast<int>(armor.m_evasion) << "},\n"
           << "    growth = " << static_cast<int>(armor.growth) << ",\n"
           << "    status = {";
-        if (armor.status != 0XFF) file << armor.status;
+        if (armor.status != 0XFF) file << static_cast<int>(armor.status);
         file
           << "},\n"
           << "    elements = {";

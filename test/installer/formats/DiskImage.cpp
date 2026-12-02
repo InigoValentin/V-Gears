@@ -143,3 +143,95 @@ BOOST_AUTO_TEST_CASE(TestIso9660FilesAreRead){
     Iso9660Reader::Entry missing{"x", false, 100, 5};
     BOOST_CHECK(!reader.Read(missing, [](const char*, size_t){return true;}));
 }
+
+namespace{
+
+    /**
+     * A tar archive with the given files (libarchive reads it like a disk image).
+     */
+    std::string Tar(const std::vector<std::pair<std::string, std::string>>& files){
+        std::string tar;
+        for (const auto& file : files){
+            std::string header(512, '\0');
+            auto put = [&header](size_t at, const std::string& text){
+                std::copy(text.begin(), text.end(), header.begin() + at);
+            };
+            auto octal = [](size_t value, int digits){
+                std::string text(digits, '0');
+                for (int i = digits - 1; i >= 0; -- i){text[i] = static_cast<char>('0' + (value & 7)); value >>= 3;}
+                return text;
+            };
+            put(0, file.first);
+            put(100, "0000644");
+            put(108, "0000000");
+            put(116, "0000000");
+            put(124, octal(file.second.size(), 11));
+            put(136, "00000000000");
+            put(148, "        ");
+            header[156] = '0';
+            put(257, "ustar");
+            put(263, "00");
+            size_t sum = 0;
+            for (unsigned char c : header) sum += c;
+            put(148, octal(sum, 6));
+            header[154] = '\0';
+            header[155] = ' ';
+            tar += header + file.second + std::string((512 - file.second.size() % 512) % 512, '\0');
+        }
+        return tar + std::string(1024, '\0');
+    }
+
+    std::string WriteFile(const TempFolder& folder, const std::string& name, const std::string& content){
+        const std::string path = (folder.path / name).string();
+        std::ofstream(path.c_str(), std::ios::binary) << content;
+        return path;
+    }
+
+}
+
+BOOST_AUTO_TEST_CASE(TestDiskIdentifyFindsAPcDiskByItsFiles){
+    TempFolder folder;
+    const DiskIdentifier::Identification result = DiskIdentifier::Identify(
+      WriteFile(folder, "install.tar", Tar({{"FF7INST.EXE", ""}}))
+    );
+    BOOST_REQUIRE(result.release != nullptr);
+    BOOST_CHECK_EQUAL(result.release->disk, DiskImage::DISK_INSTALL);
+    BOOST_CHECK(result.open_error.empty());
+}
+
+BOOST_AUTO_TEST_CASE(TestDiskIdentifyFindsAPlayStationDiskBySystemCnf){
+    TempFolder folder;
+    const DiskIdentifier::Identification result = DiskIdentifier::Identify(WriteFile(
+      folder, "ps1.tar", Tar({{"README.TXT", "hello"}, {"SYSTEM.CNF", "BOOT = cdrom:\\SCUS_941.63;1\n"}})
+    ));
+    BOOST_CHECK_EQUAL(result.game_id, "SCUS-94163");
+    BOOST_REQUIRE(result.release != nullptr);
+    BOOST_CHECK_EQUAL(result.release->platform, DiskImage::PLATFORM_PS1);
+}
+
+BOOST_AUTO_TEST_CASE(TestDiskIdentifyOfAnUnknownDiskHasNoRelease){
+    TempFolder folder;
+    const DiskIdentifier::Identification other = DiskIdentifier::Identify(
+      WriteFile(folder, "other.tar", Tar({{"SOMETHING.DAT", "data"}}))
+    );
+    BOOST_CHECK(other.release == nullptr);
+    BOOST_CHECK(other.open_error.empty());
+    // A PlayStation disk with an ID that is not known keeps the ID, to tell it.
+    const DiskIdentifier::Identification unknown = DiskIdentifier::Identify(WriteFile(
+      folder, "unknown.tar", Tar({{"SYSTEM.CNF", "BOOT = cdrom:\\SCUS_000.00;1"}})
+    ));
+    BOOST_CHECK_EQUAL(unknown.game_id, "SCUS-00000");
+    BOOST_CHECK(unknown.release == nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(TestDiskIdentifyOfAFileThatCantBeOpenedGivesTheError){
+    TempFolder folder;
+    const DiskIdentifier::Identification missing = DiskIdentifier::Identify((folder.path / "missing.iso").string());
+    BOOST_CHECK(missing.release == nullptr);
+    BOOST_CHECK(!missing.open_error.empty());
+    // A file that is not an archive at all.
+    const DiskIdentifier::Identification text = DiskIdentifier::Identify(
+      WriteFile(folder, "notes.txt", "just some text, not a disk image")
+    );
+    BOOST_CHECK(text.release == nullptr);
+}

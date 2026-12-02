@@ -37,41 +37,45 @@ namespace VGears{
 
     void ModelListFileSerializer::ImportModelListFile(
       Ogre::DataStreamPtr &stream, ModelListFile *dest){
-        stream->skip(2); // uint16 unused.
-        uint16 model_count;
+        SkipBytes(stream, 2); // uint16 unused.
+        uint16 model_count(0);
         ReadShort(stream, model_count);
-        uint16 model_scale;
+        uint16 model_scale(0);
         ReadShort(stream, model_scale);
         dest->SetScale(model_scale);
-        ReadVector(stream, dest->GetModels(), model_count);
+        // A model takes at least 48 bytes: name length, type, 8 for the HRC, 4 for the scale, animation count and 30
+        // of light data.
+        ReadVector(stream, dest->GetModels(), FitCount(stream, model_count, 2 + 2 + HRC_NAME_LENGTH + SCALE_LENGTH + 2 + 30));
     }
 
     void ModelListFileSerializer::readObject(
       Ogre::DataStreamPtr &stream, ModelListFileSerializer::ModelDescription &dest
     ){
-        uint16 name_length;
+        uint16 name_length(0);
         ReadShort(stream, name_length);
-        dest.name = readString(stream, name_length);
-        uint16 type;
+        dest.name = ReadText(stream, name_length);
+        uint16 type(0);
         ReadShort(stream, type);
         dest.type = ModelListFile::UNKNOWN;
         if (type == ModelListFile::PLAYER) dest.type = ModelListFile::PLAYER;
         else if (type == ModelListFile::NPC) dest.type = ModelListFile::NPC;
-        dest.hrc_name = readString(stream, HRC_NAME_LENGTH);
-        dest.scale = readString(stream, SCALE_LENGTH);
-        uint16 animation_count;
+        dest.hrc_name = ReadText(stream, HRC_NAME_LENGTH);
+        dest.scale = ReadText(stream, SCALE_LENGTH);
+        uint16 animation_count(0);
         ReadShort(stream, animation_count);
         // 3 *(3 uint8 + 3 uint16) + 3 uint8 light colors
-        stream->skip(3 * (3 + 6) + 3);
-        ReadVector(stream, dest.animations, animation_count);
+        SkipBytes(stream, 3 * (3 + 6) + 3);
+        // An animation takes at least 4 bytes: name length and the unknown value (the name is more).
+        ReadVector(stream, dest.animations, FitCount(stream, animation_count, 4));
     }
 
     void ModelListFileSerializer::readObject(
       Ogre::DataStreamPtr &stream, ModelListFileSerializer::AnimationDescription &dest
     ){
-        uint16 name_length;
+        uint16 name_length(0);
         ReadShort(stream, name_length);
-        dest.name = readString(stream, name_length);
+        dest.name = ReadText(stream, name_length);
+        dest.unknown = 0;
         ReadShort(stream, dest.unknown);
     }
 
