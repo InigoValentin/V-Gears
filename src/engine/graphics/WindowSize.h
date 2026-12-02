@@ -41,3 +41,12 @@ void SetWindowSize(Ogre::RenderWindow* window, const unsigned int width, const u
  * @param[in] full_screen True to cover the monitor, false to go back to a window.
  */
 void SetWindowFullScreen(Ogre::RenderWindow* window, const bool full_screen);
+
+/**
+ * Tells whether a window covers the monitor in full screen mode, as the window system says. It can
+ * change without the game asking, for example with a shortcut of the window manager.
+ *
+ * @param[in] window The window to check.
+ * @return True if the window is in full screen mode.
+ */
+bool IsWindowFullScreen(Ogre::RenderWindow* window);

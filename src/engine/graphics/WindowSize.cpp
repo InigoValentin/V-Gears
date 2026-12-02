@@ -16,6 +16,7 @@
 #include <OgreRenderWindow.h>
 #if defined(__linux__)
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #endif
 #include "engine/graphics/WindowSize.h"
 
@@ -60,4 +61,36 @@ void SetWindowFullScreen(Ogre::RenderWindow* window, const bool full_screen){
     }
 #endif
     window->setFullscreen(full_screen, window->getWidth(), window->getHeight());
+}
+
+bool IsWindowFullScreen(Ogre::RenderWindow* window){
+#if defined(__linux__)
+    Display* display = nullptr;
+    Window x_window = 0;
+    window->getCustomAttribute("DISPLAY", &display);
+    window->getCustomAttribute("WINDOW", &x_window);
+    if (display != nullptr && x_window != 0){
+        // The list of states of the window: _NET_WM_STATE has atoms, one is the full screen.
+        const Atom state = XInternAtom(display, "_NET_WM_STATE", False);
+        const Atom full_screen = XInternAtom(display, "_NET_WM_STATE_FULLSCREEN", False);
+        Atom type = 0;
+        int format = 0;
+        unsigned long count = 0;
+        unsigned long remaining = 0;
+        unsigned char* data = nullptr;
+        bool found = false;
+        if (
+          XGetWindowProperty(
+            display, x_window, state, 0, 64, False, XA_ATOM, &type, &format, &count, &remaining,
+            &data
+          ) == Success && data != nullptr
+        ){
+            const Atom* atoms = reinterpret_cast<const Atom*>(data);
+            for (unsigned long i = 0; i < count; ++ i) if (atoms[i] == full_screen) found = true;
+        }
+        if (data != nullptr) XFree(data);
+        return found;
+    }
+#endif
+    return window->isFullScreen();
 }

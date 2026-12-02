@@ -14,6 +14,7 @@
             <text_area name="H10" text_name="ConfigMenuHelp10" x="16" y="7" font="FFVIIFont" visible="false" />
             <text_area name="H11" text_name="ConfigMenuHelp11" x="16" y="7" font="FFVIIFont" visible="false" />
             <text_area name="H12" text_name="ConfigMenuHelp12" x="16" y="7" font="FFVIIFont" visible="false" />
+            <text_area name="H13" text_name="ConfigMenuHelp13" x="16" y="7" font="FFVIIFont" visible="false" />
         </widget>
         <widget name="Title" x="100%-97" y="0" width="97" height="26" visible="true">
             <prototype name="Window" />
@@ -27,20 +28,20 @@
                     <prototype name="WindowPreview" />
                 </widget>
             </widget>
-            <widget name="Sound" x="0" y="39" width="100%" height="16" visible="true">
+            <widget name="Sound" x="0" y="37" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelSound" x="29" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="Controller" x="0" y="60" width="100%" height="16" visible="true">
+            <widget name="Controller" x="0" y="56" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelController" x="29" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="CursorMode" x="0" y="81" width="100%" height="16" visible="true">
+            <widget name="CursorMode" x="0" y="75" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelCursor" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt1On" text_name="ConfigMenuInitial" x="167" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt1Off" text_name="ConfigMenuInitialOff" x="167" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt2On" text_name="ConfigMenuMemory" x="240" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt2Off" text_name="ConfigMenuMemoryOff" x="240" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="Atb" x="0" y="102" width="100%" height="16" visible="true">
+            <widget name="Atb" x="0" y="94" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelAtb" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt1On" text_name="ConfigMenuActive" x="167" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt1Off" text_name="ConfigMenuActiveOff" x="167" y="0" font="FFVIIFont" visible="true" />
@@ -49,7 +50,7 @@
                 <text_area name="Opt3On" text_name="ConfigMenuWait" x="326" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt3Off" text_name="ConfigMenuWaitOff" x="326" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="BattleSpeed" x="0" y="123" width="100%" height="16" visible="true">
+            <widget name="BattleSpeed" x="0" y="113" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelBattleSpeed" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="FastLbl" text_name="ConfigMenuFast" x="158" y="0" font="FFVIIFont" visible="true" />
                 <sprite name="Bar" x="190" y="2" width="150" height="10" colour="0.12 0.12 0.3" visible="true" />
@@ -68,7 +69,7 @@
                 </sprite>
                 <text_area name="SlowLbl" text_name="ConfigMenuSlow" x="343" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="BattleMessage" x="0" y="144" width="100%" height="16" visible="true">
+            <widget name="BattleMessage" x="0" y="132" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelBattleMessage" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="FastLbl" text_name="ConfigMenuFast" x="158" y="0" font="FFVIIFont" visible="true" />
                 <sprite name="Bar" x="190" y="2" width="150" height="10" colour="0.12 0.12 0.3" visible="true" />
@@ -87,7 +88,7 @@
                 </sprite>
                 <text_area name="SlowLbl" text_name="ConfigMenuSlow" x="343" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="FieldMessage" x="0" y="165" width="100%" height="16" visible="true">
+            <widget name="FieldMessage" x="0" y="151" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelFieldMessage" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="FastLbl" text_name="ConfigMenuFast" x="158" y="0" font="FFVIIFont" visible="true" />
                 <sprite name="Bar" x="190" y="2" width="150" height="10" colour="0.12 0.12 0.3" visible="true" />
@@ -106,21 +107,21 @@
                 </sprite>
                 <text_area name="SlowLbl" text_name="ConfigMenuSlow" x="343" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="Movement" x="0" y="186" width="100%" height="16" visible="true">
+            <widget name="Movement" x="0" y="170" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelMovement" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt1On" text_name="ConfigMenuWalk" x="167" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt1Off" text_name="ConfigMenuWalkOff" x="167" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt2On" text_name="ConfigMenuRun" x="240" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt2Off" text_name="ConfigMenuRunOff" x="240" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="CameraAngle" x="0" y="207" width="100%" height="16" visible="true">
+            <widget name="CameraAngle" x="0" y="189" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelCameraAngle" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt1On" text_name="ConfigMenuAuto" x="167" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt1Off" text_name="ConfigMenuAutoOff" x="167" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Opt2On" text_name="ConfigMenuFix" x="240" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Opt2Off" text_name="ConfigMenuFixOff" x="240" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="MagicOrder" x="0" y="228" width="100%" height="16" visible="true">
+            <widget name="MagicOrder" x="0" y="208" width="100%" height="16" visible="true">
                 <text_area name="Label" text_name="ConfigMenuLabelMagicOrder" x="29" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="No" text_name="ConfigMenuMagicNo" x="150" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Number" x="180" y="2" font="FFVIIMenuDigits" visible="true" />
@@ -130,6 +131,13 @@
                 <text_area name="Order4" text_name="ConfigMenuMagicOrder4" x="195" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Order5" text_name="ConfigMenuMagicOrder5" x="195" y="0" font="FFVIIFont" visible="false" />
                 <text_area name="Order6" text_name="ConfigMenuMagicOrder6" x="195" y="0" font="FFVIIFont" visible="false" />
+            </widget>
+            <widget name="Display" x="0" y="227" width="100%" height="16" visible="true">
+                <text_area name="Label" text_name="ConfigMenuLabelDisplay" x="29" y="0" font="FFVIIFont" visible="true" />
+                <text_area name="Opt1On" text_name="ConfigMenuWindowed" x="167" y="0" font="FFVIIFont" visible="false" />
+                <text_area name="Opt1Off" text_name="ConfigMenuWindowedOff" x="167" y="0" font="FFVIIFont" visible="true" />
+                <text_area name="Opt2On" text_name="ConfigMenuFullscreen" x="250" y="0" font="FFVIIFont" visible="false" />
+                <text_area name="Opt2Off" text_name="ConfigMenuFullscreenOff" x="250" y="0" font="FFVIIFont" visible="true" />
             </widget>
         </widget>
         <sprite name="CornerCursor" image="icons/cursor.png" x="146" y="28" width="24" height="17" visible="false">
@@ -283,16 +291,17 @@
         </widget>
         <sprite name="Cursor" image="icons/cursor.png" x="-1" y="46" width="24" height="17" visible="true">
             <animation name="Position1" length="0" y="0:46" />
-            <animation name="Position2" length="0" y="0:66" />
-            <animation name="Position3" length="0" y="0:88" />
-            <animation name="Position4" length="0" y="0:108" />
-            <animation name="Position5" length="0" y="0:130" />
-            <animation name="Position6" length="0" y="0:150" />
-            <animation name="Position7" length="0" y="0:172" />
-            <animation name="Position8" length="0" y="0:192" />
-            <animation name="Position9" length="0" y="0:214" />
-            <animation name="Position10" length="0" y="0:234" />
-            <animation name="Position11" length="0" y="0:256" />
+            <animation name="Position2" length="0" y="0:65" />
+            <animation name="Position3" length="0" y="0:84" />
+            <animation name="Position4" length="0" y="0:103" />
+            <animation name="Position5" length="0" y="0:122" />
+            <animation name="Position6" length="0" y="0:141" />
+            <animation name="Position7" length="0" y="0:160" />
+            <animation name="Position8" length="0" y="0:179" />
+            <animation name="Position9" length="0" y="0:198" />
+            <animation name="Position10" length="0" y="0:217" />
+            <animation name="Position11" length="0" y="0:236" />
+            <animation name="Position12" length="0" y="0:255" />
         </sprite>
     </widget>
 </screen>

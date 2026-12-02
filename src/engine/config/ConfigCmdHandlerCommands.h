@@ -358,11 +358,6 @@ void CmdMapCompletion(Ogre::StringVector& complete_params){
 }
 
 /**
- * Whether the window was put in full screen by the commands.
- */
-static bool g_full_screen = false;
-
-/**
  * Sets the size of the window. It leaves the full screen mode if it was on.
  *
  * @param[in] params Command parameters. Three must be provided. The first one is the command name.
@@ -381,7 +376,6 @@ void CmdResolution(const Ogre::StringVector& params){
     }
     Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
     SetWindowFullScreen(window, false);
-    g_full_screen = false;
     SetWindowSize(window, width, height);
     // The window system resizes the window later. The window size is read every frame, and the
     // game fits itself to the size the window really has.
@@ -415,12 +409,12 @@ void CmdFullScreen(const Ogre::StringVector& params){
         Console::getSingleton().AddTextToOutput("Usage: /fullscreen [on|off]");
         return;
     }
-    bool full_screen = !g_full_screen;
+    Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
+    bool full_screen = !IsWindowFullScreen(window);
     if (params.size() == 2){
         full_screen = params[1] == "on" || Ogre::StringConverter::parseBool(params[1]);
     }
-    SetWindowFullScreen(VGears::ApplicationInterface::Get()->getRenderWindow(), full_screen);
-    g_full_screen = full_screen;
+    SetWindowFullScreen(window, full_screen);
     Console::getSingleton().AddTextToOutput(full_screen ? "Full screen on." : "Full screen off.");
 }
 

@@ -45,6 +45,9 @@ local CONTROLS = {
 --- File where the keys are saved. The game runs it after config.cfg when it starts.
 local CONTROLS_FILE = "./user/controls.cfg"
 
+--- File where the display mode is saved. The game runs it after controls.cfg when it starts.
+local DISPLAY_FILE = "./user/display.cfg"
+
 --- Key that cancels the choice of a key. It can't be assigned.
 local CAPTURE_CANCEL_KEY = "Escape"
 
@@ -80,6 +83,7 @@ local ROWS = {
     { name = "Movement", kind = KIND.CHOICE, key = "movement", count = 2 },
     { name = "CameraAngle", kind = KIND.CHOICE, key = "camera", count = 2 },
     { name = "MagicOrder", kind = KIND.ORDER, key = "magic_order", count = 6 },
+    { name = "Display", kind = KIND.CHOICE, key = "display", count = 2 },
 }
 
 --- Values of the options. Choices and orders start at 1, sliders at 0.
@@ -95,6 +99,7 @@ MenuSettings.config = MenuSettings.config or {
     movement = 1,       -- 1: Walk, 2: Run.
     camera = 1,         -- 1: Auto, 2: Fix.
     magic_order = 1,    -- Permutations of restore, attack and indirect.
+    display = 1,        -- 1: Windowed, 2: Fullscreen. Saved in display.cfg, read from the window.
 
     music_volume = 4,   -- 0-4.
     sound_volume = 4,   -- 0-4. Sound effects.
@@ -476,6 +481,19 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         file:close()
     end,
 
+    --- Saves the display mode in the display file, which the game runs when it starts.
+    --
+    -- @param full_screen True for full screen, false for a window.
+    save_display = function(self, full_screen)
+        local file = io.open(DISPLAY_FILE, "w")
+        if file == nil then
+            print("Can't write the display settings in " .. DISPLAY_FILE)
+            return
+        end
+        file:write("fullscreen " .. (full_screen and "on" or "off") .. "\n")
+        file:close()
+    end,
+
     --- Changes the volume (music or sound effects, the one under the cursor).
     --
     -- @param delta -1 for left, 1 for right.
@@ -639,6 +657,10 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         values[row.key] = value
         if row.key == "movement" then self:apply_movement() end
         if row.key == "field_message" then self:apply_message_speed() end
+        if row.key == "display" then
+            display.set_full_screen(value == 2)
+            self:save_display(value == 2)
+        end
         UiContainer.play_sound("Cursor")
         self:refresh_row(row)
     end,
@@ -669,6 +691,8 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
     --- Opens the config menu.
     show = function(self)
         self:activate()
+        -- The window can change without the menu (a shortcut of the window manager).
+        MenuSettings.config.display = display.is_full_screen() and 2 or 1
         for _, row in ipairs(ROWS) do
             if row.kind ~= KIND.ACTION then self:refresh_row(row) end
         end
