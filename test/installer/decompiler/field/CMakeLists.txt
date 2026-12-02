@@ -4,5 +4,5 @@ vgears_tests(
     FieldDecompiler.cpp
 )
 vgears_tests(
-    FieldCondJump.cpp
+    FieldInstructions.cpp
 )

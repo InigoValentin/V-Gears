@@ -142,3 +142,111 @@ BOOST_AUTO_TEST_CASE(TestFieldTextWriterTruncatedSectionsDoNotCrash){
 BOOST_AUTO_TEST_CASE(TestFieldTextWriterTooShortToHaveAnOffsetIsAnError){
     BOOST_CHECK_THROW(Convert(Bytes{1, 2, 3}), std::out_of_range);
 }
+
+namespace{
+
+    // The text of a dialog made of the bytes.
+    std::string Dialog(const Bytes& bytes, bool english = true){
+        const std::string xml = Convert(Section({bytes}), english);
+        const size_t start = xml.find("<dialog");
+        const size_t content = xml.find('>', start) + 1;
+        return xml.substr(content, xml.find("</dialog>") - content);
+    }
+
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterNamesOfCharactersAndMembersOfTheParty){
+    for (int i = 0; i < 9; ++ i)
+        BOOST_CHECK_EQUAL(Dialog(Bytes{static_cast<u8>(0xEA + i)}), "<character id=\"" + std::to_string(i) + "\" />");
+    for (int i = 0; i < 3; ++ i)
+        BOOST_CHECK_EQUAL(Dialog(Bytes{static_cast<u8>(0xF3 + i)}), "<party pos=\"" + std::to_string(i) + "\" />");
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterButtonsAreImages){
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xF6}), "<image sprite=\"ButtonCircle\" />");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xF7}), "<image sprite=\"ButtonTriangle\" />");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xF8}), "<image sprite=\"ButtonSquare\" />");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xF9}), "<image sprite=\"ButtonCross\" />");
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterEveryColour){
+    const std::vector<std::pair<u8, std::string>> colours = {
+      {0xD2, "0.6 0.6 0.6"}, {0xD3, "0.0 0.0 1.0"}, {0xD4, "1.0 0.0 0.0"}, {0xD5, "1.0 0.2 0.8"},
+      {0xD6, "0.0 1.0 0.0"}, {0xD7, "0.0 1.0 0.8"}, {0xD8, "1.0 1.0 0.4"}
+    };
+    for (const auto& colour : colours){
+        Bytes text = {0xFE, colour.first};
+        const Bytes a = Encode("x");
+        text.insert(text.end(), a.begin(), a.end());
+        text.push_back(0xFE);
+        text.push_back(0xD9);
+        const std::string result = Dialog(text);
+        BOOST_CHECK_MESSAGE(Has(result, "<colour value=\"" + colour.second + "\""), result);
+        BOOST_CHECK_MESSAGE(Has(result, "x</colour>"), result);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterPauseForTheButtonAndEffectsThatAreNotWritten){
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xFE, 0xDC}), "<pause_ok />");
+    // The flashing and the rainbow are not implemented: nothing is written.
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xFE, 0xDA, 0xFE, 0xDB}), "");
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterEnglishSpacesAndSignsOfTheEndOfSentences){
+    // 0xE0, 0xE1 and 0xE2 are runs of spaces of 10, 4 and 2 characters (the second one with a comma before).
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE0}).size(), 10u);
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE1}).size(), 4u);
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE2}).size(), 2u);
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE3}), ".");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE4}), "!");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xA9}), "...");
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterUnknownCharacterIsMarkedWithItsCode){
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE5}), "[MISSING CHAR e5]");
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterJapaneseCodesAreWrittenOrMarked){
+    // The second byte of a code of a page of characters selects the character: the ones with no character are marked.
+    for (const u8 page : {0xFA, 0xFB, 0xFC, 0xFD}){
+        for (const u8 index : {0x00, 0x01, 0x40, 0x7F, 0xFF}){
+            const std::string result = Dialog(Bytes{page, index}, false);
+            BOOST_CHECK(!result.empty());
+        }
+    }
+    // A normal byte in Japanese.
+    Dialog(Bytes{0x21, 0x22}, false);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterAnErrorInOneFieldClosesTheDialogOfThePreviousOne){
+    FieldTextWriter writer;
+    const boost::filesystem::path file = boost::filesystem::temp_directory_path() / boost::filesystem::unique_path();
+    writer.Begin(file.string());
+    // A text that ends in the middle of a code: it throws with the dialog open.
+    Bytes broken = Section({Bytes{0xFE}});
+    broken.pop_back();
+    BOOST_CHECK_THROW(writer.Write(broken, "broken", true), std::out_of_range);
+    // The next one finds the tag open and closes it.
+    writer.Write(Section({Encode("ok")}), "next", true);
+    writer.End();
+    std::ifstream in(file.string().c_str());
+    std::stringstream text;
+    text << in.rdbuf();
+    boost::filesystem::remove(file);
+    BOOST_CHECK(Has(text.str(), "[ERROR exception]"));
+    BOOST_CHECK(Has(text.str(), "<dialog name=\"next_0\">ok</dialog>"));
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterTheNumberOfTextsCanComeFromTheFirstOffset){
+    // The count says one, but the first offset leaves room for three offsets: the table has three texts.
+    Bytes d = {0x02, 0x05, 0x00, 0x00, 0x06, 0x00};
+    d.insert(d.end(), {0x01, 0x00});
+    const u8 first = 2 + 3 * 2;
+    d.insert(d.end(), {first, 0x00, static_cast<u8>(first + 2), 0x00, static_cast<u8>(first + 4), 0x00});
+    for (const char* text : {"a", "b", "c"}){
+        d.push_back(static_cast<u8>(text[0] - 0x20));
+        d.push_back(0xFF);
+    }
+    const std::string xml = Convert(d);
+    BOOST_CHECK(Has(xml, "field_2\">c</dialog>"));
+}

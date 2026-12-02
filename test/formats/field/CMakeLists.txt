@@ -7,3 +7,6 @@ vgears_tests(
     PaletteFileSerializer.cpp
     TriggersFile.cpp
 )
+vgears_tests(
+    FLevelFileSerializer.cpp
+)

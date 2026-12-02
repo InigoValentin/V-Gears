@@ -41,3 +41,11 @@ BOOST_AUTO_TEST_CASE(TestAudioMixRamp){
     ramp.Set(100.0f);
     BOOST_CHECK_EQUAL(ramp.Get(), 100.0f);
 }
+
+BOOST_AUTO_TEST_CASE(TestAudioMixVolumeOverTheMaximumIsTheFullGain){
+    BOOST_CHECK_EQUAL(AudioMix::Gain(127.0f), 1.0f);
+    BOOST_CHECK_EQUAL(AudioMix::Gain(128.0f), 1.0f);
+    BOOST_CHECK_EQUAL(AudioMix::Gain(1000.0f), 1.0f);
+    // Below zero there is nothing.
+    BOOST_CHECK_EQUAL(AudioMix::Gain(-5.0f), 0.0f);
+}

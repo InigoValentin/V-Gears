@@ -3,3 +3,6 @@ vgears_tests(
     WorldDisassembler.cpp
 )
 add_subdirectory(instruction)
+vgears_tests(
+    WorldScripts.cpp
+)

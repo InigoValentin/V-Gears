@@ -4,3 +4,6 @@ add_subdirectory(world)
 vgears_tests(
     Value.cpp
 )
+vgears_tests(
+    DecompilerBasics.cpp
+)

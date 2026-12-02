@@ -6,4 +6,5 @@ add_subdirectory(texture)
 add_subdirectory(worldmap)
 vgears_tests(
     LZSDataStream.cpp
+    FF7Metadata.cpp
 )
