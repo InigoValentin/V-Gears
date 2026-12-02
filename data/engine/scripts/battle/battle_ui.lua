@@ -2383,49 +2383,32 @@ UiContainer.BattleUi = {
     -- @param power Power of the attack.
     -- @return True if the attack hits.
     roll_hit = function(self, formula, accuracy, attacker_side, attacker_index, target_side, target_index, element, power)
-        local physical = formula == 1 or formula == 6 or formula == 10
-        local magical = formula == 2 or formula == 7
-        if not physical and not magical then return true end
+        if BattleFormulas.hit_kind(formula) == nil then return true end
         local a = self:get_combat_stats(attacker_side, attacker_index)
         local t = self:get_combat_stats(target_side, target_index)
-        local fury = self:has_status(attacker_side, attacker_index, BattleStatus.FURY)
         local function any(list)
             for _, id in ipairs(list) do
                 if self:has_status(target_side, target_index, id) then return true end
             end
             return false
         end
-        element = element or 1
-        local element_hit = element >= 10 or element == 0 or (element < 0 and element > -10)
-        if physical and self:has_status(attacker_side, attacker_index, BattleStatus.DARKNESS) then
-            accuracy = math.floor(accuracy / 2)
-        end
-        if power == 0 then
-            if element == 2 then accuracy = accuracy * 2
-            elseif element == 0.5 then accuracy = math.floor(accuracy / 2)
-            end
-        end
-        if magical then
-            if accuracy >= 255 or element_hit then return true end
-            if self:has_status(target_side, target_index, BattleStatus.REFLECT) or any(self.MAGICAL_AUTO_HIT) then return true end
-            if fury then accuracy = accuracy - math.floor(accuracy * 3 / 10) end
-            if math.floor(math.random() * 100) < t.meva then return false end
-            return math.random(1, 100) < accuracy + a.level - math.floor(t.level / 2)
-        end
-        local chance
-        if element_hit or any(self.PHYSICAL_AUTO_HIT) then chance = 255
-        else
-            chance = accuracy + math.floor(a.dex / 4) + self:get_evade(attacker_side, attacker_index)
-              - self:get_evade(target_side, target_index)
-            if chance < 255 and fury then chance = chance - math.floor(chance * 3 / 10) end
-            if chance <= 0 then chance = 1 end
-        end
-        local roll = math.floor(math.random() * 100)
-        if roll < math.floor(self:get_luck(attacker_side, attacker_index) / 4) then chance = 255
-        elseif attacker_side == Battle.TargetGroup.ENEMIES and target_side == Battle.TargetGroup.PARTY
-          and roll < math.floor(self:get_luck(target_side, target_index) / 4) then chance = 0
-        end
-        return math.random(1, 100) < chance
+        return BattleFormulas.roll_hit({
+            formula = formula, accuracy = accuracy, element = element, power = power,
+            attacker = {
+                level = a.level, dex = a.dex, luck = self:get_luck(attacker_side, attacker_index),
+                evade = self:get_evade(attacker_side, attacker_index),
+                fury = self:has_status(attacker_side, attacker_index, BattleStatus.FURY),
+                darkness = self:has_status(attacker_side, attacker_index, BattleStatus.DARKNESS),
+                is_enemy = attacker_side == Battle.TargetGroup.ENEMIES,
+            },
+            target = {
+                level = t.level, meva = t.meva, luck = self:get_luck(target_side, target_index),
+                evade = self:get_evade(target_side, target_index),
+                reflect = self:has_status(target_side, target_index, BattleStatus.REFLECT),
+                auto_physical = any(self.PHYSICAL_AUTO_HIT), auto_magical = any(self.MAGICAL_AUTO_HIT),
+                is_party = target_side == Battle.TargetGroup.PARTY,
+            },
+        })
     end,
 
     --- Gets the physical evade of a combatant: dexterity / 4 plus the evasion of the armor for a party member,
@@ -2631,120 +2614,49 @@ UiContainer.BattleUi = {
         end
         local a = self:get_combat_stats(attacker_side, attacker_index)
         local t = self:get_combat_stats(target_side, target_index)
-        local amount = 0
-        local revives = self:attack_revives(attack)
-        if is_item then
-            local restores_mp = (data.restore or 0) == 1
-            if formula == 2 and modifier == 6 then
-                amount = -power * 20
-                result.mp = restores_mp
-            elseif formula == 2 and modifier == 4 then
-                result.mp = restores_mp
-                amount = -((restores_mp and t.mp_max or t.hp_max) * power / 32)
-            elseif formula == 0 and modifier == 8 then
-                -- Elixirs restore all HP and MP.
-                amount = -(t.hp_max - t.hp)
-                result.extra_mp = -(t.mp_max - t.mp)
-            elseif formula == 3 and modifier == 7 then
-                -- Original: power * (512 - defense) / 32.
-                amount = power * (512 - math.min(t.def, 511)) / 32
-            elseif formula == 2 and modifier == 3 then
-                amount = t.hp * power / 32
-            end
-        elseif formula == 1 then
-            local str = a.str + (data.attack_bonus or 0)
-            local base = str + ((a.level + str) / 32) * ((a.level * str) / 32)
-            amount = base * (512 - math.min(t.def, 511)) * power / (16 * 512)
-            -- Small characters hit for almost nothing.
-            -- Original: Berserk x1.5, Frog /4, Small 0 (so 1).
-            if self:has_status(attacker_side, attacker_index, BattleStatus.SMALL) then amount = 1
-            elseif self:has_status(attacker_side, attacker_index, BattleStatus.FROG) then amount = amount / 4
-            end
-            if self:has_status(attacker_side, attacker_index, BattleStatus.BERSERK) then amount = amount * 1.5 end
-        elseif formula == 6 then
-            -- Special attacks, as in the original game. TODO: Chocobuckle (6, 9) and Time Damage
-            -- (6, 11) read counters of the savegame (escapes and play time), and do no damage yet.
+        local function attacker_has(id) return self:has_status(attacker_side, attacker_index, id) end
+        local function target_has(id) return self:has_status(target_side, target_index, id) end
+        -- Everyone's Grudge and Aire Tam Storm read the character that is the target.
+        local kills, materia_count = 0, 0
+        if formula == 6 and not is_item then
             local target_char = target_side == Battle.TargetGroup.PARTY and Characters[self.party[target_index].character] or nil
-            if modifier == 0 then amount = -a.hp -- White Wind: the HP of the caster.
-            elseif modifier == 1 then amount = a.hp_max - a.hp -- ????: the HP the caster is missing.
-            elseif modifier == 10 then amount = t.hp - 1 -- Heartless Angel: leaves 1 HP.
-            elseif modifier == 12 then -- Everyone's Grudge: 10 per kill of a party member.
-                amount = target_char ~= nil and (target_char.kills or 0) * 10 or 0
-            elseif modifier == 13 then -- Aire Tam Storm: 1111 per materia the target has equipped.
-                local count = 0
-                if target_char ~= nil then
-                    for _, equip in ipairs({target_char.weapon, target_char.armor}) do
-                        for m = 0, 7 do
-                            if equip ~= nil and equip.materia ~= nil and equip.materia[m] ~= nil then count = count + 1 end
-                        end
+            if target_char ~= nil then
+                kills = target_char.kills or 0
+                for _, equip in ipairs({target_char.weapon, target_char.armor}) do
+                    for m = 0, 7 do
+                        if equip ~= nil and equip.materia ~= nil and equip.materia[m] ~= nil then materia_count = materia_count + 1 end
                     end
                 end
-                amount = count * 1111
-            end
-        elseif formula == 2 then
-            -- Magical attack stat (mag + level) * 6, not the physical one.
-            if data.mp_damage then result.mp = true end
-            local sum = (a.mag + a.level) * 6
-            local restores = (data.restore or 0) == 1
-            if revives then
-                -- Life and Life2: a fraction of the maximum HP, a quarter if the power is unknown.
-                amount = -t.hp_max * (power > 0 and power or 8) / 32
-            elseif modifier == 5 then amount = -(sum + power * 22) -- Cure: (mag + level) * 6 + power * 22.
-            elseif modifier == 3 then amount = (result.mp and t.mp or t.hp) * power / 32
-            elseif modifier == 4 then
-                amount = (result.mp and t.mp_max or t.hp_max) * power / 32
-                if restores then amount = -amount end
-            elseif modifier == 6 then
-                amount = power * 20
-                if restores then amount = -amount end
-            elseif modifier == 7 then amount = power * (512 - math.min(t.def, 511)) / 32
-            else amount = sum * (512 - math.min(t.mdef, 511)) * power / (16 * 512)
             end
         end
-        -- MP Turbo adds a percent of power to the damage and the healing.
-        if amount ~= 0 and (data.power_bonus or 0) > 0 then amount = amount * (100 + data.power_bonus) / 100 end
-        -- Spread: attacks that hit several targets (but not the ones that always do) do 2/3 of the
-        -- damage. Original: physical, Cure and magic (unless it can only be aimed at all).
-        if amount ~= 0 and (target_count or 1) >= 2 and (formula == 1 or (formula == 2 and (modifier == 1 or modifier == 2 or modifier == 5)))
-          and (attack.target.random or 0) ~= 1
-          and not (formula == 2 and modifier ~= 5 and (attack.target.default_multiple or 0) == 1 and (attack.target.toggle_multiple or 0) == 0) then
-            amount = amount * 2 / 3
+        local amount
+        amount, result.mp, result.extra_mp = BattleFormulas.base_amount({
+            formula = formula, modifier = modifier, power = power, is_item = is_item, a = a, t = t, mp = result.mp,
+            restores = (data.restore or 0) == 1, mp_damage = data.mp_damage, revives = self:attack_revives(attack),
+            attack_bonus = data.attack_bonus, kills = kills, materia_count = materia_count,
+            attacker_small = attacker_has(BattleStatus.SMALL), attacker_frog = attacker_has(BattleStatus.FROG),
+            attacker_berserk = attacker_has(BattleStatus.BERSERK),
+        })
+        -- Short range attacks do half the damage from or to the back row.
+        local short_range_penalty = false
+        if formula == 1 and not is_item then
+            short_range_penalty = (attack.target.short_range or 0) == 1
+              and not self:has_long_range(attacker_side, attacker_index)
+              and (self:is_back_row(attacker_side, attacker_index) or self:is_back_row(target_side, target_index))
         end
-        if amount ~= 0 and formula ~= 6 and (modifier == 1 or modifier == 2 or modifier == 5 or modifier == 7 or modifier == 9) and not (is_item and formula ~= 3) then amount = amount * (15 + math.random()) / 16 end
-        if amount > 0 and formula == 1 and not is_item then
-            -- Criticals double the damage. The chance is (luck + level - target level) / 4 percent,
-            -- plus the one of the weapon.
-            local chance = math.max(0, (self:get_luck(attacker_side, attacker_index) + a.level - t.level) / 4) + (data.critical or 0)
-            if not no_critical and ((data.always_critical or 0) == 1 or math.random() * 100 < chance) then
-                amount = amount * 2
-                result.critical = true
-            end
-            -- A defending target takes half of the physical damage (the exe halves only the physical one).
-            if self:is_defending(target_side, target_index) then amount = amount / 2 end
-            -- Short range attacks do half the damage from or to the back row.
-            if (attack.target.short_range or 0) == 1 and not self:has_long_range(attacker_side, attacker_index)
-              and (self:is_back_row(attacker_side, attacker_index) or self:is_back_row(target_side, target_index)) then
-                amount = amount / 2
-            end
-        end
-        -- Barriers halve the damage of physical attacks, and magic barriers the one of magic.
-        if amount > 0 then
-            if formula == 1 and self:has_status(target_side, target_index, BattleStatus.BARRIER) then amount = amount / 2 end
-            if formula == 2 and self:has_status(target_side, target_index, BattleStatus.M_BARRIER) then amount = amount / 2 end
-            if self:has_status(target_side, target_index, BattleStatus.SADNESS) then amount = amount * 0.7 end
-            -- Peerless can't be hurt.
-            if self:has_status(target_side, target_index, BattleStatus.PEERLESS) then amount = 0 end
-        end
-        local factor = self:get_element_factor(attack, target_side, target_index)
-        if factor >= 10 then amount = t.hp_max
-        elseif factor <= -10 then amount = -t.hp_max
-        elseif amount > 0 or factor < 0 then
-            -- Absorbed attacks heal, whatever they were doing.
-            amount = (amount == 0 and 0 or math.abs(amount)) * factor
-        end
-        if amount > 0 then result.amount = math.min(9999, math.max(1, math.floor(amount)))
-        elseif amount < 0 then result.amount = math.min(-1, math.ceil(amount))
-        end
+        local critical
+        amount, critical = BattleFormulas.finish_amount(amount, {
+            formula = formula, modifier = modifier, is_item = is_item, power_bonus = data.power_bonus,
+            target_count = target_count, target = attack.target, weapon_critical = data.critical,
+            always_critical = data.always_critical, no_critical = no_critical,
+            luck = self:get_luck(attacker_side, attacker_index), a_level = a.level, t_level = t.level,
+            target_defending = self:is_defending(target_side, target_index), short_range_penalty = short_range_penalty,
+            target_barrier = target_has(BattleStatus.BARRIER), target_m_barrier = target_has(BattleStatus.M_BARRIER),
+            target_sadness = target_has(BattleStatus.SADNESS), target_peerless = target_has(BattleStatus.PEERLESS),
+            element = self:get_element_factor(attack, target_side, target_index), t_hp_max = t.hp_max,
+        })
+        result.amount = amount
+        if critical then result.critical = true end
         if result.extra_mp < 0 then result.extra_mp = math.ceil(result.extra_mp) end
         return result
     end,
