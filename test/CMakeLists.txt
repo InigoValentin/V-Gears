@@ -46,6 +46,8 @@ add_subdirectory(common)
 add_subdirectory(engine)
 add_subdirectory(formats)
 add_subdirectory(installer)
+# Lua script tests: not compiled, only registered in CTest.
+add_subdirectory(lua)
 
 get_property(TEST_SOURCE_FILES GLOBAL PROPERTY VGEARS_TESTS)
 list(SORT TEST_SOURCE_FILES)
