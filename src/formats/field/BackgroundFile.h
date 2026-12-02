@@ -301,7 +301,7 @@ namespace VGears{
                 /**
                  * @todo Understand and document.
                  */
-                uint16 value_size;
+                uint16 value_size = 0;
 
                 // //uint8 if value_size == 1, uint16 if value_size == 2
                 // uint8 data[PAGE_DATA_WIDTH][PAGE_DATA_HEIGHT];
