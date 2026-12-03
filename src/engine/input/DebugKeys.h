@@ -23,7 +23,7 @@
  *
  * - F1 to F12 alone: general tools (console, help, game speed, encounters, screenshot, menu).
  * - Shift + F1 to F12: debug overlays.
- * - Ctrl + F1 to F12: tools of the current module (battle).
+ * - Ctrl + Shift + F1 to F12: tools of the game, most of them depend on the current module.
  * - Alt combinations are not debug keys (Alt+F4 quits).
  */
 namespace DebugKeys{

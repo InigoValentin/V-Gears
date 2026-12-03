@@ -159,6 +159,23 @@ BattleAnimations.get_scripts = function(model)
     return scripts
 end
 
+--- Switches of the battle debug keys (see DebugKeys.cpp). They last for the current battle.
+BattleDebug = {
+    --- The party loses no HP.
+    invulnerable = false,
+    --- Everything the party does to HP and MP is DEBUG_MAX_DAMAGE.
+    max_damage = false,
+}
+
+local DEBUG_MAX_DAMAGE = 9999
+
+--- The amount of the damage (positive) or healing (negative) of a party member, with the 9999 mode
+-- of the debug keys.
+local function debug_party_amount(amount)
+    if not BattleDebug.max_damage or amount == 0 then return amount end
+    return amount > 0 and DEBUG_MAX_DAMAGE or -DEBUG_MAX_DAMAGE
+end
+
 --- The battle UI
 --
 -- Controls the battle UI and the battle flow
@@ -2949,11 +2966,11 @@ UiContainer.BattleUi = {
                 if special.heal ~= nil then
                     local stats = self:get_combat_stats(Battle.TargetGroup.PARTY, index)
                     local amount = (stats.mag + stats.level) * 6 + special.heal * 22
-                    self:apply_damage(group, t, -amount, false)
+                    self:apply_damage(group, t, debug_party_amount(-amount), false)
                 end
                 if special.heal_fraction ~= nil then
                     local stats = self:get_combat_stats(group, t)
-                    self:apply_damage(group, t, -math.floor(stats.hp_max * special.heal_fraction / 32), false)
+                    self:apply_damage(group, t, debug_party_amount(-math.floor(stats.hp_max * special.heal_fraction / 32)), false)
                 end
                 -- Curing Death (Pulse of Life) brings the dead back.
                 for _, id in ipairs(special.cures or {}) do
@@ -3623,6 +3640,7 @@ UiContainer.BattleUi = {
     -- @param amount Positive to damage, negative to heal.
     -- @param mp True to change MP instead of HP.
     apply_damage = function(self, side, index, amount, mp)
+        if BattleDebug.invulnerable and side == Battle.TargetGroup.PARTY and not mp and amount > 0 then amount = 0 end
         UiContainer.BattleFx:number(side, index, amount, mp)
         if side == Battle.TargetGroup.PARTY then
             local char = Characters[self.party[index].character]
@@ -3885,32 +3903,78 @@ UiContainer.BattleUi = {
         return ""
     end,
 
-    --- Debug key (Ctrl+F1): ends the battle at once, without results.
+    --- Debug key (Ctrl+Shift+F1): ends the battle at once, without results.
+    --
+    -- The functions of the debug keys return the notice to show on the screen.
     debug_end_battle = function(self)
-        if self.active ~= true then do return end end
+        if self.active ~= true then return "" end
         Battle.finish()
+        return "Battle ended"
     end,
 
-    --- Debug key (Ctrl+F2): wins the battle. Kills all the enemies, so the battle ends as a normal
-    -- victory, with the rewards.
+    --- Debug key (Ctrl+Shift+F2): wins the battle. Kills all the enemies, so the battle ends as a
+    -- normal victory, with the rewards.
     debug_win_battle = function(self)
-        if self.active ~= true or self.ending == true then do return end end
+        if self.active ~= true or self.ending == true then return "" end
         for i = 1, #self.enemies do
             if not self.enemies[i].dead then
                 self:apply_damage(Battle.TargetGroup.ENEMIES, i, self.enemies[i].stats.hp, false)
             end
         end
+        return "Battle won"
     end,
 
-    --- Debug key (Ctrl+F3): cycles the cameras of the formation.
-    debug_next_camera = function(self)
-        if self.active ~= true then do return end end
-        local count = battle_manager:set_camera(0)
-        if count > 0 then
-            self.camera_index = ((self.camera_index or 0) + 1) % count
-            battle_manager:set_camera(self.camera_index)
-            self:show_message("Camera " .. tostring(self.camera_index + 1) .. "/" .. tostring(count))
+    --- Debug key (Ctrl+Shift+F3): revives the dead party members and fills the HP and MP of all.
+    debug_restore_party = function(self)
+        if self.active ~= true or self.ending == true then return "" end
+        for i = 1, #self.party do
+            if self.party[i].dead then self:revive(Battle.TargetGroup.PARTY, i) end
+            local stats = Characters[self.party[i].character].stats
+            stats.hp.current = self:get_stat_max(stats.hp)
+            stats.mp.current = self:get_stat_max(stats.mp)
+            self:update_near_death(Battle.TargetGroup.PARTY, i)
+            self:update_party_bars(i)
         end
+        return "Party restored"
+    end,
+
+    --- Debug key (Ctrl+Shift+F4): the party loses no HP.
+    debug_toggle_invulnerable = function(self)
+        if self.active ~= true then return "" end
+        BattleDebug.invulnerable = not BattleDebug.invulnerable
+        return "Invulnerable party: " .. (BattleDebug.invulnerable and "1" or "0")
+    end,
+
+    --- Debug key (Ctrl+Shift+F5): the damage and healing of the party are always 9999.
+    debug_toggle_max_damage = function(self)
+        if self.active ~= true then return "" end
+        BattleDebug.max_damage = not BattleDebug.max_damage
+        return "9999 mode: " .. (BattleDebug.max_damage and "1" or "0")
+    end,
+
+    --- Debug key (Ctrl+Shift+F6): cycles the cameras of the formation.
+    debug_next_camera = function(self)
+        if self.active ~= true then return "" end
+        local count = battle_manager:set_camera(0)
+        if count <= 0 then return "The formation has no cameras" end
+        self.camera_index = ((self.camera_index or 0) + 1) % count
+        battle_manager:set_camera(self.camera_index)
+        return "Camera " .. tostring(self.camera_index + 1) .. "/" .. tostring(count)
+    end,
+
+    --- Debug key (Ctrl+Shift+F7): fills the limit bar of the character whose commands are shown.
+    debug_fill_limit = function(self)
+        if self.active ~= true or self.ending == true then return "" end
+        local index = self.current_character_window
+        local state = self.window_state
+        if (state ~= "command" and state ~= "change" and state ~= "defend") or self.party[index] == nil then
+            return "No command window open"
+        end
+        local char = Characters[self.party[index].character]
+        if char.limit == nil then return char.name .. " has no limit" end
+        char.limit.bar = 255
+        self:update_limit(index)
+        return "Limit filled: " .. char.name
     end,
 
     --- Checks if the battle is over, and finishes it.
@@ -5133,6 +5197,10 @@ UiContainer.BattleUi = {
             if revives then self:revive(target_group, t) end
             local was_dead = target_group == Battle.TargetGroup.ENEMIES and self.enemies[t].dead
             local result = self:calculate_attack(attack, current.side, action.actor, target_group, t, #targets)
+            if current.side == Battle.TargetGroup.PARTY then
+                result.amount = debug_party_amount(result.amount)
+                if result.extra_mp ~= nil then result.extra_mp = debug_party_amount(result.extra_mp) end
+            end
             -- What a physical hit cures is decided before the effects of the attack.
             local physical_cures = self:get_physical_cures(attack, target_group, t)
             if not result.hit then
@@ -5153,6 +5221,7 @@ UiContainer.BattleUi = {
                 local data = attack.damage
                 if result.amount > 0 and not result.mp then
                     local absorbed = math.min(result.amount, hp_before)
+                    if current.side == Battle.TargetGroup.PARTY then absorbed = debug_party_amount(absorbed) end
                     if (data.drain_hp or 0) == 1 then self:apply_damage(current.side, action.actor, -absorbed, false) end
                     if (data.drain_mp or 0) == 1 then self:apply_damage(current.side, action.actor, -absorbed, true) end
                 end
@@ -6601,6 +6670,8 @@ UiContainer.BattleUi = {
     -- Populates and updates displayed data.
     show = function(self)
         -- Reset the state of the previous battle.
+        BattleDebug.invulnerable = false
+        BattleDebug.max_damage = false
         self.party = {}
         self.enemies = {}
         self.action_queue = {}

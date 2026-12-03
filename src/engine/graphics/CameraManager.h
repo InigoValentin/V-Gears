@@ -98,6 +98,13 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
         void SetCameraFree(const bool enable);
 
         /**
+         * Checks if the camera is free.
+         *
+         * @return True if it is.
+         */
+        bool IsCameraFree() const{return camera_free_;}
+
+        /**
          * Sets the camera properties.
          *
          * @param[in] position Camera coordinates.
@@ -330,6 +337,23 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
          * script. For example, a camera following the PC is a free camera.
          */
         bool camera_free_;
+
+        /**
+         * Turns the free camera around the player.
+         *
+         * @param[in] angle Angle to turn, positive as R1 in the world map.
+         */
+        void OrbitFreeCamera(const Ogre::Radian& angle);
+
+        /**
+         * Position of the root node of the scene, that the free camera moves, when created.
+         */
+        Ogre::Vector3 root_position_initial_;
+
+        /**
+         * Orientation of the root node of the scene when created.
+         */
+        Ogre::Quaternion root_orientation_initial_;
 
         /**
          * Flag to indicate the free camera has rotated.

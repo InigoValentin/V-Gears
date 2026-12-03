@@ -17,6 +17,7 @@
 #include "engine/ui/Console.h"
 #include "engine/input/InputManager.h"
 #include "engine/input/DebugKeys.h"
+#include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManagerCommands.h"
 #include "common/Logger.h"
 #include "engine/Timer.h"
@@ -154,13 +155,44 @@ void InputManager::Update(){
 
 bool InputManager::IsButtonPressed(int button) const{return button_state_[button];}
 
+bool InputManager::IsCameraControlActive() const{
+    const CameraManager* camera = CameraManager::getSingletonPtr();
+    return camera != nullptr && camera->IsCameraFree()
+      && (IsButtonPressed(OIS::KC_LSHIFT) || IsButtonPressed(OIS::KC_RSHIFT))
+      && !Console::getSingleton().IsVisible();
+}
+
+bool InputManager::IsTakenByCamera(const int button) const{
+    if (!IsCameraControlActive()) return false;
+    for (const BindGameEventInfo& bind : bind_game_events_){
+        if (
+          (bind.event == "walk_up" || bind.event == "walk_down" || bind.event == "walk_left"
+          || bind.event == "walk_right" || bind.event == "L1" || bind.event == "R1")
+          && std::find(bind.buttons.begin(), bind.buttons.end(), button) != bind.buttons.end()
+        ) return true;
+    }
+    return false;
+}
+
+bool InputManager::IsCameraKeyPressed(const Ogre::String& event) const{
+    if (Console::getSingleton().IsVisible() == true) return false;
+    for (const BindGameEventInfo& bind : bind_game_events_){
+        if (bind.event != event || bind.buttons.empty()) continue;
+        if (std::all_of(
+          bind.buttons.begin(), bind.buttons.end(),
+          [this](const int button){return IsButtonPressed(button);}
+        )) return true;
+    }
+    return false;
+}
+
 bool InputManager::IsGameEventPressed(const Ogre::String& event) const{
     if (Console::getSingleton().IsVisible() == true) return false;
     for (const BindGameEventInfo& bind : bind_game_events_){
         if (bind.event != event || bind.buttons.empty()) continue;
         bool all_pressed = true;
         for (const int button : bind.buttons){
-            if (IsButtonPressed(button) == false){
+            if (IsButtonPressed(button) == false || IsTakenByCamera(button)){
                 all_pressed = false;
                 break;
             }
@@ -310,6 +342,8 @@ void InputManager::ActivateBinds(const int button) {
 }
 
 void InputManager::AddGameEvents(const int button, const VGears::EventType type){
+    // Releases still arrive, in case the key was pressed before Shift.
+    if (type != VGears::ET_KEY_RELEASE && IsTakenByCamera(button)) return;
     std::vector< int > binds_indexes;
     for (unsigned int i = 0; i < bind_game_events_.size(); ++ i){
         // If the button is found in this bind

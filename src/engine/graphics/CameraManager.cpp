@@ -23,9 +23,19 @@
 #include "engine/ApplicationInterface.h"
 #include "engine/config/ConfigVar.h"
 #include "engine/input/InputManager.h"
+#include "engine/entity/Entity.h"
+#include "engine/entity/EntityManager.h"
+#include "engine/Timer.h"
 #include "common/Logger.h"
 
 ConfigVar cv_cam_speed("camera_speed", "Camera speed", "0.02");
+
+namespace{
+
+    /// Turning speed of the free camera, in radians per second, as the one of the world map.
+    const float FREE_CAMERA_TURN_SPEED = 1.5f;
+
+}
 
 /**
  * Camera manager singleton.
@@ -58,6 +68,9 @@ CameraManager::CameraManager():
     //camera_->lookAt(Ogre::Vector3(0, 0, 0));
     Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode()
       ->lookAt(Ogre::Vector3(0, 0, 0), Ogre::Node::TS_LOCAL);
+    Ogre::SceneNode* root = Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode();
+    root_position_initial_ = root->getPosition();
+    root_orientation_initial_ = root->getOrientation();
     Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
     Ogre::SceneManager* bars_scene = Ogre::Root::getSingleton().createSceneManager(
       Ogre::ST_GENERIC, "Bars"
@@ -91,35 +104,13 @@ CameraManager::~CameraManager(){LOG_TRIVIAL("CameraManager finished.");}
 
 void CameraManager::Input(const VGears::Event& event){}
 
-void CameraManager::Input(const VGears::Event& event, Ogre::Real time_since_last_frame){
+void CameraManager::Input(const VGears::Event& event, Ogre::Real){
     if (camera_free_ == true){
-        float speed = cv_cam_speed.GetF() * time_since_last_frame;
-        if(
-          InputManager::getSingleton().IsButtonPressed(OIS::KC_RSHIFT)
-          || InputManager::getSingleton().IsButtonPressed(OIS::KC_LSHIFT)
-        ) speed *= 4;
-
         Ogre::SceneNode* rootScene =
           Ogre::Root::getSingleton().getSceneManager("Scene") ->getRootSceneNode();
 
-        if (event.type == VGears::ET_KEY_IMPULSE && event.param1 == OIS::KC_W){
-            //camera_->moveRelative(Ogre::Vector3(0, 0, -speed));
-            rootScene->translate(Ogre::Vector3(0, 0, -speed), Ogre::Node::TS_LOCAL);
-        }
-        else if (event.type == VGears::ET_KEY_IMPULSE && event.param1 == OIS::KC_A){
-            //camera_->moveRelative(Ogre::Vector3(-speed, 0, 0));
-            rootScene->translate(Ogre::Vector3(-speed, 0, 0), Ogre::Node::TS_LOCAL);
-        }
-        else if (event.type == VGears::ET_KEY_IMPULSE && event.param1 == OIS::KC_S){
-            //camera_->moveRelative(Ogre::Vector3(0, 0, speed));
-            rootScene->translate(Ogre::Vector3(0, 0, speed), Ogre::Node::TS_LOCAL);
-        }
-        else if (event.type == VGears::ET_KEY_IMPULSE && event.param1 == OIS::KC_D){
-            //camera_->moveRelative(Ogre::Vector3(speed, 0, 0));
-            rootScene->translate(Ogre::Vector3(speed, 0, 0), Ogre::Node::TS_LOCAL);
-        }
         //else if (event.type == 1)
-        else if (event.type == VGears::ET_MOUSE_PRESS && event.param1 == OIS::MB_Right)
+        if (event.type == VGears::ET_MOUSE_PRESS && event.param1 == OIS::MB_Right)
             camera_free_rotate_ = true;
         //else if (event.type == 5)
         else if (event.type == VGears::ET_MOUSE_RELEASE && event.param1 == OIS::MB_Right)
@@ -136,7 +127,50 @@ void CameraManager::Input(const VGears::Event& event, Ogre::Real time_since_last
 
 void CameraManager::OnResize(){FitViewport();}
 
-void CameraManager::UpdateDebug(){}
+void CameraManager::UpdateDebug(){
+    // The free camera moves with Shift and the movement controls, and turns with Shift and L1/R1. It is done here, so it also
+    // works while the game is paused.
+    InputManager* input = InputManager::getSingletonPtr();
+    if (input == nullptr || !input->IsCameraControlActive()) return;
+    Ogre::Vector3 movement = Ogre::Vector3::ZERO;
+    if (input->IsCameraKeyPressed("walk_left")) movement.x -= 1.0f;
+    if (input->IsCameraKeyPressed("walk_right")) movement.x += 1.0f;
+    if (input->IsCameraKeyPressed("walk_up")) movement.z -= 1.0f;
+    if (input->IsCameraKeyPressed("walk_down")) movement.z += 1.0f;
+    const float delta_time = Timer::getSingleton().GetSystemTimeDelta();
+    if (!movement.isZeroLength()){
+        movement *= cv_cam_speed.GetF() * delta_time;
+        // The camera stays where the game puts it and the scene moves the other way, relative to
+        // where the camera looks.
+        Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode()->translate(
+          -(camera_->getDerivedOrientation() * movement), Ogre::Node::TS_PARENT
+        );
+    }
+    // The same directions and speed as the rotation of the world map.
+    float turn = 0;
+    if (input->IsCameraKeyPressed("L1")) turn -= 1.0f;
+    if (input->IsCameraKeyPressed("R1")) turn += 1.0f;
+    if (turn != 0) OrbitFreeCamera(Ogre::Radian(turn * FREE_CAMERA_TURN_SPEED * delta_time));
+}
+
+void CameraManager::OrbitFreeCamera(const Ogre::Radian& angle){
+    // Around the player, and in battles around the center of the scene. The world map has the Y
+    // axis up, the fields and the battles the Z one.
+    Ogre::Vector3 pivot = Ogre::Vector3::ZERO;
+    Ogre::Vector3 up = Ogre::Vector3::UNIT_Z;
+    const EntityManager* entities = EntityManager::getSingletonPtr();
+    if (entities != nullptr && !entities->IsBattleModule()){
+        if (entities->IsWorldModule()) up = Ogre::Vector3::UNIT_Y;
+        const Entity* player = entities->ScriptGetPlayerEntity();
+        if (player != nullptr) pivot = player->GetPosition();
+    }
+    // As the camera does not move, the scene turns the other way.
+    Ogre::SceneNode* root = Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode();
+    const Ogre::Vector3 centre = root->_getFullTransform() * pivot;
+    const Ogre::Quaternion rotation(-angle, root->getOrientation() * up);
+    root->setPosition(centre + rotation * (root->getPosition() - centre));
+    root->setOrientation(rotation * root->getOrientation());
+}
 
 void CameraManager::ClearField(){}
 
@@ -146,6 +180,13 @@ void CameraManager::ClearWorld(){}
 
 void CameraManager::SetCameraFree(const bool enable){
     camera_free_ = enable;
+    // Undo what the free camera moved and rotated.
+    if (!camera_free_){
+        Ogre::SceneNode* root
+          = Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode();
+        root->setPosition(root_position_initial_);
+        root->setOrientation(root_orientation_initial_);
+    }
     if (camera_free_ == true){
         camera_->resetFrustumExtents();
         CameraManager::getSingleton().GetCurrentCamera()->setFOVy(

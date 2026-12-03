@@ -384,9 +384,10 @@ void DebugDraw::Text(const float x, const float y, const Ogre::String& text){
 void DebugDraw::Text(
   const Ogre::Vector3& point, const float x, const float y, const Ogre::String& text
 ){
-    Ogre::Vector3 point2d = CameraManager::getSingleton().ProjectPointToScreen(point);
+    const Ogre::Vector3 world = SceneTransform() * point;
+    Ogre::Vector3 point2d = CameraManager::getSingleton().ProjectPointToScreen(world);
     if (point2d.z <= 0){
-        float dist_sq = point.squaredDistance(
+        float dist_sq = world.squaredDistance(
           CameraManager::getSingleton().GetCurrentCamera()->getPosition()
         );
         //std::cout << "[DEBUG TEXT ORIG]: " << dist_sq << "\n";
@@ -407,6 +408,10 @@ void DebugDraw::Text(
             Text(point2d.x / PixelScale() + x, point2d.y / PixelScale() + y, text);
         }
     }
+}
+
+Ogre::Matrix4 DebugDraw::SceneTransform() const{
+    return scene_manager_->getRootSceneNode()->_getFullTransform();
 }
 
 void DebugDraw::SetOverlayDrawnByUi(const bool drawn_by_ui){overlay_drawn_by_ui_ = drawn_by_ui;}
@@ -456,7 +461,9 @@ void DebugDraw::renderQueueEnded(
         if (!overlay_drawn_by_ui_) RenderOverlay();
     }
     else if (queueGroupId == Ogre::RENDER_QUEUE_MAIN){
-        render_system_->_setWorldMatrix(Ogre::Matrix4::IDENTITY);
+        // The lines and triangles are given in the coordinates of the scene, which the free camera
+        // moves and turns.
+        render_system_->_setWorldMatrix(SceneTransform());
         render_system_->_setViewMatrix(
           CameraManager::getSingleton().GetCurrentCamera()->getViewMatrix()
         );

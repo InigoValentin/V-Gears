@@ -248,6 +248,13 @@ class DebugDraw : public Ogre::RenderQueueListener, public Ogre::Singleton<Debug
         );
 
     private:
+
+        /**
+         * Gets the transformation of the root node of the scene, where the 3D debug drawings are.
+         *
+         * @return The transformation. It is only not the identity if the free camera was moved.
+         */
+        Ogre::Matrix4 SceneTransform() const;
         /**
          * Is the overlay drawn by the UI, after the menus?
          */

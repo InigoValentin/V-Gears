@@ -1,6 +1,6 @@
 # <img src="../v-gears.png" alt="V-Gears" width="50"/> V-Gears Debug Keys
 
-The engine has a set of debug keys to inspect what is going on while playing: overlays that draw the walkmesh, the triggers or the scripts, a console, game speed controls and some battle tools. They are meant for developers and testers.
+The engine has a set of debug keys to inspect what is going on while playing: overlays that draw the walkmesh, the triggers or the scripts, a console, game speed controls and some cheats for testing. They are meant for developers and testers.
 
 The debug keys are **hard coded**: they can't be changed in the configuration files. The **function keys (F1 to F12), Shift and Control are reserved** for them, so they can't be used as game controls either. The key capture of the config menu refuses them, and `bind_game_event` ignores them (with an error in the log). Alt combinations are not debug keys (Alt + F4 quits).
 
@@ -119,21 +119,36 @@ All the entities of the current module: the ones of the scene in a field or in t
 
   All the rows end with the move state.
 
-## Battle keys (Ctrl + F1 to F3)
+## Context keys (Ctrl + Shift + F1 to F9)
 
-They only do something while a battle is active.
+Most of them depend on the current module. An empty cell means that the key does nothing there.
 
-|Key|Action|
-|--|--|
-|Ctrl + F1|End the battle at once, with no results|
-|Ctrl + F2|Win the battle: the living enemies are killed, so the battle ends as a normal victory, with the rewards|
-|Ctrl + F3|Switch to the next camera of the formation|
+|Ctrl + Shift +|Battle|Field|World map|
+|--|--|--|--|
+|F1|End the battle at once, with no results|Unlock / lock Save|All terrains on / off|
+|F2|Win the battle|Unlock / lock PHS||
+|F3|Restore the party|||
+|F4|Invulnerable party on / off|||
+|F5|9999 mode on / off|||
+|F6|Next camera of the formation|||
+|F7|Fill a limit bar|||
+|F8|Party: one level up|Party: one level up|Party: one level up|
+|F9|Add 1000 gil|Add 1000 gil|Add 1000 gil|
+
+- **Win the battle:** the living enemies are killed, so the battle ends as a normal victory, with the rewards.
+- **Restore the party:** revives the dead and fills the HP and MP. The other statuses stay.
+- **Invulnerable party:** the party loses no HP, from attacks, poison or instant death. MP losses and statuses still apply.
+- **9999 mode:** the damage and healing that the party does are 9999, for HP and MP, items included. MP costs don't change, and neither do items used from the menu.
+- Invulnerability and the 9999 mode only last for the current battle.
+- **Fill a limit bar:** only the one of the character whose command window is open.
+- **Save and PHS:** the same as the console commands `enable_save`, `disable_save`, `enable_phs` and `disable_phs`. It lasts until a field is loaded or a script changes it.
+- **All terrains:** on foot and in vehicles (variable `debug_all_terrain`). Getting off a vehicle still needs ground that can be walked on. Switching it off while standing on a terrain that isn't allowed may leave the player stuck.
+- **Level up:** the party members get the experience they are missing for the next level, so the stats grow as in a normal level up.
 
 ## Other debug tools
 
 - The console (F1 or `` ` ``) runs any command (`map`, `set`, `toggle`, `resolution`...). `config_cmd_list` and `config_var_list` list them. `Up` and `Down` browse the history, `Tab` completes.
-- The free camera is enabled by `camera_free true` in `config.cfg`. `W`, `A`, `S` and `D` move it (hold Shift to go four times faster) and holding the right mouse button and moving the mouse turns it. `camera_speed` sets the speed.
-- Manual scrolling of the field background: `background2d_manual true` makes `W`, `A`, `S` and `D` scroll it.
+- The free camera is enabled by `camera_free true`, in `config.cfg` or in the console. **Shift + the movement controls** (the ones set in the game for walking) move it: left and right sideways, up and down forwards and backwards. **Shift + L1 / R1** turn it around the player (around the center of the scene in battles), as L1 and R1 do in the world map. While Shift is held those keys do nothing else, menus included. Holding the right mouse button and moving the mouse turns it. `camera_speed` sets the speed. The models, the grid and the debug overlays follow the camera; the pre-rendered backgrounds of the fields are flat pictures and stay still. `camera_free false` puts the view back; entering the world map turns the free camera on, and entering a field from it turns it off.
 
 ## Where to test
 
@@ -151,4 +166,4 @@ All of these are fields of the installed game.
 
 ## Source code
 
-The keys are defined in `src/engine/input/DebugKeys.cpp`, and checked first in `InputManager::ButtonPressed`. To add a key, add an entry to the table in `GetKeys`. The battle keys call functions of `data/engine/scripts/battle/battle_ui.lua` (`debug_end_battle`, `debug_win_battle` and `debug_next_camera`).
+The keys are defined in `src/engine/input/DebugKeys.cpp`, and checked first in `InputManager::ButtonPressed`. To add a key, add an entry to the table in `GetKeys`. The context keys call functions of `data/engine/scripts/battle/battle_ui.lua` (`UiContainer.BattleUi:debug_...`) and of the `DebugTools` table of `data/engine/scripts/core/system.lua`. They return the text of the notice.
