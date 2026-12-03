@@ -50,10 +50,11 @@ namespace{
 BOOST_FIXTURE_TEST_SUITE(TestUiWidget, Fixture)
 
 BOOST_AUTO_TEST_CASE(StartsHiddenAndTheSizeOfTheScreen){
+    // The screen of the UI is the 4:3 area of the 1280x720 window.
     UiWidget widget("w");
     BOOST_CHECK_EQUAL(widget.GetName(), "w");
     BOOST_CHECK(!widget.IsVisible());
-    BOOST_CHECK_EQUAL(widget.GetFinalSize(), Ogre::Vector2(1280, 720));
+    BOOST_CHECK_EQUAL(widget.GetFinalSize(), Ogre::Vector2(960, 720));
     BOOST_CHECK_EQUAL(widget.GetFinalScale(), Ogre::Vector2(1, 1));
     BOOST_CHECK(widget.GetCurrentAnimationName().empty());
     widget.SetVisible(true);
@@ -77,7 +78,7 @@ BOOST_AUTO_TEST_CASE(PositionIsPercentOfTheAreaPlusPixels){
     widget.SetY(25, 20);
     widget.SetZ(3);
     Tick(widget);
-    BOOST_CHECK_EQUAL(widget.GetFinalTranslate(), Ogre::Vector2(650, 200));
+    BOOST_CHECK_EQUAL(widget.GetFinalTranslate(), Ogre::Vector2(490, 200));
     BOOST_CHECK_EQUAL(widget.GetFinalZ(), 3.0f);
     float percent, pixels;
     widget.GetY(percent, pixels);
@@ -91,12 +92,12 @@ BOOST_AUTO_TEST_CASE(AlignmentMovesTheOriginOfTheArea){
     widget.SetAlign(UiWidget::RIGHT);
     widget.SetVerticalAlign(UiWidget::BOTTOM);
     Tick(widget);
-    BOOST_CHECK_EQUAL(widget.GetFinalTranslate(), Ogre::Vector2(1280, 720));
+    BOOST_CHECK_EQUAL(widget.GetFinalTranslate(), Ogre::Vector2(960, 720));
     widget.SetAlign(UiWidget::CENTER);
     widget.SetVerticalAlign(UiWidget::MIDDLE);
     widget.SetUpdateTransformation();
     Tick(widget);
-    BOOST_CHECK_EQUAL(widget.GetFinalTranslate(), Ogre::Vector2(640, 360));
+    BOOST_CHECK_EQUAL(widget.GetFinalTranslate(), Ogre::Vector2(480, 360));
 }
 
 BOOST_AUTO_TEST_CASE(SizeAndOriginUseScaleAndPercent){
@@ -109,8 +110,8 @@ BOOST_AUTO_TEST_CASE(SizeAndOriginUseScaleAndPercent){
     widget.SetOriginY(0, 6);
     widget.SetRotation(30);
     Tick(widget);
-    // 50% of 1280 scaled by 2, plus 100 pixels scaled by 2.
-    BOOST_CHECK_CLOSE(widget.GetFinalSize().x, 1280.0f + 200.0f, 0.001f);
+    // 50% of 960 scaled by 2, plus 100 pixels scaled by 2.
+    BOOST_CHECK_CLOSE(widget.GetFinalSize().x, 960.0f + 200.0f, 0.001f);
     BOOST_CHECK_CLOSE(widget.GetFinalSize().y, 72.0f * 2 + 16.0f, 0.001f);
     BOOST_CHECK_CLOSE(widget.GetFinalOrigin().x, widget.GetFinalSize().x * 0.5f + 8.0f, 0.001f);
     BOOST_CHECK_CLOSE(widget.GetFinalOrigin().y, 12.0f, 0.001f);
@@ -209,7 +210,7 @@ BOOST_AUTO_TEST_CASE(ResizeUpdatesTheChildren){
     parent.SetVisible(true);
     parent.Render();
     Tick(parent);
-    BOOST_CHECK_EQUAL(parent.GetFinalSize(), Ogre::Vector2(1280, 720));
+    BOOST_CHECK_EQUAL(parent.GetFinalSize(), Ogre::Vector2(960, 720));
     parent.RemoveAllChildren();
     BOOST_CHECK_EQUAL(parent.GetNumberOfChildren(), 0u);
 }

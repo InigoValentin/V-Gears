@@ -171,19 +171,19 @@ BOOST_AUTO_TEST_CASE(ScriptsSetTheCameraAndReadTheView){
 
 BOOST_AUTO_TEST_CASE(PointsAreProjectedToTheScreen){
     camera.Set2DCamera(Ogre::Vector3(0, 0, 10), Ogre::Quaternion::IDENTITY, Ogre::Radian(Ogre::Math::PI / 4.0f));
-    // The point in front of the camera, in the middle of the screen: 1280x720 pixels, and the UI has 720 of height.
+    // The point in front of the camera, in the middle of the screen: the 4:3 viewport of the 1280x720 window is 960x720.
     const Ogre::Vector3 centre = camera.ProjectPointToScreen(Ogre::Vector3(0, 0, 0));
-    BOOST_CHECK_CLOSE(centre.x, 640.0f, 0.1f);
+    BOOST_CHECK_CLOSE(centre.x, 480.0f, 0.1f);
     BOOST_CHECK_CLOSE(centre.y, 360.0f, 0.1f);
     const auto ui = camera.ScriptProjectToUi(0, 0, 0);
-    BOOST_CHECK_CLOSE(std::get<0>(ui), 640.0f, 0.1f);
+    BOOST_CHECK_CLOSE(std::get<0>(ui), 480.0f, 0.1f);
     BOOST_CHECK_CLOSE(std::get<1>(ui), 360.0f, 0.1f);
-    BOOST_CHECK(camera.ProjectPointToScreen(Ogre::Vector3(1, 0, 0)).x > 640.0f);
+    BOOST_CHECK(camera.ProjectPointToScreen(Ogre::Vector3(1, 0, 0)).x > 480.0f);
 }
 
 BOOST_AUTO_TEST_CASE(ResizeAndEmptyManagerFunctions){
     camera.OnResize();
-    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getAspectRatio(), 1280.0f / 720.0f, 0.01f);
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getAspectRatio(), 4.0f / 3.0f, 0.01f);
     BOOST_CHECK(camera.getViewport() != nullptr);
     camera.UpdateDebug();
     camera.ClearField();
