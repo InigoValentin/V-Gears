@@ -151,6 +151,9 @@ void DialogsManager::OpenDialog(const char* d_name, int x, int y, int w, int h){
         const ScriptId script = ScriptManager::getSingleton().GetCurrentScriptId();
         if (data->mode_owner != script.entity + "/" + script.function) ResetMessageMode(id);
     }
+    // The cursor of a choice (set_cursor) belongs to one text: one left over from a window that was
+    // closed without choosing (a map change in the middle of an ASK) must not show in this one.
+    data->show_cursor = false;
     data->x = x;
     data->y = y;
     data->w = w;
@@ -478,6 +481,7 @@ void DialogsManager::HideMessage(const int id){
     messages_[id]->number.clear();
     messages_[id]->number_digits = 0;
     messages_[id]->last_text.clear();
+    messages_[id]->show_cursor = false;
     if (messages_[id]->window != NULL) messages_[id]->window->SetVisible(false);
     if (messages_[id]->cursor != NULL) messages_[id]->cursor->SetVisible(false);
     messages_[id]->text_area->SetVisible(false);

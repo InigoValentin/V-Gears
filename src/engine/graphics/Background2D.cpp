@@ -319,6 +319,7 @@ void Background2D::UpdatePalette(){
 }
 
 void Background2D::Clear(){
+    depth_scale_ = 1.0f;
     scroll_.Clear();
     position_real_ = Ogre::Vector2::ZERO;
     offset_ = Ogre::Vector2::ZERO;
@@ -510,9 +511,11 @@ void Background2D::AddTile(const VGears::Tile& tile){
     // Maybe just move the < 4095 part to flevel background loader?
     // The tiles that are less than one unit away (the pieces of a model that a script puts in,
     // for example) are only a hair away from the camera, but they keep their order: all of them at
-    // the same depth made the tile that is drawn last cover the others, wherever it was.
+    // the same depth made the tile that is drawn last cover the others, wherever it was. The
+    // unit is the one of the original depth (before it was divided by the scale of the field), so
+    // the frame of the monitor of rootmap, at 0.8 with a scale of 10, is not one of them.
     Ogre::Real depth(0.0001f + std::max(tile.depth, 0.0f) * 0.00005f);
-    if (tile.depth >= 1){
+    if (tile.depth * depth_scale_ >= 1){
         if (tile.depth < 4095){
             depth = TileDepthToBuffer(
               tile.depth,
@@ -744,6 +747,7 @@ void Background2D::load(const VGears::Background2DFilePtr& background){
     SetImage(background->GetTextureName());
     if (!background->GetPaletteName().empty()) SetPalette(background->GetPaletteName());
     virtual_screen_size_ = background->GetClip();
+    depth_scale_ = background->GetDepthScale();
     SetRange(background->GetRange());
     const Ogre::Vector3& position(background->GetPosition());
     const Ogre::Quaternion& orientation(background->GetOrientation());

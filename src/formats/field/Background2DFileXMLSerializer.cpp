@@ -104,6 +104,9 @@ namespace VGears{
         Ogre::Real fov;
         ReadAttribute(node, "fov", fov, Ogre::Real(45));
         dest->SetFov(Ogre::Radian(Ogre::Degree(fov)));
+        Ogre::Real depth_scale;
+        ReadAttribute(node, "depth_scale", depth_scale, Ogre::Real(1));
+        dest->SetDepthScale(depth_scale);
         ReadVector(node, "tile", dest->GetTiles());
     }
 
