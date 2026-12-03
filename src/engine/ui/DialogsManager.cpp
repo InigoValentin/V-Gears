@@ -24,7 +24,7 @@
  */
 template<>DialogsManager *Ogre::Singleton< DialogsManager >::msSingleton = NULL;
 
-ConfigVar cv_debug_message("debug_message", "Draw message debug", "false");
+ConfigVar cv_debug_message("debug_message", "Draw message debug", "0");
 
 Ogre::String message_state_string[5] = {
   "Closed", "Show Window", "Show Text", "Opened", "Hide Window"
@@ -608,7 +608,8 @@ void DialogsManager::UpdateField(){
         DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
         DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
         DEBUG_DRAW.SetScreenSpace(true);
-        int y = 34;
+        // The list is in the bottom left corner.
+        float y = DEBUG_DRAW.ScreenHeight() - 10.0f - 16.0f * messages_.size();
         for (unsigned int i = 0; i < messages_.size(); ++ i){
             Ogre::String caption;
             caption += "Message " + Ogre::StringConverter::toString(i) + ": "

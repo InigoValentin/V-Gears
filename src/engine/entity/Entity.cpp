@@ -22,6 +22,7 @@
 #include "engine/entity/EntityManager.h"
 #include "common/Logger.h"
 #include "engine/WorldMapInterface.h"
+#include "engine/script/ScriptManager.h"
 
 ConfigVar cv_debug_entity("debug_entity", "Draw entity debug info", "0");
 
@@ -131,14 +132,64 @@ void Entity::Update() {
 
 void Entity::SetDebugHidden(const bool hidden){debug_hidden_ = hidden;}
 
-void Entity::UpdateDebug(){
+void Entity::HideDebugShapes(){
+    direction_node_->setVisible(false);
+    solid_collision_node_->setVisible(false);
+    talk_collision_node_->setVisible(false);
+}
+
+bool Entity::IsDebugHidden() const{return debug_hidden_;}
+
+Ogre::ColourValue Entity::GetDebugColour(const bool is_player) const{
+    Ogre::ColourValue colour(0.65f, 0.65f, 0.65f, 1.0f);
+    if (is_player) colour = Ogre::ColourValue(0.2f, 1.0f, 0.2f, 1.0f);
+    else if (state_ != NONE) colour = Ogre::ColourValue(1.0f, 0.6f, 0.2f, 1.0f);
+    else if (talkable_) colour = Ogre::ColourValue(1.0f, 0.9f, 0.2f, 1.0f);
+    else if (solid_) colour = Ogre::ColourValue(1.0f, 1.0f, 1.0f, 1.0f);
+    if (!IsVisible()){
+        colour.r *= 0.5f;
+        colour.g *= 0.5f;
+        colour.b *= 0.5f;
+        colour.a = 0.5f;
+    }
+    return colour;
+}
+
+Ogre::String Entity::GetDebugDetails() const{
+    const char* move_state_string[] = {"NONE", "WALKMESH", "LINEAR", "JUMP"};
+    const auto number = [](const float value){
+        return Ogre::StringConverter::toString(value, 2);
+    };
+    Ogre::String details;
+    EntityManager& manager = EntityManager::getSingleton();
+    const VGears::WorldMapInterface* world_map = VGears::WorldMapInterface::Get();
+    if (manager.IsWorldModule() && world_map != nullptr){
+        const int triangle_index = world_map->GetTerrainTriangleUnderEntity(name_.c_str());
+        const Ogre::String terrain_name = world_map->GetTerrainTypeUnderEntity(name_.c_str());
+        details = "tri " + (triangle_index < 0 ? Ogre::String("?")
+          : Ogre::StringConverter::toString(triangle_index))
+          + " " + (terrain_name.empty() ? Ogre::String("?") : terrain_name);
+    }
+    else if (manager.IsBattleModule()){
+        // The scripts know the HP and the statuses of the units.
+        details = ScriptManager::getSingleton().BattleUnitInfo(name_);
+    }
+    else{
+        details = "tri " + Ogre::StringConverter::toString(move_triangle_id_);
+        if (solid_) details += " solid " + number(solid_radius_);
+        if (talkable_) details += " talk " + number(talk_radius_);
+    }
+    return details + " " + move_state_string[state_];
+}
+
+void Entity::UpdateDebug(const bool is_player){
     int debug = debug_hidden_ ? 0 : cv_debug_entity.GetI();
     direction_node_->setVisible(debug > 0);
     solid_collision_node_->setVisible(debug > 0 && solid_);
     talk_collision_node_->setVisible(debug > 0 && talkable_);
     // debug output
     if (debug > 0){
-        DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
+        DEBUG_DRAW.SetColour(GetDebugColour(is_player));
         DEBUG_DRAW.SetScreenSpace(true);
         DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.CENTER);
         DEBUG_DRAW.SetFadeDistance(40, 50);
@@ -149,31 +200,7 @@ void Entity::UpdateDebug(){
         if (debug > 1){
             Ogre::String move_state_string[] = {"NONE", "WALKMESH", "LINEAR", "JUMP"};
             DEBUG_DRAW.Text(entity_pos, 0, 24, Ogre::StringConverter::toString(entity_pos));
-            const VGears::WorldMapInterface* world_map = VGears::WorldMapInterface::Get();
-            if (EntityManager::getSingleton().IsWorldModule() && world_map != nullptr){
-                const int triangle_index = world_map->GetTerrainTriangleUnderEntity(name_.c_str());
-                DEBUG_DRAW.Text(
-                  entity_pos, 0, 36,
-                  "World map triangle: "
-                    + (triangle_index < 0 ? Ogre::String("UNKNOWN")
-                      : Ogre::StringConverter::toString(triangle_index))
-                );
-            }
-            else{
-                DEBUG_DRAW.Text(
-                  entity_pos, 0, 36,
-                  "Triangle: " + Ogre::StringConverter::toString(move_triangle_id_)
-                );
-            }
-            DEBUG_DRAW.Text(entity_pos, 0, 48, "Move state: " + move_state_string[state_]);
-            if (EntityManager::getSingleton().IsWorldModule() && world_map != nullptr){
-                const Ogre::String terrain_name
-                  = world_map->GetTerrainTypeUnderEntity(name_.c_str());
-                DEBUG_DRAW.Text(
-                  entity_pos, 0, 60,
-                  "Terrain: " + (terrain_name.empty() ? Ogre::String("UNKNOWN") : terrain_name)
-                );
-            }
+            DEBUG_DRAW.Text(entity_pos, 0, 36, move_state_string[state_]);
             switch(state_){
                 case Entity::WALKMESH:
                     DEBUG_DRAW.Line3d(entity_pos, move_position_);

@@ -387,6 +387,24 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
         ScriptEntity* GetScriptEntityByName(const Type type, const Ogre::String& entity_name) const;
 
         /**
+         * Checks if the script of an entity has a function, for example "on_cross".
+         *
+         * @param[in] entity_name The entity name.
+         * @param[in] function Name of the function.
+         * @return True if the entity script has that function.
+         */
+        bool EntityHasFunction(const Ogre::String& entity_name, const char* function) const;
+
+        /**
+         * Gets a short description of a battle unit (HP, MP, ATB and statuses) from the scripts
+         * of the battle, for the debug overlay.
+         *
+         * @param[in] entity_name Name of the entity of the unit.
+         * @return The description, empty if the entity is not a unit or there is no battle.
+         */
+        Ogre::String BattleUnitInfo(const Ogre::String& entity_name) const;
+
+        /**
          * Retrieves the current script ID.
          *
          * @return The currently executing script ID.
@@ -510,13 +528,6 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
          * Draws the queues of the entities, if the debug variable asks for it.
          */
         void DrawDebugQueues() const;
-
-        /**
-         * Describes the queue of an entity: its scripts, their priorities and waits.
-         *
-         * @param[in] entity The entity.
-         */
-        static Ogre::String DescribeQueue(const ScriptEntity& entity);
 
         /**
          * Runs the scripts of an entity that have to run this cycle.

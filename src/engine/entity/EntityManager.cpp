@@ -32,8 +32,12 @@
  */
 template<>EntityManager *Ogre::Singleton<EntityManager>::msSingleton = nullptr;
 
-ConfigVar cv_debug_grid("debug_grid", "Draw debug grid", "false");
-ConfigVar cv_debug_axis("debug_axis", "Draw debug axis", "false");
+ConfigVar cv_debug_axis(
+  "debug_axis", "Draw the grid, the axes and their rulers, in the units of the engine", "0"
+);
+
+// Declared in Entity.cpp.
+extern ConfigVar cv_debug_entity;
 
 const float EntityManager::SCENE_SCALE = 1.0f / 255.0f;
 
@@ -65,15 +69,10 @@ EntityManager::EntityManager():
     //  ->createEntity("Grid", "system/grid.mesh");
     grid_ = Ogre::Root::getSingleton().getSceneManager("Scene")->createEntity("Grid", "grid.mesh");
     scene_node_->attachObject(grid_);
-    //axis_ = Ogre::Root::getSingleton().getSceneManager("Scene")
-    //  ->createEntity("Axis", "system/axis.mesh");
-    axis_ = Ogre::Root::getSingleton().getSceneManager("Scene")->createEntity("Axis", "axis.mesh");
-    scene_node_->attachObject(axis_);
 }
 
 EntityManager::~EntityManager(){
     if (grid_ != nullptr) Ogre::Root::getSingleton().getSceneManager("Scene")->destroyEntity(grid_);
-    if (axis_ != nullptr) Ogre::Root::getSingleton().getSceneManager("Scene")->destroyEntity(axis_);
     Clear();
     Ogre::Root::getSingleton().getSceneManager("Scene")->getRootSceneNode()->removeAndDestroyChild(
       "EntityManager"
@@ -254,21 +253,148 @@ void EntityManager::SetBackground3D(const Ogre::String& name, const Ogre::String
     );*/
 }
 
+namespace{
+
+    /// Name of a ruler mark: the axis and the value with two digits, like "X:05" or "Z:-10".
+    Ogre::String RulerLabel(const char axis, const int value){
+        Ogre::String digits = std::to_string(std::abs(value));
+        if (digits.size() < 2) digits = "0" + digits;
+        return Ogre::String(1, axis) + ":" + (value < 0 ? "-" : "") + digits;
+    }
+
+}
+
+void EntityManager::DrawAxes(){
+    // The axes go as far as the grid, in both directions, with a mark every 5 units.
+    const int extent = 25;
+    const int step = 5;
+    const Ogre::ColourValue colours[3] = {
+      Ogre::ColourValue(1.0f, 0.3f, 0.3f, 1.0f), Ogre::ColourValue(0.3f, 1.0f, 0.3f, 1.0f),
+      Ogre::ColourValue(0.4f, 0.5f, 1.0f, 1.0f)
+    };
+    const char names[3] = {'X', 'Y', 'Z'};
+    DEBUG_DRAW.SetScreenSpace(true);
+    DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.CENTER);
+    DEBUG_DRAW.SetFadeDistance(40, 60);
+    for (int axis = 0; axis < 3; ++ axis){
+        Ogre::Vector3 direction = Ogre::Vector3::ZERO;
+        direction[axis] = 1;
+        DEBUG_DRAW.SetColour(colours[axis]);
+        DEBUG_DRAW.Line3d(direction * static_cast<float>(-extent), direction * static_cast<float>(extent));
+        for (int value = -extent; value <= extent; value += step){
+            if (value == 0) continue;
+            DEBUG_DRAW.Text(direction * static_cast<float>(value), 0, 0, RulerLabel(names[axis], value));
+        }
+    }
+    // The origin.
+    DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
+    DEBUG_DRAW.Text(Ogre::Vector3::ZERO, 0, -12, "0:0:0");
+}
+
+void EntityManager::DrawEntityList(){
+    if (cv_debug_entity.GetI() < 2) return;
+    struct Row{
+        Ogre::String text;
+        Ogre::ColourValue colour;
+        float distance;
+        Ogre::String name;
+    };
+    std::vector<Row> rows;
+    const std::vector<Entity*>& entities = (module_ == Module::BATTLE) ? battle_entity_ : entity_;
+    for (Entity* entity : entities){
+        if (entity->IsDebugHidden()) continue;
+        Row row;
+        row.name = entity->GetName();
+        // A battle has no player to measure the distance from.
+        const bool has_distance = player_entity_ != nullptr && module_ != Module::BATTLE;
+        row.distance = has_distance
+          ? entity->GetPosition().distance(player_entity_->GetPosition()) : 0.0f;
+        row.colour = entity->GetDebugColour(entity == player_entity_);
+        row.text = row.name + "  ";
+        if (has_distance) row.text += Ogre::StringConverter::toString(row.distance, 1) + "  ";
+        row.text += entity->GetDebugDetails();
+        rows.push_back(row);
+    }
+    // Closest to the player first. In a battle, in alphabetical order.
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b){
+        return (a.distance != b.distance) ? a.distance < b.distance : a.name < b.name;
+    });
+
+    const size_t max_rows = 40;
+    const float line_height = 14.0f;
+    const float padding = 4.0f;
+    const float max_width = DEBUG_DRAW.ScreenWidth() * 0.45f;
+    const size_t shown = std::min(rows.size(), max_rows);
+    float width = DEBUG_DRAW.TextWidth("ENTITIES (" + std::to_string(rows.size()) + ")");
+    for (size_t i = 0; i < shown; ++ i){
+        // Cut the rows that are too wide.
+        while (rows[i].text.size() > 4 && DEBUG_DRAW.TextWidth(rows[i].text) > max_width)
+            rows[i].text.resize(rows[i].text.size() - 4), rows[i].text += "...";
+        width = std::max(width, DEBUG_DRAW.TextWidth(rows[i].text));
+    }
+    Ogre::String more;
+    if (rows.size() > shown){
+        more = "... " + std::to_string(rows.size() - shown) + " more";
+        width = std::max(width, DEBUG_DRAW.TextWidth(more));
+    }
+    const size_t lines = 1 + shown + (more.empty() ? 0 : 1);
+    const float right = DEBUG_DRAW.ScreenWidth() - 10.0f;
+    const float top = 34.0f;
+    DEBUG_DRAW.SetScreenSpace(true);
+    DEBUG_DRAW.SetColour(Ogre::ColourValue(0.0f, 0.0f, 0.0f, 0.6f));
+    DEBUG_DRAW.Quad(
+      right - width - padding, top - padding, right + padding, top - padding,
+      right + padding, top + line_height * lines, right - width - padding, top + line_height * lines
+    );
+    DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.RIGHT);
+    float y = top;
+    DEBUG_DRAW.SetColour(Ogre::ColourValue(0.0f, 0.8f, 0.8f, 1.0f));
+    DEBUG_DRAW.Text(right, y, "ENTITIES (" + std::to_string(rows.size()) + ")");
+    y += line_height;
+    for (size_t i = 0; i < shown; ++ i){
+        DEBUG_DRAW.SetColour(rows[i].colour);
+        DEBUG_DRAW.Text(right, y, rows[i].text);
+        y += line_height;
+    }
+    if (!more.empty()){
+        DEBUG_DRAW.SetColour(Ogre::ColourValue(0.6f, 0.6f, 0.6f, 1.0f));
+        DEBUG_DRAW.Text(right, y, more);
+    }
+}
+
 void EntityManager::UpdateDebug(){
     // Only the world map fades the debug text with the distance to the camera.
     DEBUG_DRAW.SetFadeEnabled(module_ == Module::WORLD);
-    grid_->setVisible(cv_debug_grid.GetB());
-    axis_->setVisible(cv_debug_axis.GetB());
+    grid_->setVisible(cv_debug_axis.GetB());
+    if (cv_debug_axis.GetB()) DrawAxes();
     if (module_ == Module::BATTLE){
-        if (background_3d_ != nullptr) background_3d_->UpdateDebug();
-        for (unsigned int i = 0; i < battle_entity_.size(); ++ i) battle_entity_[i]->UpdateDebug();
+        if (background_3d_ != nullptr) background_3d_->UpdateDebug(false);
+        // The entities of the field are hidden during the battle, and so are their debug shapes.
+        for (unsigned int i = 0; i < entity_.size(); ++ i) entity_[i]->HideDebugShapes();
+        for (unsigned int i = 0; i < battle_entity_.size(); ++ i)
+            battle_entity_[i]->UpdateDebug(false);
+        DrawEntityList();
     }
     else{
-        for (unsigned int i = 0; i < entity_.size(); ++ i) entity_[i]->UpdateDebug();
+        for (unsigned int i = 0; i < entity_.size(); ++ i)
+            entity_[i]->UpdateDebug(entity_[i] == player_entity_);
+        DrawEntityList();
+        // The triggers and the points write their names near the player only.
+        Ogre::Vector3 player_position;
+        const Ogre::Vector3* player_position_ptr = nullptr;
+        float reach = 0;
+        if (player_entity_ != nullptr){
+            player_position = player_entity_->GetPosition();
+            player_position_ptr = &player_position;
+            reach = EntityTriggers::Reach(player_entity_->GetSolidRadius());
+        }
         for (unsigned int i = 0; i < entity_triggers_.size(); ++ i)
-            entity_triggers_[i]->UpdateDebug();
-        for (unsigned int i = 0; i < entity_points_.size(); ++ i) entity_points_[i]->UpdateDebug();
-        walkmesh_.UpdateDebug();
+            entity_triggers_[i]->UpdateDebug(player_position_ptr, reach);
+        for (unsigned int i = 0; i < entity_points_.size(); ++ i)
+            entity_points_[i]->UpdateDebug(player_position_ptr);
+        if (player_entity_ != nullptr)
+            walkmesh_.UpdateDebug(player_entity_->GetMoveTriangleId(), player_entity_->GetPosition());
+        else walkmesh_.UpdateDebug();
         background_2d_.UpdateDebug();
     }
 }

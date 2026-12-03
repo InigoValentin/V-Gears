@@ -19,6 +19,7 @@
 #include <OgreTextureManager.h>
 #include <OgreHardwarePixelBuffer.h>
 #include <algorithm>
+#include <map>
 #include "engine/graphics/Background2D.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/entity/EntityManager.h"
@@ -27,7 +28,7 @@
 #include "common/Logger.h"
 #include "engine/Timer.h"
 
-ConfigVar cv_debug_background2d("debug_background2d", "Draw background debug info", "false");
+ConfigVar cv_debug_background2d("debug_background2d", "Draw background debug info", "0");
 ConfigVar cv_show_background2d("show_background2d", "Draw background", "true");
 ConfigVar cv_background2d_manual("background2d_manual", "Manual 2d background scrolling", "false");
 
@@ -113,20 +114,139 @@ void Background2D::UpdateAnimations(const float delta){
     );
 }
 
+void Background2D::LogDebugEvent(const Ogre::String& text){
+    if (!cv_debug_background2d.GetB()) return;
+    if (!debug_events_.empty() && debug_events_.back().text == text){
+        debug_events_.back().time = debug_time_;
+        ++ debug_events_.back().count;
+        return;
+    }
+    debug_events_.push_back({text, debug_time_, 1});
+    if (debug_events_.size() > 8) debug_events_.erase(debug_events_.begin());
+}
+
 void Background2D::UpdateDebug(){
     // TODO: is this necessary? does it cost to apply camera 2d Scroll?
     // if so maybe move this check to applyScroll
     if (position_real_ != GetScreenScroll()) applyScroll();
-    if (cv_debug_background2d.GetB() == true){
-        DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
-        DEBUG_DRAW.SetScreenSpace(true);
-        DEBUG_DRAW.SetColour(Ogre::ColourValue(0.0f, 0.8f, 0.8f, 1.0f));
-        for (unsigned int i = 0; i < animation_played_.size(); ++ i){
-            DEBUG_DRAW.Text(
-              150.0f, static_cast<float>(34 + i * 12),
-              "Background 2D animation: " + animation_played_[i].name
-            );
+    if (cv_debug_background2d.GetB() != true){
+        debug_events_.clear();
+        return;
+    }
+    debug_time_ += Timer::getSingleton().GetSystemTimeDelta();
+    // The calls of the scripts are shown for a few seconds.
+    debug_events_.erase(
+      std::remove_if(
+        debug_events_.begin(), debug_events_.end(),
+        [this](const DebugEvent& event){return debug_time_ - event.time > 10.0f;}
+      ),
+      debug_events_.end()
+    );
+
+    // The text of the overlay: lines with a colour each.
+    typedef std::pair<Ogre::String, Ogre::ColourValue> Line;
+    const Ogre::ColourValue title(0.0f, 0.8f, 0.8f, 1.0f);
+    const Ogre::ColourValue normal(1.0f, 1.0f, 1.0f, 1.0f);
+    const Ogre::ColourValue idle(0.6f, 0.6f, 0.6f, 1.0f);
+    const Ogre::ColourValue active(1.0f, 0.6f, 0.2f, 1.0f);
+    const auto number = [](const float value, const int decimals){
+        return Ogre::StringConverter::toString(value, decimals);
+    };
+    std::vector<Line> lines;
+
+    // Scroll.
+    lines.push_back(Line("BACKGROUND SCROLL", title));
+    const Ogre::Vector2& scroll = GetScroll();
+    Ogre::String text = "position (" + number(scroll.x, 0) + ", " + number(scroll.y, 0) + ")";
+    if (shake_offset_ != Ogre::Vector2::ZERO)
+        text += "  shake (" + number(shake_offset_.x, 1) + ", " + number(shake_offset_.y, 1) + ")";
+    lines.push_back(Line(text, normal));
+    if (GetAutoScrollEntity() != nullptr)
+        lines.push_back(Line("following " + GetAutoScrollEntity()->GetName(), active));
+    else if (GetScrollType() != NONE){
+        const char* types[] = {"none", "linear", "smooth", "?"};
+        const int type = std::min<int>(static_cast<int>(GetScrollType()), 3);
+        lines.push_back(Line(
+          Ogre::String("moving, ") + types[type] + " " + number(GetScrollCurrentSeconds(), 1) + "/"
+          + number(GetScrollSeconds(), 1) + "s to (" + number(GetScrollPositionEnd().x, 0) + ", "
+          + number(GetScrollPositionEnd().y, 0) + ")", active
+        ));
+    }
+    else lines.push_back(Line(HasScrollControl() ? "placed by a script" : "not controlled", idle));
+
+    // Layers.
+    lines.push_back(Line("LAYERS  parallax, speed (px/s), offset (px)", title));
+    for (int layer = 0; layer < LAYER_COUNT; ++ layer){
+        const bool is_default
+          = layer_parallax_[layer][0] == 1.0f && layer_parallax_[layer][1] == 1.0f
+          && layer_scroll_speed_[layer][0] == 0.0f && layer_scroll_speed_[layer][1] == 0.0f;
+        lines.push_back(Line(
+          std::to_string(layer) + ": " + number(layer_parallax_[layer][0], 2) + ", ("
+          + number(layer_scroll_speed_[layer][0], 1) + ", " + number(layer_scroll_speed_[layer][1], 1)
+          + "), (" + number(layer_scroll_offset_[layer][0], 0) + ", "
+          + number(layer_scroll_offset_[layer][1], 0) + ")", is_default ? idle : normal
+        ));
+    }
+
+    // Areas: the layers that are on and the tiles that are drawn.
+    lines.push_back(Line("AREAS  layers on, tiles drawn / total", title));
+    std::map<int, std::pair<unsigned int, unsigned int>> area_tiles;
+    for (const Tile& tile : tiles_){
+        if (tile.area == 0) continue;
+        std::pair<unsigned int, unsigned int>& count = area_tiles[tile.area];
+        ++ count.second;
+        if (tile.visible) ++ count.first;
+    }
+    if (area_tiles.empty()) lines.push_back(Line("none", idle));
+    for (const auto& area : area_tiles){
+        const auto states = area_states_on_.find(area.first);
+        const unsigned int mask = (states == area_states_on_.end()) ? 0 : states->second;
+        Ogre::String layers;
+        for (int bit = 0; bit < 32; ++ bit){
+            if (mask & (1u << bit)) layers += (layers.empty() ? "" : ",") + std::to_string(bit);
         }
+        lines.push_back(Line(
+          std::to_string(area.first) + ": " + (layers.empty() ? "off" : layers) + "  "
+          + std::to_string(area.second.first) + "/" + std::to_string(area.second.second),
+          mask == 0 ? idle : normal
+        ));
+    }
+
+    // Palette and the last calls of the scripts.
+    lines.push_back(Line(
+      Ogre::String("PALETTE ") + (palette_.IsEmpty() ? "none" : "animated by scripts"), title
+    ));
+    lines.push_back(Line("LAST SCRIPT CALLS", title));
+    if (debug_events_.empty()) lines.push_back(Line("none", idle));
+    for (size_t i = debug_events_.size(); i -- > 0;){
+        const DebugEvent& event = debug_events_[i];
+        const float age = debug_time_ - event.time;
+        lines.push_back(Line(
+          event.text + (event.count > 1 ? " x" + std::to_string(event.count) : "") + "  "
+          + number(age, 1) + "s", age < 1.0f ? active : idle
+        ));
+    }
+
+    // The overlay is in the bottom right corner, over a background.
+    const float line_height = 14.0f;
+    const float padding = 4.0f;
+    const float right = DEBUG_DRAW.ScreenWidth() - 10.0f;
+    const float top = DEBUG_DRAW.ScreenHeight() - 10.0f - line_height * lines.size();
+    float width = 0;
+    for (const Line& line : lines) width = std::max(width, DEBUG_DRAW.TextWidth(line.first));
+    DEBUG_DRAW.SetScreenSpace(true);
+    DEBUG_DRAW.SetColour(Ogre::ColourValue(0.0f, 0.0f, 0.0f, 0.6f));
+    DEBUG_DRAW.Quad(
+      right - width - padding, top - padding, right + padding, top - padding,
+      right + padding, top + line_height * lines.size(), right - width - padding,
+      top + line_height * lines.size()
+    );
+    DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.RIGHT);
+    float y = top;
+    for (const Line& line : lines){
+        DEBUG_DRAW.SetColour(line.second);
+        DEBUG_DRAW.Text(right, y, line.first);
+        y += line_height;
     }
 }
 
@@ -189,6 +309,7 @@ void Background2D::RefreshArea(const int area){
 }
 
 void Background2D::ScriptAreaOn(const int area, const int layer){
+    LogDebugEvent("area_on(" + std::to_string(area) + ", " + std::to_string(layer) + ")");
     LOG_TRIVIAL(
       "Background2d area " + std::to_string(area) + " layer " + std::to_string(layer) + " on."
     );
@@ -201,6 +322,7 @@ void Background2D::ScriptAreaOn(const int area, const int layer){
 }
 
 void Background2D::ScriptAreaOff(const int area, const int layer){
+    LogDebugEvent("area_off(" + std::to_string(area) + ", " + std::to_string(layer) + ")");
     LOG_TRIVIAL(
       "Background2d area " + std::to_string(area) + " layer " + std::to_string(layer) + " off."
     );
@@ -214,6 +336,7 @@ void Background2D::ScriptAreaOff(const int area, const int layer){
 }
 
 void Background2D::ScriptAreaRoll(const int area, const int direction){
+    LogDebugEvent("area_roll(" + std::to_string(area) + ", " + std::to_string(direction) + ")");
     const auto it = area_states_on_.find(area);
     if (it == area_states_on_.end()) return;
     // The states of an area are the bits of a byte in ff7.exe.
@@ -233,12 +356,14 @@ void Background2D::ScriptShake(
   const int type, const int x_amplitude, const int x_frames, const int y_amplitude,
   const int y_frames
 ){
+    LogDebugEvent("shake(" + std::to_string(type) + ", " + std::to_string(x_amplitude) + ", " + std::to_string(x_frames) + ", " + std::to_string(y_amplitude) + ", " + std::to_string(y_frames) + ")");
     LOG_TRIVIAL("Background2d shake type " + std::to_string(type) + ".");
     if (!shake_.Set(type, x_amplitude, x_frames, y_amplitude, y_frames))
         LOG_WARNING("Background2d shake type " + std::to_string(type) + " is unknown.");
 }
 
 void Background2D::ScriptAreaClear(const int area){
+    LogDebugEvent("area_clear(" + std::to_string(area) + ")");
     LOG_TRIVIAL("Background2d area " + std::to_string(area) + " cleared.");
     area_states_on_.erase(area);
     RefreshArea(area);
@@ -252,42 +377,50 @@ void Background2D::SetPalette(const Ogre::String& name){
 }
 
 void Background2D::ScriptPaletteStore(int page, int slot, int count){
+    LogDebugEvent("palette_store(" + std::to_string(page) + ", " + std::to_string(slot) + ", " + std::to_string(count) + ")");
     palette_.Store(page, slot, count);
 }
 
 void Background2D::ScriptPaletteLoad(int slot, int page, int count){
+    LogDebugEvent("palette_load(" + std::to_string(slot) + ", " + std::to_string(page) + ", " + std::to_string(count) + ")");
     palette_.Load(slot, page, count);
 }
 
 void Background2D::ScriptPaletteCopy(int source, int destination, int count){
+    LogDebugEvent("palette_copy(" + std::to_string(source) + ", " + std::to_string(destination) + ", " + std::to_string(count) + ")");
     palette_.Copy(source, destination, count);
 }
 
 void Background2D::ScriptPaletteMultiply(
   int source, int destination, int start, int count, int red, int green, int blue
 ){
+    LogDebugEvent("palette_multiply(" + std::to_string(source) + ", " + std::to_string(destination) + ", " + std::to_string(start) + ", " + std::to_string(count) + ", " + std::to_string(red) + ", " + std::to_string(green) + ", " + std::to_string(blue) + ")");
     palette_.Multiply(source, destination, start, count, red, green, blue);
 }
 
 void Background2D::ScriptPaletteAdd(
   int source, int destination, int red, int green, int blue, int count
 ){
+    LogDebugEvent("palette_add(" + std::to_string(source) + ", " + std::to_string(destination) + ", " + std::to_string(red) + ", " + std::to_string(green) + ", " + std::to_string(blue) + ", " + std::to_string(count) + ")");
     palette_.Add(source, destination, red, green, blue, count);
 }
 
 void Background2D::ScriptPaletteAddColors(
   int source, int destination, int start, int count, int red, int green, int blue
 ){
+    LogDebugEvent("palette_add_colors(" + std::to_string(source) + ", " + std::to_string(destination) + ", " + std::to_string(start) + ", " + std::to_string(count) + ", " + std::to_string(red) + ", " + std::to_string(green) + ", " + std::to_string(blue) + ")");
     palette_.AddColors(source, destination, start, count, red, green, blue);
 }
 
 void Background2D::ScriptPaletteCopyColors(
   int source, int source_start, int destination, int destination_start, int count
 ){
+    LogDebugEvent("palette_copy_colors(" + std::to_string(source) + ", " + std::to_string(source_start) + ", " + std::to_string(destination) + ", " + std::to_string(destination_start) + ", " + std::to_string(count) + ")");
     palette_.CopyColors(source, source_start, destination, destination_start, count);
 }
 
 void Background2D::ScriptPaletteRotate(int source, int destination, int shift, int count){
+    LogDebugEvent("palette_rotate(" + std::to_string(source) + ", " + std::to_string(destination) + ", " + std::to_string(shift) + ", " + std::to_string(count) + ")");
     palette_.Rotate(source, destination, shift, count);
 }
 
@@ -684,6 +817,7 @@ bool Background2D::HasLayerScroll() const{
 }
 
 void Background2D::ScriptSetLayerParallax(const int layer, const int distance){
+    LogDebugEvent("set_layer_parallax(" + std::to_string(layer) + ", " + std::to_string(distance) + ")");
     if (layer < 0 || layer >= LAYER_COUNT) return;
     const float ratio = static_cast<float>(distance) / 4096.0f;
     layer_parallax_[layer][0] = ratio;
@@ -691,6 +825,7 @@ void Background2D::ScriptSetLayerParallax(const int layer, const int distance){
 }
 
 void Background2D::ScriptSetLayerScroll(const int layer, const int x, const int y){
+    LogDebugEvent("set_layer_scroll(" + std::to_string(layer) + ", " + std::to_string(x) + ", " + std::to_string(y) + ")");
     if (layer < 0 || layer >= LAYER_COUNT) return;
     // 1/256 of a pixel of the original screen for each frame, at 30 frames per second. The
     // virtual screen is 3 times as big as the one of the original game.

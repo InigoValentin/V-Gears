@@ -108,6 +108,20 @@ float DebugDraw::AutoPixelScale() const{
     return static_cast<float>(viewport->getActualHeight()) / 768.0f;
 }
 
+float DebugDraw::ScreenWidth() const{
+    const Ogre::Viewport* viewport(CameraManager::getSingleton().getViewport());
+    if (viewport == nullptr || viewport->getActualHeight() <= 0) return 1024.0f;
+    return static_cast<float>(viewport->getActualWidth()) / AutoPixelScale();
+}
+
+float DebugDraw::ScreenHeight() const{return 768.0f;}
+
+float DebugDraw::TextWidth(const Ogre::String& text) const{
+    float width = 0;
+    for (const char c : text) width += font_->getGlyphAspectRatio(c) * font_height_;
+    return width;
+}
+
 float DebugDraw::PixelScale() const{return (screen_space_ == true) ? pixel_scale_ : 1.0f;}
 
 void DebugDraw::SetZ(const float z){z_coordinate_ = z;}
@@ -576,7 +590,7 @@ void DebugDraw::DestroyQuadVertexBuffer(){
 }
 
 void DebugDraw::CreateTextVertexBuffer(){
-    text_max_vertex_ = 4096 * 6;
+    text_max_vertex_ = 16384 * 6;
     text_render_operation_.vertexData = new Ogre::VertexData;
     text_render_operation_.vertexData->vertexStart = 0;
     Ogre::VertexDeclaration* vertex_declaration

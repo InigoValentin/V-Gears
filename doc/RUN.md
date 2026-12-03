@@ -37,7 +37,7 @@ The default bindings are in `user/config.cfg` of the installation directory, in 
 |P|START|Start|
 |V|SELECT|Select|
 |Page Up / Page Down|L1 / R1|Switch tab or character in menus|
-|Left Ctrl|run|Run in the field|
+|Z|run|Run in the field|
 
 The control settings changes made in the in-game config menu are saved with the game settings and loaded on start.
 
@@ -45,10 +45,6 @@ The control settings changes made in the in-game config menu are saved with the 
 
 ## Debug keys
 
-These are also defined in `config.cfg`:
+The debug keys (F1 to F12, with Shift and Control) are hard coded and can't be used as game controls. They open the console, change the game speed, take screenshots and show overlays for the walkmesh, triggers, scripts, entities and more. Press **F2** in the game for the list, or read the [debug keys guide](DEBUG_KEYS.md "Debug keys").
 
-- **F11**: pause / resume the game timer. **Num +** / **Num -**: change the game speed.
-- **F12**: take a screenshot.
-- **Left Ctrl + Left Alt** plus **S, F, E, T, W, G, A, B, U, M**: toggle the debug displays (script, FPS, entities, triggers, walkmesh, grid, axis, background, UI, messages).
-- **F8** / **F9**: show / hide the begin menu.
-- **Alt + F4**: quit.
+**Alt + F4** quits.
