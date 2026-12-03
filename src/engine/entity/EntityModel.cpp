@@ -513,6 +513,9 @@ void EntityModel::UpdateShine(const float delta){
     ApplyEmission();
 }
 
+/// The bias of the depth of the parts of the face that have a texture, see {@see EntityModel::FindEyes}.
+static const float FACE_DEPTH_BIAS = 2.0f;
+
 void EntityModel::FindEyes(){
     if (eyes_searched_) return;
     eyes_searched_ = true;
@@ -536,6 +539,18 @@ void EntityModel::FindEyes(){
           material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
           && material->getTechnique(0)->getPass(0)->getNumTextureUnitStates() > 0
         ) break;
+    }
+    // The eyes and the mouth are drawn over the skin of the face, on the same surface. Which one is drawn last
+    // depends on the order the renderer gives to the materials, and a material that was copied (to change the eye
+    // texture) is not given the same order as the original, so the face can cover the eyes. A bias in the depth
+    // brings these parts forward, whatever the order is.
+    for (auto face = part; face != head.end(); ++ face){
+        const Ogre::MaterialPtr material = model_->getSubEntity(face->second)->getMaterial();
+        for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+            Ogre::Technique* technique = material->getTechnique(t);
+            for (unsigned short p = 0; p < technique->getNumPasses(); ++ p)
+                technique->getPass(p)->setDepthBias(FACE_DEPTH_BIAS, FACE_DEPTH_BIAS);
+        }
     }
     const char* suffixes[] = {"_eye_left.png", "_eye_right.png"};
     for (unsigned int side = 0; side < 2 && part != head.end(); ++ side, ++ part){
