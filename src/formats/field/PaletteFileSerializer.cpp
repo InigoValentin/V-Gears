@@ -30,6 +30,8 @@ namespace VGears{
     void PaletteFileSerializer::ImportPaletteFile(
       Ogre::DataStreamPtr& stream, PaletteFile* dest
     ){
+        // A truncated file leaves fields unread: start from zero, not from garbage.
+        header_ = Header();
         ReadFileHeader(stream);
         // Each page has its colors, 16 bits each.
         const size_t page_count(FitCount(stream, header_.page_count, header_.colors_per_page * 2u));
