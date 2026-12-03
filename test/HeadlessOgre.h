@@ -210,9 +210,8 @@ namespace HeadlessOgre{
             // The materials that the entities use for their debug lines, that the game gets from its files.
             for (const char* name : {"entity/direction", "entity/solid_collision", "entity/talk_collision"})
                 Ogre::MaterialManager::getSingleton().create(name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
-            // The engine puts a grid and some axes in the scene: any mesh will do for them.
+            // The engine puts a grid in the scene: any mesh will do for it.
             MakeMesh("grid.mesh");
-            MakeMesh("axis.mesh");
             // A model for the entities of the tests, in the groups where the engine looks for them.
             for (const char* group : {"FIELD_MODELS", "BATTLE_MODELS", "WORLD_MODELS"}) MakeMesh("model.mesh", group);
         }

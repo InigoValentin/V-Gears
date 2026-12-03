@@ -39,9 +39,32 @@ class EntityTrigger{
         virtual ~EntityTrigger();
 
         /**
-         * Updates the trigger state with debug information.
+         * Gets the level of the debug overlay of the triggers and the points: 0 is off, 1 draws
+         * them, 2 adds the details of each trigger.
+         *
+         * @return The level.
          */
-        void UpdateDebug();
+        static int GetDebugLevel();
+
+        /**
+         * Draws the trigger, if the debug variable asks for it.
+         *
+         * The line is thick and has a colour for its state: grey if it is disabled, blue if it is
+         * waiting, green if something is within its reach, and yellow for a second after one of
+         * its events was fired. At level 2 it also shows the reach and the details of the trigger.
+         *
+         * @param[in] player_position Position of the player, nullptr if there is no player. Only
+         * the names of the triggers near the player are written.
+         * @param[in] reach Distance to the line at which the player activates it.
+         */
+        void UpdateDebug(const Ogre::Vector3* player_position, const float reach);
+
+        /**
+         * Notes that an event of the trigger has been fired, to show it in the debug overlay.
+         *
+         * @param[in] event Name of the event, for example "on_cross".
+         */
+        void RecordEvent(const Ogre::String& event);
 
         /**
          * Retrieves the trigger name.
@@ -215,6 +238,27 @@ class EntityTrigger{
          * pressed, is run multiple times.
          */
         static int NEAR_EVENT_COOLDOWN_FRAMES;
+
+        /**
+         * The last event that was fired, for the debug overlay.
+         */
+        Ogre::String last_event_;
+
+        /**
+         * System time of the last event, in seconds.
+         */
+        float last_event_time_ = -100.0f;
+
+        /**
+         * The events the script of the trigger has, for the debug overlay. It is found the first
+         * time it is needed.
+         */
+        Ogre::String debug_events_;
+
+        /**
+         * True when debug_events_ has been found.
+         */
+        bool debug_events_found_ = false;
 
         /**
          * Indicates if the playable entity has approached the line.

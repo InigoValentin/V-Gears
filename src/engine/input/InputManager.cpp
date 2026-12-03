@@ -16,6 +16,7 @@
 #include <algorithm>
 #include "engine/ui/Console.h"
 #include "engine/input/InputManager.h"
+#include "engine/input/DebugKeys.h"
 #include "engine/input/InputManagerCommands.h"
 #include "common/Logger.h"
 #include "engine/Timer.h"
@@ -58,11 +59,21 @@ void InputManager::ButtonPressed(int button, char text, bool down){
         capture_next_key_ = false;
         VGears::Event capture_event;
         capture_event.type = VGears::ET_KEY_PRESS;
-        capture_event.param1 = button;
+        // The keys of the debug tools can't be game controls: report them as unknown, so the
+        // script asks again.
+        capture_event.param1 = DebugKeys::IsReserved(button) ? OIS::KC_UNASSIGNED : button;
         capture_event.param2 = text;
         capture_event.event = "KEY_CAPTURE";
         event_queue_.push_back(capture_event);
         return;
+    }
+    // The debug keys are hard coded and take priority over everything else, even the console.
+    if (down == true){
+        const bool shift = IsButtonPressed(OIS::KC_LSHIFT) || IsButtonPressed(OIS::KC_RSHIFT);
+        const bool control = IsButtonPressed(OIS::KC_LCONTROL) || IsButtonPressed(OIS::KC_RCONTROL);
+        const bool alt = IsButtonPressed(OIS::KC_LMENU) || IsButtonPressed(OIS::KC_RMENU);
+        if (DebugKeys::Handle(button, shift, control, alt, Console::getSingleton().IsVisible()))
+            return;
     }
     if (button_state_[button] != down){
         button_state_[button] = down;
@@ -175,6 +186,16 @@ void InputManager::BindCommand(
 }
 
 void InputManager::BindGameEvent(const Ogre::String& event, const ButtonList& buttons){
+    // The function keys, Shift and Control belong to the debug keys.
+    for (const int button : buttons){
+        if (DebugKeys::IsReserved(button)){
+            LOG_ERROR(
+              "Game event \"" + event + "\" can't use the key " +
+              KeyToString(static_cast<OIS::KeyCode>(button)) + ": it is reserved for debugging."
+            );
+            return;
+        }
+    }
     BindGameEventInfo info;
     info.event = event;
     info.buttons = buttons;
@@ -183,6 +204,25 @@ void InputManager::BindGameEvent(const Ogre::String& event, const ButtonList& bu
 
 void InputManager::ScriptSetGameEventKeys(const char* event, const char* keys){
     const Ogre::String event_name(event);
+    // Only the valid combinations are used. If there are none (for example a controls file made
+    // when the Control keys were allowed), the event keeps the keys it has.
+    std::vector<ButtonList> valid_keys;
+    Ogre::StringVector combinations = Ogre::StringUtil::split(Ogre::String(keys), ",");
+    for (Ogre::String& combination : combinations){
+        Ogre::StringUtil::trim(combination);
+        if (combination.empty()) continue;
+        ButtonList key_codes;
+        if (ParseKeys(combination, key_codes) == true) continue;
+        if (std::any_of(key_codes.begin(), key_codes.end(), DebugKeys::IsReserved)){
+            LOG_ERROR(
+              "Game event \"" + event_name + "\" can't use \"" + combination
+              + "\": it has a key reserved for debugging."
+            );
+            continue;
+        }
+        valid_keys.push_back(key_codes);
+    }
+    if (valid_keys.empty()) return;
     bind_game_events_.erase(
       std::remove_if(
         bind_game_events_.begin(), bind_game_events_.end(),
@@ -190,13 +230,7 @@ void InputManager::ScriptSetGameEventKeys(const char* event, const char* keys){
       ),
       bind_game_events_.end()
     );
-    Ogre::StringVector combinations = Ogre::StringUtil::split(Ogre::String(keys), ",");
-    for (Ogre::String& combination : combinations){
-        Ogre::StringUtil::trim(combination);
-        if (combination.empty()) continue;
-        ButtonList key_codes;
-        if (ParseKeys(combination, key_codes) == false) BindGameEvent(event_name, key_codes);
-    }
+    for (const ButtonList& key_codes : valid_keys) BindGameEvent(event_name, key_codes);
 }
 
 std::string InputManager::ScriptGetGameEventKeys(const char* event) const{
@@ -231,7 +265,8 @@ std::string InputManager::ScriptGetDefaultGameEventKeys(const char* event) const
 
 void InputManager::EnsureDefaultGameEvents(){
     const struct{const char* event; OIS::KeyCode key;} defaults[] = {
-      {"Up", OIS::KC_UP}, {"Down", OIS::KC_DOWN}, {"Left", OIS::KC_LEFT}, {"Right", OIS::KC_RIGHT}
+      {"Up", OIS::KC_UP}, {"Down", OIS::KC_DOWN}, {"Left", OIS::KC_LEFT}, {"Right", OIS::KC_RIGHT},
+      {"run", OIS::KC_Z}
     };
     for (const auto& entry : defaults){
         if (ScriptGetGameEventKeys(entry.event).empty()){

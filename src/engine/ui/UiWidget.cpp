@@ -140,7 +140,7 @@ void UiWidget::Update(){
         DEBUG_DRAW.SetScreenSpace(true);
         // The widgets are measured in real pixels.
         DEBUG_DRAW.SetPixelScale(1.0f);
-        DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 0, 0, 1));
+        DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 0, 0, 0.5f));
         int x1, y1, x2, y2, x3, y3, x4, y4;
 
         if (final_rotation_ != 0){
@@ -185,7 +185,7 @@ void UiWidget::Update(){
         );
 
         // Draw translation.
-        DEBUG_DRAW.SetColour(Ogre::ColourValue(0, 1, 0, 1));
+        DEBUG_DRAW.SetColour(Ogre::ColourValue(0, 1, 0, 0.5f));
         Ogre::Vector2 area_origin
           = (parent_ != nullptr) ? parent_->GetFinalOrigin() : Ogre::Vector2::ZERO;
         Ogre::Vector2 area_translate
@@ -197,14 +197,16 @@ void UiWidget::Update(){
         if (cv_debug_ui.GetI() >= 2){
             DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
             DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
-            DEBUG_DRAW.Text(static_cast<float>(x1 + 3), static_cast<float>(y1), path_name_);
+            // Only the name of the widget: the full path is long and the labels of nested widgets
+            // would cover each other.
+            DEBUG_DRAW.Text(static_cast<float>(x1 + 3), static_cast<float>(y1), name_);
             DEBUG_DRAW.Text(
               static_cast<float>(x1 + 3), static_cast<float>(y1 + 12), GetCurrentAnimationName()
             );
         }
 
         // Draw the origin.
-        DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 0, 0, 1));
+        DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 0, 0, 0.5f));
         DEBUG_DRAW.Line(x, y, static_cast<float>(x1), static_cast<float>(y1 + 1));
     }
 }

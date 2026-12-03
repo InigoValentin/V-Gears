@@ -218,9 +218,47 @@ class Entity{
         virtual void Update();
 
         /**
-         * Updates the entity status with debug information.
+         * Draws the debug overlay of the entity, if the debug variable asks for it.
+         *
+         * Level 1 draws the direction marker, the collision shapes and the name and the
+         * animation. Level 2 adds the position, the move state and the path of the move. The
+         * text has the colour of the kind of entity (see GetDebugColour).
+         *
+         * @param[in] is_player True if it is the playable entity.
          */
-        virtual void UpdateDebug();
+        virtual void UpdateDebug(const bool is_player);
+
+        /**
+         * Gets the colour of the entity in the debug overlay, by its kind: green for the player,
+         * orange while it is moving, yellow if it can be talked to, white if it is solid and grey
+         * if it has no collision. An invisible entity is dimmed.
+         *
+         * @param[in] is_player True if it is the playable entity.
+         * @return The colour.
+         */
+        Ogre::ColourValue GetDebugColour(const bool is_player) const;
+
+        /**
+         * Gets the details of the entity for the debug list, which depend on the module: the
+         * triangle, the move state and the radii in a field, the terrain in the world map, and the
+         * HP and statuses in a battle.
+         *
+         * @return The details, in a single short line.
+         */
+        Ogre::String GetDebugDetails() const;
+
+        /**
+         * Hides the direction marker and the collision shapes of the debug overlay. The entities
+         * of the field are hidden during a battle, and nothing else would hide their shapes.
+         */
+        void HideDebugShapes();
+
+        /**
+         * Checks if the debug overlay doesn't show the entity.
+         *
+         * @return True if it is hidden.
+         */
+        bool IsDebugHidden() const;
 
         /**
          * Retrieves the entity name.

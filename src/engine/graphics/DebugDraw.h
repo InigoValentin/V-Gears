@@ -67,6 +67,30 @@ class DebugDraw : public Ogre::RenderQueueListener, public Ogre::Singleton<Debug
         float AutoPixelScale() const;
 
         /**
+         * Gets the width of the screen, in the units of the debug output (a screen 768 units high).
+         *
+         * Use it to place text on the right side or in the middle of the screen.
+         *
+         * @return The width of the game viewport, in debug units.
+         */
+        float ScreenWidth() const;
+
+        /**
+         * Gets the height of the screen, in the units of the debug output.
+         *
+         * @return Always 768.
+         */
+        float ScreenHeight() const;
+
+        /**
+         * Measures a text, to place a background behind it or to put another text after it.
+         *
+         * @param[in] text The text.
+         * @return Width of the text, in debug units.
+         */
+        float TextWidth(const Ogre::String& text) const;
+
+        /**
          * Set the Z coordinate.
          *
          * @param[in] z The Z coordinate.

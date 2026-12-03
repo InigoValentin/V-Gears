@@ -37,9 +37,13 @@ class EntityPoint{
         virtual ~EntityPoint();
 
         /**
-         * Updates the point state with debug information.
+         * Draws the point as a small cross with its name, if the triggers overlay is on (see
+         * EntityTrigger::GetDebugLevel).
+         *
+         * @param[in] player_position Position of the player, nullptr if there is no player. Only
+         * the names of the points near the player are written.
          */
-        void UpdateDebug();
+        void UpdateDebug(const Ogre::Vector3* player_position);
 
         /**
          * Retrieves the entity point name.

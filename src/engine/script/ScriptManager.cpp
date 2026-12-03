@@ -26,7 +26,7 @@
 #include "LuaIncludes.h"
 
 ConfigVar cv_debug_script(
-  "debug_script", "Debug script flags. 0x01 - System, 0x02 - Entity, 0x04 - Ui.", "0"
+  "debug_script", "Script queues overlay. 0 - Off, 1 - System, 2 - Entity, 3 - Ui, 4 - All.", "0"
 );
 
 /**
@@ -150,6 +150,28 @@ void ScriptManager::RemoveReplacedScripts(const Type type){
     }
 }
 
+bool ScriptManager::EntityHasFunction(const Ogre::String& entity_name, const char* function) const{
+    const sol::object table = GetTableByEntityName(ENTITY, entity_name, lua_state_);
+    if (table.get_type() != sol::type::table) return false;
+    const sol::object found = table.as<sol::table>()[function];
+    return found.get_type() == sol::type::function;
+}
+
+Ogre::String ScriptManager::BattleUnitInfo(const Ogre::String& entity_name) const{
+    sol::state_view lua(lua_state_);
+    const sol::object container = lua["UiContainer"];
+    if (container.get_type() != sol::type::table) return "";
+    const sol::object ui = container.as<sol::table>()["BattleUi"];
+    if (ui.get_type() != sol::type::table) return "";
+    const sol::object function = ui.as<sol::table>()["debug_unit_info"];
+    if (function.get_type() != sol::type::function) return "";
+    sol::protected_function call = function.as<sol::function>();
+    const sol::protected_function_result result = call(ui.as<sol::table>(), entity_name);
+    if (!result.valid()) return "";
+    const sol::optional<std::string> text = result;
+    return text ? Ogre::String(*text) : Ogre::String();
+}
+
 void ScriptManager::SortQueues(const Type type){
     for (ScriptEntity& entity : script_entity_){
         if (entity.type != type || entity.queue.empty() || !entity.resort) continue;
@@ -158,40 +180,153 @@ void ScriptManager::SortQueues(const Type type){
     }
 }
 
-void ScriptManager::DrawDebugQueues() const{
-    const int debug = cv_debug_script.GetI();
-    if (debug == 0) return;
-    DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
-    DEBUG_DRAW.SetScreenSpace(true);
-    int y = 34;
-    // The bits of the variable are the types of entities to show.
-    for (unsigned int type = 0; type < 3; ++ type){
-        if ((debug & (1 << type)) == 0) continue;
-        DEBUG_DRAW.SetColour(Ogre::ColourValue(0.8f, 0.8f, 0.0f, 1.0f));
-        DEBUG_DRAW.Text(
-          10.0f, static_cast<float>(y), "Script \"" + script_entity_type[type] + "\" entity:"
-        );
-        y += 16;
-        for (const ScriptEntity& entity : script_entity_){
-            if (entity.type != type) continue;
-            if (entity.queue.empty()) DEBUG_DRAW.SetColour(Ogre::ColourValue(0.5, 0.5, 0.5, 1));
-            else DEBUG_DRAW.SetColour(Ogre::ColourValue(0.8f, 0.8f, 0.0f, 1.0f));
-            DEBUG_DRAW.Text(20.0f, static_cast<float>(y), DescribeQueue(entity));
-            y += 16;
-        }
-    }
+namespace{
+
+    /// A piece of a line of the script overlay, with its own colour.
+    struct DebugSegment{
+        Ogre::String text;
+        Ogre::ColourValue colour;
+    };
+
+    typedef std::vector<DebugSegment> DebugLine;
+
+    const Ogre::ColourValue DEBUG_RUNNING(1.0f, 1.0f, 1.0f, 1.0f);
+    const Ogre::ColourValue DEBUG_WAITING(1.0f, 0.6f, 0.2f, 1.0f);
+    const Ogre::ColourValue DEBUG_QUEUED(0.6f, 0.6f, 0.6f, 1.0f);
+
 }
 
-Ogre::String ScriptManager::DescribeQueue(const ScriptEntity& entity){
-    Ogre::String text = entity.name;
-    for (size_t k = 0; k < entity.queue.size(); ++ k){
-        const QueueScript& script = entity.queue[k];
-        text += (k == 0) ? ": " : ", ";
-        text += "(" + Ogre::StringConverter::toString(script.priority) + ")" + script.function;
-        if (script.wait && script.seconds_to_wait != 0)
-            text += ":wait(" + Ogre::StringConverter::toString(script.seconds_to_wait) + ")";
+void ScriptManager::DrawDebugQueues() const{
+    // 0 is off, 1 to 3 show one type of entities (system, entity, ui) and 4 shows all of them.
+    const int level = cv_debug_script.GetI();
+    if (level <= 0) return;
+    const Ogre::ColourValue type_colours[3] = {
+      Ogre::ColourValue(0.9f, 0.9f, 0.2f, 1.0f), Ogre::ColourValue(0.4f, 0.9f, 0.4f, 1.0f),
+      Ogre::ColourValue(0.5f, 0.7f, 1.0f, 1.0f)
+    };
+    const float x = 10.0f;
+    const float y = 34.0f;
+    const float line_height = 16.0f;
+    // The lowest lines are left for the message overlay.
+    const size_t max_lines = 34;
+    const float max_width = DEBUG_DRAW.ScreenWidth() - 2 * x;
+
+    std::vector<DebugLine> lines;
+    for (unsigned int type = 0; type < 3; ++ type){
+        if (level < 4 && level != static_cast<int>(type) + 1) continue;
+        unsigned int active = 0;
+        unsigned int total = 0;
+        std::vector<DebugLine> entries;
+        for (const ScriptEntity& entity : script_entity_){
+            if (entity.type != type) continue;
+            ++ total;
+            // The entities with nothing to do are only counted.
+            if (entity.queue.empty()) continue;
+            ++ active;
+            DebugLine line;
+            line.push_back({entity.name + ": ", type_colours[type]});
+            // Identical scripts one after another (the key events queue the same on_button many
+            // times) are shown once, with the number of times.
+            Ogre::String previous;
+            unsigned int repeated = 0;
+            for (size_t k = 0; k < entity.queue.size(); ++ k){
+                const QueueScript& script = entity.queue[k];
+                Ogre::String text
+                  = "(" + Ogre::StringConverter::toString(script.priority) + ")" + script.function;
+                // Waiting for a time, running (it started and yielded) or not started yet.
+                Ogre::ColourValue colour = DEBUG_QUEUED;
+                if (script.wait){
+                    colour = DEBUG_WAITING;
+                    if (script.seconds_to_wait != 0)
+                        text += ":wait(" + Ogre::StringConverter::toString(script.seconds_to_wait, 1) + ")";
+                }
+                else if (script.yield) colour = DEBUG_RUNNING;
+                const Ogre::String key = text + (script.wait ? "w" : script.yield ? "y" : "q");
+                if (k > 0 && key == previous){
+                    ++ repeated;
+                    line.back().text = (line.size() > 2 ? ", " : "") + text + " x"
+                      + Ogre::StringConverter::toString(repeated);
+                    continue;
+                }
+                previous = key;
+                repeated = 1;
+                line.push_back({(line.size() > 1 ? ", " : "") + text, colour});
+            }
+            entries.push_back(line);
+        }
+        DebugLine header;
+        header.push_back({
+          script_entity_type[type] + " (" + Ogre::StringConverter::toString(active) + " active of "
+          + Ogre::StringConverter::toString(total) + ")", type_colours[type]
+        });
+        lines.push_back(header);
+        lines.insert(lines.end(), entries.begin(), entries.end());
     }
-    return text;
+    lines.push_back({
+      {"running ", DEBUG_RUNNING}, {"waiting ", DEBUG_WAITING}, {"queued", DEBUG_QUEUED}
+    });
+    // Keep the legend and cut the rest if the list doesn't fit.
+    if (lines.size() > max_lines){
+        const size_t hidden = lines.size() - max_lines + 1;
+        const DebugLine legend = lines.back();
+        lines.resize(max_lines - 2);
+        lines.push_back({{"... " + Ogre::StringConverter::toString(hidden) + " more lines", DEBUG_QUEUED}});
+        lines.push_back(legend);
+    }
+
+    // All the debug text of the frame shares a limited number of letters: leave some for the
+    // other overlays and cut the rest of the list.
+    const size_t max_letters = 2400;
+    size_t letters = 0;
+    for (size_t i = 0; i + 1 < lines.size(); ++ i){
+        for (const DebugSegment& segment : lines[i]) letters += segment.text.size();
+        if (letters > max_letters){
+            const DebugLine legend = lines.back();
+            const size_t hidden = lines.size() - i - 1;
+            lines.resize(i);
+            lines.push_back({{"... " + Ogre::StringConverter::toString(hidden) + " more lines", DEBUG_QUEUED}});
+            lines.push_back(legend);
+            break;
+        }
+    }
+
+    // Cut the lines that are too wide, and find the width of the background.
+    float width = 0;
+    for (DebugLine& line : lines){
+        float line_width = 0;
+        for (size_t i = 0; i < line.size(); ++ i){
+            const float segment_width = DEBUG_DRAW.TextWidth(line[i].text);
+            if (line_width + segment_width > max_width){
+                line.resize(i);
+                line.push_back({"...", DEBUG_QUEUED});
+                line_width += DEBUG_DRAW.TextWidth("...");
+                break;
+            }
+            line_width += segment_width;
+        }
+        width = std::max(width, line_width);
+    }
+
+    DEBUG_DRAW.SetScreenSpace(true);
+    DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
+    // A background, to read it over any scene.
+    const float padding = 4.0f;
+    const float height = lines.size() * line_height;
+    DEBUG_DRAW.SetColour(Ogre::ColourValue(0.0f, 0.0f, 0.0f, 0.6f));
+    DEBUG_DRAW.Quad(
+      x - padding, y - padding, x + width + padding, y - padding,
+      x + width + padding, y + height, x - padding, y + height
+    );
+    float line_y = y;
+    for (const DebugLine& line : lines){
+        float line_x = x;
+        for (const DebugSegment& segment : line){
+            DEBUG_DRAW.SetColour(segment.colour);
+            DEBUG_DRAW.Text(line_x, line_y, segment.text);
+            line_x += DEBUG_DRAW.TextWidth(segment.text);
+        }
+        line_y += line_height;
+    }
 }
 
 void ScriptManager::RunEntityScripts(const size_t entity){

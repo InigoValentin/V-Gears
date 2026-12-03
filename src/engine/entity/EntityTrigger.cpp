@@ -16,10 +16,15 @@
 #include "engine/graphics/DebugDraw.h"
 #include "engine/entity/Entity.h"
 #include "engine/entity/EntityTrigger.h"
+#include <algorithm>
+#include <OgreStringConverter.h>
 #include "engine/config/ConfigVar.h"
+#include "engine/script/ScriptManager.h"
+#include "engine/Timer.h"
 
 ConfigVar cv_debug_trigger(
-  "debug_trigger", "Draw entity trigger debug info", "0"
+  "debug_trigger",
+  "Triggers overlay. 0 - Off, 1 - Triggers and entity points, 2 - Also reach and details.", "0"
 );
 
 int EntityTrigger::NEAR_EVENT_COOLDOWN_FRAMES = 5;
@@ -37,19 +42,102 @@ EntityTrigger::EntityTrigger(const Ogre::String& name):
 
 EntityTrigger::~EntityTrigger(){}
 
-void EntityTrigger::UpdateDebug(){
-    if (cv_debug_trigger.GetB() == true){
-        if (enabled_ == false) DEBUG_DRAW.SetColour(Ogre::ColourValue(0.5f, 0.5f, 0.5f));
-        else if (approached_ > 0) DEBUG_DRAW.SetColour(Ogre::ColourValue(0.04f, 0.9f, 0.5f));
-        else DEBUG_DRAW.SetColour(Ogre::ColourValue(0.04f, 0.5f, 0.9f));
-        DEBUG_DRAW.Line3d(point_1_, point_2_);
-        DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
-        DEBUG_DRAW.SetScreenSpace(true);
-        DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.CENTER);
-        DEBUG_DRAW.SetFadeDistance(30, 40);
-        Ogre::Vector3 center = point_2_ - ((point_2_ - point_1_) / 2);
-        DEBUG_DRAW.Text(center, 0, 0, name_);
-        DEBUG_DRAW.SetColour(Ogre::ColourValue(0.04f, 0.9f, 0.5f));
+int EntityTrigger::GetDebugLevel(){return cv_debug_trigger.GetI();}
+
+void EntityTrigger::RecordEvent(const Ogre::String& event){
+    last_event_ = event;
+    last_event_time_ = Timer::getSingleton().GetSystemTimeTotal();
+}
+
+namespace{
+
+    /// Half of the thickness of the lines of the triggers, in the units of the engine.
+    const float HALF_THICKNESS = 0.04f;
+
+    /**
+     * Draws a line that looks thick: the line and four more around it (above, below and to both
+     * sides). The debug lines are always one pixel wide.
+     */
+    void ThickLine(const Ogre::Vector3& a, const Ogre::Vector3& b){
+        Ogre::Vector3 side(-(b.y - a.y), b.x - a.x, 0);
+        side = (side.length() > 0.0001f) ? side.normalisedCopy() * HALF_THICKNESS
+          : Ogre::Vector3(HALF_THICKNESS, 0, 0);
+        const Ogre::Vector3 up(0, 0, HALF_THICKNESS);
+        DEBUG_DRAW.Line3d(a, b);
+        DEBUG_DRAW.Line3d(a + up, b + up);
+        DEBUG_DRAW.Line3d(a - up, b - up);
+        DEBUG_DRAW.Line3d(a + side, b + side);
+        DEBUG_DRAW.Line3d(a - side, b - side);
+    }
+
+}
+
+void EntityTrigger::UpdateDebug(const Ogre::Vector3* player_position, const float reach){
+    const int level = GetDebugLevel();
+    if (level <= 0) return;
+    const float now = Timer::getSingleton().GetSystemTimeTotal();
+    const float since_event = now - last_event_time_;
+    const bool fired = since_event < 1.0f;
+
+    Ogre::ColourValue colour(0.1f, 0.55f, 1.0f, 0.8f);
+    if (!enabled_) colour = Ogre::ColourValue(0.5f, 0.5f, 0.5f, 0.6f);
+    else if (fired) colour = Ogre::ColourValue(1.0f, 0.9f, 0.2f, 1.0f);
+    else if (approached_) colour = Ogre::ColourValue(0.1f, 0.95f, 0.5f, 0.8f);
+    DEBUG_DRAW.SetColour(colour);
+    ThickLine(point_1_, point_2_);
+
+    // The zone in which the player activates it: lines at the reach, on both sides.
+    if (level >= 2 && enabled_ && player_position != nullptr){
+        Ogre::Vector3 side(-(point_2_.y - point_1_.y), point_2_.x - point_1_.x, 0);
+        if (side.length() > 0.0001f){
+            side = side.normalisedCopy() * reach;
+            colour.a = 0.3f;
+            DEBUG_DRAW.SetColour(colour);
+            DEBUG_DRAW.Line3d(point_1_ + side, point_2_ + side);
+            DEBUG_DRAW.Line3d(point_1_ - side, point_2_ - side);
+        }
+    }
+
+    // The names are written only for the triggers near the player, to keep the text short.
+    const Ogre::Vector3 center = (point_1_ + point_2_) / 2;
+    if (player_position != nullptr){
+        const float label_distance = 15.0f;
+        const float nearest = std::min(
+          center.distance(*player_position),
+          std::min(point_1_.distance(*player_position), point_2_.distance(*player_position))
+        );
+        if (nearest > label_distance) return;
+    }
+    DEBUG_DRAW.SetScreenSpace(true);
+    DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.CENTER);
+    DEBUG_DRAW.SetFadeDistance(30, 40);
+    DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
+    DEBUG_DRAW.Text(center, 0, 0, name_);
+    if (level < 2) return;
+
+    // Details: state, events of its script and the last event.
+    if (!debug_events_found_){
+        debug_events_found_ = true;
+        const char* events[] = {"on_approach", "on_cross", "on_near", "on_near_once", "on_leave", "on_interact"};
+        for (const char* event : events){
+            if (ScriptManager::getSingleton().EntityHasFunction(name_, event))
+                debug_events_ += (debug_events_.empty() ? "" : ", ") + Ogre::String(event);
+        }
+        if (debug_events_.empty()) debug_events_ = "no events";
+    }
+    Ogre::String state = enabled_ ? "idle" : "disabled";
+    if (enabled_ && (approached_ || crossed_ || near_single_event_triggered_)){
+        state = "";
+        if (approached_) state += "approached ";
+        if (crossed_) state += "crossed ";
+        if (near_single_event_triggered_) state += "near_once ";
+    }
+    DEBUG_DRAW.Text(center, 0, 12, state);
+    DEBUG_DRAW.Text(center, 0, 24, debug_events_);
+    if (!last_event_.empty()){
+        DEBUG_DRAW.Text(
+          center, 0, 36, "last: " + last_event_ + " " + Ogre::StringConverter::toString(since_event, 1) + "s"
+        );
     }
 }
 

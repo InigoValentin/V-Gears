@@ -47,8 +47,6 @@
  */
 template<>BattleManager *Ogre::Singleton<BattleManager>::msSingleton = nullptr;
 
-ConfigVar cv_debug_battle_grid("debug_battle_grid", "Draw debug battle grid", "false");
-ConfigVar cv_debug_battle_axis("debug_battle_axis", "Draw debug battle axis", "false");
 
 const float BattleManager::ENEMY_SCALE = 1.0f / 255.0f;
 

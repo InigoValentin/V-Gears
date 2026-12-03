@@ -829,14 +829,20 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         Ogre::SceneNode* scene_node_;
 
         /**
-         * @todo Understand and document.
+         * The debug grid.
          */
         Ogre::Entity* grid_;
 
         /**
-         * @todo Understand and document.
+         * Draws the debug axes with a ruler: a mark with its coordinate every 5 units.
          */
-        Ogre::Entity* axis_;
+        void DrawAxes();
+
+        /**
+         * Draws the list of the entities of the debug overlay, on the right under the FPS: every
+         * entity of the module, closest to the player first, with its details.
+         */
+        void DrawEntityList();
 
         /**
          * Entities that were visible before a battle, hidden while it lasts.

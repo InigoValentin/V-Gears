@@ -21,6 +21,7 @@
 #include "engine/config/ConfigVar.h"
 #include "engine/ui/Console.h"
 #include "engine/graphics/DebugDraw.h"
+#include "engine/input/DebugKeys.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/input/InputManager.h"
 #include "common/Logger.h"
@@ -29,7 +30,7 @@
 #include "engine/ui/UiManager.h"
 #include "engine/ui/DialogsManager.h"
 
-ConfigVar cv_debug_fps("debug_fps", "Debug FPS", "false");
+ConfigVar cv_debug_fps("debug_fps", "Debug FPS", "0");
 
 GameFrameListener::GameFrameListener(Ogre::RenderWindow* win):
   window_(win), input_manager_(0), keyboard_(0)
@@ -108,11 +109,14 @@ bool GameFrameListener::frameStarted(const Ogre::FrameEvent& evt){
 bool GameFrameListener::frameEnded(const Ogre::FrameEvent& evt){
     if(cv_debug_fps.GetB() == true){
         const Ogre::RenderTarget::FrameStats& stats = window_->getStatistics();
-        DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
+        DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.RIGHT);
         DEBUG_DRAW.SetScreenSpace(true);
         DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 1, 1, 1));
-        DEBUG_DRAW.Text(10, 10, "Current FPS:" + Ogre::StringConverter::toString(stats.lastFPS));
+        DEBUG_DRAW.Text(
+          DEBUG_DRAW.ScreenWidth() - 10, 10, "Current FPS:" + Ogre::StringConverter::toString(stats.lastFPS)
+        );
     }
+    DebugKeys::Draw(evt.timeSinceLastFrame);
     return true;
 }
 
