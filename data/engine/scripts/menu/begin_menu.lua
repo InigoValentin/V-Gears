@@ -26,8 +26,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         function(self)
             generate_control_key()
             load_field_map_request("md1stin", "")
-            console("camera_free false")
-            --console("debug_walkmesh true")
+            -- console("camera_free false")
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
             MenuSettings.pause_available = true
         end,
@@ -43,8 +42,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             Data.progress_game = 27
             set_party(0, 1, -1)
             load_field_map_request("nmkin_3", "")
-            console("camera_free false")
-            console("debug_walkmesh true")
+            -- console("camera_free false")
             script:wait(1)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
             entity_manager:get_entity("Cloud"):set_position(-1.090750, 15.310307, 17.281244)
@@ -59,8 +57,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             --[[Data.progress_game = 14
             --load_field_map_request("nmkin_4", "")
             map("nmkin_4")
-            console("camera_free false")
-            console("debug_walkmesh true")
+            -- console("camera_free false")
             script:wait(1.5)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
             entity_manager:get_entity("Cloud"):set_position(-0.820312, 0.500000, 17.281244)
@@ -78,8 +75,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         -- 4: Walkmesh test map.
         function(self)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
-            console("camera_free true")
-            console("debug_walkmesh true")
+            -- console("camera_free true")
             map("test_2")
             MenuSettings.pause_available = true
         end,
@@ -88,8 +84,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         function(self)
             set_party(0, 2, 3)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
-            console("camera_free true")
-            console("debug_entity 2")
+            -- console("camera_free true")
             MenuSettings.pause_available = true
             world_map_module:init()
         end,
@@ -98,8 +93,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         function(self)
             set_party(0, 2, 3)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
-            console("camera_free true")
-            console("debug_entity 2")
+            -- console("camera_free true")
             MenuSettings.pause_available = true
             world_map_module:init(1)
         end,
@@ -108,8 +102,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         function(self)
             set_party(0, 2, 3)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
-            console("camera_free true")
-            console("debug_entity 2")
+            -- console("camera_free true")
             MenuSettings.pause_available = true
             world_map_module:init(2)
         end,
@@ -117,8 +110,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         -- 8: Start map.
         function(self)
             load_field_map_request("startmap", "")
-            console("camera_free false")
-            console("debug_walkmesh false")
+            -- console("camera_free false")
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
             MenuSettings.pause_available = true
         end,
@@ -126,8 +118,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         -- 9: Test battle.
         function(self)
             --load_field_map_request("startmap", "")
-            console("camera_free false")
-            console("debug_walkmesh false")
+            -- console("camera_free false")
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
             set_party(0, 2, 3)
             Battle.start(372) -- Single level 2 MP, easy test battle

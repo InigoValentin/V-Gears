@@ -18,11 +18,17 @@
 #include <OgreLogManager.h>
 #include <OgreEntity.h>
 #include <OgreSceneNode.h>
+#include "engine/config/ConfigVar.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/entity/EntityModel.h"
 #include "engine/input/InputManager.h"
 #include "modules/worldmap/WorldmapConstants.h"
 #include "modules/worldmap/WorldmapData.h"
+
+ConfigVar cv_debug_all_terrain(
+  "debug_all_terrain", "Debug: every terrain of the world map can be crossed, on foot or in vehicles.",
+  "0"
+);
 
 namespace VGears {
 
@@ -50,6 +56,7 @@ namespace VGears {
     }
 
     bool WorldmapModule::IsActiveTerrainAllowed(uint8 walkability_type) const{
+        if (cv_debug_all_terrain.GetB()) return true;
         if (current_vehicle_ == VehicleType::ON_FOOT){
             return IsFootWalkable(walkability_type);
         }

@@ -59,9 +59,7 @@ void UiSprite::Render(){
             render_system_->_setProjectionMatrix(Ogre::Matrix4::IDENTITY);
             render_system_->_setViewMatrix(Ogre::Matrix4::IDENTITY);
             scene_manager_->_setPass(material_->getTechnique(0)->getPass(0), true, false);
-            render_system_->setScissorTest(
-              true, scissor_left_, scissor_top_, scissor_right_, scissor_bottom_
-            );
+            render_system_->setScissorTest(true, GetWindowScissor());
             render_system_->_render(render_operation_);
             render_system_->setScissorTest(false);
         }

@@ -51,6 +51,46 @@ class DebugDraw : public Ogre::RenderQueueListener, public Ogre::Singleton<Debug
         void SetScreenSpace(const bool screen_space);
 
         /**
+         * Sets the scale of the screen space positions and of the text. Setting the screen space
+         * resets it to the one that fits the screen, see {@see AutoPixelScale}.
+         *
+         * @param[in] scale Scale. Use 1 to give positions in real pixels.
+         */
+        void SetPixelScale(const float scale);
+
+        /**
+         * Gets the scale that makes the debug output cover the same part of the screen at any
+         * resolution.
+         *
+         * @return The height of the game viewport divided by 768.
+         */
+        float AutoPixelScale() const;
+
+        /**
+         * Gets the width of the screen, in the units of the debug output (a screen 768 units high).
+         *
+         * Use it to place text on the right side or in the middle of the screen.
+         *
+         * @return The width of the game viewport, in debug units.
+         */
+        float ScreenWidth() const;
+
+        /**
+         * Gets the height of the screen, in the units of the debug output.
+         *
+         * @return Always 768.
+         */
+        float ScreenHeight() const;
+
+        /**
+         * Measures a text, to place a background behind it or to put another text after it.
+         *
+         * @param[in] text The text.
+         * @return Width of the text, in debug units.
+         */
+        float TextWidth(const Ogre::String& text) const;
+
+        /**
          * Set the Z coordinate.
          *
          * @param[in] z The Z coordinate.
@@ -208,6 +248,13 @@ class DebugDraw : public Ogre::RenderQueueListener, public Ogre::Singleton<Debug
         );
 
     private:
+
+        /**
+         * Gets the transformation of the root node of the scene, where the 3D debug drawings are.
+         *
+         * @return The transformation. It is only not the identity if the free camera was moved.
+         */
+        Ogre::Matrix4 SceneTransform() const;
         /**
          * Is the overlay drawn by the UI, after the menus?
          */
@@ -387,6 +434,16 @@ class DebugDraw : public Ogre::RenderQueueListener, public Ogre::Singleton<Debug
          * The screen space.
          */
         bool screen_space_;
+
+        /**
+         * Scale of the screen space positions and text.
+         */
+        float pixel_scale_ = 1.0f;
+
+        /**
+         * Gets the scale to use, which is only applied to the screen space.
+         */
+        float PixelScale() const;
 
         /**
          * Z coordinate for the debug object.

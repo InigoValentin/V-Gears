@@ -32,6 +32,8 @@
 #include "engine/xml/XmlMapsFile.h"
 #include "engine/ui/DialogsManager.h"
 #include "engine/ui/TextHandler.h"
+#include "engine/ApplicationInterface.h"
+#include "engine/graphics/WindowSize.h"
 
 /**
  * Prints to the game console.
@@ -584,4 +586,14 @@ void ScriptManager::InitBinds(){
     lua["ui_manager"] = UiManager::getSingletonPtr();
     lua["timer"] = Timer::getSingletonPtr();
     lua["script"] = this;
+    // The game window. The sizes are asked to the window system, which answers later.
+    lua.create_named(
+      "display",
+      "is_full_screen", [](){
+          return IsWindowFullScreen(VGears::ApplicationInterface::Get()->getRenderWindow());
+      },
+      "set_full_screen", [](const bool full_screen){
+          SetWindowFullScreen(VGears::ApplicationInterface::Get()->getRenderWindow(), full_screen);
+      }
+    );
 }

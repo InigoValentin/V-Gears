@@ -20,6 +20,7 @@
 #include <tinyxml.h>
 #include "common/Logger.h"
 #include "engine/entity/EntityManager.h"
+#include "engine/entity/FieldEncounters.h"
 #include "engine/script/ScriptManager.h"
 #include "modules/worldmap/WorldmapTerrain.h"
 
@@ -153,6 +154,8 @@ namespace VGears {
     void WorldmapEncounters::Update(
       const float delta_time, const TerrainTriangle& triangle, const bool on_foot
     ){
+        // The encounter_multiplier cvar (the F6 debug key) switches off the encounters everywhere.
+        if (FieldEncounters::GetMultiplier() <= 0.0f) return;
         if (encounters_locked_ || encounter_records_.size() < 64) return;
         // The original game checks every 16 frames of walking, at 30 frames per second.
         encounter_frames_ += delta_time * 30.0f;

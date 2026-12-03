@@ -164,6 +164,23 @@ class InputManager : public Manager, public Ogre::Singleton<InputManager>{
         bool IsGameEventPressed(const Ogre::String& event) const;
 
         /**
+         * Checks if the movement controls, L1 and R1 belong to the free camera: it is on, Shift is
+         * held and the console is closed. Meanwhile the keys of those controls do nothing else.
+         *
+         * @return True if they do.
+         */
+        bool IsCameraControlActive() const;
+
+        /**
+         * Checks if the key of a game event is being pressed, even if it is taken by the free
+         * camera. Only the camera needs it: the rest uses {@see IsGameEventPressed}.
+         *
+         * @param[in] event The game event, for example "walk_left".
+         * @return True if all the keys of any of its bindings are being pressed.
+         */
+        bool IsCameraKeyPressed(const Ogre::String& event) const;
+
+        /**
          * Retrieves the current input events.
          *
          * The input event queue will be empty after calling this function.
@@ -266,6 +283,14 @@ class InputManager : public Manager, public Ogre::Singleton<InputManager>{
         void AddGameEvents(const int button, const VGears::EventType type);
 
     private:
+
+        /**
+         * Checks if a key is bound to a control of the free camera while it takes them.
+         *
+         * @param[in] button ID of the button.
+         * @return True if the key must only move the camera.
+         */
+        bool IsTakenByCamera(const int button) const;
 
         /**
          * Updates the input manager while on the fields.

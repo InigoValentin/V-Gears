@@ -19,6 +19,9 @@
 #include <OgreRoot.h>
 #include <OgreStringConverter.h>
 #include "engine/ui/Console.h"
+#include "engine/ui/UiManager.h"
+#include "engine/graphics/CameraManager.h"
+#include "engine/graphics/WindowSize.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/script/ScriptManager.h"
 #include "common/Logger.h"
@@ -355,55 +358,74 @@ void CmdMapCompletion(Ogre::StringVector& complete_params){
 }
 
 /**
- * Sets the resolution and full screen mode.
+ * Sets the size of the window. It leaves the full screen mode if it was on.
  *
- * @param[in] params Command parameters. Three or four must be provided. The first one is the
- * command name. The second one is the resolution width. The third one is the resolution height. The
- * fourth one is optional and can be used to toggle the full screen. "true", "yes" or 1 will set the
- * game in full screen mode. Anything else will set it to windowed mode.
+ * @param[in] params Command parameters. Three must be provided. The first one is the command name.
+ * The second one is the width, in pixels. The third one is the height, in pixels.
  */
 void CmdResolution(const Ogre::StringVector& params){
-    if (params.size() < 3){
-        Console::getSingleton().AddTextToOutput(
-          "Usage: /resolution <width> <height> [full screen]"
-        );
+    if (params.size() != 3){
+        Console::getSingleton().AddTextToOutput("Usage: /resolution <width> <height>");
+        return;
+    }
+    const int width = Ogre::StringConverter::parseInt(params[1]);
+    const int height = Ogre::StringConverter::parseInt(params[2]);
+    if (width <= 0 || height <= 0){
+        Console::getSingleton().AddTextToOutput("The width and the height must be positive.");
         return;
     }
     Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
-    if (params.size() >= 4){
-        window->setFullscreen(
-          Ogre::StringConverter::parseBool(params[3]), Ogre::StringConverter::parseInt(params[1]),
-          Ogre::StringConverter::parseInt(params[2])
-        );
-    }
-    else{
-        window->resize(
-          Ogre::StringConverter::parseInt(params[1]), Ogre::StringConverter::parseInt(params[2])
-        );
-        window->getViewport(0)->setDimensions(0.0f, 0.0f, 1.0f, 1.0f);
-    }
+    SetWindowFullScreen(window, false);
+    SetWindowSize(window, width, height);
+    // The window system resizes the window later. The window size is read every frame, and the
+    // game fits itself to the size the window really has.
+    Console::getSingleton().AddTextToOutput("Resolution requested.");
 }
 
 /**
- * Loads a list of resolution modes.
+ * Loads a list of resolutions, with the format "[w] [h]", in pixels.
  *
- * A resolution mode is represented by a string with the format "[w] [h] [f]", where [w] is the
- * resolution width, in pixels, [h] is the resolution height, in pixels and [f] is the full screen
- * state (0 for windowed mode, 1 for full screen)
- *
- * @param[in] complete_params The resolution modes will be loaded here.
+ * @param[in] complete_params The resolutions will be loaded here.
  */
 void CmdResolutionCompletition(Ogre::StringVector& complete_params){
-    complete_params.push_back("640 480 0");
-    complete_params.push_back("640 480 1");
-    complete_params.push_back("800 600 0");
-    complete_params.push_back("800 600 1");
-    complete_params.push_back("1024 768 0");
-    complete_params.push_back("1024 768 1");
-    complete_params.push_back("1280 720 0");
-    complete_params.push_back("1280 720 1");
-    complete_params.push_back("1280 1024 0");
-    complete_params.push_back("1280 1024 1");
+    complete_params.push_back("640 480");
+    complete_params.push_back("800 600");
+    complete_params.push_back("1024 768");
+    complete_params.push_back("1280 720");
+    complete_params.push_back("1280 1024");
+    complete_params.push_back("1920 1080");
+}
+
+/**
+ * Sets or toggles the full screen mode. The monitor keeps its video mode: the game fits itself to
+ * the size of the desktop.
+ *
+ * @param[in] params Command parameters. The first one is the command name. The second one is
+ * optional: "on", "true", "yes" or 1 sets the full screen, anything else sets the windowed mode.
+ * Without it the mode is toggled.
+ */
+void CmdFullScreen(const Ogre::StringVector& params){
+    if (params.size() > 2){
+        Console::getSingleton().AddTextToOutput("Usage: /fullscreen [on|off]");
+        return;
+    }
+    Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
+    bool full_screen = !IsWindowFullScreen(window);
+    if (params.size() == 2){
+        full_screen = params[1] == "on" || Ogre::StringConverter::parseBool(params[1]);
+    }
+    SetWindowFullScreen(window, full_screen);
+    Console::getSingleton().AddTextToOutput(full_screen ? "Full screen on." : "Full screen off.");
+}
+
+/**
+ * Loads the values of the full screen command.
+ *
+ * @param[in] complete_params The values will be loaded here.
+ */
+void CmdFullScreenCompletion(Ogre::StringVector& complete_params){
+    complete_params.push_back("on");
+    complete_params.push_back("off");
 }
 
 /**
@@ -485,7 +507,14 @@ void ConfigCmdHandler::InitCmd(){
     AddCommand("map", "Run game module", "", CmdMap, CmdMapCompletion);
     AddCommand("shop", "Open a shop", "<shop_id>", CmdShop, NULL);
     AddCommand("phs", "Enable or disable characters in the PHS", "<character_id|all> [on|off]", CmdPhs, NULL);
-    AddCommand("resolution", "Change resolution", "", CmdResolution, CmdResolutionCompletition);
+    AddCommand(
+      "resolution", "Change the size of the window", "<width> <height>", CmdResolution,
+      CmdResolutionCompletition
+    );
+    AddCommand(
+      "fullscreen", "Set or toggle the full screen mode", "[on|off]", CmdFullScreen,
+      CmdFullScreenCompletion
+    );
     AddCommand("screenshot", "Capture current screen content", "", CmdScreenshot, NULL);
     AddCommand("fade", "Start a screen fade", "<type> <r> <g> <b> <speed>", CmdFade, NULL);
     AddCommand("nfade", "Start a screen nfade", "<type> <r> <g> <b> <frames>", CmdNFade, NULL);

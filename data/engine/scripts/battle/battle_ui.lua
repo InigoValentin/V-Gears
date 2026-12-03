@@ -9,8 +9,7 @@ if UiContainer == nil then UiContainer = {} end
 --
 -- Enemies attacks use the script number set in the enemy data. The scripts for the other
 -- reactions are set here. Player models share the layout of their scripts, and can be overridden
--- by model name (like "rt_cloud") in `models`. Use the animation viewer in battle (keys V, N and
--- B) to see what each animation looks like.
+-- by model name (like "rt_cloud") in `models`.
 BattleAnimations = {
     enemy = {hurt_script = 1},
     -- Script 12 is the victory pose, 5 and 6 are hurt reactions, 7 is the fall to the floor (animation
@@ -160,6 +159,23 @@ BattleAnimations.get_scripts = function(model)
     return scripts
 end
 
+--- Switches of the battle debug keys (see DebugKeys.cpp). They last for the current battle.
+BattleDebug = {
+    --- The party loses no HP.
+    invulnerable = false,
+    --- Everything the party does to HP and MP is DEBUG_MAX_DAMAGE.
+    max_damage = false,
+}
+
+local DEBUG_MAX_DAMAGE = 9999
+
+--- The amount of the damage (positive) or healing (negative) of a party member, with the 9999 mode
+-- of the debug keys.
+local function debug_party_amount(amount)
+    if not BattleDebug.max_damage or amount == 0 then return amount end
+    return amount > 0 and DEBUG_MAX_DAMAGE or -DEBUG_MAX_DAMAGE
+end
+
 --- The battle UI
 --
 -- Controls the battle UI and the battle flow
@@ -212,9 +228,6 @@ UiContainer.BattleUi = {
 
     --- Entities to hide when their death animation ends: {entity name, side, index, time}.
     pending_hides = {},
-
-    --- Animation viewer: combatant and animation being shown.
-    viewer = {combatant = 1, animation = 0},
 
     --- Attack data already read, by attack ID.
     attack_cache = {},
@@ -341,8 +354,7 @@ UiContainer.BattleUi = {
     --- Handles button events.
     --
     -- For the current submenu, handles directional keys, enter and escape events.
-    -- @param button Game event (the directions, OK, cancel...) or, for the debug keys, the name of
-    -- the key.
+    -- @param button Game event (the directions, OK, cancel...).
     -- @param event Trigger event. Normally, "Press".
     on_button = function(self, button, event)
         if self.active == false then do return 0 end end
@@ -353,19 +365,6 @@ UiContainer.BattleUi = {
                 self:show_next_result()
             end
             return 0
-        end
-        if button == "K" then Battle.finish() end
-        if button == "V" or button == "N" or button == "B" then self:viewer_input(button) end
-        if button == "Z" or button == "X" then self:change_animation_speed(button) end
-        if button == "F" then self:viewer_rotate() end
-        if button == "C" then
-            -- Debug: cycle the cameras of the formation.
-            local count = battle_manager:set_camera(0)
-            if count > 0 then
-                self.camera_index = ((self.camera_index or 0) + 1) % count
-                battle_manager:set_camera(self.camera_index)
-                self:show_message("Camera " .. tostring(self.camera_index + 1) .. "/" .. tostring(count))
-            end
         end
         -- Escape: L1 and R1 must be held together. Release events are not received, so
         -- the key repeat events are used to know if they are still held.
@@ -810,7 +809,7 @@ UiContainer.BattleUi = {
         self:slide_party(index, home, self.COVER_MOVE_TIME)
     end,
 
-    --- Animation of the defensive stance of the party. TODO: Unverified: check it in the animation viewer.
+    --- Animation of the defensive stance of the party. TODO: Unverified.
     DEFEND_ANIMATION = 3,
 
     --- Opens the window of the Change command (on the left of the commands) or of the Defend command
@@ -2967,11 +2966,11 @@ UiContainer.BattleUi = {
                 if special.heal ~= nil then
                     local stats = self:get_combat_stats(Battle.TargetGroup.PARTY, index)
                     local amount = (stats.mag + stats.level) * 6 + special.heal * 22
-                    self:apply_damage(group, t, -amount, false)
+                    self:apply_damage(group, t, debug_party_amount(-amount), false)
                 end
                 if special.heal_fraction ~= nil then
                     local stats = self:get_combat_stats(group, t)
-                    self:apply_damage(group, t, -math.floor(stats.hp_max * special.heal_fraction / 32), false)
+                    self:apply_damage(group, t, debug_party_amount(-math.floor(stats.hp_max * special.heal_fraction / 32)), false)
                 end
                 -- Curing Death (Pulse of Life) brings the dead back.
                 for _, id in ipairs(special.cures or {}) do
@@ -3641,6 +3640,7 @@ UiContainer.BattleUi = {
     -- @param amount Positive to damage, negative to heal.
     -- @param mp True to change MP instead of HP.
     apply_damage = function(self, side, index, amount, mp)
+        if BattleDebug.invulnerable and side == Battle.TargetGroup.PARTY and not mp and amount > 0 then amount = 0 end
         UiContainer.BattleFx:number(side, index, amount, mp)
         if side == Battle.TargetGroup.PARTY then
             local char = Characters[self.party[index].character]
@@ -3862,6 +3862,119 @@ UiContainer.BattleUi = {
             print("Next battle: " .. tostring(next_battle))
             Battle.chain(next_battle)
         end
+    end,
+
+    --- Describes a unit of the battle for the debug overlay of the entities.
+    --
+    -- @param name Name of the entity of the unit.
+    -- @return A short text with the HP, MP, ATB and statuses, an empty one if it is not a unit.
+    debug_unit_info = function(self, name)
+        if self.party == nil or self.enemies == nil then return "" end
+        for side = 1, 2 do
+            local group = (side == 1) and Battle.TargetGroup.PARTY or Battle.TargetGroup.ENEMIES
+            local count = (side == 1) and #self.party or #self.enemies
+            for index = 1, count do
+                local entity_name
+                if group == Battle.TargetGroup.PARTY then entity_name = battle_manager:get_party_entity_name(index - 1)
+                else entity_name = battle_manager:get_enemy_entity_name(index - 1)
+                end
+                if entity_name == name then
+                    local combatant = self:get_combatant(group, index)
+                    local hp, hp_max, mp, side_name
+                    if group == Battle.TargetGroup.PARTY then
+                        local char = Characters[combatant.character]
+                        hp, hp_max = char.stats.hp.current, self:get_stat_max(char.stats.hp)
+                        mp = char.stats.mp.current
+                        side_name = "party"
+                    else
+                        hp, hp_max, mp = combatant.stats.hp, combatant.stats.hp_max, combatant.stats.mp
+                        side_name = "enemy"
+                    end
+                    local text = string.format("%s %d HP %d/%d MP %d", side_name, index, hp, hp_max, mp)
+                    if type(combatant.atb) == "number" then text = text .. string.format(" ATB %d%%", math.min(100, combatant.atb * 100 / 255)) end
+                    local statuses = {}
+                    for id, _ in pairs(combatant.status or {}) do table.insert(statuses, BattleStatus.NAME[id] or tostring(id)) end
+                    table.sort(statuses)
+                    if #statuses > 0 then text = text .. " [" .. table.concat(statuses, ",") .. "]" end
+                    return text
+                end
+            end
+        end
+        return ""
+    end,
+
+    --- Debug key (Ctrl+Shift+F1): ends the battle at once, without results.
+    --
+    -- The functions of the debug keys return the notice to show on the screen.
+    debug_end_battle = function(self)
+        if self.active ~= true then return "" end
+        Battle.finish()
+        return "Battle ended"
+    end,
+
+    --- Debug key (Ctrl+Shift+F2): wins the battle. Kills all the enemies, so the battle ends as a
+    -- normal victory, with the rewards.
+    debug_win_battle = function(self)
+        if self.active ~= true or self.ending == true then return "" end
+        for i = 1, #self.enemies do
+            if not self.enemies[i].dead then
+                self:apply_damage(Battle.TargetGroup.ENEMIES, i, self.enemies[i].stats.hp, false)
+            end
+        end
+        return "Battle won"
+    end,
+
+    --- Debug key (Ctrl+Shift+F3): revives the dead party members and fills the HP and MP of all.
+    debug_restore_party = function(self)
+        if self.active ~= true or self.ending == true then return "" end
+        for i = 1, #self.party do
+            if self.party[i].dead then self:revive(Battle.TargetGroup.PARTY, i) end
+            local stats = Characters[self.party[i].character].stats
+            stats.hp.current = self:get_stat_max(stats.hp)
+            stats.mp.current = self:get_stat_max(stats.mp)
+            self:update_near_death(Battle.TargetGroup.PARTY, i)
+            self:update_party_bars(i)
+        end
+        return "Party restored"
+    end,
+
+    --- Debug key (Ctrl+Shift+F4): the party loses no HP.
+    debug_toggle_invulnerable = function(self)
+        if self.active ~= true then return "" end
+        BattleDebug.invulnerable = not BattleDebug.invulnerable
+        return "Invulnerable party: " .. (BattleDebug.invulnerable and "1" or "0")
+    end,
+
+    --- Debug key (Ctrl+Shift+F5): the damage and healing of the party are always 9999.
+    debug_toggle_max_damage = function(self)
+        if self.active ~= true then return "" end
+        BattleDebug.max_damage = not BattleDebug.max_damage
+        return "9999 mode: " .. (BattleDebug.max_damage and "1" or "0")
+    end,
+
+    --- Debug key (Ctrl+Shift+F6): cycles the cameras of the formation.
+    debug_next_camera = function(self)
+        if self.active ~= true then return "" end
+        local count = battle_manager:set_camera(0)
+        if count <= 0 then return "The formation has no cameras" end
+        self.camera_index = ((self.camera_index or 0) + 1) % count
+        battle_manager:set_camera(self.camera_index)
+        return "Camera " .. tostring(self.camera_index + 1) .. "/" .. tostring(count)
+    end,
+
+    --- Debug key (Ctrl+Shift+F7): fills the limit bar of the character whose commands are shown.
+    debug_fill_limit = function(self)
+        if self.active ~= true or self.ending == true then return "" end
+        local index = self.current_character_window
+        local state = self.window_state
+        if (state ~= "command" and state ~= "change" and state ~= "defend") or self.party[index] == nil then
+            return "No command window open"
+        end
+        local char = Characters[self.party[index].character]
+        if char.limit == nil then return char.name .. " has no limit" end
+        char.limit.bar = 255
+        self:update_limit(index)
+        return "Limit filled: " .. char.name
     end,
 
     --- Checks if the battle is over, and finishes it.
@@ -4321,17 +4434,6 @@ UiContainer.BattleUi = {
             local entity = self:get_entity(Battle.TargetGroup.ENEMIES, i)
             if entity ~= nil then entity:set_animation_speed(BattleAnimations.SPEED) end
         end
-    end,
-
-    --- Changes the animation speed, for tuning.
-    --
-    -- @param key "Z" to slow down, "X" to speed up.
-    change_animation_speed = function(self, key)
-        local speed = BattleAnimations.SPEED + (key == "X" and 0.1 or -0.1)
-        BattleAnimations.SPEED = math.max(0.1, math.min(3, speed))
-        self:apply_animation_speed()
-        self:show_message(string.format("Animation speed: x%.2f", BattleAnimations.SPEED))
-        print("Animation speed: " .. tostring(BattleAnimations.SPEED))
     end,
 
     --- Gets the camera IDs of an action: the ones of the item, of the limit, or of the attack, and for an enemy
@@ -5095,6 +5197,10 @@ UiContainer.BattleUi = {
             if revives then self:revive(target_group, t) end
             local was_dead = target_group == Battle.TargetGroup.ENEMIES and self.enemies[t].dead
             local result = self:calculate_attack(attack, current.side, action.actor, target_group, t, #targets)
+            if current.side == Battle.TargetGroup.PARTY then
+                result.amount = debug_party_amount(result.amount)
+                if result.extra_mp ~= nil then result.extra_mp = debug_party_amount(result.extra_mp) end
+            end
             -- What a physical hit cures is decided before the effects of the attack.
             local physical_cures = self:get_physical_cures(attack, target_group, t)
             if not result.hit then
@@ -5115,6 +5221,7 @@ UiContainer.BattleUi = {
                 local data = attack.damage
                 if result.amount > 0 and not result.mp then
                     local absorbed = math.min(result.amount, hp_before)
+                    if current.side == Battle.TargetGroup.PARTY then absorbed = debug_party_amount(absorbed) end
                     if (data.drain_hp or 0) == 1 then self:apply_damage(current.side, action.actor, -absorbed, false) end
                     if (data.drain_mp or 0) == 1 then self:apply_damage(current.side, action.actor, -absorbed, true) end
                 end
@@ -5375,59 +5482,6 @@ UiContainer.BattleUi = {
                 if hide.on_done ~= nil then hide.on_done() end
             end
         end
-    end,
-
-    --- Rotates the combatant selected in the animation viewer 45 degrees, to find out which
-    -- angle faces which direction. Shows the new angle and position.
-    viewer_rotate = function(self)
-        local list = {}
-        for i = 1, #self.party do table.insert(list, {side = Battle.TargetGroup.PARTY, index = i}) end
-        for i = 1, #self.enemies do table.insert(list, {side = Battle.TargetGroup.ENEMIES, index = i}) end
-        if #list == 0 then do return end end
-        if self.viewer.combatant > #list then self.viewer.combatant = 1 end
-        local view = list[self.viewer.combatant]
-        local entity = self:get_entity(view.side, view.index)
-        if entity == nil then do return end end
-        self.viewer.rotation = ((self.viewer.rotation or entity:get_rotation()) + 45) % 360
-        entity:set_rotation(self.viewer.rotation)
-        local x, y, z = entity:get_position()
-        local text = string.format("%s rotation %d at (%.1f, %.1f)", entity:get_name(), self.viewer.rotation, x, y)
-        self:show_message(text)
-        print("Rotation viewer: " .. text)
-    end,
-
-    --- Animation viewer, to find out what each animation of a model is.
-    --
-    -- V selects the next combatant (party, then enemies), N and B play the next and previous
-    -- animations. The animation name and number are shown in the top window.
-    -- @param key "V", "N" or "B".
-    viewer_input = function(self, key)
-        local list = {}
-        for i = 1, #self.party do table.insert(list, {side = Battle.TargetGroup.PARTY, index = i}) end
-        for i = 1, #self.enemies do table.insert(list, {side = Battle.TargetGroup.ENEMIES, index = i}) end
-        if #list == 0 then do return end end
-        if self.viewer.combatant > #list then self.viewer.combatant = 1 end
-        local view = list[self.viewer.combatant]
-        if key == "V" then
-            self.viewer.combatant = self.viewer.combatant % #list + 1
-            view = list[self.viewer.combatant]
-            self.viewer.animation = 0
-            self.viewer.rotation = nil
-        end
-        local entity = self:get_entity(view.side, view.index)
-        if entity == nil then do return end end
-        local total = entity:get_animation_count()
-        if total == 0 then do return end end
-        if key == "N" then self.viewer.animation = (self.viewer.animation + 1) % total
-        elseif key == "B" then self.viewer.animation = (self.viewer.animation - 1) % total
-        end
-        local name = self:get_animation_name(view.side, view.index, self.viewer.animation)
-        local length = entity:get_animation_length(name)
-        entity:play_animation(name)
-        self:show_message(
-          name .. " " .. tostring(self.viewer.animation + 1) .. "/" .. tostring(total) .. string.format(" %.1fs x%.2f", length / BattleAnimations.SPEED, BattleAnimations.SPEED)
-        )
-        print("Animation viewer: " .. name .. " (" .. tostring(self.viewer.animation) .. " of " .. tostring(total) .. "), " .. tostring(length) .. "s")
     end,
 
     --- Shows a list of actions.
@@ -6616,6 +6670,8 @@ UiContainer.BattleUi = {
     -- Populates and updates displayed data.
     show = function(self)
         -- Reset the state of the previous battle.
+        BattleDebug.invulnerable = false
+        BattleDebug.max_damage = false
         self.party = {}
         self.enemies = {}
         self.action_queue = {}
@@ -6634,7 +6690,6 @@ UiContainer.BattleUi = {
         self.delayed_calls = {}
         self.row_moves = {}
         self.attack_cache = {}
-        self.viewer = {combatant = 1, animation = 0}
         self:populate()
         ui_manager:get_widget("BattleUi"):set_visible(true)
         self.active = true;

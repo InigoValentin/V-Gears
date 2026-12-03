@@ -41,6 +41,9 @@ void FieldBackgroundInstaller::Install(
     std::unique_ptr<TiXmlElement> element(new TiXmlElement("background2d"));
     element->SetAttribute("image", field->getName() + "/tiles.png");
     WriteCamera(field, scale, *element);
+    // The depths of the tiles are divided by the scale, the engine needs it to tell the tiles that
+    // are next to the camera.
+    if (scale != 1.0f) element->SetAttribute("depth_scale", Ogre::StringConverter::toString(scale));
     // The palette animations: the tiles of the palettes a script changes are painted again by
     // the engine.
     if (!decompiled.palette_pages.empty() || decompiled.palette_pages_dynamic){

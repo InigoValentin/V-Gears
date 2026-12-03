@@ -17,6 +17,7 @@
 #include "EngineHost.h"
 #include "engine/config/ConfigCmdHandler.h"
 #include "engine/graphics/CameraManager.h"
+#include "engine/input/InputManager.h"
 
 namespace{
 
@@ -51,6 +52,34 @@ namespace{
         return VGears::Event(VGears::ET_KEY_IMPULSE, static_cast<float>(key), 0);
     }
 
+    // Binds the controls of the free camera to some keys, and gives back the previous ones and
+    // releases all of them at the end.
+    struct Controls{
+
+        Controls(InputManager& input): input(input){
+            const char* names[] = {"walk_up", "walk_down", "walk_left", "walk_right", "L1", "R1"};
+            const char* keys[] = {"W", "S", "A", "D", "1", "0"};
+            for (int i = 0; i < 6; ++ i){
+                previous.push_back({names[i], input.ScriptGetGameEventKeys(names[i])});
+                input.ScriptSetGameEventKeys(names[i], keys[i]);
+            }
+        }
+
+        ~Controls(){
+            for (const int key : {OIS::KC_LSHIFT, OIS::KC_W, OIS::KC_S, OIS::KC_A, OIS::KC_D, OIS::KC_1, OIS::KC_0})
+                input.ButtonPressed(key, 0, false);
+            for (const auto& bind : previous) input.ScriptSetGameEventKeys(bind.first, bind.second.c_str());
+            InputEventArray events;
+            input.GetInputEvents(events);
+        }
+
+        void Hold(const int key){input.ButtonPressed(key, 0, true);}
+        void Release(const int key){input.ButtonPressed(key, 0, false);}
+
+        InputManager& input;
+        std::vector<std::pair<const char*, std::string>> previous;
+    };
+
 }
 
 BOOST_FIXTURE_TEST_SUITE(TestCameraManager, Fixture)
@@ -74,21 +103,39 @@ BOOST_AUTO_TEST_CASE(TheFreeCameraMovesTheScene){
     // The scroll is ignored while it is free.
     camera.Set2DScroll(Ogre::Vector2(5, 5));
     BOOST_CHECK_EQUAL(camera.Get2DScroll(), Ogre::Vector2(5, 5));
+    Controls controls(*host.input);
     const Ogre::Vector3 start = root->getPosition();
-    camera.Input(Key(OIS::KC_W), 1.0f);
-    const Ogre::Vector3 forward = root->getPosition();
-    BOOST_CHECK(forward != start);
-    camera.Input(Key(OIS::KC_S), 1.0f);
+    host.timer->AddTime(0.1f);
+    // Without Shift, the controls are the ones of the game.
+    controls.Hold(OIS::KC_W);
+    BOOST_CHECK(host.input->IsGameEventPressed("walk_up"));
+    camera.UpdateDebug();
+    BOOST_CHECK_EQUAL(root->getPosition(), start);
+    // With it, they only move the camera.
+    controls.Hold(OIS::KC_LSHIFT);
+    BOOST_CHECK(!host.input->IsGameEventPressed("walk_up"));
+    camera.UpdateDebug();
+    BOOST_CHECK(root->getPosition() != start);
+    controls.Release(OIS::KC_W);
+    controls.Hold(OIS::KC_S);
+    camera.UpdateDebug();
     BOOST_CHECK((root->getPosition() - start).length() < 0.001f);
-    camera.Input(Key(OIS::KC_A), 1.0f);
-    camera.Input(Key(OIS::KC_D), 1.0f);
-    BOOST_CHECK((root->getPosition() - start).length() < 0.001f);
-    // The shift key makes it four times faster.
-    host.input->ButtonPressed(OIS::KC_LSHIFT, 0, true);
-    camera.Input(Key(OIS::KC_W), 1.0f);
-    const float fast = (root->getPosition() - start).length();
-    host.input->ButtonPressed(OIS::KC_LSHIFT, 0, false);
-    BOOST_CHECK_CLOSE(fast, (forward - start).length() * 4.0f, 0.1f);
+}
+
+BOOST_AUTO_TEST_CASE(TheFreeCameraTurnsWithShiftAndL1R1){
+    camera.SetCameraFree(true);
+    Controls controls(*host.input);
+    const Ogre::Quaternion start = root->getOrientation();
+    host.timer->AddTime(0.1f);
+    controls.Hold(OIS::KC_LSHIFT);
+    controls.Hold(OIS::KC_1);
+    BOOST_CHECK(!host.input->IsGameEventPressed("L1"));
+    camera.UpdateDebug();
+    BOOST_CHECK(!root->getOrientation().equals(start, Ogre::Degree(0.01f)));
+    controls.Release(OIS::KC_1);
+    controls.Hold(OIS::KC_0);
+    camera.UpdateDebug();
+    BOOST_CHECK(root->getOrientation().equals(start, Ogre::Degree(0.1f)));
 }
 
 BOOST_AUTO_TEST_CASE(TheFreeCameraTurnsWithTheRightButtonAndTheMouse){
@@ -107,8 +154,13 @@ BOOST_AUTO_TEST_CASE(TheFreeCameraTurnsWithTheRightButtonAndTheMouse){
 }
 
 BOOST_AUTO_TEST_CASE(ANormalCameraIgnoresTheFreeCameraKeys){
+    Controls controls(*host.input);
     const Ogre::Vector3 start = root->getPosition();
-    camera.Input(Key(OIS::KC_W), 1.0f);
+    host.timer->AddTime(0.1f);
+    controls.Hold(OIS::KC_LSHIFT);
+    controls.Hold(OIS::KC_W);
+    BOOST_CHECK(host.input->IsGameEventPressed("walk_up"));
+    camera.UpdateDebug();
     BOOST_CHECK_EQUAL(root->getPosition(), start);
     camera.Input(Key(OIS::KC_W));
 }
@@ -116,11 +168,22 @@ BOOST_AUTO_TEST_CASE(ANormalCameraIgnoresTheFreeCameraKeys){
 BOOST_AUTO_TEST_CASE(TheConsoleCommandTogglesTheFreeCamera){
     ConfigCmd* command = ConfigCmdHandler::getSingleton().Find("camera_free");
     BOOST_REQUIRE(command != nullptr);
+    Controls controls(*host.input);
     command->GetHandler()({"camera_free", "true"});
+    BOOST_CHECK(camera.IsCameraFree());
     const Ogre::Vector3 start = root->getPosition();
-    camera.Input(Key(OIS::KC_W), 1.0f);
+    host.timer->AddTime(0.1f);
+    controls.Hold(OIS::KC_LSHIFT);
+    controls.Hold(OIS::KC_W);
+    camera.UpdateDebug();
     BOOST_CHECK(root->getPosition() != start);
+    // Turning it off puts the view back.
     command->GetHandler()({"camera_free", "false"});
+    BOOST_CHECK(!camera.IsCameraFree());
+    BOOST_CHECK((root->getPosition() - start).length() < 0.001f);
+    // Without a value it only shows how it is used.
+    command->GetHandler()({"camera_free"});
+    BOOST_CHECK(!camera.IsCameraFree());
     Ogre::StringVector completion;
     command->GetCompletion()(completion);
     BOOST_CHECK_EQUAL(completion.size(), 2u);
@@ -171,19 +234,19 @@ BOOST_AUTO_TEST_CASE(ScriptsSetTheCameraAndReadTheView){
 
 BOOST_AUTO_TEST_CASE(PointsAreProjectedToTheScreen){
     camera.Set2DCamera(Ogre::Vector3(0, 0, 10), Ogre::Quaternion::IDENTITY, Ogre::Radian(Ogre::Math::PI / 4.0f));
-    // The point in front of the camera, in the middle of the screen: 1280x720 pixels, and the UI has 720 of height.
+    // The point in front of the camera, in the middle of the screen: the 4:3 viewport of the 1280x720 window is 960x720.
     const Ogre::Vector3 centre = camera.ProjectPointToScreen(Ogre::Vector3(0, 0, 0));
-    BOOST_CHECK_CLOSE(centre.x, 640.0f, 0.1f);
+    BOOST_CHECK_CLOSE(centre.x, 480.0f, 0.1f);
     BOOST_CHECK_CLOSE(centre.y, 360.0f, 0.1f);
     const auto ui = camera.ScriptProjectToUi(0, 0, 0);
-    BOOST_CHECK_CLOSE(std::get<0>(ui), 640.0f, 0.1f);
+    BOOST_CHECK_CLOSE(std::get<0>(ui), 480.0f, 0.1f);
     BOOST_CHECK_CLOSE(std::get<1>(ui), 360.0f, 0.1f);
-    BOOST_CHECK(camera.ProjectPointToScreen(Ogre::Vector3(1, 0, 0)).x > 640.0f);
+    BOOST_CHECK(camera.ProjectPointToScreen(Ogre::Vector3(1, 0, 0)).x > 480.0f);
 }
 
 BOOST_AUTO_TEST_CASE(ResizeAndEmptyManagerFunctions){
     camera.OnResize();
-    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getAspectRatio(), 1280.0f / 720.0f, 0.01f);
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getAspectRatio(), 4.0f / 3.0f, 0.01f);
     BOOST_CHECK(camera.getViewport() != nullptr);
     camera.UpdateDebug();
     camera.ClearField();

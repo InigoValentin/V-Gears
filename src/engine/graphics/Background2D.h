@@ -824,6 +824,39 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         float layer_scroll_offset_[LAYER_COUNT][2];
 
         /**
+         * A call of a script to the background, kept to show it in the debug overlay.
+         */
+        struct DebugEvent{
+
+            /** The call, as it is written in the scripts. */
+            Ogre::String text;
+
+            /** Time of the last time it was called, in seconds of the overlay clock. */
+            float time;
+
+            /** Times it was called in a row. */
+            unsigned int count;
+        };
+
+        /**
+         * Records a call of a script to the background, if the debug overlay is on. A call equal
+         * to the last one is counted instead of added.
+         *
+         * @param[in] text The call, as it is written in the scripts.
+         */
+        void LogDebugEvent(const Ogre::String& text);
+
+        /**
+         * The last calls of the scripts to the background, the newest at the end.
+         */
+        std::vector<DebugEvent> debug_events_;
+
+        /**
+         * Seconds the debug overlay has been on. It is the clock of debug_events_.
+         */
+        float debug_time_ = 0;
+
+        /**
          * Sets the layers to the state they have when a background is loaded.
          */
         void ResetLayers();
@@ -859,6 +892,9 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
          * The size of the virtual screen.
          */
         Ogre::Vector2 virtual_screen_size_;
+
+        /// The field scale the depths of the tiles were divided by (1 when they were not).
+        float depth_scale_ = 1.0f;
 
         /**
          * State of an animation.

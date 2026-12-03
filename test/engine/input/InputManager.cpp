@@ -128,7 +128,7 @@ BOOST_AUTO_TEST_CASE(MouseEvents){
 
 BOOST_AUTO_TEST_CASE(GameEventsAreMadeByTheirKeys){
     input.BindGameEvent("Jump", ButtonList{OIS::KC_SPACE});
-    input.BindGameEvent("Combo", ButtonList{OIS::KC_LCONTROL, OIS::KC_SPACE});
+    input.BindGameEvent("Combo", ButtonList{OIS::KC_LMENU, OIS::KC_SPACE});
     input.ButtonPressed(OIS::KC_SPACE, ' ', true);
     InputEventArray events = Events();
     BOOST_CHECK_EQUAL(Named(events, "Jump", VGears::ET_KEY_PRESS), 1);
@@ -138,7 +138,7 @@ BOOST_AUTO_TEST_CASE(GameEventsAreMadeByTheirKeys){
     input.ButtonPressed(OIS::KC_SPACE, ' ', false);
     BOOST_CHECK_EQUAL(Named(Events(), "Jump", VGears::ET_KEY_RELEASE), 1);
     // With the first key down, the combination wins over the single key.
-    input.ButtonPressed(OIS::KC_LCONTROL, 0, true);
+    input.ButtonPressed(OIS::KC_LMENU, 0, true);
     Events();
     input.ButtonPressed(OIS::KC_SPACE, ' ', true);
     events = Events();
@@ -164,14 +164,32 @@ BOOST_AUTO_TEST_CASE(GameEventsAreNotMadeWhileTheConsoleIsOpen){
 }
 
 BOOST_AUTO_TEST_CASE(KeysOfAGameEventCanBeReplacedAndRead){
-    input.ScriptSetGameEventKeys("Fire", "F, LCtrl+Z");
-    BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Fire"), "F,LCtrl+Z");
+    input.ScriptSetGameEventKeys("Fire", "F, LAlt+Z");
+    BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Fire"), "F,LAlt+Z");
     input.ScriptSetGameEventKeys("Fire", "G");
     BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Fire"), "G");
     // A name of a key that does not exist is not bound, and an empty one neither.
     input.ScriptSetGameEventKeys("Fire", "NotAKey, ,H");
     BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Fire"), "H");
     BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Nothing"), "");
+}
+
+BOOST_AUTO_TEST_CASE(KeysOfTheDebugToolsCanNotBeGameControls){
+    input.ScriptSetGameEventKeys("Kept", "M");
+    // With no valid combination, the event keeps its keys.
+    input.ScriptSetGameEventKeys("Kept", "F5, LShift+A, RCtrl");
+    BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Kept"), "M");
+    // The valid ones are used and the reserved ones dropped.
+    input.ScriptSetGameEventKeys("Kept", "LCtrl+Z, N");
+    BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Kept"), "N");
+    input.BindGameEvent("Reserved", ButtonList{OIS::KC_F1});
+    BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Reserved"), "");
+    // The key capture reports them as unknown, so the script asks again.
+    input.ScriptCaptureNextKey();
+    input.ButtonPressed(OIS::KC_LSHIFT, 0, true);
+    InputEventArray events = Events();
+    BOOST_REQUIRE_EQUAL(events.size(), 1u);
+    BOOST_CHECK_EQUAL(events[0].param1, static_cast<float>(OIS::KC_UNASSIGNED));
 }
 
 BOOST_AUTO_TEST_CASE(DefaultKeysCanBeRememberedAndRestored){
@@ -216,10 +234,10 @@ BOOST_AUTO_TEST_CASE(ConsoleCommandsBindKeys){
     commands.Find("bind_game_event")->GetHandler()({"bind_game_event", "WrongKey", "Bound"});
     BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Bound"), "M,N");
     // A key that runs a command: the one that sets the keys of an event.
-    commands.Find("bind")->GetHandler()({"bind", "F5", "set_game_event_keys Run O"});
-    commands.Find("bind")->GetHandler()({"bind", "F6", "no_such_command"});
+    commands.Find("bind")->GetHandler()({"bind", "P", "set_game_event_keys Run O"});
+    commands.Find("bind")->GetHandler()({"bind", "I", "no_such_command"});
     commands.Find("bind")->GetHandler()({"bind", "WrongKey", "set_game_event_keys Run O"});
-    input.ButtonPressed(OIS::KC_F5, 0, true);
+    input.ButtonPressed(OIS::KC_P, 'p', true);
     BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Run"), "O");
 }
 

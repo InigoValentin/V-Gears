@@ -337,6 +337,14 @@ class UiWidget{
         Ogre::Vector4 GetFinalScissor(bool& scissor) const;
 
         /**
+         * Gets the scissor area of the widget in pixels of the render window. The scissor values
+         * are relative to the game viewport, but the render system uses the window as reference.
+         *
+         * @return The scissor area of the widget moved by the position of the game viewport.
+         */
+        Ogre::Rect GetWindowScissor() const;
+
+        /**
          * Retrieves the final rotation of the widget.
          *
          * @return The final orientation.

@@ -24,7 +24,7 @@
  */
 template<>DialogsManager *Ogre::Singleton< DialogsManager >::msSingleton = NULL;
 
-ConfigVar cv_debug_message("debug_message", "Draw message debug", "false");
+ConfigVar cv_debug_message("debug_message", "Draw message debug", "0");
 
 Ogre::String message_state_string[5] = {
   "Closed", "Show Window", "Show Text", "Opened", "Hide Window"
@@ -151,6 +151,9 @@ void DialogsManager::OpenDialog(const char* d_name, int x, int y, int w, int h){
         const ScriptId script = ScriptManager::getSingleton().GetCurrentScriptId();
         if (data->mode_owner != script.entity + "/" + script.function) ResetMessageMode(id);
     }
+    // The cursor of a choice (set_cursor) belongs to one text: one left over from a window that was
+    // closed without choosing (a map change in the middle of an ASK) must not show in this one.
+    data->show_cursor = false;
     data->x = x;
     data->y = y;
     data->w = w;
@@ -478,6 +481,7 @@ void DialogsManager::HideMessage(const int id){
     messages_[id]->number.clear();
     messages_[id]->number_digits = 0;
     messages_[id]->last_text.clear();
+    messages_[id]->show_cursor = false;
     if (messages_[id]->window != NULL) messages_[id]->window->SetVisible(false);
     if (messages_[id]->cursor != NULL) messages_[id]->cursor->SetVisible(false);
     messages_[id]->text_area->SetVisible(false);
@@ -604,7 +608,8 @@ void DialogsManager::UpdateField(){
         DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
         DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
         DEBUG_DRAW.SetScreenSpace(true);
-        int y = 34;
+        // The list is in the bottom left corner.
+        float y = DEBUG_DRAW.ScreenHeight() - 10.0f - 16.0f * messages_.size();
         for (unsigned int i = 0; i < messages_.size(); ++ i){
             Ogre::String caption;
             caption += "Message " + Ogre::StringConverter::toString(i) + ": "

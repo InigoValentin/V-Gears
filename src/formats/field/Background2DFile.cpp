@@ -81,6 +81,10 @@ namespace VGears{
 
     Ogre::Radian Background2DFile::GetFov() const{return fov_;}
 
+    void Background2DFile::SetDepthScale(const Ogre::Real depth_scale){depth_scale_ = depth_scale;}
+
+    Ogre::Real Background2DFile::GetDepthScale() const{return depth_scale_;}
+
     Background2DFile::TileList& Background2DFile::GetTiles(){return tiles_;}
 
 }

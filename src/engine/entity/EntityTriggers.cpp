@@ -125,6 +125,7 @@ void EntityTriggers::CheckLines(
                 ScriptManager::getSingleton().ScriptRequest(
                   trigger, "on_approach", 1, entity->GetName(), "", false, false
                 );
+                lines[i]->RecordEvent("on_approach");
             }
 
             // Check on move to line.
@@ -141,6 +142,7 @@ void EntityTriggers::CheckLines(
                 ScriptManager::getSingleton().ScriptRequest(
                   trigger, "on_cross", 1, entity->GetName(), "", false, false
                 );
+                lines[i]->RecordEvent("on_cross");
             }
 
             // Check on cross line.
@@ -161,6 +163,7 @@ void EntityTriggers::CheckLines(
                       trigger, "on_near", 1, entity->GetName(), "", true, true
                     );
                     lines[i]->ResetNearEventCooldown();
+                    lines[i]->RecordEvent("on_near");
                 }
                 else lines[i]->DecreaseNearEventCooldown();
             }
@@ -178,6 +181,7 @@ void EntityTriggers::CheckLines(
                 ScriptManager::getSingleton().ScriptRequest(
                   trigger, "on_near_once", 1, entity->GetName(), "", false, false
                 );
+                lines[i]->RecordEvent("on_near_once");
 
             }
 
@@ -193,6 +197,7 @@ void EntityTriggers::CheckLines(
                 ScriptManager::getSingleton().ScriptRequest(
                   trigger, "on_leave", 1, entity->GetName(), "", false, false
                 );
+                lines[i]->RecordEvent("on_leave");
             }
 
             // If the entity is far enough from the line, mark every trigger as inactive
@@ -272,6 +277,7 @@ void EntityTriggers::InteractWithLines(const std::vector<EntityTrigger*>& lines)
             const bool added = ScriptManager::getSingleton().ScriptRequest(
               script_entity, "on_interact", INTERACT_SCRIPT_PRIORITY, "", "", false, false
             );
+            line->RecordEvent("on_interact");
             if (added == false){
                 LOG_WARNING(
                   "Script 'on_interact' for entity '" + line->GetName() + "' doesn't exist."

@@ -41,9 +41,20 @@ class Walkmesh{
         virtual ~Walkmesh();
 
         /**
-         * Updates the walkmesh with debug information.
+         * Draws the walkmesh, if the debug variable asks for it.
+         *
+         * The edges that can't be crossed are red (they have no neighbour, or the neighbour is
+         * locked) and the ones that lead to another triangle are faint white. Locked triangles are
+         * hatched in orange. The triangle of the player is hatched in green. At level 2 the
+         * triangles near the player also have their number.
+         *
+         * @param[in] player_triangle Triangle the player is on, -1 if there is no player.
+         * @param[in] player_position Position of the player, to show only the numbers of the
+         * triangles around it.
          */
-        void UpdateDebug();
+        void UpdateDebug(
+          const int player_triangle = -1, const Ogre::Vector3& player_position = Ogre::Vector3::ZERO
+        );
 
         /**
          * Deletes all the triangles in the walkmesh.

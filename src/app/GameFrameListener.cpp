@@ -21,6 +21,7 @@
 #include "engine/config/ConfigVar.h"
 #include "engine/ui/Console.h"
 #include "engine/graphics/DebugDraw.h"
+#include "engine/input/DebugKeys.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/input/InputManager.h"
 #include "common/Logger.h"
@@ -29,7 +30,7 @@
 #include "engine/ui/UiManager.h"
 #include "engine/ui/DialogsManager.h"
 
-ConfigVar cv_debug_fps("debug_fps", "Debug FPS", "false");
+ConfigVar cv_debug_fps("debug_fps", "Debug FPS", "0");
 
 GameFrameListener::GameFrameListener(Ogre::RenderWindow* win):
   window_(win), input_manager_(0), keyboard_(0)
@@ -71,6 +72,13 @@ GameFrameListener::~GameFrameListener(){
 
 bool GameFrameListener::frameStarted(const Ogre::FrameEvent& evt){
     Timer::getSingleton().AddTime(evt.timeSinceLastFrame);
+    // Delivers the window events (resize, close) to the window listeners.
+    Ogre::WindowEventUtilities::messagePump();
+    // The resize events do not reach the game on every window system, so the size the window
+    // really has is also read here.
+    window_->windowMovedOrResized();
+    if (window_->getWidth() != fitted_width_ || window_->getHeight() != fitted_height_)
+        windowResized(window_);
     if(VGears::g_ApplicationState == VGears::G_EXIT) return false;
     if(keyboard_) keyboard_->capture();
     if(mouse_) mouse_->capture();
@@ -101,25 +109,31 @@ bool GameFrameListener::frameStarted(const Ogre::FrameEvent& evt){
 bool GameFrameListener::frameEnded(const Ogre::FrameEvent& evt){
     if(cv_debug_fps.GetB() == true){
         const Ogre::RenderTarget::FrameStats& stats = window_->getStatistics();
-        DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
+        DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.RIGHT);
         DEBUG_DRAW.SetScreenSpace(true);
         DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 1, 1, 1));
-        DEBUG_DRAW.Text(10, 10, "Current FPS:" + Ogre::StringConverter::toString(stats.lastFPS));
+        DEBUG_DRAW.Text(
+          DEBUG_DRAW.ScreenWidth() - 10, 10, "Current FPS:" + Ogre::StringConverter::toString(stats.lastFPS)
+        );
     }
+    DebugKeys::Draw(evt.timeSinceLastFrame);
     return true;
 }
 
 void GameFrameListener::windowMoved(Ogre::RenderWindow* rw){}
 
 void GameFrameListener::windowResized(Ogre::RenderWindow *rw){
+    fitted_width_ = rw->getWidth();
+    fitted_height_ = rw->getHeight();
     if(mouse_){
         const OIS::MouseState& ms = mouse_->getMouseState();
         ms.width = (int)rw->getWidth();
         ms.height = (int)rw->getHeight();
     }
+    // The camera manager fits the viewport first, the others use its size.
+    CameraManager::getSingleton().OnResize();
     Console::getSingleton().OnResize();
     UiManager::getSingleton().OnResize();
-    CameraManager::getSingleton().OnResize();
     EntityManager::getSingleton().OnResize();
 }
 

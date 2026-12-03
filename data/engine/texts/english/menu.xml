@@ -196,6 +196,7 @@
     <text name="ConfigMenuLabelMovement"><colour value="0 0.8 1">Movement</colour></text>
     <text name="ConfigMenuLabelCameraAngle"><colour value="0 0.8 1">Camera angle</colour></text>
     <text name="ConfigMenuLabelMagicOrder"><colour value="0 0.8 1">Magic order</colour></text>
+    <text name="ConfigMenuLabelDisplay"><colour value="0 0.8 1">Display</colour></text>
     <text name="ConfigMenuInitial">Initial</text>
     <text name="ConfigMenuMemory">Memory</text>
     <text name="ConfigMenuActive">Active</text>
@@ -207,6 +208,8 @@
     <text name="ConfigMenuFix">Fix</text>
     <text name="ConfigMenuWalk">Walk</text>
     <text name="ConfigMenuRun">Run</text>
+    <text name="ConfigMenuWindowed">Windowed</text>
+    <text name="ConfigMenuFullscreen">Fullscreen</text>
     <text name="ConfigMenuMagicNo">No.</text>
     <text name="ConfigMenuMagicOrder1">restore attack indirect</text>
     <text name="ConfigMenuMagicOrder2">restore indirect attack</text>
@@ -232,6 +235,8 @@
     <text name="ConfigMenuSoundEffects"><colour value="0 0.8 1">Effects</colour></text>
     <text name="ConfigMenuActiveOff"><colour value="0.45 0.45 0.35">Active</colour></text>
     <text name="ConfigMenuAutoOff"><colour value="0.45 0.45 0.35">Auto</colour></text>
+    <text name="ConfigMenuWindowedOff"><colour value="0.45 0.45 0.35">Windowed</colour></text>
+    <text name="ConfigMenuFullscreenOff"><colour value="0.45 0.45 0.35">Fullscreen</colour></text>
     <text name="ConfigMenuFixOff"><colour value="0.45 0.45 0.35">Fix</colour></text>
     <text name="ConfigMenuInitialOff"><colour value="0.45 0.45 0.35">Initial</colour></text>
     <text name="ConfigMenuMemoryOff"><colour value="0.45 0.45 0.35">Memory</colour></text>
@@ -253,7 +258,8 @@
     <text name="ConfigMenuControlL1"><colour value="0 0.8 1">L1</colour></text>
     <text name="ConfigMenuControlR1"><colour value="0 0.8 1">R1</colour></text>
     <text name="ConfigMenuControlRun"><colour value="0 0.8 1">Run</colour></text>
-    <text name="ConfigMenuHelp12">Press the new key for this action. Esc cancels</text>
+    <text name="ConfigMenuHelp12">Choose whether the game runs in a window or in full screen</text>
+    <text name="ConfigMenuHelp13">Press the new key for this action. Esc cancels</text>
     <text name="MagicMenuTitle">Magic</text>
     <text name="MagicMenuMagic">Magic</text>
     <text name="MagicMenuSummon">Summon</text>
