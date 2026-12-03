@@ -24,6 +24,7 @@
 #include "engine/config/ConfigCmdHandler.h"
 #include "engine/config/ConfigVar.h"
 #include "engine/config/ConfigVarHandler.h"
+#include "engine/entity/EntityManager.h"
 #include "engine/graphics/DebugDraw.h"
 #include "engine/script/ScriptManager.h"
 #include "engine/ui/Console.h"
@@ -69,9 +70,23 @@ namespace{
     }
 
     /**
-     * Runs a line of Lua. The debug functions of the scripts check by themselves that they apply.
+     * Runs a debug function of the scripts, and shows the notice it returns. The functions check by
+     * themselves that they apply.
+     *
+     * @param[in] call Lua call, like "DebugTools.add_gil()".
      */
-    void RunLua(const char* line){ScriptManager::getSingleton().RunString(line);}
+    void RunScript(const std::string& call){
+        const std::string text = ScriptManager::getSingleton().EvaluateString(call);
+        if (text != "") Notify(text);
+    }
+
+    /**
+     * Runs a debug function of the battle. Outside battles it does nothing.
+     */
+    void RunBattle(const char* function){
+        if (!EntityManager::getSingleton().IsBattleModule()) return;
+        RunScript(std::string("UiContainer.BattleUi:") + function + "()");
+    }
 
     void ToggleConsole(){
         if (Console::getSingleton().IsVisible()) Console::getSingleton().SetToHide();
@@ -181,6 +196,26 @@ namespace{
     }
 
     /**
+     * Ctrl+Shift+F1: ends the battle, locks or unlocks Save in a field, or lets the player go over
+     * any terrain in the world map.
+     */
+    void ContextKey1(){
+        const EntityManager& entities = EntityManager::getSingleton();
+        if (entities.IsBattleModule()) RunBattle("debug_end_battle");
+        else if (entities.IsWorldModule()) Toggle("All terrains", "debug_all_terrain");
+        else RunScript("DebugTools.toggle_save()");
+    }
+
+    /**
+     * Ctrl+Shift+F2: wins the battle, or locks or unlocks PHS in a field.
+     */
+    void ContextKey2(){
+        const EntityManager& entities = EntityManager::getSingleton();
+        if (entities.IsBattleModule()) RunBattle("debug_win_battle");
+        else if (!entities.IsWorldModule()) RunScript("DebugTools.toggle_phs()");
+    }
+
+    /**
      * The debug keys. Built when first used.
      */
     const std::vector<DebugKey>& GetKeys(){
@@ -230,16 +265,40 @@ namespace{
           },
 
           {
-            OIS::KC_F1, false, true, "Ctrl+F1", "Battle: end the battle",
-            []{RunLua("UiContainer.BattleUi:debug_end_battle()");}
+            OIS::KC_F1, true, true, "Ctrl+Shift+F1", "Battle: end it. Field: Save. World: all terrains",
+            ContextKey1
           },
           {
-            OIS::KC_F2, false, true, "Ctrl+F2", "Battle: win (kill the enemies, get rewards)",
-            []{RunLua("UiContainer.BattleUi:debug_win_battle()");}
+            OIS::KC_F2, true, true, "Ctrl+Shift+F2", "Battle: win it. Field: PHS",
+            ContextKey2
           },
           {
-            OIS::KC_F3, false, true, "Ctrl+F3", "Battle: next formation camera",
-            []{RunLua("UiContainer.BattleUi:debug_next_camera()");}
+            OIS::KC_F3, true, true, "Ctrl+Shift+F3", "Battle: restore the party",
+            []{RunBattle("debug_restore_party");}
+          },
+          {
+            OIS::KC_F4, true, true, "Ctrl+Shift+F4", "Battle: invulnerable party on / off",
+            []{RunBattle("debug_toggle_invulnerable");}
+          },
+          {
+            OIS::KC_F5, true, true, "Ctrl+Shift+F5", "Battle: 9999 mode on / off",
+            []{RunBattle("debug_toggle_max_damage");}
+          },
+          {
+            OIS::KC_F6, true, true, "Ctrl+Shift+F6", "Battle: next formation camera",
+            []{RunBattle("debug_next_camera");}
+          },
+          {
+            OIS::KC_F7, true, true, "Ctrl+Shift+F7", "Battle: fill the limit of who is choosing",
+            []{RunBattle("debug_fill_limit");}
+          },
+          {
+            OIS::KC_F8, true, true, "Ctrl+Shift+F8", "Party: one level up",
+            []{RunScript("DebugTools.level_up_party()");}
+          },
+          {
+            OIS::KC_F9, true, true, "Ctrl+Shift+F9", "Add 1000 gil",
+            []{RunScript("DebugTools.add_gil()");}
           },
         };
         return keys;

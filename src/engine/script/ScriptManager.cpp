@@ -497,6 +497,19 @@ void ScriptManager::RunString(const Ogre::String& lua){
     }
 }
 
+Ogre::String ScriptManager::EvaluateString(const Ogre::String& expression){
+    const int pre_eval_index = lua_gettop(lua_state_);
+    Ogre::String result;
+    if (luaL_dostring(lua_state_, ("return " + expression).c_str()) != 0){
+        LOG_ERROR("ScriptManager::EvaluateString error: " + Ogre::String(lua_tostring(lua_state_, -1)));
+    }
+    else if (lua_gettop(lua_state_) > pre_eval_index && lua_isstring(lua_state_, -1)){
+        result = lua_tostring(lua_state_, -1);
+    }
+    lua_settop(lua_state_, pre_eval_index);
+    return result;
+}
+
 float ScriptManager::EvaluateNumber(const Ogre::String& expression, const float default_value){
     const int pre_eval_index = lua_gettop(lua_state_);
     float result = default_value;

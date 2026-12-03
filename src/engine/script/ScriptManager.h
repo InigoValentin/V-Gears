@@ -267,6 +267,14 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
         void RunString(const Ogre::String& lua);
 
         /**
+         * Evaluates a lua expression that returns a string.
+         *
+         * @param[in] expression Lua expression, like "DebugTools.add_gil()".
+         * @return The value of the expression, empty if it fails or is not a string.
+         */
+        Ogre::String EvaluateString(const Ogre::String& expression);
+
+        /**
          * Evaluates a lua expression that returns a number.
          *
          * @param[in] expression Lua expression, like "Party.get_encounter_modifier()".

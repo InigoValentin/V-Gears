@@ -21,13 +21,20 @@
 #include "engine/ui/Console.h"
 
 void CommandCameraFree(const Ogre::StringVector& params){
-    if (params.size() < 1){
+    if (params.size() < 2){
         Console::getSingleton().AddTextToOutput("Usage: /camera_free <enable>");
         return;
     }
-    CameraManager::getSingleton().SetCameraFree(
-      Ogre::StringConverter::parseBool(params[1])
-    );
+    const bool enable = Ogre::StringConverter::parseBool(params[1]);
+    CameraManager::getSingleton().SetCameraFree(enable);
+    if (enable){
+        Console::getSingleton().AddTextToOutput("Free camera on:");
+        Console::getSingleton().AddTextToOutput("  Shift + walk controls: move");
+        Console::getSingleton().AddTextToOutput("  Shift + L1 / R1: turn around the player");
+        Console::getSingleton().AddTextToOutput("  Hold the right mouse button and move the mouse: turn");
+        Console::getSingleton().AddTextToOutput("  set camera_speed <value>: speed");
+        Console::getSingleton().AddTextToOutput("  camera_free false: put the view back");
+    }
 }
 
 void CommandCameraFreeCompletition( Ogre::StringVector& complete_params ){

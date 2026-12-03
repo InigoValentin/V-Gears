@@ -1644,3 +1644,44 @@ MenuAccess.lock_for_field = function()
     end
 end
 
+--- Tools of the debug keys (see DebugKeys.cpp). They return the notice to show on the screen.
+DebugTools = {
+    --- Unlocks or locks Save, like the console commands enable_save and disable_save.
+    toggle_save = function()
+        return MenuAccess.set_enabled("SAVE", MenuAccess.is_locked(MenuAccess.ENTRY.SAVE))
+    end,
+
+    --- Unlocks or locks PHS, like the console commands enable_phs and disable_phs.
+    toggle_phs = function()
+        return MenuAccess.set_enabled("PHS", MenuAccess.is_locked(MenuAccess.ENTRY.PHS))
+    end,
+
+    --- Gives 1000 gil.
+    add_gil = function()
+        Inventory.add_money(1000)
+        return "Gil: " .. tostring(Inventory.money)
+    end,
+
+    --- Raises one level the members of the party, with the experience they are missing for it.
+    level_up_party = function()
+        local levels = {}
+        for slot = 1, Party.MAX do
+            local id = Party[slot]
+            local character = id ~= nil and Characters[id] or nil
+            if character ~= nil and character.level < Characters.MAX_LEVEL then
+                Characters.add_exp(id, math.max(0, Characters.exp_threshold(id, character.level) - (character.exp or 0)))
+            end
+            if character ~= nil then table.insert(levels, character.name .. " " .. tostring(character.level)) end
+        end
+        if #levels == 0 then return "No party" end
+        -- The maximum HP and MP on the screen of a battle changed.
+        local battle = UiContainer.BattleUi
+        if battle ~= nil and battle.active == true then
+            for i = 1, #battle.party do
+                battle:update_near_death(Battle.TargetGroup.PARTY, i)
+                battle:update_party_bars(i)
+            end
+        end
+        return "Level: " .. table.concat(levels, ", ")
+    end,
+}
