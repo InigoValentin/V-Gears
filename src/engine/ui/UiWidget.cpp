@@ -138,6 +138,8 @@ void UiWidget::Update(){
         float x = final_translate_.x;
         float y = final_translate_.y;
         DEBUG_DRAW.SetScreenSpace(true);
+        // The widgets are measured in real pixels.
+        DEBUG_DRAW.SetPixelScale(1.0f);
         DEBUG_DRAW.SetColour(Ogre::ColourValue(1, 0, 0, 1));
         int x1, y1, x2, y2, x3, y3, x4, y4;
 
@@ -307,14 +309,10 @@ void UiWidget::SetUpdateTransformation(){
 
 void UiWidget::UpdateTransformation(){
 
-    Ogre::RenderWindow* window = VGears::ApplicationInterface::Get()->getRenderWindow();
-    float res_width = static_cast<float>(window->getWidth());
-    float res_height = static_cast<float>(window->getHeight());
-    screen_width_ = res_width;
-    screen_height_ = res_height;
-
+    // The game is drawn in the 4:3 viewport, not in the whole window.
     Ogre::Viewport *viewport(CameraManager::getSingleton().getViewport());
-    viewport->setDimensions(0.0f, 0.0f, 1.0f, 1.0f);
+    screen_width_ = static_cast<float>(viewport->getActualWidth());
+    screen_height_ = static_cast<float>(viewport->getActualHeight());
 
     Ogre::Vector2 area_scale
       = (parent_ != nullptr) ? parent_->GetFinalScale() : Ogre::Vector2(1, 1);
@@ -365,6 +363,14 @@ void UiWidget::UpdateTransformation(){
         * screen_height_ * final_scale_.y / 720.0f;
     final_rotation_ = area_rotation + rotation_;
 
+    // Without a scissor of its own the widget can draw in the whole screen. The screen size
+    // changes with the window.
+    if (local_scissor_ == false){
+        scissor_top_ = 0;
+        scissor_left_ = 0;
+        scissor_bottom_ = static_cast<int>(screen_height_);
+        scissor_right_ = static_cast<int>(screen_width_);
+    }
     // Scissor update
     if (local_scissor_ == true){
         float local_x1
@@ -446,6 +452,15 @@ Ogre::Vector2 UiWidget::GetFinalTranslate() const{return final_translate_;}
 Ogre::Vector2 UiWidget::GetFinalSize() const{return final_size_;}
 
 Ogre::Vector2 UiWidget::GetFinalScale() const{return final_scale_;}
+
+Ogre::Rect UiWidget::GetWindowScissor() const{
+    const Ogre::Viewport* viewport(CameraManager::getSingleton().getViewport());
+    const int left = viewport->getActualLeft();
+    const int top = viewport->getActualTop();
+    return Ogre::Rect(
+      scissor_left_ + left, scissor_top_ + top, scissor_right_ + left, scissor_bottom_ + top
+    );
+}
 
 Ogre::Vector4 UiWidget::GetFinalScissor(bool& scissor) const{
     if (scissor_ == true){

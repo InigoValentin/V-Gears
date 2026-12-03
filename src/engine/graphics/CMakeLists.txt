@@ -10,6 +10,7 @@ vgears_sources(
     DebugDraw.cpp
     MovieCameraFrame.cpp
     MoviePlayer.cpp
+    WindowSize.cpp
     MovieState.cpp
     QuadWriter.cpp
     ScreenFade.cpp

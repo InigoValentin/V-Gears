@@ -184,6 +184,11 @@ int main(int argc, char *argv[]){
             std::ifstream controls("./user/controls.cfg");
             if (controls.good()) config.Execute("./user/controls.cfg");
         }
+        // Display mode chosen by the player, if any.
+        {
+            std::ifstream display("./user/display.cfg");
+            if (display.good()) config.Execute("./user/display.cfg");
+        }
 
         // Initialize UID and run it's scripts.
         ui_manager->Initialise();

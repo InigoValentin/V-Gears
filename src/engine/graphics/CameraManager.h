@@ -60,9 +60,10 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
         void Input(const VGears::Event& event , Ogre::Real time_since_last_frame);
 
         /**
-         * Trigered when the viewport is resized.
+         * Trigered when the window is resized.
          *
-         * Resets the aspect ratio.
+         * Fits the viewport to the largest centered 4:3 area of the window and resets the aspect
+         * ratio.
          */
         void OnResize() override;
 
@@ -280,9 +281,22 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
         Ogre::Camera *camera_;
 
         /**
-         * The viewport.
+         * Places the game viewport in the largest centered 4:3 area of the window. The rest of
+         * the window is left black (pillarbox or letterbox).
+         */
+        void FitViewport();
+
+        /**
+         * The viewport. It only covers the 4:3 area of the window.
          */
         Ogre::Viewport *viewport_;
+
+        /**
+         * Full window viewport that only clears the window to black, so the bars around the game
+         * viewport are never left with old content. It uses a camera of its own scene manager, so
+         * the render queue listeners of the game do not draw in it.
+         */
+        Ogre::Viewport *bars_viewport_;
 
         /**
          * The initial position of the camera, saved when created.

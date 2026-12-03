@@ -94,7 +94,21 @@ DebugDraw::~DebugDraw(){
 
 void DebugDraw::SetColour(const Ogre::ColourValue& colour){colour_ = colour;}
 
-void DebugDraw::SetScreenSpace(const bool screen_space){screen_space_ = screen_space;}
+void DebugDraw::SetScreenSpace(const bool screen_space){
+    screen_space_ = screen_space;
+    if (screen_space_ == true) pixel_scale_ = AutoPixelScale();
+}
+
+void DebugDraw::SetPixelScale(const float scale){pixel_scale_ = scale;}
+
+float DebugDraw::AutoPixelScale() const{
+    const Ogre::Viewport* viewport(CameraManager::getSingleton().getViewport());
+    if (viewport == nullptr || viewport->getActualHeight() <= 0) return 1.0f;
+    // The positions and sizes of the debug output are given for a 768 pixels high screen.
+    return static_cast<float>(viewport->getActualHeight()) / 768.0f;
+}
+
+float DebugDraw::PixelScale() const{return (screen_space_ == true) ? pixel_scale_ : 1.0f;}
 
 void DebugDraw::SetZ(const float z){z_coordinate_ = z;}
 
@@ -118,10 +132,11 @@ void DebugDraw::Line(const float x1, const float y1, const float x2, const float
     Ogre::Viewport *viewport(CameraManager::getSingleton().getViewport());
     float width = static_cast<float>(viewport->getActualWidth());
     float height = static_cast<float>(viewport->getActualHeight());
-    float new_x1 = (screen_space_ == true) ?  ((int) x1 / width) * 2 - 1 : x1;
-    float new_y1 = (screen_space_ == true) ? -(((int) y1 / height) * 2 - 1) : y1;
-    float new_x2 = (screen_space_ == true) ?  ((int) x2 / width) * 2 - 1 : x2;
-    float new_y2 = (screen_space_ == true) ? -(((int) y2 / height) * 2 - 1) : y2;
+    const float s = PixelScale();
+    float new_x1 = (screen_space_ == true) ?  ((int) (x1 * s) / width) * 2 - 1 : x1;
+    float new_y1 = (screen_space_ == true) ? -(((int) (y1 * s) / height) * 2 - 1) : y1;
+    float new_x2 = (screen_space_ == true) ?  ((int) (x2 * s) / width) * 2 - 1 : x2;
+    float new_y2 = (screen_space_ == true) ? -(((int) (y2 * s) / height) * 2 - 1) : y2;
 
     float* write_iterator = static_cast<float*>(
       line_vertex_buffer_->lock(Ogre::HardwareBuffer::HBL_NORMAL)
@@ -193,14 +208,15 @@ void DebugDraw::Quad(
     Ogre::Viewport *viewport(CameraManager::getSingleton().getViewport());
     float width = static_cast<float>(viewport->getActualWidth());
     float height = static_cast<float>(viewport->getActualHeight());
-    float new_x1 = (screen_space_ == true) ?  ((int) x1 / width) * 2 - 1 : x1;
-    float new_y1 = (screen_space_ == true) ? -(((int) y1 / height) * 2 - 1) : y1;
-    float new_x2 = (screen_space_ == true) ?  ((int) x2 / width) * 2 - 1 : x2;
-    float new_y2 = (screen_space_ == true) ? -((y2 / height) * 2 - 1) : y2;
-    float new_x3 = (screen_space_ == true) ?  ((int) x3 / width) * 2 - 1 : x3;
-    float new_y3 = (screen_space_ == true) ? -(((int) y3 / height) * 2 - 1) : y3;
-    float new_x4 = (screen_space_ == true) ?  ((int) x4 / width) * 2 - 1 : x4;
-    float new_y4 = (screen_space_ == true) ? -(((int) y4 / height) * 2 - 1) : y4;
+    const float s = PixelScale();
+    float new_x1 = (screen_space_ == true) ?  ((int) (x1 * s) / width) * 2 - 1 : x1;
+    float new_y1 = (screen_space_ == true) ? -(((int) (y1 * s) / height) * 2 - 1) : y1;
+    float new_x2 = (screen_space_ == true) ?  ((int) (x2 * s) / width) * 2 - 1 : x2;
+    float new_y2 = (screen_space_ == true) ? -(((y2 * s) / height) * 2 - 1) : y2;
+    float new_x3 = (screen_space_ == true) ?  ((int) (x3 * s) / width) * 2 - 1 : x3;
+    float new_y3 = (screen_space_ == true) ? -(((int) (y3 * s) / height) * 2 - 1) : y3;
+    float new_x4 = (screen_space_ == true) ?  ((int) (x4 * s) / width) * 2 - 1 : x4;
+    float new_y4 = (screen_space_ == true) ? -(((int) (y4 * s) / height) * 2 - 1) : y4;
     float* write_iterator = static_cast<float*>(
       quad_vertex_buffer_->lock(Ogre::HardwareBuffer::HBL_NORMAL)
     );
@@ -268,18 +284,20 @@ void DebugDraw::Text(const float x, const float y, const Ogre::String& text){
     Ogre::Viewport *viewport(CameraManager::getSingleton().getViewport());
     float width = static_cast<float>(viewport->getActualWidth());
     float height = static_cast<float>(viewport->getActualHeight());
+    const float s = PixelScale();
+    const float font_height = font_height_ * s;
     float length = 0;
     if (text_alignment_ != LEFT){
-        for (auto &c : text) length += ((font_->getGlyphAspectRatio(c) * font_height_) / width) * 2;
+        for (auto &c : text) length += ((font_->getGlyphAspectRatio(c) * font_height) / width) * 2;
         if (text_alignment_ == CENTER) length /= 2;
     }
 
-    float current_x = (screen_space_ == true) ? ((int) x / width) * 2 - 1 : x;
+    float current_x = (screen_space_ == true) ? ((int) (x * s) / width) * 2 - 1 : x;
     current_x -= length;
-    float current_y  = (screen_space_ == true) ? -(((int) y / height) * 2 - 1) : y;
-    float char_height = -(font_height_ / height) * 2;
+    float current_y  = (screen_space_ == true) ? -(((int) (y * s) / height) * 2 - 1) : y;
+    float char_height = -(font_height / height) * 2;
     for (unsigned int i = 0; i < text.size(); ++ i){
-        float char_width = ((font_->getGlyphAspectRatio(text[i]) * font_height_) / width) * 2;
+        float char_width = ((font_->getGlyphAspectRatio(text[i]) * font_height) / width) * 2;
         float new_x1 = current_x;
         float new_y1 = current_y;
         float new_x2 = current_x + char_width;
@@ -372,7 +390,7 @@ void DebugDraw::Text(
             Ogre::ColourValue colour = colour_;
             colour.a = a;
             SetColour(colour);
-            Text(point2d.x + x, point2d.y + y, text);
+            Text(point2d.x / PixelScale() + x, point2d.y / PixelScale() + y, text);
         }
     }
 }
