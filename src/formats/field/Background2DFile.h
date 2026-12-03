@@ -166,6 +166,20 @@ namespace VGears{
             virtual Ogre::Radian GetFov() const;
 
             /**
+             * Sets the scale of the depths of the tiles: the field scale they were divided by.
+             *
+             * @param[in] depth_scale The scale, 1 when the depths are not scaled.
+             */
+            virtual void SetDepthScale(const Ogre::Real depth_scale);
+
+            /**
+             * Retrieves the scale of the depths of the tiles.
+             *
+             * @return The scale the depths were divided by.
+             */
+            virtual Ogre::Real GetDepthScale() const;
+
+            /**
              * Retrieves the list of tiles.
              */
             virtual TileList& GetTiles();
@@ -226,6 +240,9 @@ namespace VGears{
              * The background field of view.
              */
             Ogre::Radian fov_;
+
+            /// The field scale the depths of the tiles were divided by.
+            Ogre::Real depth_scale_ = 1;
 
             /**
              * The list of tiles.

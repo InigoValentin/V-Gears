@@ -860,6 +860,9 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
          */
         Ogre::Vector2 virtual_screen_size_;
 
+        /// The field scale the depths of the tiles were divided by (1 when they were not).
+        float depth_scale_ = 1.0f;
+
         /**
          * State of an animation.
          */
