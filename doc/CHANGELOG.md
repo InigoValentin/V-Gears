@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.6.1
+
+Changes since 0.6.0. Most of the work went into the debug tools and into making the game work at any window size and in full screen.
+
+**To get the fix of the field backgrounds, the fields have to be installed again.**
+
+### Display
+
+- The game is drawn in a centered 4:3 area of the window, with black bars around it, and follows the size of the window. The menus, the console and the debug text are scaled with it.
+- The config menu has a new **Display** option (Windowed or Fullscreen), which is saved in `user/display.cfg`.
+- New console command `fullscreen`, which sets, clears or toggles the full screen mode at the resolution of the desktop. `resolution` takes only a width and a height.
+- Fixed changing the resolution leaving the menus, fields, world map and battles broken.
+
+### Controls
+
+- The default key of Run is now **Z**.
+- The function keys, Shift and Control can't be used as game controls.
+
+### Debug tools
+
+- The debug keys are hard coded and can't be changed in the configuration files. They are described in the new `doc/DEBUG_KEYS.md`, and **F2** shows the list in the game.
+- **F1** to **F9**: console, key help, game speed, pause, random encounters (also in the world map), screenshot and begin menu.
+- **Shift+F1** to **F9**: the overlays, redesigned to be easier to read, some with several levels of detail. All are off by default.
+- **Ctrl+F1** to **F3**: end the battle, win it with its rewards and use the next camera of the formation.
+- **Ctrl+Shift+F1** to **F9**: tools of battles (restore the party, invulnerability, 9999 damage and healing, fill the limit and others), fields (lock and unlock Save and PHS) and the world map (cross any terrain), add 1000 gil and level up the party.
+- The old debug keys, the overlay options of the begin menu and the letter keys of the battles are removed.
+- Fixed the free camera, which could not be moved with the keyboard. The debug lines and labels follow it, and turning it off puts the view back.
+
+### Field
+
+- Fixed the skin of the face covering one or both eyes of some characters.
+- Fixed a choice cursor of a dialog showing in the next text of the same window.
+- Fixed parts of the background being drawn in front of the characters in `rootmap` and `nvdun31`.
+
 ## 0.6.0
 
 Changes since 0.5.0. The effects of the battles are now the ones of the original game: the installer runs their code in `ff7.exe` and records what they draw. The world map runs much more of its original scripts, and the game can be saved on it. The menus work as in the original, with the story events that use them.
