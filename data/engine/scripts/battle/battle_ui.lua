@@ -47,6 +47,7 @@ BattleStatus = {
     SILENCE = 7, HASTE = 8, SLOW = 9, STOP = 10, FROG = 11, SMALL = 12, SLOW_NUMB = 13,
     PETRIFY = 14, REGEN = 15, BARRIER = 16, M_BARRIER = 17, REFLECT = 18, DUAL = 19, SHIELD = 20,
     D_SENTENCE = 21, MANIPULATE = 22, BERSERK = 23, PEERLESS = 24, PARALYSIS = 25, DARKNESS = 26,
+    IMPRISONED = 31,
 }
 
 BattleStatus.NAME = {
@@ -55,6 +56,7 @@ BattleStatus.NAME = {
     "M.Barrier", "Reflect", "Dual", "Shield", "D.Sentence", "Manipulate", "Berserk", "Peerless",
     "Paralysis", "Darkness",
 }
+BattleStatus.NAME[BattleStatus.IMPRISONED] = "Imprisoned"
 
 --- Time units each timed status lasts (the table of ff7.exe at 0x7ad3e0). The other statuses last until they
 -- are cured, the character is KO'd or the battle ends. How long a unit is depends on the battle speed and on
@@ -68,8 +70,15 @@ BattleStatus.UNITS = {
 --- Statuses that stop the ATB, so the combatant can't act.
 BattleStatus.FROZEN = {
     [BattleStatus.SLEEP] = true, [BattleStatus.STOP] = true, [BattleStatus.PETRIFY] = true,
-    [BattleStatus.PARALYSIS] = true,
+    [BattleStatus.PARALYSIS] = true, [BattleStatus.IMPRISONED] = true,
 }
+
+--- Kinds of imprisonment. In an attack that imprisons, the bits of Death and Near-death are not statuses: they
+-- are the kind (ff7.exe, 0x5ca6d6). The game keeps one kind for the whole battle.
+--
+-- With PYRAMID and ARM the member is stopped and counts as down. In the WATER bubble it is paralyzed, loses HP
+-- as fast as Regen restores it and doesn't count as down (ff7.exe, 0x433932, 0x4340b9 and 0x432c9a).
+BattleStatus.TRAP = {PYRAMID = 0, WATER = 1, ARM = 3}
 
 --- Statuses that each status removes when it is inflicted (ff7.exe: the pair of the table at 0x7ad628 for Haste
 -- and Slow, and the gain of Petrify at 0x433fe0). Fury and Sadness are handled with their items.
@@ -204,8 +213,13 @@ UiContainer.BattleUi = {
     -- bring them in later.
 
     --- Checks if a combatant can be targeted. Dead ones can, by what revives.
+    --
+    -- Party members always can, unless a script says otherwise (what grabs one does).
     is_targetable = function(self, side, index)
-        if side == Battle.TargetGroup.PARTY then return true end
+        if side == Battle.TargetGroup.PARTY then
+            local member = self.party[index]
+            return member == nil or member.dead == true or member.targetable ~= false
+        end
         local enemy = self.enemies[index]
         return enemy ~= nil and (enemy.dead == true or enemy.targetable ~= false)
     end,
@@ -778,6 +792,9 @@ UiContainer.BattleUi = {
                 local on_enemies = self.cursor_target_h == 1
                 if self.target_options.fixed_row == 1 then on_enemies = self.target_options.default_enemy == 1 end
                 if on_enemies and #self.target_enemies == 0 then do return end end
+                -- Nor a party member that is grabbed.
+                if not on_enemies and self.target_type == Battle.TargetType.SINGLE
+                  and not self:is_targetable(Battle.TargetGroup.PARTY, self.cursor_target_v) then do return end end
                 -- Determine target type and target index
                 if self.target_options.fixed_row == 1 then
                     if self.target_options.default_enemy == 1 then
@@ -2203,7 +2220,12 @@ UiContainer.BattleUi = {
             end
         elseif field >= 0x20 and field < 0x40 then
             local bit = field - 0x20
-            if size ~= 0 or side ~= Battle.TargetGroup.ENEMIES then do return end end
+            if size ~= 0 then do return end end
+            -- Only the targeting of the party members does something.
+            if side == Battle.TargetGroup.PARTY then
+                if bit == 3 then c.targetable = value ~= 0 end
+                do return end
+            end
             if bit == 14 then
                 -- Invisible.
                 c.hidden = value ~= 0
@@ -2387,6 +2409,7 @@ UiContainer.BattleUi = {
         self.ai_counter = false
         self.ai_counter_count = 0
         self.ai_end_battle = false
+        self.trap_kind = BattleStatus.TRAP.PYRAMID
         self.ai_end_flags = 0
         self.ai_last_action = 0
         self.ai_last_command = 0
@@ -3646,9 +3669,10 @@ UiContainer.BattleUi = {
     --
     -- Effects have a mode (inflict, cure or toggle), and a chance between 0 and 1.
     apply_attack_effects = function(self, attack, side, index, target_count)
+        local effects, trap = self:get_trap_effects(attack.effects)
         -- The original rolls once for all the statuses of an attack.
         local roll = nil
-        for _, effect in ipairs(attack.effects) do
+        for _, effect in ipairs(effects) do
             if roll == nil then roll = self:roll_status(attack, side, index, target_count) end
             local has = self:has_status(side, index, effect.id)
             local opposite = effect.id == BattleStatus.FURY and BattleStatus.SADNESS
@@ -3671,10 +3695,36 @@ UiContainer.BattleUi = {
                 elseif effect.id == BattleStatus.NEAR_DEATH then
                     -- Near Death follows the HP, see update_near_death.
                 else
+                    if effect.id == BattleStatus.IMPRISONED and trap ~= nil then self.trap_kind = trap end
                     self:set_status(side, index, effect.id)
                 end
             end
         end
+    end,
+
+    --- Takes the kind of imprisonment out of the effects of an attack, see {@see BattleStatus.TRAP}.
+    --
+    -- @return The effects to apply (only the imprisonment, if the attack imprisons) and the kind, nil if it
+    -- doesn't.
+    get_trap_effects = function(self, effects)
+        local imprison, kind = nil, 0
+        for _, effect in ipairs(effects) do
+            if effect.id == BattleStatus.IMPRISONED then imprison = effect
+            elseif effect.id == BattleStatus.DEATH then kind = kind + 1
+            elseif effect.id == BattleStatus.NEAR_DEATH then kind = kind + 2
+            end
+        end
+        if imprison == nil then return effects, nil end
+        return {{id = BattleStatus.IMPRISONED, chance = imprison.chance, mode = "inflict"}}, kind
+    end,
+
+    --- Checks if a party member can't go on fighting: dead, petrified or imprisoned in a way that counts as
+    -- down. The battle is lost when all of them are.
+    is_party_down = function(self, index)
+        if self.party[index].dead ~= false then return true end
+        if self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.PETRIFY) then return true end
+        return self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.IMPRISONED)
+          and self.trap_kind ~= BattleStatus.TRAP.WATER
     end,
 
     --- Updates the timed statuses: expiration, and the damage of poison and the healing of regen.
@@ -3717,6 +3767,11 @@ UiContainer.BattleUi = {
                                 else
                                     self:apply_damage(side, index, -math.max(1, math.floor(stats.hp_max * BattleStatus.REGEN_FRACTION)), false)
                                 end
+                            elseif id == BattleStatus.IMPRISONED and self.trap_kind == BattleStatus.TRAP.WATER and now >= status.next_tick then
+                                -- Drowning in the water bubble, it can kill.
+                                status.next_tick = now + BattleStatus.TICK
+                                local stats = self:get_combat_stats(side, index)
+                                self:apply_damage(side, index, math.max(1, math.floor(stats.hp_max * BattleStatus.REGEN_FRACTION)), false)
                             end
                         end
                     end
@@ -4148,9 +4203,9 @@ UiContainer.BattleUi = {
         -- Some scripts end the battle (a boss that leaves, for example).
         if self.ai_end_battle == true then enemies_alive = false end
         local party_alive = false
-        -- Petrified members can't fight, so they count as down.
+        -- Petrified and some imprisoned members can't fight, so they count as down.
         for i = 1, #self.party do
-            if self.party[i].dead == false and not self:has_status(Battle.TargetGroup.PARTY, i, BattleStatus.PETRIFY) then party_alive = true end
+            if not self:is_party_down(i) then party_alive = true end
         end
         if enemies_alive and party_alive then return false end
         self.ending = true
@@ -6699,6 +6754,7 @@ UiContainer.BattleUi = {
                 -- EXP Plus and Gil Plus.
                 self.party[i].independent = Characters.get_independent(Party[i])
                 self.party[i].defending = false
+                self.party[i].targetable = true
                 -- Characters in the back row start a bit behind.
                 local entity = self:get_entity(Battle.TargetGroup.PARTY, i)
                 if entity ~= nil then

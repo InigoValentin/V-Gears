@@ -13,6 +13,7 @@
 - Enemies that join the battle later start hidden and can't be targeted until the enemy scripts bring them in, and the ones that are not active take no turns (for example Mighty Grunt, the arms of the Guardian or the parts of Hell House).
 - Fixed enemy scripts that read the magic defence of an enemy stopping with an error.
 - Chocobuckle and Time Damage do their damage: one point per battle escaped from, and the time played read as hours and minutes. The escapes are counted and saved from now on.
+- Fixed the attacks that imprison (Reno's Pyramid, the water bubble of Bottomswell and the arm grabs): the Waterball and arm grabs killed their target instead of trapping it, and a trapped character could keep acting. Trapped characters can't act now, the water bubble drains their HP, being all in pyramids or grabbed loses the battle, and a grabbed character can't be targeted.
 - The battles fought are counted too, which some field scripts read (the chocobo farm, for example).
 - A battle that can't be loaded (for example, a model is missing) is now skipped and logged, instead of leaving the game stuck.
 

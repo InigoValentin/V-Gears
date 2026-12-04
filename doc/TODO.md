@@ -362,6 +362,15 @@ The fonts are built by the installer from WINDOW.BIN (see `WindowFonts`) and dra
 - The installer could write `ffvii_en.xml` from the width table in WINDOW.BIN (third file, one byte per character: 3 bits of lead, 5 bits of width) instead of keeping it by hand. The XML in the repository matches the table except for `! " , . : ?`, which were made tighter by hand.
 - Loading TTF files makes sense only to support fonts made by users, not for the fonts of the game.
 
+## Battle: imprisoned status, what is open
+
+- Nothing is drawn around a trapped character besides the enemy models of the formation (no water bubble effect or
+  animation of the character).
+- The water bubble drains as fast as the engine's Regen heals. ff7.exe uses the same amount for both, but how often
+  it is applied is a guess, and so is that it can kill.
+- Actions already chosen are held until the character is freed, as with Stop. ff7.exe seems to drop them.
+- Not played in game: Bottomswell and the arm grabs (only their attack was applied, in another battle).
+
 ## Battle: hidden and inactive enemies, what is open
 
 The visible, targetable and main script active flags of the formations are applied, and the AI scripts can change
