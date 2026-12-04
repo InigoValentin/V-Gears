@@ -106,3 +106,37 @@ test("the attacks with a second one queue it next, once", function()
     ui:queue_follow_up(follow)
     eq(#ui.action_queue, 2)
 end)
+
+test("the second attack is done by the second hit of the effect, once", function()
+    local env, ui = new_ui()
+    env.Game.Attacks[242] = {additional = {effect = 24, modifier = 243}}
+    env.Game.Attacks[243] = {name = "Second", dmg_formula = 2, dmg_modifier = 2, power = 9,
+        target = {default_enemy = 1, default_multiple = 1}}
+    local passes = {}
+    ui.apply_hit_pass = function(_, _, action, attack, pass) passes[#passes + 1] = {action.attack_id, attack.damage.power, pass} end
+    local current = {hit_done = false, action = {actor = 1, actor_side = env.Battle.TargetGroup.PARTY,
+        command = ui.FORM_COMMAND, attack_id = 242}}
+    ui:apply_second_attack(current)
+    eq(#passes, 0, "not before the first hit")
+    current.hit_done = true
+    ui:apply_second_attack(current)
+    ui:apply_second_attack(current)
+    eq(#passes, 1)
+    eq(passes[1][1], 243)
+    eq(passes[1][2], 9)
+    eq(passes[1][3], 2)
+    truthy(current.followed)
+end)
+
+test("the attacks of the forms have the effects of the limits", function()
+    local env = sandbox({"core/config.lua", "battle/battle.lua", "battle/effect_recorded.lua"})
+    local player = env.EffectPlayer
+    env.Game = {Attacks = {[190] = {effect = 255}, [197] = {effect = 69}, [198] = {effect = 69}}}
+    player.load = function(_, number, directory)
+        if number == 255 then return nil end
+        return {number = number, directory = directory}
+    end
+    eq(player:find_recording({id = 197}).directory, player.LIMIT_PATH)
+    eq(player:find_recording({id = 190}), nil)
+    eq(player:find_recording({id = 198}), nil)
+end)

@@ -35,6 +35,10 @@ EffectPlayer = {
     FIRST_LIMIT = 128,
     LAST_LIMIT = 183,
 
+    --- Ids of the attacks of the forms of Vincent, after the techniques.
+    FIRST_FORM_ATTACK = 190,
+    LAST_FORM_ATTACK = 197,
+
     --- The attacks of the battle scenes (the ones of the enemies) start at this id.
     FIRST_ENEMY_ATTACK = 256,
 
@@ -162,7 +166,8 @@ function EffectPlayer:find_recording(attack)
     if attack.id <= 55 then return self:load(data.effect) end
     if attack.id >= 72 and attack.id <= 95 then return self:load(data.effect, self.SKILL_PATH) end
     local data_of_limit = attack.id >= self.FIRST_LIMIT_DATA and attack.id < self.END_LIMIT_DATA
-    if data_of_limit or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
+    local form = attack.id >= self.FIRST_FORM_ATTACK and attack.id <= self.LAST_FORM_ATTACK
+    if data_of_limit or form or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
         local recording = self:load(data.effect, self.LIMIT_PATH)
         -- A limit shows its effect once, when it starts, however many times it hits.
         if recording ~= nil then recording.once = true end
@@ -454,12 +459,13 @@ end
 -- @param on_end Called when it ends.
 -- @param body The body of the caster, for the effects that come from it: entity, model (its data) and, for the
 -- ones that come from a bone, bone and along (where the recording has it, along z).
+-- @param on_second Called at the second hit, for the recordings that have one.
 -- @return True if it was started. If not, the functions aren't called.
-function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body)
+function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body, on_second)
     local entity = UiContainer.BattleUi:get_entity(side, index)
     if entity == nil then return false end
     self:start(recording, {
-        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit,
+        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit, on_second = on_second,
         on_end = on_end, scene = recording.distance ~= nil and self:get_path(recording, entity, source) or nil,
         body = body, turns = side == Battle.TargetGroup.PARTY and recording.turns or nil, source = source,
     })
@@ -818,6 +824,12 @@ function EffectPlayer:update(dt)
         self:play_sounds(effect, tick)
         local hit_tick = recording.hits[1] or 0
         if tick >= hit_tick or tick >= recording.ticks then hit(effect) end
+        local second = recording.hits[2]
+        if effect.on_second ~= nil and second ~= nil and (tick >= second or tick >= recording.ticks) then
+            local call = effect.on_second
+            effect.on_second = nil
+            call()
+        end
         -- The caster moves until the hit, then what comes from it stays where it was.
         if effect.body ~= nil and (effect.lift == nil or tick < hit_tick) then effect.lift = self:get_lift(effect) end
         if tick < recording.ticks then

@@ -5,7 +5,9 @@
 ### Battles
 
 - Cait Sith's Transform works: the other members leave the battle, Cait Sith gets their HP and MP and averaged and boosted stats, and everyone shares what is left when the battle ends. The kernel data has to be installed again.
-- Fixed Satan Slam doing no damage: its second attack now follows the first.
+- Fixed Satan Slam doing no damage: its second attack now follows the first, in the middle of its effect.
+- Cait Sith grows to twice the size with Transform. The kernel data has to be installed again.
+- Fixed the attacks of Vincent's forms (Beast Flare, Livewire, Nightmare, Satan Slam) showing no effect.
 - The message with the debug keys is no longer shown when a battle starts, and the message window is only there while it has a message, which now goes away by itself by the battle message speed. Its text is centered.
 - The bar above the battle windows describes the command, spell or item under the cursor, and SELECT shows and hides it.
 - Fixed the target window of the actions that only aim at one side (summons, limits, some items) showing placeholder texts instead of the names.

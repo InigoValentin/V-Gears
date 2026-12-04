@@ -292,6 +292,8 @@ void KernelDataInstaller::WriteSlots(std::ostream& file){
     const int ATTACK_BASE = 0x5df449, SUMMON_BASE = 0x5df4e1, SLIP = 0x6d86f6, CHANCES = 0x6d885c;
     // Transform: the instruction that reads the percents added to the averaged stats, and their address.
     const int RDATA = 0x401600, MERGE_CODE = 0x5df770, MERGE_PERCENTS = 0x7ad6b8, MERGE_STATS = 8;
+    // And its effect: the instructions that set the frames Cait Sith grows for, and what its scale grows each one.
+    const int GROW_FRAMES = 0x5d4200, GROW_STEP = 0x5d420f;
     const char* const MERGE_NAMES[] = {"str", "mag", "def", "mdef", "eva", "meva", "dex", "lck"};
 
     std::stringstream out;
@@ -360,6 +362,14 @@ void KernelDataInstaller::WriteSlots(std::ostream& file){
             out << MERGE_NAMES[i] << " = " << (value > 127 ? value - 256 : value) << ", ";
         }
         out << "},\n";
+
+        // mov word [register + address], value
+        for (const int address : {GROW_FRAMES, GROW_STEP}){
+            expect(address, 0x66);
+            expect(address + 1, 0xc7);
+        }
+        const auto value = [&code](const int address){return code(address + 7) | (code(address + 8) << 8);};
+        out << "    grow = {frames = " << value(GROW_FRAMES) << ", step = " << value(GROW_STEP) << "},\n";
     }
     catch (...){
         std::cerr << "[WARNING] Can't read the reels of Cait Sith from ff7.exe." << std::endl;
@@ -368,6 +378,7 @@ void KernelDataInstaller::WriteSlots(std::ostream& file){
     file << "-- The reels of the Slots of Cait Sith: the strips, the winning lines with their attacks, the attack of\n"
       << "-- any other line, the symbols a reel can slip, and the chances (one in N) of being lucky by the symbol\n"
       << "-- of the first reel. merge: the percents that Transform adds to the averaged stats of the party.\n"
+      << "-- grow: the frames Cait Sith grows for with it, and what its scale (4096 is normal) grows each frame.\n"
       << "Game.CaitSithSlots = {\n" << out.str() << "}\n";
 }
 

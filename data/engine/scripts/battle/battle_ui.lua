@@ -3532,6 +3532,7 @@ UiContainer.BattleUi = {
         stats.mp.max = math.min(self.MERGE_MP_LIMIT, mp_max)
         stats.mp.current = math.min(stats.mp.max, mp)
         user.merged_stats = merged
+        self:grow_merged(index)
         for i = 1, #self.party do
             if i ~= index then
                 local member = self.party[i]
@@ -3555,6 +3556,7 @@ UiContainer.BattleUi = {
         self.merged = nil
         local user = self.party[merged.index]
         user.merged_stats = nil
+        self:set_merged_scale(merged.index, 1)
         local stats = Characters[user.character].stats
         local hp = user.dead and 0 or math.floor(stats.hp.current / merged.count)
         local mp = math.floor(stats.mp.current / merged.count)
@@ -3574,6 +3576,38 @@ UiContainer.BattleUi = {
             self:update_party_bars(i)
             self:show_max_hp(i, self:get_stat_max(own.hp))
         end
+    end,
+
+    --- Frames per second of the battle effects.
+    GROW_FRAMES_PER_SECOND = 15,
+
+    --- The scale that is normal in the original.
+    GROW_NORMAL_SCALE = 4096,
+
+    --- The user of Transform grows, as its effect does (ff7.exe, 0x5d41b0 and 0x5bd8dd).
+    grow_merged = function(self, index)
+        local grow = Game.CaitSithSlots ~= nil and Game.CaitSithSlots.grow or nil
+        if grow == nil then return end
+        local merged = self.merged
+        for frame = 1, grow.frames do
+            table.insert(self.delayed_calls, {
+                time = timer:get_game_time_total() + frame / self.GROW_FRAMES_PER_SECOND,
+                call = function()
+                    -- Not if the battle ended meanwhile.
+                    if self.merged == merged then
+                        self:set_merged_scale(index, 1 + grow.step * frame / self.GROW_NORMAL_SCALE)
+                    end
+                end,
+            })
+        end
+    end,
+
+    --- Sets the size of the model of a party member, 1 is its own.
+    set_merged_scale = function(self, index, factor)
+        local entity = self:get_entity(Battle.TargetGroup.PARTY, index)
+        if entity == nil then return end
+        local scale = factor * EffectPlayer.UNIT
+        entity:set_scale(scale, scale, scale)
     end,
 
     --- Shows or hides a party member: the model and the row of the window.
@@ -3651,19 +3685,38 @@ UiContainer.BattleUi = {
     --- Additional effect of the attacks that another one follows, its modifier is the second one (Satan Slam).
     FOLLOW_UP_EFFECT = 24,
 
-    --- Puts the second attack of an attack of a transformed member next in the queue.
-    queue_follow_up = function(self, action)
-        if action.follow_up or action.command ~= self.FORM_COMMAND or self.party[action.actor].dead then return end
+    --- Gets the action of the second attack of an attack of a transformed member.
+    --
+    -- @return The action, aimed, or nil if there is no second attack to do.
+    get_follow_up = function(self, action)
+        if action.follow_up or action.command ~= self.FORM_COMMAND or self.party[action.actor].dead then return nil end
         local first = Game.Attacks[action.attack_id]
         local additional = first ~= nil and first.additional or nil
         if additional == nil or additional.effect ~= self.FOLLOW_UP_EFFECT or Game.Attacks[additional.modifier] == nil then
-            return
+            return nil
         end
         local follow = {
             actor = action.actor, actor_side = action.actor_side, type = action.type, command = action.command,
             script = action.script, attack_id = additional.modifier, automatic = true, follow_up = true, no_atb = true,
         }
-        if self:aim_form_action(follow) then table.insert(self.action_queue, 1, follow) end
+        if not self:aim_form_action(follow) then return nil end
+        return follow
+    end,
+
+    --- Puts the second attack next in the queue. For when the effect of the first one doesn't do it.
+    queue_follow_up = function(self, action)
+        local follow = self:get_follow_up(action)
+        if follow ~= nil then table.insert(self.action_queue, 1, follow) end
+    end,
+
+    --- Does the second attack at the second hit of the effect of the first one, as in the original.
+    apply_second_attack = function(self, current)
+        if current.followed or not current.hit_done then return end
+        local follow = self:get_follow_up(current.action)
+        if follow == nil then return end
+        current.followed = true
+        -- As a repetition: the targets that the first attack killed are left out.
+        self:apply_hit_pass(current, follow, self:get_action_attack(follow), 2)
     end,
 
     --- Statuses that Breath of the Earth and Pulse of Life don't cure (the good ones, death and Near Death).
@@ -5617,7 +5670,11 @@ UiContainer.BattleUi = {
                 local home = queue ~= nil and queue.home or nil
                 UiContainer.BattleFx:play_recorded(
                   late, action.target_group, current.targets, land, finish,
-                  {side = actor_side, index = action.actor, position = home, attack_id = action.attack_id}
+                  {
+                      side = actor_side, index = action.actor, position = home, attack_id = action.attack_id,
+                      on_second = actor_side == Battle.TargetGroup.PARTY and action.command == self.FORM_COMMAND
+                        and function() self:apply_second_attack(current) end or nil,
+                  }
                 )
             end)
             if not ok then
@@ -6216,7 +6273,7 @@ UiContainer.BattleUi = {
         end
         if current.side == Battle.TargetGroup.ENEMIES then
             self:leave_battle(action.actor, self:get_action_attack(action))
-        else
+        elseif not current.followed then
             self:queue_follow_up(action)
         end
         self.current_action = nil

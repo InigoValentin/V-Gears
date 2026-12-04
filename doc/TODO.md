@@ -32,8 +32,8 @@ other characters are working fine.
 
 Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`), with these points open:
 
-- Transform (the three crowns): not done are its effect (limit effect 56) and anything it changes in the model of
-  Cait Sith. Whether the members that leave get experience in the original is not checked (here they do), and
+- Transform (the three crowns): its sound is not played (ff7.exe, 0x5d4221, calls 0x430c84 with 0x29, which is not
+  worked out). Whether the members that leave get experience in the original is not checked (here they do), and
   neither is what else ff7.exe turns off for the user (0x5df7f0 sets 0x99a46d).
 - The reels show words instead of the pictures of the original, and what picture each symbol is has not been checked.
 - How fast the reels move is estimated.
@@ -44,8 +44,7 @@ Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`
 Vincent's transformations are done (`BattleUi:transform`), with these points open:
 
 - The transformation itself has no effect (limit effects 45 to 48): the model just changes.
-- Satan Slam: its first part has an effect (69) that leaves many shapes out, and the second one (limit effect 78)
-  has none.
+- Satan Slam: the shapes of its effect that are textured with a copy of the screen, to distort it, are left out.
 - Which animation script of the form models is the attack (64) and the spell (65), and which attack each value of
   the AI script is, are inferred. Chaos uses one animation for both.
 - That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.
@@ -58,8 +57,9 @@ is left out). Without an effect:
 
 - Magic: Escape and Remove.
 - Enemy skills: Death Sentence and Roulette.
-- Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effects 56, 77 and 78, and
-  Vincent's transformations.
+- Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effect 77, and Vincent's
+  transformations. (The effects 56, the one of Transform, and 78 draw nothing: the first is the growth of Cait
+  Sith, and the second is part of the effect of the first attack of Satan Slam.)
 - Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
 
 The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's

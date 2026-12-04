@@ -126,6 +126,7 @@ local function with_party(env, ui)
     end
     ui.get_combat_stats = nil
     ui.set_party_present = function(_, index, value) present[index] = value end
+    ui.set_merged_scale = function(_, _, factor) present.scale = factor end
     ui.update_near_death = function() end
     ui.update_party_bars = function() end
     ui.show_max_hp = function() end
@@ -171,4 +172,21 @@ test("the members that left with Transform come back with an even part of what i
         truthy(present[i])
     end
     eq(ui:get_base_combat_stats(env.Battle.TargetGroup.PARTY, 2).str, 20)
+end)
+
+test("the user of Transform grows, and goes back to its size", function()
+    local env, ui = new_ui()
+    local present = with_party(env, ui)
+    env.Game.CaitSithSlots.grow = {frames = 4, step = 1024}
+    env.timer = {get_game_time_total = function() return 10 end}
+    ui.delayed_calls = {}
+    ui:merge_party(2)
+    eq(#ui.delayed_calls, 4)
+    ui.delayed_calls[4].call()
+    eq(present.scale, 2)
+    ui:unmerge_party()
+    eq(present.scale, 1)
+    present.scale = nil
+    ui.delayed_calls[3].call()
+    eq(present.scale, nil, "not after the battle")
 end)
