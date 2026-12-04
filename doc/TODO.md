@@ -37,12 +37,6 @@ Not done yet (kernel data in ff7.exe, ids 170-176, see `get_special_limit` in `b
 - Vincent's transformations (additional effect 3 with modifiers 0 to 3): they change the model, the
   stats and the commands during the battle.
 
-## Battle: attacks that do no damage yet
-
-The Chocobuckle and Time Damage attacks (formula 6, modifiers 9 and 11) read counters of the savegame (escapes
-and play time), and do no damage (see `calculate_attack` in `battle_ui.lua`). The play time is counted now
-(`timer:get_play_time`), so Time Damage can be done. The escapes are not counted.
-
 ## Battle: effects that are missing
 
 The installer records the effects from ff7.exe (`EffectRecorder`, the lists `GetSupported...` say why each one

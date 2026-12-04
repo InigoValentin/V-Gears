@@ -1545,6 +1545,7 @@ UiContainer.BattleUi = {
             print("Escaped from the battle.")
             Battle.escaped = true
             Battle.result = Battle.Result.ESCAPED
+            Battle.count_escape()
             self:start_escape()
             return true
         end
@@ -2628,11 +2629,14 @@ UiContainer.BattleUi = {
                 end
             end
         end
+        -- Time Damage reads the time played.
+        local play_time = (formula == 6 and modifier == 11) and timer:get_play_time() or 0
         local amount
         amount, result.mp, result.extra_mp = BattleFormulas.base_amount({
             formula = formula, modifier = modifier, power = power, is_item = is_item, a = a, t = t, mp = result.mp,
             restores = (data.restore or 0) == 1, mp_damage = data.mp_damage, revives = self:attack_revives(attack),
             attack_bonus = data.attack_bonus, kills = kills, materia_count = materia_count,
+            escapes = Battle.get_escapes(), play_time = play_time,
             attacker_small = attacker_has(BattleStatus.SMALL), attacker_frog = attacker_has(BattleStatus.FROG),
             attacker_berserk = attacker_has(BattleStatus.BERSERK),
         })

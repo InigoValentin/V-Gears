@@ -31,6 +31,7 @@ UiContainer.Fade = {
         fade:set_alpha( 0 )
         fade:set_colour( 0, 0, 0 )
         if started then
+            Battle.count_battle()
             UiContainer.BattleUi.show( UiContainer.BattleUi )
         else
             Battle.cancel()

@@ -44,3 +44,26 @@ test("a chained battle that can't start doesn't show the battle interface", func
     env.Battle.chain(5)
     falsy(calls.requested)
 end)
+
+test("the escapes are counted in the game variables, 16 bits", function()
+    local env = sandbox({"core/config.lua", "core/data.lua", "battle/battle.lua"})
+    eq(env.Battle.get_escapes(), 0)
+    env.Battle.count_escape()
+    env.Battle.count_escape()
+    eq(env.Battle.get_escapes(), 2)
+    eq(env.Banks[2][26], 2, "where the field scripts read it")
+    env.Banks[2][26] = 65535
+    env.Battle.count_escape()
+    eq(env.Battle.get_escapes(), 0)
+end)
+
+test("the battles are counted in the game variables, 16 bits", function()
+    local env = sandbox({"core/config.lua", "core/data.lua", "battle/battle.lua"})
+    env.Battle.count_battle()
+    eq(env.Battle.get_battles(), 1)
+    eq(env.Banks[2][24], 1, "where the field scripts read it")
+    eq(env.Battle.get_escapes(), 0)
+    env.Banks[2][24] = 65535
+    env.Battle.count_battle()
+    eq(env.Battle.get_battles(), 0)
+end)

@@ -219,6 +219,38 @@ Battle.Result = {
 --- Result of the last battle, {@see Battle.Result}.
 Battle.result = 0
 
+--- Game variables with the number of battles fought and of battles escaped from, 16 bits each,
+-- where ff7.exe keeps them. The field scripts read them too, and they are saved with the game.
+Battle.COUNTERS_BANK = 2
+Battle.BATTLES_ADDRESS = 24
+Battle.ESCAPES_ADDRESS = 26
+
+--- Adds one to a counter, which wraps around, as in the original.
+local function count(address)
+    Banks[Battle.COUNTERS_BANK][address] = ((Banks[Battle.COUNTERS_BANK][address] or 0) + 1) % 65536
+end
+
+--- Gets the number of battles fought.
+Battle.get_battles = function()
+    return Banks[Battle.COUNTERS_BANK][Battle.BATTLES_ADDRESS] or 0
+end
+
+--- Counts a battle. As ff7.exe does, once for each battle started from a field or the world map:
+-- not for the ones that follow it.
+Battle.count_battle = function()
+    count(Battle.BATTLES_ADDRESS)
+end
+
+--- Gets the number of battles escaped from.
+Battle.get_escapes = function()
+    return Banks[Battle.COUNTERS_BANK][Battle.ESCAPES_ADDRESS] or 0
+end
+
+--- Counts a battle escaped from.
+Battle.count_escape = function()
+    count(Battle.ESCAPES_ADDRESS)
+end
+
 --- Checks if a BTLMD flag is set for the current battle.
 Battle.has_mode = function(flag)
     return math.floor(battle_manager:get_mode() / flag) % 2 == 1
