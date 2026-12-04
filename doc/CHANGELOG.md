@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Battles
+
+- A battle that can't be loaded (for example, a model is missing) is now skipped and logged, instead of leaving the game stuck.
+
 ## 0.6.1
 
 Changes since 0.6.0. Most of the work went into the debug tools and into making the game work at any window size and in full screen.

@@ -37,13 +37,6 @@ Not done yet (kernel data in ff7.exe, ids 170-176, see `get_special_limit` in `b
 - Vincent's transformations (additional effect 3 with modifiers 0 to 3): they change the model, the
   stats and the commands during the battle.
 
-## Battle: a missing model leaves the game stuck
-
-If a model of a formation can't be loaded, the exception stops `BattleManager::StartBattle` half way: the screen
-stays faded to white, the player can move on the map or the field behind it, and the next battles are black. Found
-with the model of enemy 12 (fixed in the installer). The battle should be cancelled, going back to where it was
-started, or the enemy left out.
-
 ## Battle: attacks that do no damage yet
 
 The Chocobuckle and Time Damage attacks (formula 6, modifiers 9 and 11) read counters of the savegame (escapes

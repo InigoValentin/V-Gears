@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <cmath>
+#include <stdexcept>
 #include <OgreEntity.h>
 #include <OgreMaterialManager.h>
 #include <OgreRoot.h>
@@ -123,10 +124,10 @@ void BattleManager::ClearWorld(){
     LOG_TRIVIAL("Called empty method BattleManager::ClearWorld()");
 }
 
-void BattleManager::StartBattle(const unsigned int id){
+bool BattleManager::StartBattle(const unsigned int id){
     if (module_ == Module::BATTLE){
         LOG_ERROR("Started battle in BattleManager, but the manager was already in battle mode.");
-        return;
+        return false;
     }
     // Battles can start in the world map, which is hidden and stopped while the battle lasts.
     battle_from_world_ = EntityManager::getSingleton().IsWorldModule();
@@ -144,13 +145,29 @@ void BattleManager::StartBattle(const unsigned int id){
     ScriptManager::getSingleton().SetBattleModule();
     UiManager::getSingleton().SetBattleModule();
     SetFormationId(id);
+    // A battle that can't be loaded is cancelled: left half way, the game would be stuck in it.
+    try{
+        LoadBattle();
+    }
+    catch (const std::exception& error){
+        LOG_ERROR(
+          "Battle " + std::to_string(id) + " can't be loaded, so it is cancelled: " + error.what()
+        );
+        EndBattle();
+        return false;
+    }
+    battle_loaded_ = true;
+    return true;
+}
 
+void BattleManager::LoadBattle(){
     // Load the formation XML file (name is dddd.xml)
     std::string filename = std::to_string(formation_id_);
     while (filename.length() < 4) filename = "0" + filename;
     filename = "./game/battle/formations/" + filename + ".xml";
     // This sets the data in the battle manager singleton.
     XmlFormationFile(filename).LoadFormation();
+    if (enemies_.empty()) throw std::runtime_error("There are no enemies in " + filename);
 
 
     // TODO: Music
@@ -169,6 +186,7 @@ void BattleManager::StartBattle(const unsigned int id){
         CameraManager::getSingleton().StartBattleCamera(
           camera_.at(initial_camera_).location, camera_.at(initial_camera_).orientation
         );
+    camera_started_ = !camera_.empty();
     LoadParty();
     LogCamera("Battle camera at the start of the battle");
     // Something could change the camera right after the battle starts (it seems to happen in some
@@ -184,10 +202,15 @@ void BattleManager::EndBattle(){
     }
     SetPreviousModule();
     ClearBattle();
-    CameraManager::getSingleton().EndBattleCamera();
+    // Only a camera that was started has something to go back to.
+    if (camera_started_) CameraManager::getSingleton().EndBattleCamera();
+    camera_started_ = false;
+    camera_check_frames_ = 0;
 
-    // Stop the battle music, and let the music of the field continue.
-    AudioManager::getSingleton().EndBattleMusic();
+    // Stop the battle music, and let the music of the field continue. A cancelled battle never got
+    // to change the music.
+    if (battle_loaded_) AudioManager::getSingleton().EndBattleMusic();
+    battle_loaded_ = false;
     AudioManager::getSingleton().SetPreviousModule();
     CameraManager::getSingleton().SetPreviousModule();
     DialogsManager::getSingleton().SetPreviousModule();
@@ -691,8 +714,9 @@ void BattleManager::LoadParty(){
             }
         }
         if (model == ""){
-            LOG_ERROR("No 3D model assigned to battle character " + std::to_string(party.at(index)));
-            return;
+            throw std::runtime_error(
+              "No 3D model assigned to battle character " + std::to_string(party.at(index))
+            );
         }
         const float line_x = (slot - (members.size() - 1) / 2.0f) * PARTY_SPACING;
         Ogre::Vector3 position(line_x, PARTY_Y, 0);

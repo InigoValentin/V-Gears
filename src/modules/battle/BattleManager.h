@@ -206,9 +206,13 @@ class BattleManager :
         /**
          * Starts a battle.
          *
+         * If something of the battle can't be loaded (for example, the model of an enemy), the
+         * battle is cancelled and the game stays where it was.
+         *
          * @param id Battle ID.
+         * @return True if the battle has started.
          */
-        void StartBattle(const unsigned int id);
+        bool StartBattle(const unsigned int id);
 
         /**
          * Ends the current battle.
@@ -667,7 +671,26 @@ class BattleManager :
         void ClearDynamicMeshes();
 
         /**
+         * Loads the formation and the party of the battle that is starting.
+         *
+         * @throw std::exception If the battle can't be loaded.
+         */
+        void LoadBattle();
+
+        /**
+         * Indicates if the current battle was loaded completely.
+         */
+        bool battle_loaded_ = false;
+
+        /**
+         * Indicates if the battle camera has been started.
+         */
+        bool camera_started_ = false;
+
+        /**
          * Loads the party members into the battle.
+         *
+         * @throw std::exception If a member can't be loaded.
          */
         void LoadParty();
 

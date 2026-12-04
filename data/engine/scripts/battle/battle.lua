@@ -268,8 +268,7 @@ end
 --
 -- @param id Battle ID.
 Battle.chain = function(id)
-    battle_manager:start_battle(id)
-    script:request(Script.UI, "BattleUi", "show", 0)
+    if battle_manager:start_battle(id) then script:request(Script.UI, "BattleUi", "show", 0) end
 end
 
 --- Random encounters.
@@ -294,10 +293,8 @@ Encounter.start = function(id)
     script:request(Script.UI, "Fade", "battle_transition", 0)
 end
 
---- Ends a battle.
-Battle.finish = function()
-    Battle.end_countdown()
-    battle_manager:end_battle()
+--- Gives control back to the player after a battle, or after one that couldn't start.
+local function release_player()
     -- Random encounters give control back to the player.
     if Encounter.active then
         Encounter.active = false
@@ -306,6 +303,28 @@ Battle.finish = function()
         player_lock(false)
     end
     Battle.locked_by_transition = false
+end
+
+--- Leaves the transition to a battle that couldn't start, as if it had been escaped.
+--
+-- The engine has already gone back to where the player was.
+Battle.cancel = function()
+    print("The battle " .. tostring(Battle.pending_id) .. " can't be loaded: skipping it.")
+    Battle.end_countdown()
+    Battle.won = false
+    Battle.escaped = false
+    Battle.result = 0
+    release_player()
+    -- A battle started by the scripts of the world map: they go on. As escaped, so a weapon that is
+    -- still there doesn't start the same battle at once.
+    if WorldEvents then WorldEvents.battle_ended(false, true) end
+end
+
+--- Ends a battle.
+Battle.finish = function()
+    Battle.end_countdown()
+    battle_manager:end_battle()
+    release_player()
     -- Not "request_end_sync": this can be called from the battle tick, which can't yield.
     script:request(Script.UI, "BattleUi", "hide", 0)
     -- A battle started by the scripts of the world map: they go on.
