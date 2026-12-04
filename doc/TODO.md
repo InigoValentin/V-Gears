@@ -43,8 +43,8 @@ Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`
 Vincent's transformations are done (`BattleUi:transform`), with these points open:
 
 - The transformation itself has no effect (limit effects 45 to 48): the model just changes.
-- Satan Slam does nothing: it has no power, its additional effects (24 and 121) are not decoded and its effect
-  (69) is not recorded.
+- Satan Slam does no damage: it has no power and its additional effects (24 and 121) are not decoded. Its
+  effect (69) leaves many shapes out.
 - Which animation script of the form models is the attack (64) and the spell (65), and which attack each value of
   the AI script is, are inferred. Chaos uses one animation for both.
 - That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.
@@ -57,9 +57,19 @@ is left out). Without an effect:
 
 - Magic: Slow, Ultima, Escape and Remove.
 - Enemy skills: Death Sentence, Roulette and Pandora's Box.
-- Limits: Blade Beam, Finishing Touch, Satellite Beam, Ungarmax, the ones of Tifa, Stardust Ray (a file is
-  missing), Vincent's transformations and Satan Slam.
+- Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effects 56, 77 and 78, and
+  Vincent's transformations.
 - Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
+
+Slow, Ultima, Pandora's Box and the enemy attack 119 are fixed to the screen, which the recorder doesn't
+support, and so is part of Escape.
+
+Many effects that are recorded also add parts to the third list of callbacks of ff7.exe (the one of the
+impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
+attacks, and a few of them fail then.
+
+Tifa's limits are done one at a time, and the techniques after the first one use the normal attack animation.
+In the original they are chained. Their effects have not been compared with the original.
 
 ## Battle: effects that are not exact
 

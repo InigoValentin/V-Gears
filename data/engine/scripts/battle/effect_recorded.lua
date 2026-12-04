@@ -25,6 +25,9 @@ EffectPlayer = {
     --- Directory of the files of the limit breaks.
     LIMIT_PATH = "./game/battle/effects/limit/",
 
+    --- Directory of the files of the hits of Tifa's limits, one for each technique.
+    LIMIT_HIT_PATH = "./game/battle/effects/limit_hit/",
+
     --- Ids of the kernel attacks of the limit breaks: Tifa's data and the ones of Cait Sith and
     -- Vincent, and then the techniques.
     FIRST_LIMIT_DATA = 98,

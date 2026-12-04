@@ -140,10 +140,15 @@ BattleAnimations.get_scripts = function(model)
         file:close()
         for number, body in text:gmatch("%.script(%d+) = function%(%)(.-)\nend") do
             local steps = {}
+            -- Tifa's limits hit where they start their effects (opcode 9D, which is only left as a comment).
+            body = body:gsub("%-%- Not decompiled opcode, parameters: (%d+) %-%- 0x9D", "limit_hit(%1)")
+            -- Some models (Tifa, many enemies) only mark where the damage is shown, not where the attack hits.
+            local mark = (body:find("execute_attack", 1, true) or body:find("limit_hit", 1, true))
+              and "execute_attack" or "execute_damage"
             for fn, args in body:gmatch("([%w_]+)%(([^)]*)%)") do
                 if fn == "play_animation" and tonumber(args) ~= nil then
                     table.insert(steps, {type = "anim", number = tonumber(args)})
-                elseif fn == "execute_attack" then
+                elseif fn == mark or fn == "limit_hit" then
                     table.insert(steps, {type = "hit"})
                 elseif fn == "move_to_target" then
                     -- Arguments: distance to stop from the target, unknown, unknown.
@@ -3040,36 +3045,62 @@ UiContainer.BattleUi = {
     -- @param attack_id ID of the limit technique.
     -- @return The script number, nil if the model has no script for it.
     get_limit_script = function(self, index, attack_id)
+        local position = self:get_limit_position(index, attack_id)
+        if position == nil then return nil end
+        local number = self.LIMIT_FIRST_SCRIPT + position
+        local scripts = BattleAnimations.get_scripts(self:get_model_name(Battle.TargetGroup.PARTY, index))
+        local steps = scripts ~= nil and scripts[number] or nil
+        if steps == nil or #steps == 0 then return nil end
+        local prefix = battle_manager:get_party_animation_prefix(index - 1)
+        local files = self.LIMIT_ANIMATION_FILES[prefix]
+        local tag = files ~= nil and files[position + 1] or nil
+        if tag ~= nil then return number, tag end
+        -- The animations 42 to 51 of the models are empty: the limits of most characters keep theirs in files of
+        -- magic.lgp (limcl2.a00...) that are not installed yet, so those limits use the normal attack animation
+        -- (the missing animations would only print errors).
+        -- TODO: Install the limit animation files (see the memory notes).
+        for _, step in ipairs(steps) do
+            if step.type == "anim" and step.number >= self.LIMIT_MISSING_FIRST and step.number <= self.LIMIT_MISSING_LAST then
+                return nil
+            end
+        end
+        return number
+    end,
+
+    --- Gets the position of a limit technique among the ones of its character, from 0 and in the order of the
+    -- limit levels. Nil if it isn't one of them.
+    get_limit_position = function(self, index, attack_id)
         local definition = Game.Characters[self.party[index].character]
         if definition == nil then return nil end
         local position = 0
         for level = 1, 4 do
             local limit = definition.limits[level]
             for _, technique in ipairs(limit ~= nil and limit.techniques or {}) do
-                if technique.command == attack_id then
-                    local number = self.LIMIT_FIRST_SCRIPT + position
-                    local scripts = BattleAnimations.get_scripts(self:get_model_name(Battle.TargetGroup.PARTY, index))
-                    local steps = scripts ~= nil and scripts[number] or nil
-                    if steps == nil or #steps == 0 then return nil end
-                    local prefix = battle_manager:get_party_animation_prefix(index - 1)
-                    local files = self.LIMIT_ANIMATION_FILES[prefix]
-                    local tag = files ~= nil and files[position + 1] or nil
-                    if tag ~= nil then return number, tag end
-                    -- The animations 42 to 51 of the models are empty: the limits of most characters keep theirs in
-                    -- files of magic.lgp (limcl2.a00...) that are not installed yet, so those limits use the normal
-                    -- attack animation (the missing animations would only print errors).
-                    -- TODO: Install the limit animation files (see the memory notes).
-                    for _, step in ipairs(steps) do
-                        if step.type == "anim" and step.number >= self.LIMIT_MISSING_FIRST and step.number <= self.LIMIT_MISSING_LAST then
-                            return nil
-                        end
-                    end
-                    return number
-                end
+                if technique.command == attack_id then return position end
                 position = position + 1
             end
         end
         return nil
+    end,
+
+    --- Number of the effect in the data of Tifa's limits. Its routine in ff7.exe only loads the files: every
+    -- technique has its own effect, which the animation scripts start when the hit lands.
+    TIFA_LIMIT_EFFECT = 21,
+
+    --- Shows the effect of the hit of a limit, if it is one of Tifa's.
+    play_limit_hit = function(self, current, action)
+        local attack_id = action.limit_technique or action.attack_id
+        local data = Game.Attacks[attack_id]
+        if data == nil or data.effect ~= self.TIFA_LIMIT_EFFECT or self.party[action.actor] == nil then return end
+        local position = self:get_limit_position(action.actor, attack_id)
+        local recording = position ~= nil and EffectPlayer:load(position, EffectPlayer.LIMIT_HIT_PATH) or nil
+        if recording == nil then return end
+        current.pending = current.pending + 1
+        UiContainer.BattleFx:play_recorded(
+          recording, action.target_group, current.targets, function() end,
+          function() current.pending = current.pending - 1 end,
+          {side = Battle.TargetGroup.PARTY, index = action.actor, attack_id = attack_id}
+        )
     end,
 
     --- Limits of formula 2 that are attacks, and use their data.
@@ -5594,6 +5625,7 @@ UiContainer.BattleUi = {
                 return
             end
         end
+        if current.side == Battle.TargetGroup.PARTY and action.limit ~= nil then self:play_limit_hit(current, action) end
         -- The counterattacks of this hit go in front of the queue, in order.
         self.ai_counter_count = 0
         local hits = (action.limit ~= nil and current.side == Battle.TargetGroup.PARTY and attack.hits ~= nil) and attack.hits or 1

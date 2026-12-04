@@ -51,10 +51,20 @@ namespace{
     constexpr uint32_t RESET = 0x5BEE36;
     constexpr uint32_t RUN_MAIN = 0x5BEF8F;
     constexpr uint32_t RUN_SECOND = 0x5BF077;
-    /** The impacts have their callbacks in a third list, with its own function to run them. */
+    /** The impacts, and some parts of other effects, have their callbacks in a third list, with its own function. */
     constexpr uint32_t RUN_IMPACTS = 0x5BF132;
     constexpr uint32_t IMPACT_CALLBACKS = 0xBEC860;
     constexpr unsigned int IMPACT_CALLBACK_COUNT = 60;
+    /** Ticks without anything new after which what is left in the third list isn't waited for. */
+    constexpr unsigned int IMPACT_IDLE_TICKS = 60;
+    /**
+     * Tifa's limits: their effect only loads the files, and the animation scripts call one function for each hit,
+     * one after the other in the executable.
+     */
+    constexpr unsigned int TIFA_LIMIT_EFFECT = 21;
+    constexpr uint32_t TIFA_HITS = 0x4E1597;
+    constexpr uint32_t TIFA_HIT_SIZE = 0x17;
+    constexpr unsigned int TIFA_HIT_COUNT = 7;
     /** Shows an impact on an actor: actor and number of the impact. */
     constexpr uint32_t SHOW_IMPACT = 0x438BA6;
     /** The callbacks only run while this isn't 0. */
@@ -307,9 +317,33 @@ namespace{
     /** What an effect is of. */
     using Kind = EffectKind;
 
+    /** True for the effects of the limit breaks. */
+    bool IsLimit(Kind kind){
+        return kind == Kind::LIMIT || kind == Kind::LIMIT_HIT;
+    }
+
+    /**
+     * True for the effects that have parts in the third list of callbacks: the impacts, the hits of Tifa's limits
+     * and the limits that draw nothing or don't end without it (Blade Beam, Finishing Touch, 69 and 79). Other
+     * effects also add things to it, but they are not run: with them a few of those effects fail.
+     */
+    bool UsesImpactList(unsigned int effect, Kind kind){
+        if (kind == Kind::IMPACT || kind == Kind::LIMIT_HIT) return true;
+        return kind == Kind::LIMIT && (effect == 2 || effect == 5 || effect == 69 || effect == 79);
+    }
+
+    /**
+     * How far the caster is in the directed effects. Tifa runs to her target before the hits of her limits, so
+     * those are recorded with her about as close as she gets.
+     */
+    int CasterDistance(Kind kind){
+        constexpr int MELEE_DISTANCE = 300;
+        return kind == Kind::LIMIT_HIT ? MELEE_DISTANCE : CASTER_DISTANCE;
+    }
+
     /** True for the kinds whose effects can go from the caster to where the targets are. */
     bool CanBeDirected(Kind kind){
-        return kind == Kind::ENEMY_SKILL || kind == Kind::ENEMY_ATTACK || kind == Kind::LIMIT;
+        return kind == Kind::ENEMY_SKILL || kind == Kind::ENEMY_ATTACK || IsLimit(kind);
     }
 
     /**
@@ -457,7 +491,7 @@ namespace{
                     const uint32_t result = machine.GetArgument(2);
                     machine.WriteWord(result, 0);
                     machine.WriteWord(result + 2, static_cast<uint16_t>(-CASTER_HEIGHT));
-                    machine.WriteWord(result + 4, CASTER_DISTANCE);
+                    machine.WriteWord(result + 4, static_cast<uint16_t>(CasterDistance(kind)));
                     return 0u;
                 }
             }
@@ -843,7 +877,7 @@ namespace{
             // follows their creature by it not moving.
             const bool moved_along = shifted && CanBeDirected(kind);
             machine.WriteWord(actor + ACTOR_POSITION + 4, static_cast<uint16_t>(moved_along ? TARGET_SHIFT : 0));
-            if (directed && i == CASTER) machine.WriteWord(actor + ACTOR_POSITION + 4, CASTER_DISTANCE);
+            if (directed && i == CASTER) machine.WriteWord(actor + ACTOR_POSITION + 4, static_cast<uint16_t>(CasterDistance(kind)));
             for (unsigned int p = 0; p < MODEL_POINT_COUNT; p += 2){
                 // Written in pairs, from the even address before the first one.
                 const uint32_t address = actor + ACTOR_MODEL_POINTS + p;
@@ -865,7 +899,7 @@ namespace{
             if (!directed) break;
             const uint32_t matrix = ACTOR_MATRICES + actor * ACTOR_MATRIX_SIZE;
             const int turn = actor == TARGET ? -1 : 1;
-            const int distance = actor == CASTER ? CASTER_DISTANCE : 0;
+            const int distance = actor == CASTER ? CasterDistance(kind) : 0;
             for (unsigned int row = 0; row < 3; row ++){
                 // The root of the caster is as high as its points (the cameras don't turn the vertical axis).
                 int position = row == 2 ? CAMERA_DISTANCE : (row == 1 && actor == CASTER ? -CASTER_HEIGHT : 0);
@@ -888,13 +922,15 @@ namespace{
         }
         machine.WriteDword(RUNNING_FLAG, 1);
         machine.WriteDword(GAME_OBJECT, X86Machine::SCRATCH);
+        // The hits of Tifa's limits are numbered by themselves, and belong to the same effect.
+        const unsigned int number = kind == Kind::LIMIT_HIT ? TIFA_LIMIT_EFFECT : effect;
         // Some effects share a function that picks them by the action (0x5C13F4).
-        machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_EFFECT, static_cast<uint8_t>(effect));
+        machine.WriteByte(ACTORS + CASTER * ACTOR_SIZE + ACTOR_EFFECT, static_cast<uint8_t>(number));
         machine.WriteByte(
           ACTORS + CASTER * ACTOR_SIZE + ACTOR_COMMAND,
           kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_COMMAND
           : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_COMMAND
-          : kind == Kind::LIMIT ? LIMIT_COMMAND : MAGIC_COMMAND
+          : IsLimit(kind) ? LIMIT_COMMAND : MAGIC_COMMAND
         );
         machine.WriteByte(ACTING, CASTER);
         machine.WriteWord(TARGETS, 1u << TARGET);
@@ -904,17 +940,30 @@ namespace{
           : exe.ReadDword((
             kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE
             : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_TABLE
-            : kind == Kind::LIMIT ? LIMIT_TABLE : MAGIC_TABLE
-          ) + 4 * effect);
+            : IsLimit(kind) ? LIMIT_TABLE : MAGIC_TABLE
+          ) + 4 * number);
         if (kind == Kind::IMPACT) machine.Call(SHOW_IMPACT, {TARGET, effect});
         else machine.Call(function, {1u << TARGET, CASTER});
+        if (kind == Kind::LIMIT_HIT) machine.Call(TIFA_HITS + TIFA_HIT_SIZE * effect, {1u << TARGET, CASTER});
 
+        const bool impact_list = UsesImpactList(effect, kind);
+        // The last tick in which something new was drawn or heard.
+        size_t last_drawn = 0;
+        unsigned int last_tick = 0;
         const auto running = [&](){
             for (unsigned int i = 0; i < MAIN_CALLBACK_COUNT; i ++)
                 if (machine.ReadDword(MAIN_CALLBACKS + 4 * i) != 0) return true;
             for (unsigned int i = 0; i < SECOND_CALLBACK_COUNT; i ++)
                 if (machine.ReadDword(SECOND_CALLBACKS + 4 * i) != 0) return true;
-            for (unsigned int i = 0; kind == Kind::IMPACT && i < IMPACT_CALLBACK_COUNT; i ++)
+            // Outside of the impacts, some callbacks of the third list never leave it.
+            const size_t drawn = run.sprites.size() + run.models.size() + run.polygons.size()
+              + run.recording.flashes.size() + run.recording.sounds.size() + run.recording.left_out;
+            if (drawn != last_drawn){
+                last_drawn = drawn;
+                last_tick = tick;
+            }
+            const bool wait = impact_list && (kind == Kind::IMPACT || tick - last_tick < IMPACT_IDLE_TICKS);
+            for (unsigned int i = 0; wait && i < IMPACT_CALLBACK_COUNT; i ++)
                 if (machine.ReadDword(IMPACT_CALLBACKS + 4 * i) != 0) return true;
             return false;
         };
@@ -922,7 +971,7 @@ namespace{
             if (tick >= MAX_TICKS) throw std::runtime_error("The effect doesn't end.");
             machine.Call(RUN_MAIN);
             machine.Call(RUN_SECOND);
-            if (kind == Kind::IMPACT) machine.Call(RUN_IMPACTS);
+            if (impact_list) machine.Call(RUN_IMPACTS);
             if (!has_creature) continue;
             const uint32_t actor = ACTORS + CREATURE * ACTOR_SIZE;
             const auto vector = [&](uint32_t address){
@@ -1273,12 +1322,12 @@ Recording EffectRecorder::RecordEnemyAttack(unsigned int effect) const{
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedLimits(){
-    // Not here: Blade Beam (2), Tifa's (21), 56 and 79, which draw nothing that is recorded, Finishing Touch (5),
-    // Ungarmax (12), 69, 77 and 78, which don't end, Satellite Beam (11), which fails, and 22 to 27 and 43 to 48,
-    // which have no function.
+    // Not here: Tifa's (21), whose function only loads the files (see GetSupportedLimitHits), 56, which draws
+    // nothing that is recorded, Ungarmax (12), 77 and 78, which don't end, Satellite Beam (11), which fails, and
+    // 22 to 27 and 43 to 48, which have no function.
     static const std::vector<unsigned int> limits = {
       // Cloud, Barret.
-      0, 1, 3, 4, 6, 7, 8, 9, 10, 13,
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13,
       // Aerith.
       14, 15, 16, 17, 18, 19, 20,
       // Cid, Red XIII, Cait Sith's Dice.
@@ -1286,7 +1335,7 @@ const std::vector<unsigned int>& EffectRecorder::GetSupportedLimits(){
       // Yuffie.
       49, 50, 51, 52, 53, 54, 55,
       // The ones of the Cait Sith's slots and Vincent's transformations, and others.
-      57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 70, 71, 72, 73, 74, 75, 76
+      57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 79
     };
     return limits;
 }
@@ -1296,6 +1345,20 @@ Recording EffectRecorder::RecordLimit(unsigned int effect) const{
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
         throw std::runtime_error("Limit effect " + std::to_string(effect) + " can't be recorded yet.");
     return Record(effect, Kind::LIMIT);
+}
+
+const std::vector<unsigned int>& EffectRecorder::GetSupportedLimitHits(){
+    static const std::vector<unsigned int> hits = [](){
+        std::vector<unsigned int> all(TIFA_HIT_COUNT);
+        for (unsigned int i = 0; i < TIFA_HIT_COUNT; i ++) all[i] = i;
+        return all;
+    }();
+    return hits;
+}
+
+Recording EffectRecorder::RecordLimitHit(unsigned int hit) const{
+    if (hit >= TIFA_HIT_COUNT) throw std::runtime_error("There is no limit hit " + std::to_string(hit) + ".");
+    return Record(hit, Kind::LIMIT_HIT);
 }
 
 Recording EffectRecorder::RecordSummon(unsigned int effect) const{
@@ -1330,7 +1393,7 @@ Recording EffectRecorder::Record(
           point_count, too_many_points
         ));
         // The limits are done by the caster, and many read where it is without asking for its points.
-        if (!runs.back().uses_caster && kind != Kind::LIMIT) continue;
+        if (!runs.back().uses_caster && !IsLimit(kind)) continue;
         // What goes from the caster to the target is recorded as it is, with the caster away from it: there is
         // only one setup, with both cameras.
         directed = true;
@@ -1361,7 +1424,7 @@ Recording EffectRecorder::Record(
 
     Recording recording = first.recording;
     if (directed){
-        recording.distance = CASTER_DISTANCE;
+        recording.distance = CasterDistance(kind);
         if (first.caster_point >= 0){
             const Recording::Place::Source source = PointSource(static_cast<unsigned int>(first.caster_point));
             recording.caster_model_point = source.anchor == Recording::Place::Anchor::MODEL_POINT;

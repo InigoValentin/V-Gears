@@ -73,8 +73,10 @@ namespace VGears{
          *   play them (TUTOR).
          * - 18: The kernel data has the attacks of the forms of Vincent, what the forms change and the AI that he
          *   follows while transformed. Also the reels of the Slots of Cait Sith.
+         * - 19: The effects of the hits of Tifa's limits are recorded, to battle/effects/limit_hit, and the ones of
+         *   Blade Beam, Finishing Touch, and the limits 69 and 79.
          */
-        const int DATA_VERSION = 18;
+        const int DATA_VERSION = 19;
 
         /**
          * Name of the file, in the installation directory.

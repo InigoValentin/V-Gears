@@ -25,7 +25,7 @@
 #include "installer/effects/Recording.h"
 
 /** What an effect of the game is of. */
-enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK, LIMIT};
+enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK, LIMIT, LIMIT_HIT};
 
 /**
  * Records effects of ff7.exe.
@@ -105,6 +105,21 @@ class EffectRecorder{
          * @throws std::runtime_error if it isn't supported or fails.
          */
         Recording RecordLimit(unsigned int effect) const;
+
+        /**
+         * @return The hits of Tifa's limits that can be recorded, one for each of her techniques and in their
+         * order.
+         */
+        static const std::vector<unsigned int>& GetSupportedLimitHits();
+
+        /**
+         * Records the effect of a hit of one of Tifa's limits on one target, as {@see RecordLimit} does.
+         *
+         * @param[in] hit Number of the technique, from 0.
+         * @return The recording.
+         * @throws std::runtime_error if there is none or it fails.
+         */
+        Recording RecordLimitHit(unsigned int hit) const;
 
         /**
          * @return The impacts that can be recorded.
