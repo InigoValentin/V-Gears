@@ -367,10 +367,9 @@ The fonts are built by the installer from WINDOW.BIN (see `WindowFonts`) and dra
 The visible, targetable and main script active flags of the formations are applied, and the AI scripts can change
 them. All formations were played with their real AI scripts in a simulation outside the engine. Open points:
 
-- The AI opcode `0x94` (copy the state of an actor to another one) is not implemented. The scripts use it when an
-  enemy changes of form (Mighty Grunt, Lost Number), so the new form starts with full HP.
-- The scripts can't revive an enemy (writing 0 to the death status, field `0x4000`). The Pyramids and the parts of
-  Bizarro Sephiroth do it.
+- The models of the Pyramids are shown at their formation positions. Where the original draws them is not checked.
+- Only the HP, MP and statuses are copied when an enemy changes form. ff7.exe (`0x5d9745`) copies some other data
+  of the combatant too, which is not identified.
 - The party can't be changed during the last battle. Some formations (917 to 919, 921 to 923, 937 to 939) have only
   a torso that makes itself untargetable, and can't be won if they are ever started.
 - Enemies marked as not visible that can be targeted are shown (Motor Ball, Safer Sephiroth, the parts of Bizarro

@@ -4,6 +4,9 @@
 
 ### Battles
 
+- Enemies that change form keep their HP, MP and statuses (Mighty Grunt, Hell House, Aero Combatant, Lost Number, Scissors and the Manhole).
+- The enemy scripts can bring defeated enemies back, as the Pyramids of Reno do and the parts of some bosses.
+- Fixed enemy scripts counting wrongly, which made some of them pick the wrong target or partner.
 - Enemies that join the battle later start hidden and can't be targeted until the enemy scripts bring them in, and the ones that are not active take no turns (for example Mighty Grunt, the arms of the Guardian or the parts of Hell House).
 - Fixed enemy scripts that read the magic defence of an enemy stopping with an error.
 - Chocobuckle and Time Damage do their damage: one point per battle escaped from, and the time played read as hours and minutes. The escapes are counted and saved from now on.

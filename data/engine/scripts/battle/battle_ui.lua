@@ -2106,6 +2106,41 @@ UiContainer.BattleUi = {
         return 0
     end,
 
+    --- Brings back a defeated combatant that a script has cleared the death status of. As in
+    -- ff7.exe (0x433e00), it has all its HP.
+    ai_revive = function(self, side, index)
+        local c = self:get_combatant(side, index)
+        -- The ones that have fled don't come back.
+        if c.gone then do return end end
+        self:revive(side, index)
+        if side == Battle.TargetGroup.PARTY then
+            local stats = Characters[c.character].stats
+            stats.hp.current = self:get_stat_max(stats.hp)
+            self:update_party_bars(index)
+        else
+            c.stats.hp = c.stats.hp_max
+            self.ai_revived = self.ai_revived or {}
+            table.insert(self.ai_revived, index)
+        end
+        self:update_near_death(side, index)
+    end,
+
+    --- Copies the HP, MP and statuses of a combatant to another one, for the enemies that change
+    -- form (ff7.exe, 0x5d9745).
+    ai_copy_actor = function(self, source, destination)
+        local source_side, source_index = self:ai_combatant_of(source)
+        local side, index = self:ai_combatant_of(destination)
+        -- The scripts only copy between enemies.
+        if source_side ~= Battle.TargetGroup.ENEMIES or side ~= source_side or index == source_index then
+            do return end
+        end
+        local from, to = self.enemies[source_index], self.enemies[index]
+        to.stats.hp, to.stats.mp = from.stats.hp, from.stats.mp
+        to.status = {}
+        for id, status in pairs(from.status or {}) do to.status[id] = status end
+        self:update_near_death(side, index)
+    end,
+
     --- Reads an actor field of the scripts.
     -- @param field Field address, in bits (the address minus 0x4000).
     ai_read_actor = function(self, actor, field, size)
@@ -2141,7 +2176,8 @@ UiContainer.BattleUi = {
             -- Statuses. A bit sets or cures one, a whole value changes all of them.
             local function change(id, on)
                 if id == BattleStatus.DEATH then
-                    if on and not c.dead then
+                    if not on and c.dead then self:ai_revive(side, index)
+                    elseif on and not c.dead then
                         local stats = self:get_combat_stats(side, index)
                         if stats.hp > 0 then self:apply_damage(side, index, stats.hp, false) end
                     end
@@ -2153,7 +2189,8 @@ UiContainer.BattleUi = {
             else
                 for id = 0, 31 do
                     local on = math.floor(value / 2 ^ id) % 2 == 1
-                    if on ~= (c.status[id] ~= nil) then change(id, on) end
+                    local was_on = c.status[id] ~= nil or (id == BattleStatus.DEATH and c.dead == true)
+                    if on ~= was_on then change(id, on) end
                 end
             end
         elseif field >= 0x20 and field < 0x40 then
@@ -2167,7 +2204,14 @@ UiContainer.BattleUi = {
                 c.shown = value ~= 0
                 -- A dead enemy disappears with the effect of its death.
                 if not c.dead then self:update_enemy_visibility(index) end
-            elseif bit == 3 then self:set_enemy_targetable(c, value ~= 0)
+            elseif bit == 3 then
+                self:set_enemy_targetable(c, value ~= 0)
+                -- An enemy that can be targeted is seen. Some are never told to be shown, like the
+                -- Pyramids.
+                if c.targetable and not c.shown and not c.dead then
+                    c.shown = true
+                    self:update_enemy_visibility(index)
+                end
             elseif bit == 4 then c.active = value ~= 0
             end
         elseif self.AI_MEMORY_REGISTERS[field] then
@@ -2240,6 +2284,7 @@ UiContainer.BattleUi = {
             end
         end
         function host:action(owner, kind, id) ui:ai_action(owner, kind, id) end
+        function host:copy_actor(source, destination) ui:ai_copy_actor(source, destination) end
         self.ai_host = host
         return host
     end,
@@ -2306,10 +2351,20 @@ UiContainer.BattleUi = {
         local code = battle_manager:get_enemy(index - 1):get_ai_script(slot)
         if code == nil or code == "" then return false end
         -- Scripts set the targets before an action; they start from nothing.
-        local previous_targets = self.ai_targets
+        local previous_targets, previous_revived = self.ai_targets, self.ai_revived
         self.ai_targets = 0
+        self.ai_revived = {}
         BattleAI.run_safe(code, owner, self:get_ai_host())
         self.ai_targets = previous_targets
+        -- An enemy that comes back but is left out of reach, like a broken Pyramid, is not seen.
+        for _, revived in ipairs(self.ai_revived) do
+            local enemy = self.enemies[revived]
+            if not enemy.targetable then
+                enemy.shown = false
+                self:update_enemy_visibility(revived)
+            end
+        end
+        self.ai_revived = previous_revived
         return true
     end,
 
