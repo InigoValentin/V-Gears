@@ -25,12 +25,19 @@ EffectPlayer = {
     --- Directory of the files of the limit breaks.
     LIMIT_PATH = "./game/battle/effects/limit/",
 
+    --- Directory of the files of the hits of Tifa's limits, one for each technique.
+    LIMIT_HIT_PATH = "./game/battle/effects/limit_hit/",
+
     --- Ids of the kernel attacks of the limit breaks: Tifa's data and the ones of Cait Sith and
     -- Vincent, and then the techniques.
     FIRST_LIMIT_DATA = 98,
     END_LIMIT_DATA = 122,
     FIRST_LIMIT = 128,
     LAST_LIMIT = 183,
+
+    --- Ids of the attacks of the forms of Vincent, after the techniques.
+    FIRST_FORM_ATTACK = 190,
+    LAST_FORM_ATTACK = 197,
 
     --- The attacks of the battle scenes (the ones of the enemies) start at this id.
     FIRST_ENEMY_ATTACK = 256,
@@ -159,7 +166,8 @@ function EffectPlayer:find_recording(attack)
     if attack.id <= 55 then return self:load(data.effect) end
     if attack.id >= 72 and attack.id <= 95 then return self:load(data.effect, self.SKILL_PATH) end
     local data_of_limit = attack.id >= self.FIRST_LIMIT_DATA and attack.id < self.END_LIMIT_DATA
-    if data_of_limit or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
+    local form = attack.id >= self.FIRST_FORM_ATTACK and attack.id <= self.LAST_FORM_ATTACK
+    if data_of_limit or form or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
         local recording = self:load(data.effect, self.LIMIT_PATH)
         -- A limit shows its effect once, when it starts, however many times it hits.
         if recording ~= nil then recording.once = true end
@@ -304,6 +312,30 @@ function EffectPlayer:lift_position(effect, x, y, z)
     return lifted(effect, along, x, y, z)
 end
 
+--- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
+local function camera_axes(view)
+    local r, u = view.right, view.up
+    return r, {-u[1], -u[2], -u[3]},
+      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
+end
+
+--- Gets the position in the scene of what is placed from the camera: its offset is to the right, down and
+-- forward from it, in units of the original, so it stays in the same place of the screen.
+--
+-- @return X, Y and Z.
+function EffectPlayer:get_view_position(effect, item, view, extent)
+    local x, y, z = 0, 0, 0
+    if item.offset ~= nil then x, y, z = item.offset[1], item.offset[2], item.offset[3] end
+    local per = item.offset_extent
+    if per ~= nil then x, y, z = x + per[1] * extent, y + per[2] * extent, z + per[3] * extent end
+    x, y, z = x * effect.unit, y * effect.unit, z * effect.unit
+    local right, down, forward = camera_axes(view)
+    local p = view.position
+    return p[1] + right[1] * x + down[1] * y + forward[1] * z,
+      p[2] + right[2] * x + down[2] * y + forward[2] * z,
+      p[3] + right[3] * x + down[3] * y + forward[3] * z
+end
+
 --- Gets the position in the scene of what is drawn.
 --
 -- @param item A sprite or model of a recording.
@@ -427,12 +459,13 @@ end
 -- @param on_end Called when it ends.
 -- @param body The body of the caster, for the effects that come from it: entity, model (its data) and, for the
 -- ones that come from a bone, bone and along (where the recording has it, along z).
+-- @param on_second Called at the second hit, for the recordings that have one.
 -- @return True if it was started. If not, the functions aren't called.
-function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body)
+function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body, on_second)
     local entity = UiContainer.BattleUi:get_entity(side, index)
     if entity == nil then return false end
     self:start(recording, {
-        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit,
+        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit, on_second = on_second,
         on_end = on_end, scene = recording.distance ~= nil and self:get_path(recording, entity, source) or nil,
         body = body, turns = side == Battle.TargetGroup.PARTY and recording.turns or nil, source = source,
     })
@@ -484,6 +517,7 @@ end
 --
 -- @return X, Y and Z.
 function EffectPlayer:get_moved_position(effect, item, view, extent)
+    if item.view then return self:get_view_position(effect, item, view, extent) end
     local px, py, pz = self:get_position(effect, item, extent)
     local move = ((item.depth or 0) + (item.depth_extent or 0) * extent) * effect.unit
     local ax, ay, az = px - view.position[1], py - view.position[2], pz - view.position[3]
@@ -500,12 +534,6 @@ function EffectPlayer:get_moved_position(effect, item, view, extent)
     return px, py, pz
 end
 
---- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
-local function camera_axes(view)
-    local r, u = view.right, view.up
-    return r, {-u[1], -u[2], -u[3]},
-      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
-end
 
 --- Gets the directions in the scene of the axes of what doesn't face the camera: the ones of x, y
 -- (that goes down) and z of the original.
@@ -586,7 +614,7 @@ function EffectPlayer:draw_model(effect, draw, view)
     local mesh = recording.meshes[draw.mesh]
     -- The original draws the floor first, and what is under it shows over it (like the cracks of
     -- Quake). Here the floor would hide it: what is all under the floor is put on top of it.
-    local under = true
+    local under = not draw.view
     for _, group in ipairs(mesh) do
         local list = group.vertices
         for at = 1, #list, self.CORNER do
@@ -632,7 +660,7 @@ function EffectPlayer:draw_polygon(effect, polygon, view)
     local light, alpha = blending(polygon.blend)
     -- Some summons draw over the floor of the original what here would be hidden by it.
     local lift = effect.scene ~= nil and effect.scene.lift or nil
-    if lift ~= nil and image ~= nil then
+    if lift ~= nil and image ~= nil and not polygon.view then
         for part, height in pairs(lift) do
             if string.find(image.name, part, 1, true) then pz = pz + height * effect.unit end
         end
@@ -796,6 +824,12 @@ function EffectPlayer:update(dt)
         self:play_sounds(effect, tick)
         local hit_tick = recording.hits[1] or 0
         if tick >= hit_tick or tick >= recording.ticks then hit(effect) end
+        local second = recording.hits[2]
+        if effect.on_second ~= nil and second ~= nil and (tick >= second or tick >= recording.ticks) then
+            local call = effect.on_second
+            effect.on_second = nil
+            call()
+        end
         -- The caster moves until the hit, then what comes from it stays where it was.
         if effect.body ~= nil and (effect.lift == nil or tick < hit_tick) then effect.lift = self:get_lift(effect) end
         if tick < recording.ticks then

@@ -12,6 +12,12 @@ set(VGEARS_LUA_SPECS
     specs/character_abilities.lua
     specs/battle_calculation.lua
     specs/battle_formulas.lua
+    specs/battle_start.lua
+    specs/battle_enemies.lua
+    specs/battle_windows.lua
+    specs/battle_imprisoned.lua
+    specs/battle_forms.lua
+    specs/battle_slots.lua
 )
 
 # Every Lua file of data/, for the test that checks that they parse. A list is written because Lua can't list folders.

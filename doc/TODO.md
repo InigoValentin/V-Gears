@@ -30,36 +30,48 @@ other characters are working fine.
 
 ## Battle: special limits
 
-Not done yet (kernel data in ff7.exe, ids 170-176, see `get_special_limit` in `battle_ui.lua`):
+Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`), with these points open:
 
-- Cait Sith's Slots and Dice (additional effects 8 and 15, formula 6 with power 255): they need a small
-  interactive piece and the random effects of the reels.
-- Vincent's transformations (additional effect 3 with modifiers 0 to 3): they change the model, the
-  stats and the commands during the battle.
+- Transform (the three crowns): its sound is not played (ff7.exe, 0x5d4221, calls 0x430c84 with 0x29, which is not
+  worked out). Whether the members that leave get experience in the original is not checked (here they do), and
+  neither is what else ff7.exe turns off for the user (0x5df7f0 sets 0x99a46d).
+- The reels show words instead of the pictures of the original, and what picture each symbol is has not been checked.
+- How fast the reels move is estimated.
+- The dice have no models showing their faces: the message has the numbers.
+- That the damage of Dice stops at 9999 is an assumption.
+- Not played by hand.
 
-## Battle: a missing model leaves the game stuck
+Vincent's transformations are done (`BattleUi:transform`), with these points open:
 
-If a model of a formation can't be loaded, the exception stops `BattleManager::StartBattle` half way: the screen
-stays faded to white, the player can move on the map or the field behind it, and the next battles are black. Found
-with the model of enemy 12 (fixed in the installer). The battle should be cancelled, going back to where it was
-started, or the enemy left out.
-
-## Battle: attacks that do no damage yet
-
-The Chocobuckle and Time Damage attacks (formula 6, modifiers 9 and 11) read counters of the savegame (escapes
-and play time), and do no damage (see `calculate_attack` in `battle_ui.lua`). The play time is counted now
-(`timer:get_play_time`), so Time Damage can be done. The escapes are not counted.
+- The transformation itself has no effect (limit effects 45 to 48): the model just changes.
+- Satan Slam: the shapes of its effect that are textured with a copy of the screen, to distort it, are left out.
+- Which animation script of the form models is the attack (64) and the spell (65), and which attack each value of
+  the AI script is, are inferred. Chaos uses one animation for both.
+- That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.
+- Not played by hand.
 
 ## Battle: effects that are missing
 
 The installer records the effects from ff7.exe (`EffectRecorder`, the lists `GetSupported...` say why each one
 is left out). Without an effect:
 
-- Magic: Slow, Ultima, Escape and Remove.
-- Enemy skills: Death Sentence, Roulette and Pandora's Box.
-- Limits: Blade Beam, Finishing Touch, Satellite Beam, Ungarmax, the ones of Tifa, Stardust Ray (a file is
-  missing), the Cait Sith slots and the Vincent transformations.
+- Magic: Escape and Remove.
+- Enemy skills: Death Sentence and Roulette.
+- Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effect 77, and Vincent's
+  transformations. (The effects 56, the one of Transform, and 78 draw nothing: the first is the growth of Cait
+  Sith, and the second is part of the effect of the first attack of Satan Slam.)
 - Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
+
+The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's
+Box leaves out most of its shapes for the same reason. The places given from the camera assume that it sees as the
+one of the original does, which is not checked.
+
+Many effects that are recorded also add parts to the third list of callbacks of ff7.exe (the one of the
+impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
+attacks, and a few of them fail then.
+
+Tifa's limits are done one at a time, and the techniques after the first one use the normal attack animation.
+In the original they are chained. Their effects have not been compared with the original.
 
 ## Battle: effects that are not exact
 
@@ -76,9 +88,12 @@ is left out). Without an effect:
   - The fireball of Big Shot and Mindblow follows the gun arm of Barret.
   - The model and the animations of the chocobo of Chocobuckle.
   - Which spells and enemy skills are turned when cast on the party (`TURNING_SPELLS` and `TURNING_SKILLS`).
-  - The enemies that escape or blow themselves up are known by the name or the effect of the attack. In the
-    original, escaping is the additional effect 27 of the attack. That an enemy that blows itself up gives
-    rewards is not checked in ff7.exe.
+  - The enemies that blow themselves up are known by the effect of the attack. That one that blows itself up
+    gives rewards is not checked in ff7.exe.
+  - Magic Counter, Sneak Attack and Final Attack with a summon materia: that they don't spend the uses of the
+    summon, and that Master Summon casts the last summon (some guides say a random one).
+  - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
+    value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
 
 ## Battle: not checked in the game
 
@@ -86,7 +101,7 @@ is left out). Without an effect:
   Glass Shatter, Suicide Drop and Throw are expected to look wrong or weak.
 - Deaths of enemies: the one that flattens (Tonberry), by poison, in a second battle and of a revived enemy.
 - Impacts: gloves, guns, critical hits, misses and the ones of the enemies.
-- Limits of Cid, Yuffie and Cait Sith's Dice, and the higher levels of the other characters.
+- Limits of Cid, Yuffie and Cait Sith, and the higher levels of the other characters.
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 
@@ -375,26 +390,32 @@ The fonts are built by the installer from WINDOW.BIN (see `WindowFonts`) and dra
 - The installer could write `ffvii_en.xml` from the width table in WINDOW.BIN (third file, one byte per character: 3 bits of lead, 5 bits of width) instead of keeping it by hand. The XML in the repository matches the table except for `! " , . : ?`, which were made tighter by hand.
 - Loading TTF files makes sense only to support fonts made by users, not for the fonts of the game.
 
-## Battle: the formation flags of the enemies are not applied
+## Battle: imprisoned status, what is open
 
-Each enemy of a formation has the flags visible, targetable and main script active (`visible`, `targeteable` and
-`main_script_active` in the formation files). In the original data all of them are set for 2057 of the 2401 enemies,
-and the cleared ones are mostly enemies that join the battle later: Bizarro Sephiroth's parts, Mighty Grunt, Pyramid,
-the arms of the Guardian, etc. (199 invisible in 83 formations, 212 untargetable in 95 and 186 inactive in 85). The
-installer writes them, but the engine ignores them, so all the enemies are in the battle from the start.
+- Nothing is drawn around a trapped character besides the enemy models of the formation (no water bubble effect or
+  animation of the character).
+- The water bubble drains as fast as the engine's Regen heals. ff7.exe uses the same amount for both, but how often
+  it is applied is a guess, and so is that it can kill.
+- Actions already chosen are held until the character is freed, as with Stop. ff7.exe seems to drop them.
+- Not played in game: Bottomswell and the arm grabs (only their attack was applied, in another battle).
 
-To apply them:
+## Battle: hidden and inactive enemies, what is open
 
-- Hide the models of the invisible enemies when the battle starts, and mark them as hidden for the AI
-  (`combatant.hidden` in `battle_ui.lua`).
-- Leave the untargetable enemies out of the target selection.
-- Give no turns to the inactive enemies until a script activates them.
+The visible, targetable and main script active flags of the formations are applied, and the AI scripts can change
+them. All formations were played with their real AI scripts in a simulation outside the engine. Open points:
 
-Before that, check in the AI scripts of those formations how each hidden or inactive enemy is activated. This is not
-checked yet. A hidden enemy counts as alive (`is_defeated`), so a battle can't be won if the AI doesn't support what
-reveals it. The AI can already hide and reveal enemies (bit 14 of the status fields, `ai_write_actor`).
-
-The meaning of the `direction` flag (cleared for 95 enemies) is not verified, and the engine doesn't read it.
+- The models of the Pyramids are shown at their formation positions. Where the original draws them is not checked.
+- Only the HP, MP and statuses are copied when an enemy changes form. ff7.exe (`0x5d9745`) copies some other data
+  of the combatant too, which is not identified.
+- The party can't be changed during the last battle. Some formations (917 to 919, 921 to 923, 937 to 939) have only
+  a torso that makes itself untargetable, and can't be won if they are ever started.
+- Enemies marked as not visible that can be targeted are shown (Motor Ball, Safer Sephiroth, the parts of Bizarro
+  Sephiroth). What the original does with them is not checked.
+- An active enemy that has never been targetable doesn't keep the battle going. Without it formation 577 (and 841 to
+  843) would never end. The original may do it in another way.
+- How the formation flags are copied to the combatant flags of ff7.exe was not located: they have the same bit
+  numbers.
+- The meaning of the `direction` flag is not verified, and the engine doesn't read it.
 
 ## Field: replaying a background animation can leave scripts waiting forever
 

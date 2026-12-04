@@ -784,7 +784,7 @@ UiContainer.BattleFx = {
     -- @param on_hit Called when it hits.
     -- @param on_end Called when it has finished.
     -- @param source The caster, a table with side, index, attack_id and, if it isn't where its entity is,
-    -- position (x and y).
+    -- position (x and y). Its on_second is called at the second hit of the recording, if it has one.
     play_recorded = function(self, recording, target_group, targets, on_hit, on_end, source)
         local caster = source ~= nil and UiContainer.BattleUi:get_entity(source.side, source.index) or nil
         local home = source ~= nil and source.position or nil
@@ -794,6 +794,12 @@ UiContainer.BattleFx = {
         local hit, ended, count = false, false, 0
         local function land()
             if not hit then hit = true on_hit() end
+        end
+        local second = source ~= nil and source.on_second or nil
+        local function land_second()
+            local call = second
+            second = nil
+            if call ~= nil then call() end
         end
         local function finish()
             count = count - 1
@@ -814,7 +820,7 @@ UiContainer.BattleFx = {
             end
             -- A user that isn't where the effect comes from doesn't move it.
             local own = from == caster and body or nil
-            if EffectPlayer:play(recording, target_group, index, land, finish, from, own) then
+            if EffectPlayer:play(recording, target_group, index, land, finish, from, own, land_second) then
                 count = count + 1
                 self.recorded_targets[target_group .. ":" .. index] = recording
             end

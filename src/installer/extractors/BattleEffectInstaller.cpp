@@ -378,6 +378,9 @@ void BattleEffectInstaller::WriteRecordedEffects(){
     const std::string limit_dir = data_dir_ + "battle/effects/limit/";
     boost::filesystem::remove_all(limit_dir);
     boost::filesystem::create_directories(limit_dir);
+    const std::string limit_hit_dir = data_dir_ + "battle/effects/limit_hit/";
+    boost::filesystem::remove_all(limit_hit_dir);
+    boost::filesystem::create_directories(limit_hit_dir);
     const std::string impact_dir = data_dir_ + "battle/effects/impact/";
     boost::filesystem::remove_all(impact_dir);
     boost::filesystem::create_directories(impact_dir);
@@ -404,6 +407,11 @@ void BattleEffectInstaller::WriteRecordedEffects(){
         for (unsigned int effect : EffectRecorder::GetSupportedLimits()){
             WriteRecordedEffect(
               limit_dir, "limit effect", effect, assets, [&](){return recorder.RecordLimit(effect);}
+            );
+        }
+        for (unsigned int hit : EffectRecorder::GetSupportedLimitHits()){
+            WriteRecordedEffect(
+              limit_hit_dir, "limit hit", hit, assets, [&](){return recorder.RecordLimitHit(hit);}
             );
         }
         for (unsigned int impact : EffectRecorder::GetSupportedImpacts()){

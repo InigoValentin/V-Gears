@@ -219,6 +219,38 @@ Battle.Result = {
 --- Result of the last battle, {@see Battle.Result}.
 Battle.result = 0
 
+--- Game variables with the number of battles fought and of battles escaped from, 16 bits each,
+-- where ff7.exe keeps them. The field scripts read them too, and they are saved with the game.
+Battle.COUNTERS_BANK = 2
+Battle.BATTLES_ADDRESS = 24
+Battle.ESCAPES_ADDRESS = 26
+
+--- Adds one to a counter, which wraps around, as in the original.
+local function count(address)
+    Banks[Battle.COUNTERS_BANK][address] = ((Banks[Battle.COUNTERS_BANK][address] or 0) + 1) % 65536
+end
+
+--- Gets the number of battles fought.
+Battle.get_battles = function()
+    return Banks[Battle.COUNTERS_BANK][Battle.BATTLES_ADDRESS] or 0
+end
+
+--- Counts a battle. As ff7.exe does, once for each battle started from a field or the world map:
+-- not for the ones that follow it.
+Battle.count_battle = function()
+    count(Battle.BATTLES_ADDRESS)
+end
+
+--- Gets the number of battles escaped from.
+Battle.get_escapes = function()
+    return Banks[Battle.COUNTERS_BANK][Battle.ESCAPES_ADDRESS] or 0
+end
+
+--- Counts a battle escaped from.
+Battle.count_escape = function()
+    count(Battle.ESCAPES_ADDRESS)
+end
+
 --- Checks if a BTLMD flag is set for the current battle.
 Battle.has_mode = function(flag)
     return math.floor(battle_manager:get_mode() / flag) % 2 == 1
@@ -268,8 +300,7 @@ end
 --
 -- @param id Battle ID.
 Battle.chain = function(id)
-    battle_manager:start_battle(id)
-    script:request(Script.UI, "BattleUi", "show", 0)
+    if battle_manager:start_battle(id) then script:request(Script.UI, "BattleUi", "show", 0) end
 end
 
 --- Random encounters.
@@ -283,8 +314,10 @@ Encounter = {
 --
 -- Called by the engine when the player walks into one. It isn't a script, so it can't yield.
 -- @param id Battle ID.
-Encounter.start = function(id)
+-- @param preemptive True if the party gets a pre-emptive attack (only in battles of the normal layout).
+Encounter.start = function(id, preemptive)
     if Battle.locked then return end
+    Encounter.preemptive = preemptive == true
     -- The player can't walk during the battle.
     player_lock(true)
     Encounter.active = true
@@ -294,10 +327,8 @@ Encounter.start = function(id)
     script:request(Script.UI, "Fade", "battle_transition", 0)
 end
 
---- Ends a battle.
-Battle.finish = function()
-    Battle.end_countdown()
-    battle_manager:end_battle()
+--- Gives control back to the player after a battle, or after one that couldn't start.
+local function release_player()
     -- Random encounters give control back to the player.
     if Encounter.active then
         Encounter.active = false
@@ -306,6 +337,28 @@ Battle.finish = function()
         player_lock(false)
     end
     Battle.locked_by_transition = false
+end
+
+--- Leaves the transition to a battle that couldn't start, as if it had been escaped.
+--
+-- The engine has already gone back to where the player was.
+Battle.cancel = function()
+    print("The battle " .. tostring(Battle.pending_id) .. " can't be loaded: skipping it.")
+    Battle.end_countdown()
+    Battle.won = false
+    Battle.escaped = false
+    Battle.result = 0
+    release_player()
+    -- A battle started by the scripts of the world map: they go on. As escaped, so a weapon that is
+    -- still there doesn't start the same battle at once.
+    if WorldEvents then WorldEvents.battle_ended(false, true) end
+end
+
+--- Ends a battle.
+Battle.finish = function()
+    Battle.end_countdown()
+    battle_manager:end_battle()
+    release_player()
     -- Not "request_end_sync": this can be called from the battle tick, which can't yield.
     script:request(Script.UI, "BattleUi", "hide", 0)
     -- A battle started by the scripts of the world map: they go on.

@@ -18,6 +18,7 @@
 --   host:text(owner, bytes)                 A text has to be shown (FF7 encoded text).
 --   host:mp_cost(id)                        MP cost of an attack.
 --   host:memory_bank(write, offset, value)  Access to the game memory banks (1 and 2).
+--   host:copy_actor(source, destination)    Copy the state of an actor to another one.
 --
 -- Value sizes are 0 (bit), 1 (byte), 2 (word) and 3 (dword).
 
@@ -353,19 +354,16 @@ function BattleAI.run(code, owner, host)
                 else ctx:push_value(2, 2 ^ bits[host:random(#bits) + 1])
                 end
             elseif op == 0x83 then
+                -- The number of bits that are on. An actor field is left as the value of the first
+                -- of its actors (ff7.exe, 0x5d86e0): the scripts use it to get their own instance.
                 local a = ctx:pop()
                 local value = math.floor(ctx:value_of(a))
-                if a.size == 1 or a.size == 0 then
+                if a.mask ~= nil or (a.address ~= nil and a.address >= 0x4000) then
+                    ctx:push_value(a.size or 2, value)
+                else
                     local count = 0
                     each_actor(value, function() count = count + 1 end)
                     ctx:push_value(1, count)
-                else
-                    -- The first bit that is on, as a value with only that bit.
-                    local result = 0
-                    for bit = 0, 31 do
-                        if math.floor(value / 2 ^ bit) % 2 == 1 then result = 2 ^ bit break end
-                    end
-                    ctx:push_value(2, result)
                 end
             elseif op == 0x84 or op == 0x85 then
                 -- The actors with the highest (or lowest) value of a masked entry.
@@ -423,9 +421,15 @@ function BattleAI.run(code, owner, host)
             host:text(owner, code:sub(pc + 2, stop))
             pc = stop + 1
         elseif op == 0x94 then
-            -- Copy the state of some actors to others. Not used by the battle yet.
-            ctx:pop()
-            ctx:pop()
+            -- Copy the state of the first actor of the mask on top to all the actors of the one
+            -- below (ff7.exe, 0x5d8b51). The enemies that change form keep their HP with this.
+            local source = ctx:mask_of(ctx:pop())
+            local destinations = ctx:mask_of(ctx:pop())
+            local first = nil
+            each_actor(source, function(actor) if first == nil then first = actor end end)
+            if first ~= nil then
+                each_actor(destinations, function(actor) host:copy_actor(first, actor) end)
+            end
             pc = pc + 1
         elseif op == 0x95 then
             -- Access to the memory banks 1 and 2 of the game: read or write, at an offset.

@@ -95,9 +95,10 @@ namespace VGears {
              * Chooses the battle of an encounter.
              *
              * @param[in] record Encounters of the terrain.
+             * @param[in] special_divisor Divides the chance of the back, side and pincer attacks.
              * @return The battle ID, or -1 if none.
              */
-            int RollBattle(const Record& record) const;
+            int RollBattle(const Record& record, const int special_divisor) const;
 
             /**
              * Chooses a battle with a Chocobo.

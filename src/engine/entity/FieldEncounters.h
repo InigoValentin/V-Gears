@@ -79,9 +79,12 @@ class FieldEncounters{
         /**
          * Picks the battle of a random encounter from the current encounter table.
          *
+         * @param[in] preemptive True if the party gets a pre-emptive attack, which leaves out the
+         * special battles.
+         * @param[in] special_divisor Divides the chance of the special battles.
          * @return The battle ID, -1 if the field has no encounters.
          */
-        int RollBattle() const;
+        int RollBattle(const bool preemptive = false, const int special_divisor = 1) const;
 
         /**
          * Counts the steps of the player and starts random encounters.

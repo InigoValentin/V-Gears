@@ -1,8 +1,8 @@
 <screen name="BattleUi" script="engine/scripts/battle/battle_ui.lua" visible="false">
     <widget name="Container" width="40%" height="40%" x="0" y="0" align="left" valign="top" scale="2.5 2.5" visible="true">
-        <widget name="Message" x="5%" y="2%" width="90%" height="24" visible="true">
+        <widget name="Message" x="5%" y="2%" width="90%" height="24" visible="false">
             <prototype name="Window" />
-            <text_area name="Name" x="12" y="6" width="100%" height="100%" font="FFVIIFont" text_name="BattleUiDebugExit" visible="true" />
+            <text_area name="Name" x="50%" y="6" font="FFVIIFont" text_align="center" visible="true" />
         </widget>
         <widget name="Countdown" x="100%-100" y="2%+26" width="92" height="24" visible="false">
             <prototype name="Window" />
@@ -10,6 +10,19 @@
         </widget>
         <widget name="Help" x="0%" y="75%-24" width="100%" height="24" visible="true">
             <prototype name="Window" />
+            <text_area name="Text" x="12" y="6" width="100%" height="100%" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Slots" x="20%" y="75%-88" width="60%" height="60" visible="false">
+            <prototype name="Window" />
+            <text_area name="Reel1Row0" x="14" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
+            <text_area name="Reel1Row1" x="14" y="22" font="FFVIIFont" visible="true" />
+            <text_area name="Reel1Row2" x="14" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
+            <text_area name="Reel2Row0" x="37%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
+            <text_area name="Reel2Row1" x="37%" y="22" font="FFVIIFont" visible="true" />
+            <text_area name="Reel2Row2" x="37%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
+            <text_area name="Reel3Row0" x="70%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
+            <text_area name="Reel3Row1" x="70%" y="22" font="FFVIIFont" visible="true" />
+            <text_area name="Reel3Row2" x="70%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
         </widget>
         <widget name="Bottom" x="0%" y="75%" width="100%" height="25%" visible="true">
             <widget name="Left" x="0%" y="0%" width="40%" height="100%" visible="true">
@@ -134,15 +147,15 @@
             </widget>
             <widget name="Target" x="42%" y="5%" width="160" height="95%" visible="false">
                 <prototype name="Window" />
-                <text_area name="L1" x="10" y="0%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
-                <text_area name="L2" x="10" y="22%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
-                <text_area name="L3" x="10" y="44%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
-                <text_area name="L4" x="10" y="66%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
+                <text_area name="L1" x="10" y="0%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
+                <text_area name="L2" x="10" y="22%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
+                <text_area name="L3" x="10" y="44%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
+                <text_area name="L4" x="10" y="66%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
                 <sprite name="Separator" x="80" y="10%" width="1" height="80%" colour="0.1 0.1 0.1" visible="true" />
-                <text_area name="R1" x="90" y="0%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
-                <text_area name="R2" x="90" y="22%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
-                <text_area name="R3" x="90" y="44%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
-                <text_area name="R4" x="90" y="66%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
+                <text_area name="R1" x="90" y="0%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
+                <text_area name="R2" x="90" y="22%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
+                <text_area name="R3" x="90" y="44%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
+                <text_area name="R4" x="90" y="66%+5" width="100%-5" height="25%" font="FFVIIFont" visible="true" />
                 <sprite name="Cursor" image="icons/cursor.png" x="-15" y="0%+7" width="24" height="16" visible="true">
                     <animation name="Position1_1" length="0" x="0:-15" y="0:0%+7" />
                     <animation name="Position1_2" length="0" x="0:-15" y="0:22%+7" />

@@ -142,12 +142,13 @@ int KernelDataInstaller::ReadAttacks(){
 
         // Limit techniques only have name and description. Both start with control codes, drop
         // everything before the first letter.
-        // The data of the limits that the characters use (128 to 183) is not in the kernel: it is a table of
+        // The data of the limits that the characters use (128 to 183), and of the attacks of the forms of
+        // Vincent (190 to 197), is not in the kernel: it is a table of
         // attack records, with the same format, in the data of ff7.exe (0x910d94, indexed by the limit ID minus
         // 128; found from the code that ff7.exe uses to load the limits of a character, 0x5c9524).
         File* source = &attacks_file;
         bool limit_from_exe = false;
-        if (i >= 128 && i <= 183 && exe_file != nullptr){
+        if (((i >= 128 && i <= 183) || (i >= 190 && i <= 197)) && exe_file != nullptr){
             exe_file->SetOffset(LIMIT_TABLE_OFFSET + (i - 128) * 0x1c);
             source = exe_file.get();
             limit_from_exe = true;

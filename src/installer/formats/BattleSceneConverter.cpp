@@ -347,8 +347,12 @@ namespace{
             }
         }
         SetSpecialFlags(data, attack);
-        // TODO: Parse additional_effects with additional_effects_mod for special attack
-        // modifiers (23 total). https://wiki.ffrtt.ru/index.php/FF7/Battle/Attack_Special_Effects
+        // The special modifiers of the attacks, 0xFF for none.
+        // https://wiki.ffrtt.ru/index.php/FF7/Battle/Attack_Special_Effects
+        if (data.additional_effects != 0xFF){
+            attack.additional_effect = data.additional_effects;
+            attack.additional_modifier = data.additional_effects_mod;
+        }
         return attack;
     }
 

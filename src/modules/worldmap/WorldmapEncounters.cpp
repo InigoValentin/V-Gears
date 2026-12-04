@@ -83,24 +83,24 @@ namespace VGears {
         LOG_TRIVIAL("World map encounters loaded: " + std::to_string(encounter_records_.size()));
     }
 
-    int WorldmapEncounters::RollBattle(const Record& record) const{
+    int WorldmapEncounters::RollBattle(const Record& record, const int special_divisor) const{
         // Same order as the original game: the special battles first, then the standard ones. The
         // chance of a word is its probability out of 64, as the roll is a 16 bit value and the
         // probability sits in the 6 highest bits.
         const uint16* w = record.words;
         int battle = -1;
-        int roll = (std::rand() % 256) << 8;
+        int roll = ((std::rand() % 256) << 8) * special_divisor;
         // Words 7 and 8 (indices 6 and 7): back attacks.
         if (w[6] > roll) battle = w[6] & 0x3FF;
         else if (w[6] + w[7] > roll) battle = w[7] & 0x3FF;
         // Word 9: side attack. Needs a party of more than one member.
         if (battle < 0){
-            roll = (std::rand() % 256) << 8;
+            roll = ((std::rand() % 256) << 8) * special_divisor;
             if (w[8] > roll) battle = w[8] & 0x3FF;
         }
         // Word 10: pincer attack.
         if (battle < 0){
-            roll = (std::rand() % 256) << 8;
+            roll = ((std::rand() % 256) << 8) * special_divisor;
             if (w[9] > roll) battle = w[9] & 0x3FF;
         }
         // Words 1-6: standard battles. The last battle is not repeated (one reroll).
@@ -190,7 +190,11 @@ namespace VGears {
               + "/256, roll " + std::to_string(check)
             );
         }
-        if (check >= (encounter_accumulator_ >> 8) || !record.enabled) return;
+        // Enemy Away and Enemy Lure materia change the chance.
+        ScriptManager& scripts = ScriptManager::getSingleton();
+        const float materia_multiplier = scripts.EvaluateNumber("Party.get_encounter_modifier(true)", 1.0f);
+        if (check >= static_cast<int>((encounter_accumulator_ >> 8) * materia_multiplier) || !record.enabled)
+            return;
         // Yuffie comes first, and doesn't start the count of the chance again (0x75D951).
         const int yuffie = RollYuffieBattle(region, triangle.walkability_type);
         if (yuffie >= 0){
@@ -212,11 +216,17 @@ namespace VGears {
                 return;
             }
         }
-        const int battle = RollBattle(record);
+        const bool preemptive
+          = std::rand() % 256 < scripts.EvaluateNumber("Party.get_preemptive_chance(true)", 0.0f);
+        const int divisor
+          = static_cast<int>(scripts.EvaluateNumber("Party.get_special_battle_divisor()", 1.0f));
+        const int battle = RollBattle(record, divisor);
         if (battle < 0) return;
         encounter_last_battle_ = battle;
         LOG_TRIVIAL("World random encounter: battle " + std::to_string(battle));
-        ScriptManager::getSingleton().RunString("Encounter.start(" + std::to_string(battle) + ")");
+        scripts.RunString(
+          "Encounter.start(" + std::to_string(battle) + (preemptive ? ", true)" : ", false)")
+        );
     }
 
     void WorldmapEncounters::Clear(){encounter_records_.clear();}

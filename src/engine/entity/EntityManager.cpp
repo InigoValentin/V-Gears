@@ -157,6 +157,20 @@ EntityModel* EntityManager::AddWorldMapEntity(
     return entity;
 }
 
+EntityModel* EntityManager::CreateModel(
+  const Ogre::String& name, const Ogre::String& file_name, Ogre::SceneNode* node
+){
+    try{
+        return new EntityModel(name, file_name, node);
+    }
+    catch (...){
+        // Or the name of the node could not be used again.
+        node->removeAndDestroyAllChildren();
+        scene_node_->removeAndDestroyChild(node->getName());
+        throw;
+    }
+}
+
 void EntityManager::AddBattleEntity(
   const Ogre::String& name, const Ogre::String& file_name, const Ogre::Vector3& position,
   const Ogre::Degree& rotation, const Ogre::Vector3& scale,
@@ -169,7 +183,7 @@ void EntityManager::AddBattleEntity(
     Ogre::SceneNode* node = scene_node_->createChildSceneNode("Battle_" + name);
     // Battle models must be reoriented.
     node->setOrientation(root_orientation);
-    EntityModel* entity = new EntityModel(name, file_name, node);
+    EntityModel* entity = CreateModel(name, file_name, node);
     entity->SetPosition(position);
     entity->SetRotation(rotation);
     entity->setScale(scale);
@@ -239,7 +253,7 @@ void EntityManager::SetBackground3D(const Ogre::String& name, const Ogre::String
         return;
     }
     Ogre::SceneNode* node = scene_node_->createChildSceneNode("bg_" + name);
-    background_3d_ = new EntityModel(name, file_name, node);
+    background_3d_ = CreateModel(name, file_name, node);
     background_3d_->SetPosition(Ogre::Vector3(0, 0, 0));
     background_3d_->SetRotation(Ogre::Degree(0));
     background_3d_->setScale(Ogre::Vector3(SCENE_SCALE, SCENE_SCALE, SCENE_SCALE));

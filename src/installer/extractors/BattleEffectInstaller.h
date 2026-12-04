@@ -79,7 +79,8 @@ class BattleEffectInstaller{
          * (see EffectRecorder), and saves the images they use to battle/images/battle_fx. The effects of the summons
          * that can be recorded go to battle/effects/summon, and the enemy skills to
          * battle/effects/enemy_skill, the ones of the enemy attacks to battle/effects/enemy_attack, the ones of the
-         * limit breaks to battle/effects/limit and the impacts of the physical attacks to battle/effects/impact.
+         * limit breaks to battle/effects/limit (and the hits of Tifa's to battle/effects/limit_hit) and the impacts of the
+         * physical attacks to battle/effects/impact.
          */
         void WriteRecordedEffects();
 

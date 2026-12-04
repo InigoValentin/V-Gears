@@ -109,6 +109,7 @@ end
 --  * a, t: stats of the attacker and the target (level, str, def, mag, mdef, hp, hp_max, mp, mp_max).
 --  * attacker_small, attacker_frog, attacker_berserk (bool): statuses of the attacker, for physical attacks.
 --  * kills: kills of the target (Everyone's Grudge), materia_count: materia equipped by the target (Aire Tam Storm).
+--  * escapes: battles escaped from (Chocobuckle), play_time: seconds played (Time Damage).
 -- @return The amount, whether it is for MP, and the extra MP restored (Elixirs, negative).
 BattleFormulas.base_amount = function(p)
     local a, t = p.a, p.t
@@ -141,11 +142,15 @@ BattleFormulas.base_amount = function(p)
         end
         if p.attacker_berserk then amount = amount * 1.5 end
     elseif formula == 6 then
-        -- Special attacks, as in the original game. TODO: Chocobuckle (6, 9) and Time Damage
-        -- (6, 11) read counters of the savegame (escapes and play time), and do no damage yet.
+        -- Special attacks, as in the original game.
         if modifier == 0 then amount = -a.hp -- White Wind: the HP of the caster.
         elseif modifier == 1 then amount = a.hp_max - a.hp -- ????: the HP the caster is missing.
+        elseif modifier == 9 then amount = p.escapes or 0 -- Chocobuckle: 1 per escape.
         elseif modifier == 10 then amount = t.hp - 1 -- Heartless Angel: leaves 1 HP.
+        elseif modifier == 11 then
+            -- Time Damage: the play time read as a number, hours and minutes (12:34 does 1234).
+            local minutes = math.floor((p.play_time or 0) / 60)
+            amount = math.floor(minutes / 60) * 100 + minutes % 60
         elseif modifier == 12 then amount = (p.kills or 0) * 10 -- Everyone's Grudge: 10 per kill of a party member.
         elseif modifier == 13 then amount = (p.materia_count or 0) * 1111 -- Aire Tam Storm: 1111 per materia.
         end

@@ -47,6 +47,7 @@ BattleStatus = {
     SILENCE = 7, HASTE = 8, SLOW = 9, STOP = 10, FROG = 11, SMALL = 12, SLOW_NUMB = 13,
     PETRIFY = 14, REGEN = 15, BARRIER = 16, M_BARRIER = 17, REFLECT = 18, DUAL = 19, SHIELD = 20,
     D_SENTENCE = 21, MANIPULATE = 22, BERSERK = 23, PEERLESS = 24, PARALYSIS = 25, DARKNESS = 26,
+    LUCKY_GIRL = 30, IMPRISONED = 31,
 }
 
 BattleStatus.NAME = {
@@ -55,6 +56,7 @@ BattleStatus.NAME = {
     "M.Barrier", "Reflect", "Dual", "Shield", "D.Sentence", "Manipulate", "Berserk", "Peerless",
     "Paralysis", "Darkness",
 }
+BattleStatus.NAME[BattleStatus.IMPRISONED] = "Imprisoned"
 
 --- Time units each timed status lasts (the table of ff7.exe at 0x7ad3e0). The other statuses last until they
 -- are cured, the character is KO'd or the battle ends. How long a unit is depends on the battle speed and on
@@ -68,8 +70,15 @@ BattleStatus.UNITS = {
 --- Statuses that stop the ATB, so the combatant can't act.
 BattleStatus.FROZEN = {
     [BattleStatus.SLEEP] = true, [BattleStatus.STOP] = true, [BattleStatus.PETRIFY] = true,
-    [BattleStatus.PARALYSIS] = true,
+    [BattleStatus.PARALYSIS] = true, [BattleStatus.IMPRISONED] = true,
 }
+
+--- Kinds of imprisonment. In an attack that imprisons, the bits of Death and Near-death are not statuses: they
+-- are the kind (ff7.exe, 0x5ca6d6). The game keeps one kind for the whole battle.
+--
+-- With PYRAMID and ARM the member is stopped and counts as down. In the WATER bubble it is paralyzed, loses HP
+-- as fast as Regen restores it and doesn't count as down (ff7.exe, 0x433932, 0x4340b9 and 0x432c9a).
+BattleStatus.TRAP = {PYRAMID = 0, WATER = 1, ARM = 3}
 
 --- Statuses that each status removes when it is inflicted (ff7.exe: the pair of the table at 0x7ad628 for Haste
 -- and Slow, and the gain of Petrify at 0x433fe0). Fury and Sadness are handled with their items.
@@ -131,10 +140,15 @@ BattleAnimations.get_scripts = function(model)
         file:close()
         for number, body in text:gmatch("%.script(%d+) = function%(%)(.-)\nend") do
             local steps = {}
+            -- Tifa's limits hit where they start their effects (opcode 9D, which is only left as a comment).
+            body = body:gsub("%-%- Not decompiled opcode, parameters: (%d+) %-%- 0x9D", "limit_hit(%1)")
+            -- Some models (Tifa, many enemies) only mark where the damage is shown, not where the attack hits.
+            local mark = (body:find("execute_attack", 1, true) or body:find("limit_hit", 1, true))
+              and "execute_attack" or "execute_damage"
             for fn, args in body:gmatch("([%w_]+)%(([^)]*)%)") do
                 if fn == "play_animation" and tonumber(args) ~= nil then
                     table.insert(steps, {type = "anim", number = tonumber(args)})
-                elseif fn == "execute_attack" then
+                elseif fn == mark or fn == "limit_hit" then
                     table.insert(steps, {type = "hit"})
                 elseif fn == "move_to_target" then
                     -- Arguments: distance to stop from the target, unknown, unknown.
@@ -198,6 +212,54 @@ UiContainer.BattleUi = {
     -- front: see {@see ai_action}. Actions for enemies and allies are stored here.
     action_queue = {},
 
+    -- The formations and the AI scripts keep three flags of each enemy, as ff7.exe does in the flags of
+    -- its combatants (0x99c790): "shown" (bit 0), "targetable" (bit 3) and "active" (bit 4). An enemy
+    -- without a flag has it set. Some enemies are in the formation without any of them, and the scripts
+    -- bring them in later.
+
+    --- Checks if a combatant can be targeted. Dead ones can, by what revives.
+    --
+    -- Party members always can, unless a script says otherwise (what grabs one does).
+    is_targetable = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY then
+            local member = self.party[index]
+            if member ~= nil and member.absent then return false end
+            return member == nil or member.dead == true or member.targetable ~= false
+        end
+        local enemy = self.enemies[index]
+        return enemy ~= nil and (enemy.dead == true or enemy.targetable ~= false)
+    end,
+
+    --- Checks if an enemy is still fighting: not defeated, and targetable or active (ff7.exe,
+    -- 0x432efb). The battle is won when there are none.
+    --
+    -- An active enemy that has never been targetable during the battle doesn't count once any other
+    -- has been. Some formations have one that never is (a form of Lost Number that is not used),
+    -- which would make the battle endless. This is not taken from the original.
+    is_in_battle = function(self, index)
+        local enemy = self.enemies[index]
+        if self:is_defeated(index) then return false end
+        if enemy.targetable ~= false then return true end
+        if enemy.active == false then return false end
+        if enemy.was_targetable then return true end
+        for _, other in ipairs(self.enemies) do
+            if other.was_targetable or other.targetable ~= false then return false end
+        end
+        return true
+    end,
+
+    --- Sets whether an enemy can be targeted.
+    set_enemy_targetable = function(self, enemy, targetable)
+        enemy.targetable = targetable
+        if targetable then enemy.was_targetable = true end
+    end,
+
+    --- Shows or hides the model of an enemy, following its flags.
+    update_enemy_visibility = function(self, index)
+        local enemy = self.enemies[index]
+        battle_manager:set_enemy_visible(index - 1, enemy.shown ~= false and not enemy.hidden)
+    end,
+
     --- Indexes in {@see enemies} of the living enemies shown in the target window.
     --
     -- Dead enemies can't be targeted. Refreshed every time the target window opens.
@@ -207,7 +269,9 @@ UiContainer.BattleUi = {
     refresh_target_enemies = function(self)
         self.target_enemies = {}
         for i = 1, #self.enemies do
-            if self.enemies[i].dead == false then table.insert(self.target_enemies, i) end
+            if self.enemies[i].dead == false and self:is_targetable(Battle.TargetGroup.ENEMIES, i) then
+                table.insert(self.target_enemies, i)
+            end
         end
     end,
 
@@ -359,6 +423,14 @@ UiContainer.BattleUi = {
     on_button = function(self, button, event)
         if self.active == false then do return 0 end end
         if self.window_state == "gameover" then do return 0 end end
+        -- SELECT shows and hides the help bar, and it stays that way in the next battles.
+        if button == Config.ACTIONS.SELECT then
+            if event == "Press" then
+                self.help_visible = self.help_visible == false
+                ui_manager:get_widget("BattleUi.Container.Help"):set_visible(self.help_visible)
+            end
+            do return 0 end
+        end
         if self.window_state == "result" then
             if button == Config.ACTIONS.CONFIRM then
                 audio_manager:play_sound("Cursor")
@@ -490,6 +562,11 @@ UiContainer.BattleUi = {
                     self.w_first = nil
                     self:show_list(cmd.menu)
                 end
+            end
+        elseif self.window_state == "slots" then
+            -- There is no way back: each press stops a reel.
+            if button == Config.ACTIONS.CONFIRM and self.reels ~= nil and self:press_reels(self.reels) then
+                audio_manager:play_sound("Cursor")
             end
         -- Coin: the amount of gil is chosen with the directions.
         elseif self.window_state == "coin" then
@@ -722,6 +799,13 @@ UiContainer.BattleUi = {
                     end
                 end
             elseif button == Config.ACTIONS.CONFIRM then
+                -- No enemy may be left to target: the scripts can hide them all for a while.
+                local on_enemies = self.cursor_target_h == 1
+                if self.target_options.fixed_row == 1 then on_enemies = self.target_options.default_enemy == 1 end
+                if on_enemies and #self.target_enemies == 0 then do return end end
+                -- Nor a party member that is grabbed.
+                if not on_enemies and self.target_type == Battle.TargetType.SINGLE
+                  and not self:is_targetable(Battle.TargetGroup.PARTY, self.cursor_target_v) then do return end end
                 -- Determine target type and target index
                 if self.target_options.fixed_row == 1 then
                     if self.target_options.default_enemy == 1 then
@@ -1120,6 +1204,8 @@ UiContainer.BattleUi = {
         copy.actor_side = Battle.TargetGroup.PARTY
         copy.mimed = true
         copy.no_atb = nil
+        -- Dice and Toy Box roll again.
+        copy.dice, copy.toy = nil, nil
         return copy
     end,
 
@@ -1245,6 +1331,14 @@ UiContainer.BattleUi = {
             self:queue_manip_action()
             return
         end
+        -- The Slots of Cait Sith stop their reels first, and what they show is what is done.
+        local result = self.slot_result
+        self.slot_result = nil
+        if result == nil and self.current_list ~= "none" and self.selected_limit ~= nil
+          and self:is_slots_limit(self.selected_attack) then
+            self:open_slots()
+            return
+        end
         local action = {}
         action.actor = self.current_character_window
         action.actor_side = Battle.TargetGroup.PARTY
@@ -1270,6 +1364,7 @@ UiContainer.BattleUi = {
         action.target_type = self.target_type
         action.target_group = self.target_group
         action.target_index = self.target_index
+        if result ~= nil then self:apply_slot_result(action, result) end
         -- W-Magic, W-Summon and W-Item: the first choice waits, and the list opens again for the second one. Both
         -- are queued together, the first without resetting the ATB (that happens after the second).
         if self.W_COMMANDS[self.selected_command] ~= nil then
@@ -1280,8 +1375,7 @@ UiContainer.BattleUi = {
                 ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
                 self.current_list = "none"
                 self.window_state = "command"
-                self:show_message(self:get_w_name(action), false)
-                self.message_until = nil
+                self:show_message(self:get_w_name(action), false, true)
                 self:show_list(self.W_COMMANDS[self.selected_command])
                 return
             end
@@ -1371,6 +1465,8 @@ UiContainer.BattleUi = {
         self:update_row_moves(now)
         self:update_limit_flash(now)
         if self.message_until ~= nil and now >= self.message_until then self:show_message("") end
+        self:update_help()
+        self:update_slots(delta)
         self:update_action(now)
         -- The camera of the attacks.
         if self.action_executing ~= true and not BattleCameraController:is_script_running() then
@@ -1424,7 +1520,7 @@ UiContainer.BattleUi = {
         end
         -- Advance enemy ATBs
         for i = 1, #self.enemies do
-            if self.enemies[i].dead == false and self.enemy_hold == false then
+            if self.enemies[i].dead == false and self.enemies[i].active ~= false and self.enemy_hold == false then
                 local rate = self:get_atb_rate(Battle.TargetGroup.ENEMIES, i)
                 if rate > 0 then
                     if self.enemies[i].atb < 255 and self.enemies[i].waiting ~= true then
@@ -1453,16 +1549,12 @@ UiContainer.BattleUi = {
     -- full; side attack: party full; pincer attack: enemies full.
     init_atb = function(self)
         local layout = battle_manager:get_layout()
-        -- Pre-Emptive materia can make a normal battle a pre-emptive one. TODO: The chance is a guess
-        -- (its percent points).
-        if layout == 0 then
-            local points = 0
-            for i = 1, #self.party do points = points + (self.party[i].independent ~= nil and self.party[i].independent.preemptive or 0) end
-            if points > 0 and math.random() * 100 < points then
-                print("Pre-Emptive materia: pre-emptive attack")
-                layout = 1
-            end
+        -- The random encounters can start with a pre-emptive attack (see Party.get_preemptive_chance).
+        if layout == 0 and Encounter.preemptive and battle_manager:is_preemptive_allowed() then
+            print("Pre-emptive attack")
+            layout = 1
         end
+        Encounter.preemptive = false
         self.party_hold = false
         self.enemy_hold = false
         self.hold_start = timer:get_game_time_total()
@@ -1545,6 +1637,7 @@ UiContainer.BattleUi = {
             print("Escaped from the battle.")
             Battle.escaped = true
             Battle.result = Battle.Result.ESCAPED
+            Battle.count_escape()
             self:start_escape()
             return true
         end
@@ -1602,7 +1695,7 @@ UiContainer.BattleUi = {
                 formula = k.dmg_formula, modifier = k.dmg_modifier, power = k.power,
                 accuracy = (k.accuracy or 255) / 255, restore = k.restore,
             },
-            target = self:convert_kernel_target(k.target), animation = {},
+            target = self:convert_kernel_target(k.target), animation = {}, additional = k.additional,
             effects = self:convert_kernel_effects(k.status), elements = k.elements or {},
         }
     end,
@@ -1631,12 +1724,22 @@ UiContainer.BattleUi = {
 
     --- Gets the attack data of an action: an item, a spell or summon, or the basic attack.
     get_action_attack = function(self, action)
+        -- The second attack of a limit is one of the kernel.
+        if action.follow_up then
+            local data = self:kernel_attack_to_data(action.attack_id)
+            if data ~= nil then
+                data.name = self:clean_name(data.name)
+                return data
+            end
+        end
         if action.item_id ~= nil then return self:item_to_attack(action.item_id) or self.basic_attack end
         -- Coin: a tenth of the gil thrown as fixed damage, divided among the enemies that are alive (rounded up).
         if action.coin_gil ~= nil then
             if action.coin_damage == nil then
                 local alive = 0
-                for _, enemy in ipairs(self.enemies) do if not enemy.dead then alive = alive + 1 end end
+                for i, enemy in ipairs(self.enemies) do
+                    if not enemy.dead and self:is_targetable(Battle.TargetGroup.ENEMIES, i) then alive = alive + 1 end
+                end
                 action.coin_damage = math.ceil(action.coin_gil / 10 / math.max(1, alive))
             end
             return {
@@ -1663,6 +1766,19 @@ UiContainer.BattleUi = {
                 return copy
             end
         end
+        if action.slot then
+            -- The summons are normal attacks; the other results are the attacks of the kernel.
+            local data = not self:is_slot_summon(action.attack_id) and self:kernel_attack_to_data(action.attack_id) or nil
+            if data ~= nil then
+                data.name = self:clean_name(data.name)
+                self:roll_toy(action, data)
+                return data
+            end
+            if self:is_slot_summon(action.attack_id) then return self:get_attack_data(action.attack_id) or self.basic_attack end
+        end
+        if action.limit ~= nil and action.attack_id ~= nil and action.actor_side == Battle.TargetGroup.PARTY then
+            if self:is_dice(action.attack_id) then return self:get_dice_attack(action) end
+        end
         -- The data of the limit techniques (ids 128 to 183) comes from a table of ff7.exe that the installer
         -- adds to the kernel attacks. The physical ones (formulas 1 and 11) are used as they are. The other
         -- ones are not done in SPECIAL_LIMITS yet (statuses, MP damage, slots, transformations...) and are
@@ -1675,6 +1791,7 @@ UiContainer.BattleUi = {
                 local data = self:get_attack_data(action.attack_id)
                 if data ~= nil then
                     if self.LIMIT_MP_DAMAGE[action.attack_id] then data.damage.mp_damage = true end
+                    self:roll_toy(action, data)
                     return data
                 end
             end
@@ -1766,6 +1883,7 @@ UiContainer.BattleUi = {
 
     --- Checks if a combatant acts on its own because of its statuses (berserk or confusion).
     acts_by_itself = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY and self.party[index] ~= nil and self.party[index].form ~= nil then return true end
         return self:has_status(side, index, BattleStatus.BERSERK) or self:has_status(side, index, BattleStatus.CONFUSION)
     end,
 
@@ -1777,7 +1895,9 @@ UiContainer.BattleUi = {
         local list = group == Battle.TargetGroup.PARTY and self.party or self.enemies
         local candidates = {}
         for i = 1, #list do
-            if list[i].dead == revives and not (group == side and i == index) then table.insert(candidates, i) end
+            if list[i].dead == revives and self:is_targetable(group, i) and not (group == side and i == index) then
+                table.insert(candidates, i)
+            end
         end
         if #candidates == 0 then
             if group == side and list[index] ~= nil and list[index].dead == revives then return index end
@@ -1852,6 +1972,10 @@ UiContainer.BattleUi = {
     -- confused one attacks or casts a random spell (half of the times each, if it can cast any), at the side opposite
     -- to the usual one. Berserk goes first.
     queue_auto_action = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY and self.party[index].form ~= nil then
+            self:queue_form_action(index)
+            return
+        end
         local other = side == Battle.TargetGroup.PARTY and Battle.TargetGroup.ENEMIES or Battle.TargetGroup.PARTY
         local berserk = self:has_status(side, index, BattleStatus.BERSERK)
         local action = {
@@ -1920,8 +2044,11 @@ UiContainer.BattleUi = {
     AI_REGISTERS = {
         0x00, 0x20, 0x40, 0x48, 0x58, 0x60, 0x68, 0x70, 0x78, 0x80, 0x88, 0x90, 0x98, 0xA0, 0xA8,
         0xB0, 0xB8, 0xC0, 0xD0, 0xE0, 0xF0, 0x100, 0x110, 0x120, 0x130, 0x140, 0x150, 0x160, 0x180,
-        0x268, 0x270, 0x2B0, 0x2C0, 0x2E0,
+        0x1A0, 0x1C0, 0x1E0, 0x268, 0x270, 0x2B0, 0x2C0, 0x2E0,
     },
+
+    --- Registers that only keep what the scripts write, which they use to send signals to each other.
+    AI_MEMORY_REGISTERS = {[0x1A0] = true, [0x1C0] = true, [0x1E0] = true},
 
     --- Gets the actor number a combatant has in the scripts: 0 to 2 are the party, 4 to 9 enemies.
     ai_actor_of = function(self, side, index)
@@ -2007,11 +2134,20 @@ UiContainer.BattleUi = {
             local flags = 0
             if back then flags = flags + 2 ^ 6 end
             if c.dead then flags = flags + 2 ^ 13 end
-            if side == Battle.TargetGroup.ENEMIES and c.hidden then flags = flags + 2 ^ 14 end
+            if side == Battle.TargetGroup.ENEMIES then
+                if c.shown ~= false then flags = flags + 1 end
+                -- A dead enemy is neither targetable nor active.
+                if not c.dead and c.targetable ~= false then flags = flags + 2 ^ 3 end
+                if not c.dead and c.active ~= false then flags = flags + 2 ^ 4 end
+                if c.hidden then flags = flags + 2 ^ 14 end
+            end
             return flags
-        elseif base == 0x40 or base == 0x120 then return actor
+        elseif base == 0x40 then return actor
+        -- The ID of an enemy: the scripts look for their partners with it.
+        elseif base == 0x120 then return side == Battle.TargetGroup.ENEMIES and c.id or actor
         elseif base == 0x48 then return stats.level
-        elseif base == 0x60 then return side == Battle.TargetGroup.PARTY and (c.character + 16) or index
+        -- Which one of the enemies with its ID it is (the letter after its name): 0, 1...
+        elseif base == 0x60 then return side == Battle.TargetGroup.PARTY and (c.character + 16) or (c.instance or 0)
         elseif base == 0x68 then return stats.str
         elseif base == 0x70 then return stats.mag
         elseif base == 0xA0 then
@@ -2021,7 +2157,7 @@ UiContainer.BattleUi = {
             if side == Battle.TargetGroup.PARTY then return Characters[c.character].stats.lck.total end
             return c.stats.lck
         elseif base == 0x100 then return stats.def
-        elseif base == 0x110 then return stats.mdef
+        elseif base == 0x110 then return stats.mdef or stats.spr
         elseif base == 0x140 then return stats.mp
         elseif base == 0x150 then return stats.mp_max
         elseif base == 0x160 then return stats.hp
@@ -2036,8 +2172,44 @@ UiContainer.BattleUi = {
         elseif base == 0xD0 then return c.ai_prev_attacker or 0
         elseif base == 0xE0 then return c.ai_prev_physical or 0
         elseif base == 0xF0 then return c.ai_prev_magical or 0
+        elseif self.AI_MEMORY_REGISTERS[base] then return c.ai_memory ~= nil and c.ai_memory[base] or 0
         end
         return 0
+    end,
+
+    --- Brings back a defeated combatant that a script has cleared the death status of. As in
+    -- ff7.exe (0x433e00), it has all its HP.
+    ai_revive = function(self, side, index)
+        local c = self:get_combatant(side, index)
+        -- The ones that have fled don't come back.
+        if c.gone then do return end end
+        self:revive(side, index)
+        if side == Battle.TargetGroup.PARTY then
+            local stats = Characters[c.character].stats
+            stats.hp.current = self:get_stat_max(stats.hp)
+            self:update_party_bars(index)
+        else
+            c.stats.hp = c.stats.hp_max
+            self.ai_revived = self.ai_revived or {}
+            table.insert(self.ai_revived, index)
+        end
+        self:update_near_death(side, index)
+    end,
+
+    --- Copies the HP, MP and statuses of a combatant to another one, for the enemies that change
+    -- form (ff7.exe, 0x5d9745).
+    ai_copy_actor = function(self, source, destination)
+        local source_side, source_index = self:ai_combatant_of(source)
+        local side, index = self:ai_combatant_of(destination)
+        -- The scripts only copy between enemies.
+        if source_side ~= Battle.TargetGroup.ENEMIES or side ~= source_side or index == source_index then
+            do return end
+        end
+        local from, to = self.enemies[source_index], self.enemies[index]
+        to.stats.hp, to.stats.mp = from.stats.hp, from.stats.mp
+        to.status = {}
+        for id, status in pairs(from.status or {}) do to.status[id] = status end
+        self:update_near_death(side, index)
     end,
 
     --- Reads an actor field of the scripts.
@@ -2075,7 +2247,8 @@ UiContainer.BattleUi = {
             -- Statuses. A bit sets or cures one, a whole value changes all of them.
             local function change(id, on)
                 if id == BattleStatus.DEATH then
-                    if on and not c.dead then
+                    if not on and c.dead then self:ai_revive(side, index)
+                    elseif on and not c.dead then
                         local stats = self:get_combat_stats(side, index)
                         if stats.hp > 0 then self:apply_damage(side, index, stats.hp, false) end
                     end
@@ -2087,16 +2260,39 @@ UiContainer.BattleUi = {
             else
                 for id = 0, 31 do
                     local on = math.floor(value / 2 ^ id) % 2 == 1
-                    if on ~= (c.status[id] ~= nil) then change(id, on) end
+                    local was_on = c.status[id] ~= nil or (id == BattleStatus.DEATH and c.dead == true)
+                    if on ~= was_on then change(id, on) end
                 end
             end
         elseif field >= 0x20 and field < 0x40 then
             local bit = field - 0x20
-            if size == 0 and bit == 14 and side == Battle.TargetGroup.ENEMIES then
-                -- Invisible: the model is hidden, and it can't be targeted.
-                c.hidden = value ~= 0
-                battle_manager:set_enemy_visible(index - 1, value == 0)
+            if size ~= 0 then do return end end
+            -- Only the targeting of the party members does something.
+            if side == Battle.TargetGroup.PARTY then
+                if bit == 3 then c.targetable = value ~= 0 end
+                do return end
             end
+            if bit == 14 then
+                -- Invisible.
+                c.hidden = value ~= 0
+                self:update_enemy_visibility(index)
+            elseif bit == 0 then
+                c.shown = value ~= 0
+                -- A dead enemy disappears with the effect of its death.
+                if not c.dead then self:update_enemy_visibility(index) end
+            elseif bit == 3 then
+                self:set_enemy_targetable(c, value ~= 0)
+                -- An enemy that can be targeted is seen. Some are never told to be shown, like the
+                -- Pyramids.
+                if c.targetable and not c.shown and not c.dead then
+                    c.shown = true
+                    self:update_enemy_visibility(index)
+                end
+            elseif bit == 4 then c.active = value ~= 0
+            end
+        elseif self.AI_MEMORY_REGISTERS[field] then
+            c.ai_memory = c.ai_memory or {}
+            c.ai_memory[field] = value
         elseif side == Battle.TargetGroup.ENEMIES and self.AI_ENEMY_STATS[field] ~= nil and size > 0 then
             local stat = self.AI_ENEMY_STATS[field]
             c.stats[stat.name] = math.floor(value) % stat.limit
@@ -2164,6 +2360,7 @@ UiContainer.BattleUi = {
             end
         end
         function host:action(owner, kind, id) ui:ai_action(owner, kind, id) end
+        function host:copy_actor(source, destination) ui:ai_copy_actor(source, destination) end
         self.ai_host = host
         return host
     end,
@@ -2230,10 +2427,20 @@ UiContainer.BattleUi = {
         local code = battle_manager:get_enemy(index - 1):get_ai_script(slot)
         if code == nil or code == "" then return false end
         -- Scripts set the targets before an action; they start from nothing.
-        local previous_targets = self.ai_targets
+        local previous_targets, previous_revived = self.ai_targets, self.ai_revived
         self.ai_targets = 0
+        self.ai_revived = {}
         BattleAI.run_safe(code, owner, self:get_ai_host())
         self.ai_targets = previous_targets
+        -- An enemy that comes back but is left out of reach, like a broken Pyramid, is not seen.
+        for _, revived in ipairs(self.ai_revived) do
+            local enemy = self.enemies[revived]
+            if not enemy.targetable then
+                enemy.shown = false
+                self:update_enemy_visibility(revived)
+            end
+        end
+        self.ai_revived = previous_revived
         return true
     end,
 
@@ -2248,11 +2455,15 @@ UiContainer.BattleUi = {
         self.ai_counter = false
         self.ai_counter_count = 0
         self.ai_end_battle = false
+        self.trap_kind = BattleStatus.TRAP.PYRAMID
         self.ai_end_flags = 0
         self.ai_last_action = 0
         self.ai_last_command = 0
         self.ai_last_elements = 0
         for i = 1, #self.enemies do self:ai_run(self:ai_actor_of(Battle.TargetGroup.ENEMIES, i), BattleAI.SLOT.INIT) end
+        -- Which enemies have been targetable counts from here: the scripts can hide one for good
+        -- before the battle starts, like the torso of one of the Bizarro Sephiroth fights.
+        for _, enemy in ipairs(self.enemies) do enemy.was_targetable = enemy.targetable ~= false end
     end,
 
     --- Lets the AI scripts of an enemy decide its turn.
@@ -2334,7 +2545,7 @@ UiContainer.BattleUi = {
         local list = target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
         local candidates = {}
         for i = 1, #list do
-            if list[i].dead == false then table.insert(candidates, i) end
+            if list[i].dead == false and self:is_targetable(target_group, i) then table.insert(candidates, i) end
         end
         if #candidates == 0 then do return end end
         local target_index = nil
@@ -2456,7 +2667,7 @@ UiContainer.BattleUi = {
             local str = stats.str.total or stats.str.base or 1
             if char.weapon ~= nil and char.weapon.attack ~= nil then str = str + char.weapon.attack end
             -- Defense, magic defense and the evasions include the armor (Characters.recalculate_stats).
-            return {
+            local result = {
                 level = char.level or 1, str = str,
                 def = stats.def or stats.vit.total or stats.vit.base or 0,
                 mag = stats.mag.total or stats.mag.base or 1,
@@ -2465,6 +2676,11 @@ UiContainer.BattleUi = {
                 hp = stats.hp.current, hp_max = self:get_stat_max(stats.hp),
                 mp = stats.mp.current, mp_max = self:get_stat_max(stats.mp),
             }
+            -- Transform has its own stats.
+            for kind, value in pairs(self.party[index].merged_stats or {}) do
+                if result[kind] ~= nil then result[kind] = value end
+            end
+            return result
         end
         local enemy = self.enemies[index]
         return {
@@ -2477,6 +2693,8 @@ UiContainer.BattleUi = {
     --- Gets the luck of a combatant.
     get_luck = function(self, side, index)
         if side == Battle.TargetGroup.PARTY then
+            local merged = self.party[index].merged_stats
+            if merged ~= nil and merged.lck ~= nil then return merged.lck end
             local stats = Characters[self.party[index].character].stats
             return stats.lck.total or stats.lck.base or 0
         end
@@ -2628,11 +2846,14 @@ UiContainer.BattleUi = {
                 end
             end
         end
+        -- Time Damage reads the time played.
+        local play_time = (formula == 6 and modifier == 11) and timer:get_play_time() or 0
         local amount
         amount, result.mp, result.extra_mp = BattleFormulas.base_amount({
             formula = formula, modifier = modifier, power = power, is_item = is_item, a = a, t = t, mp = result.mp,
             restores = (data.restore or 0) == 1, mp_damage = data.mp_damage, revives = self:attack_revives(attack),
             attack_bonus = data.attack_bonus, kills = kills, materia_count = materia_count,
+            escapes = Battle.get_escapes(), play_time = play_time,
             attacker_small = attacker_has(BattleStatus.SMALL), attacker_frog = attacker_has(BattleStatus.FROG),
             attacker_berserk = attacker_has(BattleStatus.BERSERK),
         })
@@ -2647,7 +2868,8 @@ UiContainer.BattleUi = {
         amount, critical = BattleFormulas.finish_amount(amount, {
             formula = formula, modifier = modifier, is_item = is_item, power_bonus = data.power_bonus,
             target_count = target_count, target = attack.target, weapon_critical = data.critical,
-            always_critical = data.always_critical, no_critical = no_critical,
+            -- Lucky Girl makes every hit critical.
+            always_critical = attacker_has(BattleStatus.LUCKY_GIRL) and 1 or data.always_critical, no_critical = no_critical,
             luck = self:get_luck(attacker_side, attacker_index), a_level = a.level, t_level = t.level,
             target_defending = self:is_defending(target_side, target_index), short_range_penalty = short_range_penalty,
             target_barrier = target_has(BattleStatus.BARRIER), target_m_barrier = target_has(BattleStatus.M_BARRIER),
@@ -2835,36 +3057,62 @@ UiContainer.BattleUi = {
     -- @param attack_id ID of the limit technique.
     -- @return The script number, nil if the model has no script for it.
     get_limit_script = function(self, index, attack_id)
+        local position = self:get_limit_position(index, attack_id)
+        if position == nil then return nil end
+        local number = self.LIMIT_FIRST_SCRIPT + position
+        local scripts = BattleAnimations.get_scripts(self:get_model_name(Battle.TargetGroup.PARTY, index))
+        local steps = scripts ~= nil and scripts[number] or nil
+        if steps == nil or #steps == 0 then return nil end
+        local prefix = battle_manager:get_party_animation_prefix(index - 1)
+        local files = self.LIMIT_ANIMATION_FILES[prefix]
+        local tag = files ~= nil and files[position + 1] or nil
+        if tag ~= nil then return number, tag end
+        -- The animations 42 to 51 of the models are empty: the limits of most characters keep theirs in files of
+        -- magic.lgp (limcl2.a00...) that are not installed yet, so those limits use the normal attack animation
+        -- (the missing animations would only print errors).
+        -- TODO: Install the limit animation files (see the memory notes).
+        for _, step in ipairs(steps) do
+            if step.type == "anim" and step.number >= self.LIMIT_MISSING_FIRST and step.number <= self.LIMIT_MISSING_LAST then
+                return nil
+            end
+        end
+        return number
+    end,
+
+    --- Gets the position of a limit technique among the ones of its character, from 0 and in the order of the
+    -- limit levels. Nil if it isn't one of them.
+    get_limit_position = function(self, index, attack_id)
         local definition = Game.Characters[self.party[index].character]
         if definition == nil then return nil end
         local position = 0
         for level = 1, 4 do
             local limit = definition.limits[level]
             for _, technique in ipairs(limit ~= nil and limit.techniques or {}) do
-                if technique.command == attack_id then
-                    local number = self.LIMIT_FIRST_SCRIPT + position
-                    local scripts = BattleAnimations.get_scripts(self:get_model_name(Battle.TargetGroup.PARTY, index))
-                    local steps = scripts ~= nil and scripts[number] or nil
-                    if steps == nil or #steps == 0 then return nil end
-                    local prefix = battle_manager:get_party_animation_prefix(index - 1)
-                    local files = self.LIMIT_ANIMATION_FILES[prefix]
-                    local tag = files ~= nil and files[position + 1] or nil
-                    if tag ~= nil then return number, tag end
-                    -- The animations 42 to 51 of the models are empty: the limits of most characters keep theirs in
-                    -- files of magic.lgp (limcl2.a00...) that are not installed yet, so those limits use the normal
-                    -- attack animation (the missing animations would only print errors).
-                    -- TODO: Install the limit animation files (see the memory notes).
-                    for _, step in ipairs(steps) do
-                        if step.type == "anim" and step.number >= self.LIMIT_MISSING_FIRST and step.number <= self.LIMIT_MISSING_LAST then
-                            return nil
-                        end
-                    end
-                    return number
-                end
+                if technique.command == attack_id then return position end
                 position = position + 1
             end
         end
         return nil
+    end,
+
+    --- Number of the effect in the data of Tifa's limits. Its routine in ff7.exe only loads the files: every
+    -- technique has its own effect, which the animation scripts start when the hit lands.
+    TIFA_LIMIT_EFFECT = 21,
+
+    --- Shows the effect of the hit of a limit, if it is one of Tifa's.
+    play_limit_hit = function(self, current, action)
+        local attack_id = action.limit_technique or action.attack_id
+        local data = Game.Attacks[attack_id]
+        if data == nil or data.effect ~= self.TIFA_LIMIT_EFFECT or self.party[action.actor] == nil then return end
+        local position = self:get_limit_position(action.actor, attack_id)
+        local recording = position ~= nil and EffectPlayer:load(position, EffectPlayer.LIMIT_HIT_PATH) or nil
+        if recording == nil then return end
+        current.pending = current.pending + 1
+        UiContainer.BattleFx:play_recorded(
+          recording, action.target_group, current.targets, function() end,
+          function() current.pending = current.pending - 1 end,
+          {side = Battle.TargetGroup.PARTY, index = action.actor, attack_id = attack_id}
+        )
     end,
 
     --- Limits of formula 2 that are attacks, and use their data.
@@ -2898,7 +3146,9 @@ UiContainer.BattleUi = {
     -- @param id Attack ID of the technique.
     get_special_limit = function(self, id)
         if self.SPECIAL_LIMITS[id] ~= nil then return self.SPECIAL_LIMITS[id] end
-        local k = id ~= nil and id >= 128 and Game.Attacks[id] or nil
+        local form = self:get_limit_form(id)
+        if form ~= nil then return {target = "allies", self_only = true, form = form, statuses = {}, cures = {}} end
+        local k = id ~= nil and (id >= 128 or self:is_slot_result(id)) and Game.Attacks[id] or nil
         if k == nil then return nil end
         local f, m = k.dmg_formula, k.dmg_modifier
         if not ((f == 2 and (m == 2 or m == 4)) or (f == 0 and m == 8)) then return nil end
@@ -2917,11 +3167,556 @@ UiContainer.BattleUi = {
                 special.user_mods = {{kind = kinds[additional.effect], delta = additional.modifier - 100}}
             end
         end
+        if additional ~= nil and additional.effect == self.MERGE_EFFECT then special.merge = true end
         for _, entry in ipairs(k.status or {}) do
             if entry.mode == 1 then table.insert(special.cures, entry.status)
             else table.insert(special.statuses, entry.status) end
         end
         return special
+    end,
+
+    --- Additional effects of the Slots and of Toy Box.
+    SLOTS_EFFECT = 15,
+    TOY_BOX_EFFECT = 8,
+
+    --- Names shown for the symbols of the reels, by their number in the data. The original draws pictures.
+    SLOT_SYMBOLS = {[0] = "Cait", [1] = "Star", [2] = "Bar", [3] = "Heart", [4] = "Mog", [5] = "Crown"},
+
+    --- The reels move a position at this rate, and a symbol takes 8 positions. TODO: Estimated.
+    SLOT_STEPS_PER_SECOND = 30,
+    SLOT_POSITIONS = 8,
+
+    --- Positions before the first reel can be stopped (ff7.exe, 0x6d82f1), and seconds the result is shown.
+    SLOT_START_DELAY = 10,
+    SLOT_RESULT_TIME = 1.0,
+
+    --- Checks if a limit stops the reels before it is used (and their data is installed).
+    is_slots_limit = function(self, id)
+        local kernel = id ~= nil and id >= 128 and Game.Attacks ~= nil and Game.Attacks[id] or nil
+        return Game.CaitSithSlots ~= nil and kernel ~= nil and kernel.additional ~= nil
+          and kernel.additional.effect == self.SLOTS_EFFECT
+    end,
+
+    --- Checks if an attack is one of the results of the reels (not counting the summons).
+    is_slot_result = function(self, id)
+        local data = Game.CaitSithSlots
+        if data == nil then return false end
+        if id == data.other then return true end
+        for _, line in ipairs(data.lines) do if line.attack == id then return true end end
+        return false
+    end,
+
+    --- Checks if an attack is one of the summons that the reels can call.
+    is_slot_summon = function(self, id)
+        local data = Game.CaitSithSlots
+        return data ~= nil and id ~= nil and id >= data.first_summon and id < data.first_summon + 16
+    end,
+
+    --- Removes the marks (a null byte and a quote) that start the names of the results of the reels.
+    clean_name = function(self, name)
+        return (tostring(name):gsub("^[%z%s']+", ""))
+    end,
+
+    --- Creates the reels, spinning.
+    new_reels = function(self)
+        local data = Game.CaitSithSlots
+        local reels = {positions = {}, done = {}, pressed = 0, lucky = false, wait = self.SLOT_START_DELAY, slips = {}}
+        for i = 1, 3 do
+            reels.positions[i] = math.random(0, #data.strips[i] - 1) * self.SLOT_POSITIONS
+            reels.done[i] = false
+            reels.slips[i] = data.slip
+        end
+        return reels
+    end,
+
+    --- Gets the symbol that a reel shows in a row: 1 is the line that counts, 0 and 2 the ones above and below.
+    -- A reel between two symbols shows the one that is coming.
+    get_reel_symbol = function(self, reels, reel, row)
+        local strip = Game.CaitSithSlots.strips[reel]
+        local step = math.ceil(reels.positions[reel] / self.SLOT_POSITIONS)
+        return strip[(row - step) % #strip + 1]
+    end,
+
+    --- Stops the next reel. With the first one it is decided if the player is lucky, by the chance of its symbol.
+    --
+    -- @return False if no reel can be stopped now.
+    press_reels = function(self, reels)
+        if reels.wait > 0 or reels.pressed >= 3 then return false end
+        reels.pressed = reels.pressed + 1
+        if reels.pressed == 1 then
+            local one_in = Game.CaitSithSlots.chances[self:get_reel_symbol(reels, 1, 1)] or 1
+            reels.lucky = math.random(1, one_in) == 1
+        end
+        return true
+    end,
+
+    --- Moves the reels one position.
+    --
+    -- As ff7.exe (0x6d8330): a stopped reel goes on until a symbol is in place. When lucky, the second and third
+    -- reels then slip up to some symbols to show the same as the one before. When not, the third one passes over
+    -- the symbol that would complete three of a kind.
+    step_reels = function(self, reels)
+        if reels.wait > 0 then reels.wait = reels.wait - 1 end
+        for i = 1, 3 do
+            if not reels.done[i] then
+                if i > reels.pressed or reels.positions[i] % self.SLOT_POSITIONS ~= 0 then
+                    reels.positions[i] = reels.positions[i] + 1
+                else
+                    local advance = false
+                    if i > 1 then
+                        local mine, previous = self:get_reel_symbol(reels, i, 1), self:get_reel_symbol(reels, i - 1, 1)
+                        if reels.lucky then
+                            if mine ~= previous and reels.slips[i] > 0 then
+                                reels.slips[i] = reels.slips[i] - 1
+                                advance = true
+                            end
+                        elseif i == 3 then
+                            advance = mine == previous and previous == self:get_reel_symbol(reels, 1, 1)
+                        end
+                    end
+                    if advance then reels.positions[i] = reels.positions[i] + 1
+                    else reels.done[i] = true
+                    end
+                end
+            end
+        end
+    end,
+
+    --- Gets what the stopped reels give.
+    --
+    -- @param level Level of the user, which makes the better summons more likely.
+    -- @return The attack.
+    get_reels_result = function(self, reels, level)
+        local data = Game.CaitSithSlots
+        for _, line in ipairs(data.lines) do
+            local matches = true
+            for i = 1, 3 do if self:get_reel_symbol(reels, i, 1) ~= line.symbols[i] then matches = false end end
+            if matches then
+                if not line.summon then return line.attack end
+                -- The summon (ff7.exe, 0x5df45a).
+                local roll = 4
+                for _ = 1, 4 do roll = roll + math.random(0, 9) end
+                local summon = math.floor((roll + math.floor(level / 21)) / 2) - 4
+                return data.first_summon + math.max(0, math.min(15, summon))
+            end
+        end
+        return data.other
+    end,
+
+    --- Shows the reels of the Slots in place of the target window.
+    open_slots = function(self)
+        ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
+        ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
+        ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
+        self.reels = self:new_reels()
+        self.reels.owner = self.current_character_window
+        self.reels.time = 0
+        self.window_state = "slots"
+        ui_manager:get_widget("BattleUi.Container.Slots"):set_visible(true)
+        self:draw_reels()
+    end,
+
+    --- Writes the symbols of the reels.
+    draw_reels = function(self)
+        for reel = 1, 3 do
+            for row = 0, 2 do
+                local widget = ui_manager:get_widget("BattleUi.Container.Slots.Reel" .. reel .. "Row" .. row)
+                widget:set_text(self.SLOT_SYMBOLS[self:get_reel_symbol(self.reels, reel, row)] or "?")
+            end
+        end
+    end,
+
+    close_slots = function(self)
+        self.reels = nil
+        ui_manager:get_widget("BattleUi.Container.Slots"):set_visible(false)
+    end,
+
+    --- Spins the reels, and uses what they show a moment after the last one stops.
+    update_slots = function(self, delta)
+        local reels = self.reels
+        if reels == nil then return end
+        -- The one choosing can't anymore.
+        if self.window_state ~= "slots" or self.current_character_window ~= reels.owner then
+            self:close_slots()
+            return
+        end
+        if reels.done[1] and reels.done[2] and reels.done[3] then
+            reels.shown = (reels.shown or 0) + delta
+            if reels.shown >= self.SLOT_RESULT_TIME then self:finish_slots() end
+            return
+        end
+        reels.time = reels.time + math.min(delta, 0.2) * self.SLOT_STEPS_PER_SECOND
+        while reels.time >= 1 do
+            reels.time = reels.time - 1
+            self:step_reels(reels)
+        end
+        self:draw_reels()
+    end,
+
+    --- Queues the action of what the reels show.
+    finish_slots = function(self)
+        local level = self:get_combat_stats(Battle.TargetGroup.PARTY, self.reels.owner).level
+        local result = self:get_reels_result(self.reels, level)
+        self:close_slots()
+        self.slot_result = result
+        self:queue_character_action()
+    end,
+
+    --- Makes an action of the Slots use what the reels show, aimed as its data says.
+    apply_slot_result = function(self, action, result)
+        -- The limit keeps its animation, except for the summons, which are cast.
+        if not self:is_slot_summon(result) then action.limit_technique = action.attack_id end
+        action.attack_id = result
+        action.slot = true
+        self:aim_form_action(action)
+    end,
+
+    --- Gives Toy Box the power of the toy that falls, one of seven (ff7.exe, 0x5dcc40).
+    roll_toy = function(self, action, data)
+        local kernel = Game.Attacks[action.attack_id]
+        if kernel == nil or kernel.additional == nil or kernel.additional.effect ~= self.TOY_BOX_EFFECT then return end
+        action.toy = action.toy or math.random(0, 6)
+        data.damage.power = (action.toy + 4) * 8
+    end,
+
+    --- Dice is the only attack of formula 6 with modifier 8.
+    is_dice = function(self, id)
+        local kernel = id >= 128 and Game.Attacks ~= nil and Game.Attacks[id] or nil
+        return kernel ~= nil and kernel.dmg_formula == 6 and kernel.dmg_modifier == 8
+    end,
+
+    --- Rolls the dice, once for each action.
+    --
+    -- As ff7.exe (0x5dece3): a die for each 10 levels (2 to 6), and the damage is the sum of their faces times
+    -- 100 times the number of dice that show the most repeated face.
+    get_dice_attack = function(self, action)
+        if action.dice == nil then
+            local level = self:get_combat_stats(Battle.TargetGroup.PARTY, action.actor).level
+            action.dice = {}
+            for i = 1, math.max(2, math.min(6, math.floor(level / 10))) do action.dice[i] = math.random(1, 6) end
+        end
+        local sum, most, counts = 0, 0, {}
+        for _, face in ipairs(action.dice) do
+            sum = sum + face
+            counts[face] = (counts[face] or 0) + 1
+            most = math.max(most, counts[face])
+        end
+        local data = self:kernel_attack_to_data(action.attack_id)
+        data.damage.fixed_damage = math.min(9999, sum * most * 100)
+        data.name = data.name .. "  " .. table.concat(action.dice, " ")
+        return data
+    end,
+
+    --- Additional effect of the limits that transform the user, its modifier is the form.
+    TRANSFORM_EFFECT = 3,
+
+    --- Statuses that don't affect a transformed member (ff7.exe, 0x5df8fa and 0x4344ee).
+    FORM_IMMUNITIES = {BattleStatus.CONFUSION, BattleStatus.FROG, BattleStatus.BERSERK},
+
+    --- Highest maximum HP a form gives.
+    FORM_HP_LIMIT = 9999,
+
+    --- Number of the command that the AI of the transformed members uses, and of the first attack it asks for.
+    FORM_COMMAND = 20,
+    FORM_AI_FIRST_ATTACK = 0x70,
+
+    --- Global address of the AI scripts with the form.
+    FORM_AI_ADDRESS = 0x2038,
+
+    --- Animation scripts of the two attacks in the models of the forms: the physical one and the other.
+    FORM_SCRIPTS = {64, 65},
+
+    --- Gets the form that a limit turns its user into, nil if it doesn't (or the data is not installed).
+    get_limit_form = function(self, id)
+        local kernel = id ~= nil and id >= 128 and Game.Attacks ~= nil and Game.Attacks[id] or nil
+        if kernel == nil or kernel.additional == nil or kernel.additional.effect ~= self.TRANSFORM_EFFECT then return nil end
+        if Game.Transformations == nil or Game.Transformations[kernel.additional.modifier] == nil then return nil end
+        return kernel.additional.modifier
+    end,
+
+    --- Turns a party member into one of the forms until the battle ends or they die.
+    --
+    -- As ff7.exe (0x5df8ca): the form has its own model, changes the stats and the maximum HP, which is
+    -- restored completely, and acts by itself.
+    transform = function(self, index, form)
+        local member = self.party[index]
+        local data = Game.Transformations[form]
+        if member == nil or data == nil or member.dead or member.form ~= nil then return end
+        local side = Battle.TargetGroup.PARTY
+        for _, id in ipairs(self.FORM_IMMUNITIES) do self:clear_status(side, index, id) end
+        member.form = form
+        local mods = {}
+        for kind, percent in pairs(member.stat_mods or {}) do mods[kind] = percent end
+        member.form_saved_mods = mods
+        for kind, percent in pairs(data.mods) do self:change_stat_mod(side, index, kind, percent) end
+        local hp = Characters[member.character].stats.hp
+        member.form_saved_hp = {max = hp.max, base = hp.base}
+        hp.max = math.min(self.FORM_HP_LIMIT, math.floor(self:get_stat_max(hp) * data.hp_multiply / data.hp_divide))
+        hp.current = hp.max
+        self:remove_from_command_queue(index)
+        self:set_party_form_model(index, data.model)
+        self:update_near_death(side, index)
+        self:update_party_bars(index)
+        self:show_max_hp(index, hp.max)
+        print(self:get_combatant_name(side, index) .. " transforms")
+    end,
+
+    --- Takes a party member out of its form.
+    revert_form = function(self, index)
+        local member = self.party[index]
+        if member == nil or member.form == nil then return end
+        member.form = nil
+        member.stat_mods = member.form_saved_mods
+        local hp = Characters[member.character].stats.hp
+        hp.max, hp.base = member.form_saved_hp.max, member.form_saved_hp.base
+        hp.current = math.min(hp.current, self:get_stat_max(hp))
+        self:set_party_form_model(index, "")
+        self:update_party_bars(index)
+        self:show_max_hp(index, hp.base)
+    end,
+
+    --- Writes the maximum HP of a party member in the battle window.
+    show_max_hp = function(self, index, value)
+        local widget = ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(index) .. ".Right.Hp.HpMax")
+        widget:set_text(string.format("%5d", value))
+    end,
+
+    --- Takes all the party members out of their forms: nothing of them stays after the battle.
+    revert_forms = function(self)
+        for i = 1, #(self.party or {}) do self:revert_form(i) end
+        self:unmerge_party()
+    end,
+
+    --- Additional effect of Transform, one of the results of the reels of Cait Sith.
+    MERGE_EFFECT = 16,
+
+    --- Limits of the HP and MP that Transform adds up, and of the stats it averages.
+    MERGE_HP_LIMIT = 9999,
+    MERGE_MP_LIMIT = 999,
+    MERGE_STAT_LIMIT = 255,
+
+    --- Transform: the other members leave the battle, and the user gets the HP and MP of all of them added up,
+    -- and their stats averaged and changed by the percents of the data (ff7.exe, 0x5df547).
+    --
+    -- @param index Index of the user in the party.
+    merge_party = function(self, index)
+        local user = self.party[index]
+        local percents = Game.CaitSithSlots ~= nil and Game.CaitSithSlots.merge or nil
+        if user == nil or user.dead or percents == nil or self.merged ~= nil then return end
+        local side = Battle.TargetGroup.PARTY
+        local sums, count = {}, 0
+        local hp, mp, hp_max, mp_max = 0, 0, 0, 0
+        for i = 1, #self.party do
+            local stats = self:get_base_combat_stats(side, i)
+            stats.lck = self:get_luck(side, i)
+            for kind in pairs(percents) do sums[kind] = (sums[kind] or 0) + (stats[kind] or 0) end
+            hp, mp = hp + stats.hp, mp + stats.mp
+            hp_max, mp_max = hp_max + stats.hp_max, mp_max + stats.mp_max
+            count = count + 1
+        end
+        local merged = {}
+        for kind, percent in pairs(percents) do
+            -- The divisions of the original round towards zero.
+            local average = math.floor(sums[kind] / count)
+            local bonus = average * percent / 100
+            bonus = bonus < 0 and math.ceil(bonus) or math.floor(bonus)
+            merged[kind] = math.min(self.MERGE_STAT_LIMIT, average + bonus)
+        end
+        local stats = Characters[user.character].stats
+        self.merged = {
+            index = index, count = count,
+            hp = {max = stats.hp.max, base = stats.hp.base}, mp = {max = stats.mp.max, base = stats.mp.base},
+        }
+        stats.hp.max = math.min(self.MERGE_HP_LIMIT, hp_max)
+        stats.hp.current = math.min(stats.hp.max, hp)
+        stats.mp.max = math.min(self.MERGE_MP_LIMIT, mp_max)
+        stats.mp.current = math.min(stats.mp.max, mp)
+        user.merged_stats = merged
+        self:grow_merged(index)
+        for i = 1, #self.party do
+            if i ~= index then
+                local member = self.party[i]
+                self:remove_from_command_queue(i)
+                -- Out of the battle: it doesn't act and nothing can be aimed at it.
+                member.absent, member.dead = true, true
+                member.atb, member.held, member.waiting, member.acting = 0, nil, false, false
+                self:set_party_present(i, false)
+            end
+        end
+        self:update_near_death(side, index)
+        self:update_party_bars(index)
+        self:show_max_hp(index, stats.hp.max)
+    end,
+
+    --- Brings back the members that left with Transform. All of them get an even part of the HP and MP that the
+    -- user has left (ff7.exe, 0x430e3f).
+    unmerge_party = function(self)
+        local merged = self.merged
+        if merged == nil then return end
+        self.merged = nil
+        local user = self.party[merged.index]
+        user.merged_stats = nil
+        self:set_merged_scale(merged.index, 1)
+        local stats = Characters[user.character].stats
+        local hp = user.dead and 0 or math.floor(stats.hp.current / merged.count)
+        local mp = math.floor(stats.mp.current / merged.count)
+        stats.hp.max, stats.hp.base = merged.hp.max, merged.hp.base
+        stats.mp.max, stats.mp.base = merged.mp.max, merged.mp.base
+        for i = 1, #self.party do
+            local member = self.party[i]
+            local own = Characters[member.character].stats
+            own.hp.current = math.min(hp, self:get_stat_max(own.hp))
+            own.mp.current = math.min(mp, self:get_stat_max(own.mp))
+            member.dead = own.hp.current <= 0
+            if member.absent then
+                member.absent = nil
+                member.status = {}
+                self:set_party_present(i, true)
+            end
+            self:update_party_bars(i)
+            self:show_max_hp(i, self:get_stat_max(own.hp))
+        end
+    end,
+
+    --- Frames per second of the battle effects.
+    GROW_FRAMES_PER_SECOND = 15,
+
+    --- The scale that is normal in the original.
+    GROW_NORMAL_SCALE = 4096,
+
+    --- The user of Transform grows, as its effect does (ff7.exe, 0x5d41b0 and 0x5bd8dd).
+    grow_merged = function(self, index)
+        local grow = Game.CaitSithSlots ~= nil and Game.CaitSithSlots.grow or nil
+        if grow == nil then return end
+        local merged = self.merged
+        for frame = 1, grow.frames do
+            table.insert(self.delayed_calls, {
+                time = timer:get_game_time_total() + frame / self.GROW_FRAMES_PER_SECOND,
+                call = function()
+                    -- Not if the battle ended meanwhile.
+                    if self.merged == merged then
+                        self:set_merged_scale(index, 1 + grow.step * frame / self.GROW_NORMAL_SCALE)
+                    end
+                end,
+            })
+        end
+    end,
+
+    --- Sets the size of the model of a party member, 1 is its own.
+    set_merged_scale = function(self, index, factor)
+        local entity = self:get_entity(Battle.TargetGroup.PARTY, index)
+        if entity == nil then return end
+        local scale = factor * EffectPlayer.UNIT
+        entity:set_scale(scale, scale, scale)
+    end,
+
+    --- Shows or hides a party member: the model and the row of the window.
+    set_party_present = function(self, index, present)
+        local entity = self:get_entity(Battle.TargetGroup.PARTY, index)
+        if entity ~= nil then entity:set_visible(present) end
+        ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(index)):set_visible(present)
+    end,
+
+    --- Changes the model of a party member and leaves it idle, an empty name goes back to its own.
+    set_party_form_model = function(self, index, model)
+        local side = Battle.TargetGroup.PARTY
+        battle_manager:set_party_model(index - 1, model)
+        -- What was being played was for the other model.
+        self.animation_queues[tostring(side) .. "_" .. tostring(index)] = nil
+        local entity = self:get_entity(side, index)
+        local name = self:get_animation_name(side, index, 0)
+        if entity ~= nil and name ~= nil then
+            entity:set_animation_speed(BattleAnimations.SPEED)
+            entity:play_animation(name)
+        end
+    end,
+
+    --- Runs the AI script of a transformed member.
+    --
+    -- @return The position (1 or 2) of the attack of the form that it chooses, nil if it chooses nothing.
+    choose_form_attack = function(self, index)
+        local form = self.party[index].form
+        local code = (Game.TransformationAi or ""):gsub("%x%x", function(byte) return string.char(tonumber(byte, 16)) end)
+        local chosen = nil
+        local host = {
+            read_global = function(_, address) if address == self.FORM_AI_ADDRESS then return form end return 0 end,
+            write_global = function() end,
+            read_actor = function() return 0 end,
+            write_actor = function() end,
+            random = function(_, count) return math.random(0, count - 1) end,
+            action = function(_, _, kind, id)
+                if kind == self.FORM_COMMAND then chosen = id - self.FORM_AI_FIRST_ATTACK - form * 2 + 1 end
+            end,
+        }
+        BattleAI.run_safe(code, self:ai_actor_of(Battle.TargetGroup.PARTY, index), host)
+        return chosen
+    end,
+
+    --- Queues the action of a transformed member: the one of the two attacks of the form that its AI chooses.
+    queue_form_action = function(self, index)
+        local member = self.party[index]
+        local position = self:choose_form_attack(index)
+        local attack_id = position ~= nil and Game.Transformations[member.form].attacks[position] or nil
+        if attack_id == nil then return end
+        local action = {
+            actor = index, actor_side = Battle.TargetGroup.PARTY, type = Battle.ActionType.ATTACK, automatic = true,
+            command = self.FORM_COMMAND, attack_id = attack_id, script = self.FORM_SCRIPTS[position],
+        }
+        if not self:aim_form_action(action) then return end
+        table.insert(self.action_queue, action)
+        member.acting = true
+    end,
+
+    --- Aims the action of a transformed member as its data says: all the enemies, or one at random.
+    --
+    -- @return False if there is nobody to aim at.
+    aim_form_action = function(self, action)
+        local target = self:get_action_attack(action).target or {}
+        action.target_group = target.default_enemy ~= 0 and Battle.TargetGroup.ENEMIES or Battle.TargetGroup.PARTY
+        if target.default_multiple == 1 then
+            action.target_type, action.target_index = Battle.TargetType.GROUP, nil
+            return true
+        end
+        action.target_type = Battle.TargetType.SINGLE
+        action.target_index = self:random_living(action.target_group)
+        return action.target_index ~= nil
+    end,
+
+    --- Additional effect of the attacks that another one follows, its modifier is the second one (Satan Slam).
+    FOLLOW_UP_EFFECT = 24,
+
+    --- Gets the action of the second attack of an attack of a transformed member.
+    --
+    -- @return The action, aimed, or nil if there is no second attack to do.
+    get_follow_up = function(self, action)
+        if action.follow_up or action.command ~= self.FORM_COMMAND or self.party[action.actor].dead then return nil end
+        local first = Game.Attacks[action.attack_id]
+        local additional = first ~= nil and first.additional or nil
+        if additional == nil or additional.effect ~= self.FOLLOW_UP_EFFECT or Game.Attacks[additional.modifier] == nil then
+            return nil
+        end
+        local follow = {
+            actor = action.actor, actor_side = action.actor_side, type = action.type, command = action.command,
+            script = action.script, attack_id = additional.modifier, automatic = true, follow_up = true, no_atb = true,
+        }
+        if not self:aim_form_action(follow) then return nil end
+        return follow
+    end,
+
+    --- Puts the second attack next in the queue. For when the effect of the first one doesn't do it.
+    queue_follow_up = function(self, action)
+        local follow = self:get_follow_up(action)
+        if follow ~= nil then table.insert(self.action_queue, 1, follow) end
+    end,
+
+    --- Does the second attack at the second hit of the effect of the first one, as in the original.
+    apply_second_attack = function(self, current)
+        if current.followed or not current.hit_done then return end
+        local follow = self:get_follow_up(current.action)
+        if follow == nil then return end
+        current.followed = true
+        -- As a repetition: the targets that the first attack killed are left out.
+        self:apply_hit_pass(current, follow, self:get_action_attack(follow), 2)
     end,
 
     --- Statuses that Breath of the Earth and Pulse of Life don't cure (the good ones, death and Near Death).
@@ -2937,7 +3732,7 @@ UiContainer.BattleUi = {
         local special = self:get_special_limit(action.attack_id)
         local index = action.actor
         self:use_limit(action)
-        self:show_message(Game.Attacks[action.attack_id].name, true)
+        self:show_message(self:clean_name(Game.Attacks[action.attack_id].name), true)
         local aura_ok, aura_error = pcall(function()
             UiContainer.BattleFx:start_aura(1, Battle.TargetGroup.PARTY, index)
         end)
@@ -2955,6 +3750,7 @@ UiContainer.BattleUi = {
             for _, mod in ipairs(special.user_mods or {}) do
                 self:change_stat_mod(Battle.TargetGroup.PARTY, index, mod.kind, mod.delta)
             end
+            if special.merge then self:merge_party(index) end
             local targets = current.targets
             for _, id in ipairs(special.cures or {}) do
                 if id == BattleStatus.DEATH and group == Battle.TargetGroup.PARTY then
@@ -3007,6 +3803,7 @@ UiContainer.BattleUi = {
         end
         -- With a recorded effect, the limit applies when it hits.
         local recording = EffectPlayer:find({id = action.attack_id})
+        if special.form ~= nil then recording = nil end
         local started = false
         local function start()
             if recording == nil then apply() return end
@@ -3029,13 +3826,17 @@ UiContainer.BattleUi = {
                 finish()
             end
         end
+        local function transform()
+            if special.form ~= nil then self:transform(index, special.form) end
+        end
         local played = self:play_script(
           Battle.TargetGroup.PARTY, index, self:get_script_number(Battle.TargetGroup.PARTY, index, "magic"), false,
-          start, function() start() current.pending = current.pending - 1 end, nil
+          start, function() start() current.pending = current.pending - 1 transform() end, nil
         )
         if not played then
             current.pending = 0
             start()
+            transform()
         end
         self:update_action(timer:get_game_time_total())
     end,
@@ -3071,13 +3872,18 @@ UiContainer.BattleUi = {
     --
     -- @param text The message.
     -- @param pink True for the pink window of the limits.
-    show_message = function(self, text, pink)
+    -- @param keep True to leave it until another message, or an empty one, replaces it. Otherwise it
+    -- goes away by itself.
+    show_message = function(self, text, pink, keep)
+        local empty = text == nil or text == ""
         self:set_window_pink("BattleUi.Container.Message", pink == true)
-        ui_manager:get_widget("BattleUi.Container.Message.Name"):set_text(text)
-        -- The pink messages of the limit bars go away by themselves.
-        self.message_until = (pink == true and self.message_timed)
-          and timer:get_game_time_total() + self:get_message_time() or nil
-        self.message_timed = false
+        ui_manager:get_widget("BattleUi.Container.Message.Name"):set_text(empty and "" or text)
+        -- The window is only there while it has something to say.
+        ui_manager:get_widget("BattleUi.Container.Message"):set_visible(not empty)
+        self.message_until = nil
+        if not empty and keep ~= true then
+            self.message_until = timer:get_game_time_total() + self:get_message_time()
+        end
     end,
 
     --- Gets the statuses that a hit of an attack would cure on a target: the physical formulas wake up, cure
@@ -3255,7 +4061,6 @@ UiContainer.BattleUi = {
     --- Shows a message that goes away by itself after a moment.
     show_timed_message = function(self, text)
         self:show_message(text)
-        self.message_until = timer:get_game_time_total() + self:get_message_time()
     end,
 
     --- Takes from an enemy the MP of an attack, as ff7.exe does for every combatant (0x5dbde0).
@@ -3320,7 +4125,6 @@ UiContainer.BattleUi = {
         -- The message of a limit bar that has just got full (not at the start of the battle).
         local full = bar >= 255
         if member.limit_full == false and full then
-            self.message_timed = true
             self:show_message(self:get_combatant_name(Battle.TargetGroup.PARTY, index) .. " limit break!", true)
         end
         member.limit_full = full
@@ -3453,7 +4257,12 @@ UiContainer.BattleUi = {
     --- Checks if a combatant is immune to a status. Party members are protected by their
     -- accessory and by Added Effect materia linked in the armor.
     is_immune = function(self, side, index, id)
-        if side == Battle.TargetGroup.PARTY then return self.party[index].effects.status.defense[id] == true end
+        if side == Battle.TargetGroup.PARTY then
+            if self.party[index].form ~= nil then
+                for _, immunity in ipairs(self.FORM_IMMUNITIES) do if immunity == id then return true end end
+            end
+            return self.party[index].effects.status.defense[id] == true
+        end
         local source = battle_manager:get_enemy(index - 1)
         for i = 0, source:get_immunity_count() - 1 do
             if source:get_immunity(i) == id and math.random() < source:get_immunity_rate(i) then return true end
@@ -3498,9 +4307,10 @@ UiContainer.BattleUi = {
     --
     -- Effects have a mode (inflict, cure or toggle), and a chance between 0 and 1.
     apply_attack_effects = function(self, attack, side, index, target_count)
+        local effects, trap = self:get_trap_effects(attack.effects)
         -- The original rolls once for all the statuses of an attack.
         local roll = nil
-        for _, effect in ipairs(attack.effects) do
+        for _, effect in ipairs(effects) do
             if roll == nil then roll = self:roll_status(attack, side, index, target_count) end
             local has = self:has_status(side, index, effect.id)
             local opposite = effect.id == BattleStatus.FURY and BattleStatus.SADNESS
@@ -3523,10 +4333,36 @@ UiContainer.BattleUi = {
                 elseif effect.id == BattleStatus.NEAR_DEATH then
                     -- Near Death follows the HP, see update_near_death.
                 else
+                    if effect.id == BattleStatus.IMPRISONED and trap ~= nil then self.trap_kind = trap end
                     self:set_status(side, index, effect.id)
                 end
             end
         end
+    end,
+
+    --- Takes the kind of imprisonment out of the effects of an attack, see {@see BattleStatus.TRAP}.
+    --
+    -- @return The effects to apply (only the imprisonment, if the attack imprisons) and the kind, nil if it
+    -- doesn't.
+    get_trap_effects = function(self, effects)
+        local imprison, kind = nil, 0
+        for _, effect in ipairs(effects) do
+            if effect.id == BattleStatus.IMPRISONED then imprison = effect
+            elseif effect.id == BattleStatus.DEATH then kind = kind + 1
+            elseif effect.id == BattleStatus.NEAR_DEATH then kind = kind + 2
+            end
+        end
+        if imprison == nil then return effects, nil end
+        return {{id = BattleStatus.IMPRISONED, chance = imprison.chance, mode = "inflict"}}, kind
+    end,
+
+    --- Checks if a party member can't go on fighting: dead, petrified or imprisoned in a way that counts as
+    -- down. The battle is lost when all of them are.
+    is_party_down = function(self, index)
+        if self.party[index].dead ~= false then return true end
+        if self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.PETRIFY) then return true end
+        return self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.IMPRISONED)
+          and self.trap_kind ~= BattleStatus.TRAP.WATER
     end,
 
     --- Updates the timed statuses: expiration, and the damage of poison and the healing of regen.
@@ -3569,6 +4405,11 @@ UiContainer.BattleUi = {
                                 else
                                     self:apply_damage(side, index, -math.max(1, math.floor(stats.hp_max * BattleStatus.REGEN_FRACTION)), false)
                                 end
+                            elseif id == BattleStatus.IMPRISONED and self.trap_kind == BattleStatus.TRAP.WATER and now >= status.next_tick then
+                                -- Drowning in the water bubble, it can kill.
+                                status.next_tick = now + BattleStatus.TICK
+                                local stats = self:get_combat_stats(side, index)
+                                self:apply_damage(side, index, math.max(1, math.floor(stats.hp_max * BattleStatus.REGEN_FRACTION)), false)
                             end
                         end
                     end
@@ -3655,6 +4496,7 @@ UiContainer.BattleUi = {
             if char.stats.hp.current > 0 then self:update_near_death(side, index) end
             self:update_party_bars(index)
             if char.stats.hp.current == 0 then
+                self:revert_form(index)
                 self.party[index].dead = true
                 self.party[index].atb = 0
                 self.party[index].status = {}
@@ -3848,11 +4690,13 @@ UiContainer.BattleUi = {
             self:finish_battle()
             return
         end
-        self:show_message(self.result_pages[self.result_page])
+        self:show_message(self.result_pages[self.result_page], false, true)
     end,
 
     --- Leaves the battle, and starts the next one if the formation has any.
     finish_battle = function(self)
+        self:revert_forms()
+        if self.reels ~= nil then self:close_slots() end
         local next_battle = self.pending_next_battle
         self.pending_next_battle = -1
         -- The camera of the victory stays until here: it must not go on in the next battle.
@@ -3908,6 +4752,7 @@ UiContainer.BattleUi = {
     -- The functions of the debug keys return the notice to show on the screen.
     debug_end_battle = function(self)
         if self.active ~= true then return "" end
+        self:revert_forms()
         Battle.finish()
         return "Battle ended"
     end,
@@ -3917,7 +4762,7 @@ UiContainer.BattleUi = {
     debug_win_battle = function(self)
         if self.active ~= true or self.ending == true then return "" end
         for i = 1, #self.enemies do
-            if not self.enemies[i].dead then
+            if not self.enemies[i].dead and self:is_in_battle(i) then
                 self:apply_damage(Battle.TargetGroup.ENEMIES, i, self.enemies[i].stats.hp, false)
             end
         end
@@ -3996,18 +4841,20 @@ UiContainer.BattleUi = {
             end
         end
         local enemies_alive = false
-        for i = 1, #self.enemies do if not self:is_defeated(i) then enemies_alive = true end end
+        for i = 1, #self.enemies do if self:is_in_battle(i) then enemies_alive = true end end
         -- Some scripts end the battle (a boss that leaves, for example).
         if self.ai_end_battle == true then enemies_alive = false end
         local party_alive = false
-        -- Petrified members can't fight, so they count as down.
+        -- Petrified and some imprisoned members can't fight, so they count as down.
         for i = 1, #self.party do
-            if self.party[i].dead == false and not self:has_status(Battle.TargetGroup.PARTY, i, BattleStatus.PETRIFY) then party_alive = true end
+            if not self:is_party_down(i) then party_alive = true end
         end
         if enemies_alive and party_alive then return false end
         self.ending = true
         self.action_queue = {}
         self.command_queue = {}
+        self:revert_forms()
+        if self.reels ~= nil then self:close_slots() end
         if not enemies_alive and party_alive then
             print("Battle won.")
             Battle.won = true
@@ -4565,25 +5412,30 @@ UiContainer.BattleUi = {
             return
         end
         -- Attacks that revive are for the dead, the other ones for the living.
-        local function valid(combatant) return combatant ~= nil and (combatant.dead == revives) end
         local target_list = action.target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
+        -- An enemy can always aim at itself, whether it is targetable or not.
+        local function valid(i)
+            local combatant = target_list[i]
+            if combatant == nil or combatant.dead ~= revives then return false end
+            return self:is_targetable(action.target_group, i) or (action.target_group == actor_side and i == action.actor)
+        end
         if action.target_list ~= nil then
             -- Targets chosen by an AI script.
             for _, target in ipairs(action.target_list) do
-                if valid(target_list[target]) then table.insert(current.targets, target) end
+                if valid(target) then table.insert(current.targets, target) end
             end
         elseif action.target_index ~= nil then
-            if valid(target_list[action.target_index]) then
+            if valid(action.target_index) then
                 table.insert(current.targets, action.target_index)
             elseif not revives and not action.no_retarget then
                 -- The target died: retarget to the first living one of the same group.
                 for i = 1, #target_list do
-                    if valid(target_list[i]) then table.insert(current.targets, i) break end
+                    if valid(i) then table.insert(current.targets, i) break end
                 end
             end
         else
             for i = 1, #target_list do
-                if valid(target_list[i]) then table.insert(current.targets, i) end
+                if valid(i) then table.insert(current.targets, i) end
             end
         end
         -- Allies with Cover materia run in front of a member with critical HP that is the target of an
@@ -4644,7 +5496,9 @@ UiContainer.BattleUi = {
             if action.limit ~= nil and (attack.damage.formula == 1 or attack.damage.formula == 11) then script_type = "attack" end
             -- The animation of the limit itself, if the model has it.
             local limit_script, limit_tag = nil, nil
-            if action.limit ~= nil then limit_script, limit_tag = self:get_limit_script(action.actor, action.attack_id) end
+            if action.limit ~= nil then
+                limit_script, limit_tag = self:get_limit_script(action.actor, action.limit_technique or action.attack_id)
+            end
             self.next_animation_tag = limit_tag
             -- A limit that hits several times has no hit marks in its script: the hits start with the animations of
             -- the limit itself (44 to 51) and are spread over their duration.
@@ -4706,7 +5560,7 @@ UiContainer.BattleUi = {
                 end
                 if owned < 1 then fizzle("No more " .. attack.name) return end
                 Inventory.remove_item(action.throw_item, 1)
-            elseif action.attack_id ~= nil and not action.mimed then
+            elseif action.attack_id ~= nil and not action.mimed and not action.slot then
                 local cost = self:get_spell_cost(attack.mp, action.links)
                 local can_pay = stats.mp.current >= cost
                 -- Quadra Magic casts the spell four times with half of its power, for the MP of one cast, a
@@ -4816,7 +5670,11 @@ UiContainer.BattleUi = {
                 local home = queue ~= nil and queue.home or nil
                 UiContainer.BattleFx:play_recorded(
                   late, action.target_group, current.targets, land, finish,
-                  {side = actor_side, index = action.actor, position = home, attack_id = action.attack_id}
+                  {
+                      side = actor_side, index = action.actor, position = home, attack_id = action.attack_id,
+                      on_second = actor_side == Battle.TargetGroup.PARTY and action.command == self.FORM_COMMAND
+                        and function() self:apply_second_attack(current) end or nil,
+                  }
                 )
             end)
             if not ok then
@@ -4884,7 +5742,7 @@ UiContainer.BattleUi = {
     -- It comes back with 1 HP at least, the attack heals it afterwards.
     revive = function(self, side, index)
         local combatant = self:get_combatant(side, index)
-        if combatant == nil or combatant.dead == false then do return end end
+        if combatant == nil or combatant.dead == false or combatant.absent then do return end end
         combatant.dead = false
         combatant.atb = 0
         combatant.status = {}
@@ -4907,6 +5765,9 @@ UiContainer.BattleUi = {
                     if hide.on_done ~= nil then hide.on_done() end
                 end
             end
+            -- As ff7.exe (0x433e00), it is targetable and active again.
+            combatant.shown, combatant.active = true, true
+            self:set_enemy_targetable(combatant, true)
             battle_manager:set_enemy_visible(index - 1, true)
         end
         self:update_near_death(side, index)
@@ -4921,7 +5782,9 @@ UiContainer.BattleUi = {
     random_living = function(self, side)
         local list = side == Battle.TargetGroup.PARTY and self.party or self.enemies
         local alive = {}
-        for i = 1, #list do if list[i].dead == false then table.insert(alive, i) end end
+        for i = 1, #list do
+            if list[i].dead == false and self:is_targetable(side, i) then table.insert(alive, i) end
+        end
         if #alive == 0 then return nil end
         return alive[math.random(1, #alive)]
     end,
@@ -4948,6 +5811,7 @@ UiContainer.BattleUi = {
                 return
             end
         end
+        if current.side == Battle.TargetGroup.PARTY and action.limit ~= nil then self:play_limit_hit(current, action) end
         -- The counterattacks of this hit go in front of the queue, in order.
         self.ai_counter_count = 0
         local hits = (action.limit ~= nil and current.side == Battle.TargetGroup.PARTY and attack.hits ~= nil) and attack.hits or 1
@@ -5156,11 +6020,13 @@ UiContainer.BattleUi = {
             local list = action.target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
             targets = {}
             for _, t in ipairs(current.targets) do
-                if list[t] ~= nil and not list[t].dead then table.insert(targets, t) end
+                if list[t] ~= nil and not list[t].dead and self:is_targetable(action.target_group, t) then
+                    table.insert(targets, t)
+                end
             end
             if #targets == 0 then
                 for i = 1, #list do
-                    if not list[i].dead then table.insert(targets, i) break end
+                    if not list[i].dead and self:is_targetable(action.target_group, i) then table.insert(targets, i) break end
                 end
             end
         end
@@ -5407,11 +6273,16 @@ UiContainer.BattleUi = {
         end
         if current.side == Battle.TargetGroup.ENEMIES then
             self:leave_battle(action.actor, self:get_action_attack(action))
+        elseif not current.followed then
+            self:queue_follow_up(action)
         end
         self.current_action = nil
         self.action_executing = false
         self:check_battle_end()
     end,
+
+    --- Additional effect of the attacks with which an enemy flees.
+    FLEE_ADDITIONAL = 27,
 
     --- Effect of the attacks with which an enemy blows itself up.
     SELF_DESTRUCT_EFFECT = 28,
@@ -5421,14 +6292,14 @@ UiContainer.BattleUi = {
 
     --- Removes an enemy from the battle if it has just fled or blown itself up. The first gives no rewards.
     --
-    -- TODO: In ff7.exe this is done by the effect of the attack, here it is known by its name or number.
+    -- TODO: In ff7.exe the blowing up is done by the effect of the attack, here it is known by its number.
     --
     -- @param index Index of the enemy.
     -- @param attack The attack it has used.
     leave_battle = function(self, index, attack)
         local enemy = self.enemies[index]
         if enemy == nil or enemy.dead or attack == nil then return end
-        local flees = attack.name == "Escape"
+        local flees = attack.additional ~= nil and attack.additional.effect == self.FLEE_ADDITIONAL
         local effect = attack.animation ~= nil and tonumber(attack.animation.effect) or nil
         if not flees and effect ~= self.SELF_DESTRUCT_EFFECT then return end
         enemy.stats.hp = 0
@@ -5692,65 +6563,39 @@ UiContainer.BattleUi = {
     --- Populates the target selection window (see {@see populate_target_list}).
     populate_target_list_base = function(self)
         print("POPULATE TARGET LIST: H: " .. tostring(self.cursor_target_h) .. " V: " .. tostring(self.cursor_target_v) .. " MODE: " .. tostring(self.target_type))
-        if self.target_options == nil then do return end end
-        if self.target_options.fixed_row == 1 then
-            if self.target_options.default_enemy == 1 then
-                -- Show only enemies
-                print("Enemies only")
-            else
-                -- Show only allies
-                print("Enemies only")
-            end
-            if self.target_type == Battle.TargetType.GROUP then
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(true)
-            else
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_default_animation("Position" .. tostring(self.cursor_target_h) .. "_" .. tostring(self.cursor_target_v))
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(true)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(false)
-            end
-        else
-            -- Enemies and allies
-            for e = 1, 4 do
-                if self.target_enemies[e + self.first_target - 1] ~= nil then
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.L" .. tostring(e)):set_text(self.enemies[self.target_enemies[e + self.first_target - 1]].name)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.L" .. tostring(e)):set_visible(true)
-                else
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.L" .. tostring(e)):set_visible(false)
-                end
-            end
-            for a = 1, 4 do
-                if self.party[a] ~= nil then
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.R" .. tostring(a)):set_text(Characters[self.party[a].character].name)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.R" .. tostring(a)):set_visible(true)
-                else
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.R" .. tostring(a)):set_visible(false)
-                end
-            end
-            if self.target_options.all_rows == 1 or self.target_options.random == 1 then
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(true)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(true)
-            elseif self.target_type == Battle.TargetType.GROUP then
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(false)
-                if self.cursor_target_h == 1 then
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(true)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                else
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(false)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(true)
-                end
-            else
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(true)
-
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_default_animation("Position" .. tostring(self.cursor_target_h) .. "_" .. tostring(self.cursor_target_v))
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(true)
-            end
+        local options = self.target_options
+        if options == nil then do return end end
+        -- Some can only aim at one side: the other one is left empty.
+        local fixed = options.fixed_row == 1
+        local enemies = not fixed or options.default_enemy == 1
+        local allies = not fixed or options.default_enemy ~= 1
+        local base = "BattleUi.Container.Bottom.Target."
+        for i = 1, 4 do
+            local enemy = enemies and self.target_enemies[i + self.first_target - 1] or nil
+            local left = ui_manager:get_widget(base .. "L" .. tostring(i))
+            if enemy ~= nil then left:set_text(self.enemies[enemy].name) end
+            left:set_visible(enemy ~= nil)
+            local member = allies and self.party[i] or nil
+            local right = ui_manager:get_widget(base .. "R" .. tostring(i))
+            if member ~= nil then right:set_text(Characters[member.character].name) end
+            right:set_visible(member ~= nil)
         end
+        local all_left, all_right, single = false, false, false
+        if not fixed and (options.all_rows == 1 or options.random == 1) then
+            all_left, all_right = true, true
+        elseif self.target_type == Battle.TargetType.GROUP then
+            all_left = self.cursor_target_h == 1
+            all_right = not all_left
+        else
+            single = true
+        end
+        local cursor = ui_manager:get_widget(base .. "Cursor")
+        if single then
+            cursor:set_default_animation("Position" .. tostring(self.cursor_target_h) .. "_" .. tostring(self.cursor_target_v))
+        end
+        cursor:set_visible(single)
+        ui_manager:get_widget(base .. "CursorAllLeft"):set_visible(all_left)
+        ui_manager:get_widget(base .. "CursorAllRight"):set_visible(all_right)
     end,
 
     --- Populates the magic selction window.
@@ -5852,6 +6697,44 @@ UiContainer.BattleUi = {
     --- Colour of the modifiers of the magic list.
     LIST_TAG_COLOUR = {0.8, 0.5, 1},
 
+    --- Gets the description of what the cursor is on, for the help bar.
+    --
+    -- @return The text, empty if there is nothing to describe, or nil to leave what is shown (the
+    -- targets of the command or spell chosen are being picked).
+    get_help_text = function(self)
+        local state, data = self.window_state, nil
+        if state == "target" then return nil end
+        if state == "command" then
+            local list = self:get_command_list(self.current_character_window)
+            data = list ~= nil and Game.Commands[list[self.cursor_command]] or nil
+        elseif state == "change" then data = Game.Commands[18]
+        elseif state == "defend" then data = Game.Commands[19]
+        elseif state == "coin" then data = Game.Commands[self.COIN_COMMAND]
+        elseif state == "list" then
+            local entry = self:get_list_entry()
+            if entry ~= nil then
+                local item = entry.item_id or entry.throw_item
+                if item ~= nil then data = Game.Items[item]
+                else data = Game.Attacks[entry.attack_id or -1]
+                end
+            end
+        end
+        local text = data ~= nil and data.description or ""
+        -- Some descriptions of the kernel have bytes that are not letters at the start or the end.
+        return (text:gsub("^%z+'?", ""):gsub("%z", ""))
+    end,
+
+    --- Writes in the help bar what the cursor is on.
+    update_help = function(self)
+        if self.help_visible == false then do return end end
+        local text = self:get_help_text()
+        if text == nil or text == self.help_text then do return end end
+        self.help_text = text
+        -- The text of the widgets is XML.
+        local escaped = text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+        ui_manager:get_widget("BattleUi.Container.Help.Text"):set_text(escaped)
+    end,
+
     --- Gets the entry under the cursor of the list window.
     get_list_entry = function(self)
         local row = self.list_entries[self.cursor_list + self.first_list - 1]
@@ -5952,6 +6835,7 @@ UiContainer.BattleUi = {
     --- Load enemies
     load_enemies = function(self)
         local total = battle_manager:get_enemy_count()
+        local instances = {}
         for e = 0, total - 1 do
             local enemy_src = battle_manager:get_enemy(e)
             enemy = {}
@@ -5982,8 +6866,16 @@ UiContainer.BattleUi = {
                 enemy.stats.hp = Battle.debug_enemy_hp
                 enemy.stats.hp_max = Battle.debug_enemy_hp
             end
+            enemy.instance = instances[enemy.id] or 0
+            instances[enemy.id] = enemy.instance + 1
+            self:set_enemy_targetable(enemy, enemy_src:is_targeteable())
+            enemy.active = enemy_src:is_active()
+            -- Only the ones that aren't in the battle yet start hidden: some that can be targeted are
+            -- marked as not visible too (Motor Ball, Safer Sephiroth), and they are seen.
+            enemy.shown = enemy_src:is_visible() or enemy.targetable
             -- TODO: Get more data
             table.insert(self.enemies, enemy)
+            if not enemy.shown then battle_manager:set_enemy_visible(e, false) end
         end
     end,
 
@@ -6054,7 +6946,9 @@ UiContainer.BattleUi = {
     -- battle in uses, and Sneak Attack ones with sneak = true.
     --
     -- @return A list of {chance = 0 to 1, command = command ID} or {chance, spells = {attack IDs, from the
-    -- lowest level to the highest}}.
+    -- lowest level to the highest}}, with summon = true if they are summons. Magic Counter, Final Attack and
+    -- Sneak Attack also work with summon materia (Master Summon counts as its last summon, like the highest
+    -- spell of the others).
     get_counters = function(self, char)
         local counters = {}
         for _, equip in ipairs({char.weapon, char.armor}) do
@@ -6088,6 +6982,12 @@ UiContainer.BattleUi = {
                                 elseif (link.id == Materia.LINK.MAGIC_COUNTER or final or sneak) and partner_def.type == 1 then
                                     local spells = Characters.get_materia_spells(partner_def, partner_level)
                                     if #spells > 0 then table.insert(counters, {chance = chance, spells = spells, final = final, sneak = sneak, uses = param}) end
+                                elseif (link.id == Materia.LINK.MAGIC_COUNTER or final or sneak) and partner_def.type == Materia.TYPE.SUMMON then
+                                    local spells = {}
+                                    for _, summon in ipairs(Characters.get_materia_summons(partner_def, partner_level)) do
+                                        table.insert(spells, summon.id)
+                                    end
+                                    if #spells > 0 then table.insert(counters, {chance = chance, spells = spells, summon = true, final = final, sneak = sneak, uses = param}) end
                                 end
                             end
                         end
@@ -6102,10 +7002,10 @@ UiContainer.BattleUi = {
     --
     -- Counter materia attack back with the command they are paired with (the commands that change the
     -- attack, like Slash-All, aren't done and count as a normal attack), and Magic Counter materia cast
-    -- the highest spell of the paired magic materia (nothing if the MP doesn't allow it). Counter Attack
-    -- materia only counter physical attacks. They only
+    -- the highest spell of the paired magic materia, or the summon of a summon materia (nothing if the MP
+    -- doesn't allow it; the uses of the summon aren't spent). Counter Attack materia only counter physical
+    -- attacks. They only
     -- counter the enemy that attacked, and are cancelled if it died. They go in front of the queue.
-    -- TODO: Summons (Magic Counter with a summon materia) aren't done.
     party_counter = function(self, index, attacker_side, attacker_index, physical)
         local member = self.party[index]
         if member == nil or member.dead or self:is_frozen(Battle.TargetGroup.PARTY, index) or self:acts_by_itself(Battle.TargetGroup.PARTY, index) then
@@ -6113,7 +7013,8 @@ UiContainer.BattleUi = {
         end
         -- Only the enemy that attacked is countered. If it's gone, there is no counterattack.
         local enemy = attacker_index
-        if self.enemies[enemy] == nil or self.enemies[enemy].dead then do return end end
+        if self.enemies[enemy] == nil or self.enemies[enemy].dead
+          or not self:is_targetable(Battle.TargetGroup.ENEMIES, enemy) then do return end end
         for _, counter in ipairs(member.counters or {}) do
             if not counter.final and not counter.sneak and (not counter.physical or physical) and math.random() < counter.chance then
                 local action = {
@@ -6143,7 +7044,7 @@ UiContainer.BattleUi = {
                     if spell ~= nil then
                         local data = Game.Attacks[spell]
                         action.type = Battle.ActionType.ATTACK
-                        action.command = 2
+                        action.command = counter.summon and 3 or 2
                         action.attack_id = spell
                         if data.target.default_enemy == 0 then
                             -- Restoring spells go to the one that casts them.
@@ -6168,10 +7069,10 @@ UiContainer.BattleUi = {
     end,
 
     --- Queues the Sneak Attacks at the start of the battle: each Sneak Attack materia has a chance (its
-    -- level) of making the character use the paired command (an Attack replacement) or the highest spell
-    -- of the paired magic materia before anyone else acts, on a random enemy. They don't use the turn of
+    -- level) of making the character use the paired command (an Attack replacement), the highest spell
+    -- of the paired magic materia or the summon of a summon materia before anyone else acts, on a random enemy. They don't use the turn of
     -- the character. Nothing happens if the MP doesn't allow the spell.
-    -- TODO: Summons aren't done, and it is unknown if the original also does it in back attacks.
+    -- TODO: It is unknown if the original also does it in back attacks.
     queue_sneak_attacks = function(self)
         local position = 0
         for index = 1, #self.party do
@@ -6202,7 +7103,7 @@ UiContainer.BattleUi = {
                             action = nil
                         else
                             action.type = Battle.ActionType.ATTACK
-                            action.command = 2
+                            action.command = counter.summon and 3 or 2
                             action.attack_id = spell
                             if data.target.default_enemy == 0 then
                                 -- Restoring spells go to a random ally.
@@ -6225,9 +7126,8 @@ UiContainer.BattleUi = {
     end,
 
     --- Queues the Final Attack of a party member that just died: it uses the paired command (a normal
-    -- attack) or the highest spell of the paired magic materia once, on a random enemy, a number of times
-    -- per battle. It does nothing if the MP doesn't allow the spell.
-    -- TODO: Summons aren't done.
+    -- attack), the highest spell of the paired magic materia or the summon of a summon materia once, on a
+    -- random enemy, a number of times per battle. It does nothing if the MP doesn't allow the spell.
     queue_final_attack = function(self, index)
         local member = self.party[index]
         if member == nil or self.ending == true then do return end end
@@ -6257,7 +7157,7 @@ UiContainer.BattleUi = {
                         action = nil
                     elseif data ~= nil then
                         action.type = Battle.ActionType.ATTACK
-                        action.command = 2
+                        action.command = counter.summon and 3 or 2
                         action.attack_id = spell
                         if data.target.default_enemy == 0 then
                             -- Restoring spells go to a random ally that is alive.
@@ -6398,7 +7298,6 @@ UiContainer.BattleUi = {
         end
         if #statuses > 0 then text = text .. " | Status: " .. table.concat(statuses, ", ") end
         self:show_message(text, false)
-        self.message_until = timer:get_game_time_total() + self:get_message_time()
     end,
 
     --- Tries to steal an item from an enemy.
@@ -6518,6 +7417,9 @@ UiContainer.BattleUi = {
                 -- EXP Plus and Gil Plus.
                 self.party[i].independent = Characters.get_independent(Party[i])
                 self.party[i].defending = false
+                self.party[i].targetable = true
+                self.party[i].form = nil
+                self.reels, self.slot_result = nil, nil
                 -- Characters in the back row start a bit behind.
                 local entity = self:get_entity(Battle.TargetGroup.PARTY, i)
                 if entity ~= nil then
@@ -6673,6 +7575,7 @@ UiContainer.BattleUi = {
         BattleDebug.invulnerable = false
         BattleDebug.max_damage = false
         self.party = {}
+        self.merged = nil
         self.enemies = {}
         self.action_queue = {}
         self.command_queue = {}
@@ -6730,11 +7633,14 @@ UiContainer.BattleUi = {
         BattleMusic.next = nil
         audio_manager:play_music(track or BattleMusic.battle)
         for i = 1, #self.party do self:update_party_bars(i) end
-        self:show_message("V: target  N/B: anim  F: rotate  C: camera  Z/X: speed  K: end")
+        self:show_message("")
+        ui_manager:get_widget("BattleUi.Container.Help"):set_visible(self.help_visible ~= false)
+        -- Written again in the first update.
+        self.help_text = nil
+        ui_manager:get_widget("BattleUi.Container.Help.Text"):set_text("")
 
         -- Set various transparencies
         ui_manager:get_widget("BattleUi.Container.Help.Center"):set_alpha(0.5)
-        ui_manager:get_widget("BattleUi.Container.Message.Center"):set_alpha(0.5)
         ui_manager:get_widget("BattleUi.Container.Message.Center"):set_alpha(0.5)
         for i = 1, #self.party do
             ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(i) .. ".Right.AtbFill"):set_alpha(0.45)

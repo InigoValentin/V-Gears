@@ -350,18 +350,22 @@ Characters.get_commands = function(char_id)
     return commands
 end
 
+--- Chance of a pre-emptive attack without materia and highest one, out of 256.
+local PREEMPTIVE_BASE, PREEMPTIVE_MAX = 16, 85
+
 --- Gets what the independent materia (Long Range, Mega All, Counter Attack, Cover, Pre-Emptive, EXP
 -- Plus and Gil Plus) of a character do in battle.
 --
 -- @param char_id ID of the character.
 -- @return A table: long_range (boolean), mega_all (times per battle, 0 if none), counter_attack and
--- cover (chance in percent, 0 if none), preemptive (percent points added to the chance of a pre-emptive
--- attack), exp_plus and gil_plus (multipliers, 1 if none), and encounter (multiplier of the random
--- encounters of the field, from Enemy Away and Enemy Lure).
+-- cover (chance in percent, 0 if none), preemptive (added to the chance of a pre-emptive attack, out of
+-- 256, 85 at most), preemptive_mastered (boolean), exp_plus and gil_plus (multipliers, 1 if none), and
+-- encounter_away and encounter_lure (sixteenths of the encounter rate that Enemy Away takes and Enemy
+-- Lure adds).
 Characters.get_independent = function(char_id)
     local result = {
         long_range = false, mega_all = 0, counter_attack = 0, cover = 0, preemptive = 0,
-        exp_plus = 1, gil_plus = 1, encounter = 1,
+        preemptive_mastered = false, exp_plus = 1, gil_plus = 1, encounter_away = 0, encounter_lure = 0,
     }
     local character = Characters[char_id]
     if character == nil then return result end
@@ -379,12 +383,12 @@ Characters.get_independent = function(char_id)
                 elseif id == Materia.ABILITY.MEGA_ALL then result.mega_all = math.max(result.mega_all, value)
                 elseif id == Materia.ABILITY.COUNTER_ATTACK then result.counter_attack = math.max(result.counter_attack, value)
                 elseif id == Materia.ABILITY.COVER then result.cover = math.max(result.cover, value)
-                elseif id == Materia.ABILITY.PREEMPTIVE then result.preemptive = result.preemptive + value
+                elseif id == Materia.ABILITY.PREEMPTIVE then
+                    result.preemptive = math.min(PREEMPTIVE_MAX, result.preemptive + value)
+                    if level >= #materia.levels_ap then result.preemptive_mastered = true end
                 -- The parameters of EXP Plus and Gil Plus are sixteenths: 24 is x1.5 and 32 is x2.
-                -- Enemy Away halves the encounters (a quarter when mastered) and Enemy Lure doubles them (x4).
-                -- TODO: Unverified, the parameters are 7 and 14.
-                elseif id == Materia.ABILITY.ENCOUNTER_DOWN then result.encounter = result.encounter * 0.5 ^ (value / 7)
-                elseif id == Materia.ABILITY.ENCOUNTER_UP then result.encounter = result.encounter * 2 ^ (value / 7)
+                elseif id == Materia.ABILITY.ENCOUNTER_DOWN then result.encounter_away = result.encounter_away + value
+                elseif id == Materia.ABILITY.ENCOUNTER_UP then result.encounter_lure = result.encounter_lure + value
                 elseif id == Materia.ABILITY.EXP_PLUS then result.exp_plus = math.max(result.exp_plus, value / 16)
                 elseif id == Materia.ABILITY.MONEY_PLUS then result.gil_plus = math.max(result.gil_plus, value / 16)
                 end
@@ -394,16 +398,52 @@ Characters.get_independent = function(char_id)
     return result
 end
 
---- Gets the multiplier of the random encounters of the field that the party causes with its Enemy Away and
--- Enemy Lure materia (1 if it has none). The engine asks for it in every encounter check.
-Party.get_encounter_modifier = function()
-    local modifier = 1
+--- Adds up a value of the independent materia of the party.
+local function party_total(field)
+    local total = 0
     for slot = 1, Party.MAX do
         if Party[slot] ~= nil and Characters[Party[slot]] ~= nil then
-            modifier = modifier * Characters.get_independent(Party[slot]).encounter
+            total = total + Characters.get_independent(Party[slot])[field]
         end
     end
-    return modifier
+    return total
+end
+
+--- Gets the multiplier of the random encounter rate that the party causes with its Enemy Away and Enemy
+-- Lure materia (1 if it has none). The engine asks for it in every encounter check.
+--
+-- As in ff7.exe (0x5cb1af): sixteen sixteenths, plus the ones of Enemy Lure and minus the ones of Enemy
+-- Away, between 2 and 32. In the fields the part over 16 counts double (0x75de05).
+--
+-- @param world True for the encounters of the world map.
+Party.get_encounter_modifier = function(world)
+    local lure, away = party_total("encounter_lure"), party_total("encounter_away")
+    local rate = 2
+    if lure + 16 >= away then rate = math.min(32, 16 + lure - away) end
+    if not world and rate > 16 then rate = rate * 2 end
+    return rate / 16
+end
+
+--- Gets the chance of a random encounter starting with a pre-emptive attack, out of 256.
+--
+-- As in ff7.exe (0x5cb220): 16 plus what the Pre-Emptive materia add, 85 at most. In the fields it is
+-- doubled if there is materia (0x75de27).
+--
+-- @param world True for the encounters of the world map.
+Party.get_preemptive_chance = function(world)
+    local chance = math.min(PREEMPTIVE_MAX, PREEMPTIVE_BASE + party_total("preemptive"))
+    if not world and chance > PREEMPTIVE_BASE then chance = chance * 2 end
+    return chance
+end
+
+--- Gets what divides the chance of the back, side and pincer attacks of the random encounters: 2 with a
+-- mastered Pre-Emptive materia in the party, 1 without it (ff7.exe, 0x75db88).
+Party.get_special_battle_divisor = function()
+    for slot = 1, Party.MAX do
+        if Party[slot] ~= nil and Characters[Party[slot]] ~= nil
+          and Characters.get_independent(Party[slot]).preemptive_mastered then return 2 end
+    end
+    return 1
 end
 
 --- Status of death (see BattleStatus). The characters with no HP are dead.
