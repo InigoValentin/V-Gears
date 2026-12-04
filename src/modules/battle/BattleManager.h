@@ -449,6 +449,20 @@ class BattleManager :
         bool ShowSpoils() const;
 
         /**
+         * Changes the model of a party member during a battle (Vincent's forms).
+         *
+         * The new model takes the place of the current one, which is hidden. The entity, model and
+         * animation prefix of the member are the ones of the new model from then on.
+         *
+         * To be called from Lua scripts.
+         *
+         * @param[in] index The party member index, 0 based.
+         * @param[in] model File name of the model, without extension, as in "sj_vincent_gallian_beast". An
+         * empty one goes back to the model of the start of the battle.
+         */
+        void ScriptSetPartyModel(const unsigned int index, const char* model);
+
+        /**
          * Shows or hides an enemy model.
          *
          * To be called from Lua scripts.
@@ -871,6 +885,12 @@ class BattleManager :
          * Model names of the party members, by party position, without path or extension.
          */
         std::vector<std::string> party_model_name_;
+
+        /**
+         * Entities and models of the party members at the start of the battle, for the ones that change.
+         */
+        std::vector<std::string> party_base_entity_name_;
+        std::vector<std::string> party_base_model_name_;
 
         /**
          * File names of the attacks by ID, loaded the first time an attack is requested.

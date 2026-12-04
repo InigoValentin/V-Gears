@@ -551,6 +551,34 @@ std::string BattleManager::ScriptGetPartyAnimationPrefix(const unsigned int inde
     return party_animation_prefix_[index];
 }
 
+void BattleManager::ScriptSetPartyModel(const unsigned int index, const char* model){
+    if (index >= party_entity_name_.size() || party_entity_name_[index].empty()) return;
+    EntityManager& entities = EntityManager::getSingleton();
+    const std::string base = party_base_model_name_[index];
+    const std::string wanted = std::string(model).empty() ? base : model;
+    if (wanted == party_model_name_[index]) return;
+    const std::string name = wanted == base
+      ? party_base_entity_name_[index] : party_base_entity_name_[index] + "_" + wanted;
+    Entity* current = entities.GetEntity(party_entity_name_[index]);
+    if (current == nullptr) return;
+    if (entities.GetEntity(name) == nullptr){
+        entities.AddEntity(
+          name, "characters/" + wanted + ".mesh", current->GetPosition(), Ogre::Degree(0),
+          Ogre::Vector3(PARTY_SCALE, PARTY_SCALE, PARTY_SCALE),
+          Ogre::Quaternion(1, 1, 0, 0), 110 + index
+        );
+    }
+    Entity* next = entities.GetEntity(name);
+    if (next == nullptr) return;
+    next->SetPosition(current->GetPosition());
+    next->SetRotation(current->GetRotation());
+    next->SetVisible(true);
+    current->SetVisible(false);
+    party_entity_name_[index] = name;
+    party_model_name_[index] = wanted;
+    party_animation_prefix_[index] = wanted.substr(0, 2);
+}
+
 void BattleManager::ScriptSetEnemyVisible(const unsigned int index, const bool visible){
     if (index >= enemy_entity_name_.size()) return;
     Entity* entity = EntityManager::getSingleton().GetEntity(enemy_entity_name_[index]);
@@ -701,6 +729,8 @@ void BattleManager::LoadParty(){
     party_entity_name_.assign(party.size(), "");
     party_animation_prefix_.assign(party.size(), "");
     party_model_name_.assign(party.size(), "");
+    party_base_entity_name_.assign(party.size(), "");
+    party_base_model_name_.assign(party.size(), "");
     // TODO: Read this from game/kernel/characters.lua
     for (int slot = 0; slot < members.size(); slot ++){
         const int index = members.at(slot);
@@ -753,6 +783,8 @@ void BattleManager::LoadParty(){
             party_model_name_[index] = base.substr(0, base.find_last_of('.'));
         }
         party_animation_prefix_[index] = model.substr(model.find_last_of("/\\") + 1).substr(0, 2);
+        party_base_entity_name_[index] = party_entity_name_[index];
+        party_base_model_name_[index] = party_model_name_[index];
     }
 }
 

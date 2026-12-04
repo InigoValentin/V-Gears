@@ -15,6 +15,8 @@
 - Chocobuckle and Time Damage do their damage: one point per battle escaped from, and the time played read as hours and minutes. The escapes are counted and saved from now on.
 - Fixed the attacks that imprison (Reno's Pyramid, the water bubble of Bottomswell and the arm grabs): the Waterball and arm grabs killed their target instead of trapping it, and a trapped character could keep acting. Trapped characters can't act now, the water bubble drains their HP, being all in pyramids or grabbed loses the battle, and a grabbed character can't be targeted.
 - The battles fought are counted too, which some field scripts read (the chocobo farm, for example).
+- Vincent's limits transform him into Galian Beast, Death Gigas, Hellmasker or Chaos: the model, stats and HP change, he attacks by himself with the moves of the form, and he goes back when he dies or the battle ends. **The kernel data has to be installed again.**
+- Cait Sith's limits work: Dice rolls one die per 10 levels, and Slots stops three reels with the confirm button (Toy Box, Toy Soldier, Mog Dance, Lucky Girl, a summon, Death Joker or Game Over). Transform does nothing yet. **The kernel data has to be installed again.**
 - A battle that can't be loaded (for example, a model is missing) is now skipped and logged, instead of leaving the game stuck.
 
 ## 0.6.1

@@ -47,7 +47,7 @@ BattleStatus = {
     SILENCE = 7, HASTE = 8, SLOW = 9, STOP = 10, FROG = 11, SMALL = 12, SLOW_NUMB = 13,
     PETRIFY = 14, REGEN = 15, BARRIER = 16, M_BARRIER = 17, REFLECT = 18, DUAL = 19, SHIELD = 20,
     D_SENTENCE = 21, MANIPULATE = 22, BERSERK = 23, PEERLESS = 24, PARALYSIS = 25, DARKNESS = 26,
-    IMPRISONED = 31,
+    LUCKY_GIRL = 30, IMPRISONED = 31,
 }
 
 BattleStatus.NAME = {
@@ -556,6 +556,11 @@ UiContainer.BattleUi = {
                     self.w_first = nil
                     self:show_list(cmd.menu)
                 end
+            end
+        elseif self.window_state == "slots" then
+            -- There is no way back: each press stops a reel.
+            if button == Config.ACTIONS.CONFIRM and self.reels ~= nil and self:press_reels(self.reels) then
+                audio_manager:play_sound("Cursor")
             end
         -- Coin: the amount of gil is chosen with the directions.
         elseif self.window_state == "coin" then
@@ -1193,6 +1198,8 @@ UiContainer.BattleUi = {
         copy.actor_side = Battle.TargetGroup.PARTY
         copy.mimed = true
         copy.no_atb = nil
+        -- Dice and Toy Box roll again.
+        copy.dice, copy.toy = nil, nil
         return copy
     end,
 
@@ -1318,6 +1325,14 @@ UiContainer.BattleUi = {
             self:queue_manip_action()
             return
         end
+        -- The Slots of Cait Sith stop their reels first, and what they show is what is done.
+        local result = self.slot_result
+        self.slot_result = nil
+        if result == nil and self.current_list ~= "none" and self.selected_limit ~= nil
+          and self:is_slots_limit(self.selected_attack) then
+            self:open_slots()
+            return
+        end
         local action = {}
         action.actor = self.current_character_window
         action.actor_side = Battle.TargetGroup.PARTY
@@ -1343,6 +1358,7 @@ UiContainer.BattleUi = {
         action.target_type = self.target_type
         action.target_group = self.target_group
         action.target_index = self.target_index
+        if result ~= nil then self:apply_slot_result(action, result) end
         -- W-Magic, W-Summon and W-Item: the first choice waits, and the list opens again for the second one. Both
         -- are queued together, the first without resetting the ATB (that happens after the second).
         if self.W_COMMANDS[self.selected_command] ~= nil then
@@ -1444,6 +1460,7 @@ UiContainer.BattleUi = {
         self:update_limit_flash(now)
         if self.message_until ~= nil and now >= self.message_until then self:show_message("") end
         self:update_help()
+        self:update_slots(delta)
         self:update_action(now)
         -- The camera of the attacks.
         if self.action_executing ~= true and not BattleCameraController:is_script_running() then
@@ -1739,6 +1756,19 @@ UiContainer.BattleUi = {
                 return copy
             end
         end
+        if action.slot then
+            -- The summons are normal attacks; the other results are the attacks of the kernel.
+            local data = not self:is_slot_summon(action.attack_id) and self:kernel_attack_to_data(action.attack_id) or nil
+            if data ~= nil then
+                data.name = self:clean_name(data.name)
+                self:roll_toy(action, data)
+                return data
+            end
+            if self:is_slot_summon(action.attack_id) then return self:get_attack_data(action.attack_id) or self.basic_attack end
+        end
+        if action.limit ~= nil and action.attack_id ~= nil and action.actor_side == Battle.TargetGroup.PARTY then
+            if self:is_dice(action.attack_id) then return self:get_dice_attack(action) end
+        end
         -- The data of the limit techniques (ids 128 to 183) comes from a table of ff7.exe that the installer
         -- adds to the kernel attacks. The physical ones (formulas 1 and 11) are used as they are. The other
         -- ones are not done in SPECIAL_LIMITS yet (statuses, MP damage, slots, transformations...) and are
@@ -1751,6 +1781,7 @@ UiContainer.BattleUi = {
                 local data = self:get_attack_data(action.attack_id)
                 if data ~= nil then
                     if self.LIMIT_MP_DAMAGE[action.attack_id] then data.damage.mp_damage = true end
+                    self:roll_toy(action, data)
                     return data
                 end
             end
@@ -1842,6 +1873,7 @@ UiContainer.BattleUi = {
 
     --- Checks if a combatant acts on its own because of its statuses (berserk or confusion).
     acts_by_itself = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY and self.party[index] ~= nil and self.party[index].form ~= nil then return true end
         return self:has_status(side, index, BattleStatus.BERSERK) or self:has_status(side, index, BattleStatus.CONFUSION)
     end,
 
@@ -1930,6 +1962,10 @@ UiContainer.BattleUi = {
     -- confused one attacks or casts a random spell (half of the times each, if it can cast any), at the side opposite
     -- to the usual one. Berserk goes first.
     queue_auto_action = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY and self.party[index].form ~= nil then
+            self:queue_form_action(index)
+            return
+        end
         local other = side == Battle.TargetGroup.PARTY and Battle.TargetGroup.ENEMIES or Battle.TargetGroup.PARTY
         local berserk = self:has_status(side, index, BattleStatus.BERSERK)
         local action = {
@@ -2815,7 +2851,8 @@ UiContainer.BattleUi = {
         amount, critical = BattleFormulas.finish_amount(amount, {
             formula = formula, modifier = modifier, is_item = is_item, power_bonus = data.power_bonus,
             target_count = target_count, target = attack.target, weapon_critical = data.critical,
-            always_critical = data.always_critical, no_critical = no_critical,
+            -- Lucky Girl makes every hit critical.
+            always_critical = attacker_has(BattleStatus.LUCKY_GIRL) and 1 or data.always_critical, no_critical = no_critical,
             luck = self:get_luck(attacker_side, attacker_index), a_level = a.level, t_level = t.level,
             target_defending = self:is_defending(target_side, target_index), short_range_penalty = short_range_penalty,
             target_barrier = target_has(BattleStatus.BARRIER), target_m_barrier = target_has(BattleStatus.M_BARRIER),
@@ -3066,7 +3103,9 @@ UiContainer.BattleUi = {
     -- @param id Attack ID of the technique.
     get_special_limit = function(self, id)
         if self.SPECIAL_LIMITS[id] ~= nil then return self.SPECIAL_LIMITS[id] end
-        local k = id ~= nil and id >= 128 and Game.Attacks[id] or nil
+        local form = self:get_limit_form(id)
+        if form ~= nil then return {target = "allies", self_only = true, form = form, statuses = {}, cures = {}} end
+        local k = id ~= nil and (id >= 128 or self:is_slot_result(id)) and Game.Attacks[id] or nil
         if k == nil then return nil end
         local f, m = k.dmg_formula, k.dmg_modifier
         if not ((f == 2 and (m == 2 or m == 4)) or (f == 0 and m == 8)) then return nil end
@@ -3092,6 +3131,382 @@ UiContainer.BattleUi = {
         return special
     end,
 
+    --- Additional effects of the Slots and of Toy Box.
+    SLOTS_EFFECT = 15,
+    TOY_BOX_EFFECT = 8,
+
+    --- Names shown for the symbols of the reels, by their number in the data. The original draws pictures.
+    SLOT_SYMBOLS = {[0] = "Cait", [1] = "Star", [2] = "Bar", [3] = "Heart", [4] = "Mog", [5] = "Crown"},
+
+    --- The reels move a position at this rate, and a symbol takes 8 positions. TODO: Estimated.
+    SLOT_STEPS_PER_SECOND = 30,
+    SLOT_POSITIONS = 8,
+
+    --- Positions before the first reel can be stopped (ff7.exe, 0x6d82f1), and seconds the result is shown.
+    SLOT_START_DELAY = 10,
+    SLOT_RESULT_TIME = 1.0,
+
+    --- Checks if a limit stops the reels before it is used (and their data is installed).
+    is_slots_limit = function(self, id)
+        local kernel = id ~= nil and id >= 128 and Game.Attacks ~= nil and Game.Attacks[id] or nil
+        return Game.CaitSithSlots ~= nil and kernel ~= nil and kernel.additional ~= nil
+          and kernel.additional.effect == self.SLOTS_EFFECT
+    end,
+
+    --- Checks if an attack is one of the results of the reels (not counting the summons).
+    is_slot_result = function(self, id)
+        local data = Game.CaitSithSlots
+        if data == nil then return false end
+        if id == data.other then return true end
+        for _, line in ipairs(data.lines) do if line.attack == id then return true end end
+        return false
+    end,
+
+    --- Checks if an attack is one of the summons that the reels can call.
+    is_slot_summon = function(self, id)
+        local data = Game.CaitSithSlots
+        return data ~= nil and id ~= nil and id >= data.first_summon and id < data.first_summon + 16
+    end,
+
+    --- Removes the marks (a null byte and a quote) that start the names of the results of the reels.
+    clean_name = function(self, name)
+        return (tostring(name):gsub("^[%z%s']+", ""))
+    end,
+
+    --- Creates the reels, spinning.
+    new_reels = function(self)
+        local data = Game.CaitSithSlots
+        local reels = {positions = {}, done = {}, pressed = 0, lucky = false, wait = self.SLOT_START_DELAY, slips = {}}
+        for i = 1, 3 do
+            reels.positions[i] = math.random(0, #data.strips[i] - 1) * self.SLOT_POSITIONS
+            reels.done[i] = false
+            reels.slips[i] = data.slip
+        end
+        return reels
+    end,
+
+    --- Gets the symbol that a reel shows in a row: 1 is the line that counts, 0 and 2 the ones above and below.
+    -- A reel between two symbols shows the one that is coming.
+    get_reel_symbol = function(self, reels, reel, row)
+        local strip = Game.CaitSithSlots.strips[reel]
+        local step = math.ceil(reels.positions[reel] / self.SLOT_POSITIONS)
+        return strip[(row - step) % #strip + 1]
+    end,
+
+    --- Stops the next reel. With the first one it is decided if the player is lucky, by the chance of its symbol.
+    --
+    -- @return False if no reel can be stopped now.
+    press_reels = function(self, reels)
+        if reels.wait > 0 or reels.pressed >= 3 then return false end
+        reels.pressed = reels.pressed + 1
+        if reels.pressed == 1 then
+            local one_in = Game.CaitSithSlots.chances[self:get_reel_symbol(reels, 1, 1)] or 1
+            reels.lucky = math.random(1, one_in) == 1
+        end
+        return true
+    end,
+
+    --- Moves the reels one position.
+    --
+    -- As ff7.exe (0x6d8330): a stopped reel goes on until a symbol is in place. When lucky, the second and third
+    -- reels then slip up to some symbols to show the same as the one before. When not, the third one passes over
+    -- the symbol that would complete three of a kind.
+    step_reels = function(self, reels)
+        if reels.wait > 0 then reels.wait = reels.wait - 1 end
+        for i = 1, 3 do
+            if not reels.done[i] then
+                if i > reels.pressed or reels.positions[i] % self.SLOT_POSITIONS ~= 0 then
+                    reels.positions[i] = reels.positions[i] + 1
+                else
+                    local advance = false
+                    if i > 1 then
+                        local mine, previous = self:get_reel_symbol(reels, i, 1), self:get_reel_symbol(reels, i - 1, 1)
+                        if reels.lucky then
+                            if mine ~= previous and reels.slips[i] > 0 then
+                                reels.slips[i] = reels.slips[i] - 1
+                                advance = true
+                            end
+                        elseif i == 3 then
+                            advance = mine == previous and previous == self:get_reel_symbol(reels, 1, 1)
+                        end
+                    end
+                    if advance then reels.positions[i] = reels.positions[i] + 1
+                    else reels.done[i] = true
+                    end
+                end
+            end
+        end
+    end,
+
+    --- Gets what the stopped reels give.
+    --
+    -- @param level Level of the user, which makes the better summons more likely.
+    -- @return The attack.
+    get_reels_result = function(self, reels, level)
+        local data = Game.CaitSithSlots
+        for _, line in ipairs(data.lines) do
+            local matches = true
+            for i = 1, 3 do if self:get_reel_symbol(reels, i, 1) ~= line.symbols[i] then matches = false end end
+            if matches then
+                if not line.summon then return line.attack end
+                -- The summon (ff7.exe, 0x5df45a).
+                local roll = 4
+                for _ = 1, 4 do roll = roll + math.random(0, 9) end
+                local summon = math.floor((roll + math.floor(level / 21)) / 2) - 4
+                return data.first_summon + math.max(0, math.min(15, summon))
+            end
+        end
+        return data.other
+    end,
+
+    --- Shows the reels of the Slots in place of the target window.
+    open_slots = function(self)
+        ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
+        ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
+        ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
+        self.reels = self:new_reels()
+        self.reels.owner = self.current_character_window
+        self.reels.time = 0
+        self.window_state = "slots"
+        ui_manager:get_widget("BattleUi.Container.Slots"):set_visible(true)
+        self:draw_reels()
+    end,
+
+    --- Writes the symbols of the reels.
+    draw_reels = function(self)
+        for reel = 1, 3 do
+            for row = 0, 2 do
+                local widget = ui_manager:get_widget("BattleUi.Container.Slots.Reel" .. reel .. "Row" .. row)
+                widget:set_text(self.SLOT_SYMBOLS[self:get_reel_symbol(self.reels, reel, row)] or "?")
+            end
+        end
+    end,
+
+    close_slots = function(self)
+        self.reels = nil
+        ui_manager:get_widget("BattleUi.Container.Slots"):set_visible(false)
+    end,
+
+    --- Spins the reels, and uses what they show a moment after the last one stops.
+    update_slots = function(self, delta)
+        local reels = self.reels
+        if reels == nil then return end
+        -- The one choosing can't anymore.
+        if self.window_state ~= "slots" or self.current_character_window ~= reels.owner then
+            self:close_slots()
+            return
+        end
+        if reels.done[1] and reels.done[2] and reels.done[3] then
+            reels.shown = (reels.shown or 0) + delta
+            if reels.shown >= self.SLOT_RESULT_TIME then self:finish_slots() end
+            return
+        end
+        reels.time = reels.time + math.min(delta, 0.2) * self.SLOT_STEPS_PER_SECOND
+        while reels.time >= 1 do
+            reels.time = reels.time - 1
+            self:step_reels(reels)
+        end
+        self:draw_reels()
+    end,
+
+    --- Queues the action of what the reels show.
+    finish_slots = function(self)
+        local level = self:get_combat_stats(Battle.TargetGroup.PARTY, self.reels.owner).level
+        local result = self:get_reels_result(self.reels, level)
+        self:close_slots()
+        self.slot_result = result
+        self:queue_character_action()
+    end,
+
+    --- Makes an action of the Slots use what the reels show, aimed as its data says.
+    apply_slot_result = function(self, action, result)
+        -- The limit keeps its animation, except for the summons, which are cast.
+        if not self:is_slot_summon(result) then action.limit_technique = action.attack_id end
+        action.attack_id = result
+        action.slot = true
+        self:aim_form_action(action)
+    end,
+
+    --- Gives Toy Box the power of the toy that falls, one of seven (ff7.exe, 0x5dcc40).
+    roll_toy = function(self, action, data)
+        local kernel = Game.Attacks[action.attack_id]
+        if kernel == nil or kernel.additional == nil or kernel.additional.effect ~= self.TOY_BOX_EFFECT then return end
+        action.toy = action.toy or math.random(0, 6)
+        data.damage.power = (action.toy + 4) * 8
+    end,
+
+    --- Dice is the only attack of formula 6 with modifier 8.
+    is_dice = function(self, id)
+        local kernel = id >= 128 and Game.Attacks ~= nil and Game.Attacks[id] or nil
+        return kernel ~= nil and kernel.dmg_formula == 6 and kernel.dmg_modifier == 8
+    end,
+
+    --- Rolls the dice, once for each action.
+    --
+    -- As ff7.exe (0x5dece3): a die for each 10 levels (2 to 6), and the damage is the sum of their faces times
+    -- 100 times the number of dice that show the most repeated face.
+    get_dice_attack = function(self, action)
+        if action.dice == nil then
+            local level = self:get_combat_stats(Battle.TargetGroup.PARTY, action.actor).level
+            action.dice = {}
+            for i = 1, math.max(2, math.min(6, math.floor(level / 10))) do action.dice[i] = math.random(1, 6) end
+        end
+        local sum, most, counts = 0, 0, {}
+        for _, face in ipairs(action.dice) do
+            sum = sum + face
+            counts[face] = (counts[face] or 0) + 1
+            most = math.max(most, counts[face])
+        end
+        local data = self:kernel_attack_to_data(action.attack_id)
+        data.damage.fixed_damage = math.min(9999, sum * most * 100)
+        data.name = data.name .. "  " .. table.concat(action.dice, " ")
+        return data
+    end,
+
+    --- Additional effect of the limits that transform the user, its modifier is the form.
+    TRANSFORM_EFFECT = 3,
+
+    --- Statuses that don't affect a transformed member (ff7.exe, 0x5df8fa and 0x4344ee).
+    FORM_IMMUNITIES = {BattleStatus.CONFUSION, BattleStatus.FROG, BattleStatus.BERSERK},
+
+    --- Highest maximum HP a form gives.
+    FORM_HP_LIMIT = 9999,
+
+    --- Number of the command that the AI of the transformed members uses, and of the first attack it asks for.
+    FORM_COMMAND = 20,
+    FORM_AI_FIRST_ATTACK = 0x70,
+
+    --- Global address of the AI scripts with the form.
+    FORM_AI_ADDRESS = 0x2038,
+
+    --- Animation scripts of the two attacks in the models of the forms: the physical one and the other.
+    FORM_SCRIPTS = {64, 65},
+
+    --- Gets the form that a limit turns its user into, nil if it doesn't (or the data is not installed).
+    get_limit_form = function(self, id)
+        local kernel = id ~= nil and id >= 128 and Game.Attacks ~= nil and Game.Attacks[id] or nil
+        if kernel == nil or kernel.additional == nil or kernel.additional.effect ~= self.TRANSFORM_EFFECT then return nil end
+        if Game.Transformations == nil or Game.Transformations[kernel.additional.modifier] == nil then return nil end
+        return kernel.additional.modifier
+    end,
+
+    --- Turns a party member into one of the forms until the battle ends or they die.
+    --
+    -- As ff7.exe (0x5df8ca): the form has its own model, changes the stats and the maximum HP, which is
+    -- restored completely, and acts by itself.
+    transform = function(self, index, form)
+        local member = self.party[index]
+        local data = Game.Transformations[form]
+        if member == nil or data == nil or member.dead or member.form ~= nil then return end
+        local side = Battle.TargetGroup.PARTY
+        for _, id in ipairs(self.FORM_IMMUNITIES) do self:clear_status(side, index, id) end
+        member.form = form
+        local mods = {}
+        for kind, percent in pairs(member.stat_mods or {}) do mods[kind] = percent end
+        member.form_saved_mods = mods
+        for kind, percent in pairs(data.mods) do self:change_stat_mod(side, index, kind, percent) end
+        local hp = Characters[member.character].stats.hp
+        member.form_saved_hp = {max = hp.max, base = hp.base}
+        hp.max = math.min(self.FORM_HP_LIMIT, math.floor(self:get_stat_max(hp) * data.hp_multiply / data.hp_divide))
+        hp.current = hp.max
+        self:remove_from_command_queue(index)
+        self:set_party_form_model(index, data.model)
+        self:update_near_death(side, index)
+        self:update_party_bars(index)
+        self:show_max_hp(index, hp.max)
+        print(self:get_combatant_name(side, index) .. " transforms")
+    end,
+
+    --- Takes a party member out of its form.
+    revert_form = function(self, index)
+        local member = self.party[index]
+        if member == nil or member.form == nil then return end
+        member.form = nil
+        member.stat_mods = member.form_saved_mods
+        local hp = Characters[member.character].stats.hp
+        hp.max, hp.base = member.form_saved_hp.max, member.form_saved_hp.base
+        hp.current = math.min(hp.current, self:get_stat_max(hp))
+        self:set_party_form_model(index, "")
+        self:update_party_bars(index)
+        self:show_max_hp(index, hp.base)
+    end,
+
+    --- Writes the maximum HP of a party member in the battle window.
+    show_max_hp = function(self, index, value)
+        local widget = ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(index) .. ".Right.Hp.HpMax")
+        widget:set_text(string.format("%5d", value))
+    end,
+
+    --- Takes all the party members out of their forms: nothing of them stays after the battle.
+    revert_forms = function(self)
+        for i = 1, #(self.party or {}) do self:revert_form(i) end
+    end,
+
+    --- Changes the model of a party member and leaves it idle, an empty name goes back to its own.
+    set_party_form_model = function(self, index, model)
+        local side = Battle.TargetGroup.PARTY
+        battle_manager:set_party_model(index - 1, model)
+        -- What was being played was for the other model.
+        self.animation_queues[tostring(side) .. "_" .. tostring(index)] = nil
+        local entity = self:get_entity(side, index)
+        local name = self:get_animation_name(side, index, 0)
+        if entity ~= nil and name ~= nil then
+            entity:set_animation_speed(BattleAnimations.SPEED)
+            entity:play_animation(name)
+        end
+    end,
+
+    --- Runs the AI script of a transformed member.
+    --
+    -- @return The position (1 or 2) of the attack of the form that it chooses, nil if it chooses nothing.
+    choose_form_attack = function(self, index)
+        local form = self.party[index].form
+        local code = (Game.TransformationAi or ""):gsub("%x%x", function(byte) return string.char(tonumber(byte, 16)) end)
+        local chosen = nil
+        local host = {
+            read_global = function(_, address) if address == self.FORM_AI_ADDRESS then return form end return 0 end,
+            write_global = function() end,
+            read_actor = function() return 0 end,
+            write_actor = function() end,
+            random = function(_, count) return math.random(0, count - 1) end,
+            action = function(_, _, kind, id)
+                if kind == self.FORM_COMMAND then chosen = id - self.FORM_AI_FIRST_ATTACK - form * 2 + 1 end
+            end,
+        }
+        BattleAI.run_safe(code, self:ai_actor_of(Battle.TargetGroup.PARTY, index), host)
+        return chosen
+    end,
+
+    --- Queues the action of a transformed member: the one of the two attacks of the form that its AI chooses.
+    queue_form_action = function(self, index)
+        local member = self.party[index]
+        local position = self:choose_form_attack(index)
+        local attack_id = position ~= nil and Game.Transformations[member.form].attacks[position] or nil
+        if attack_id == nil then return end
+        local action = {
+            actor = index, actor_side = Battle.TargetGroup.PARTY, type = Battle.ActionType.ATTACK, automatic = true,
+            command = self.FORM_COMMAND, attack_id = attack_id, script = self.FORM_SCRIPTS[position],
+        }
+        if not self:aim_form_action(action) then return end
+        table.insert(self.action_queue, action)
+        member.acting = true
+    end,
+
+    --- Aims the action of a transformed member as its data says: all the enemies, or one at random.
+    --
+    -- @return False if there is nobody to aim at.
+    aim_form_action = function(self, action)
+        local target = self:get_action_attack(action).target or {}
+        action.target_group = target.default_enemy ~= 0 and Battle.TargetGroup.ENEMIES or Battle.TargetGroup.PARTY
+        if target.default_multiple == 1 then
+            action.target_type, action.target_index = Battle.TargetType.GROUP, nil
+            return true
+        end
+        action.target_type = Battle.TargetType.SINGLE
+        action.target_index = self:random_living(action.target_group)
+        return action.target_index ~= nil
+    end,
+
     --- Statuses that Breath of the Earth and Pulse of Life don't cure (the good ones, death and Near Death).
     KEPT_STATUSES = {
         [BattleStatus.DEATH] = true, [BattleStatus.NEAR_DEATH] = true, [BattleStatus.HASTE] = true,
@@ -3105,7 +3520,7 @@ UiContainer.BattleUi = {
         local special = self:get_special_limit(action.attack_id)
         local index = action.actor
         self:use_limit(action)
-        self:show_message(Game.Attacks[action.attack_id].name, true)
+        self:show_message(self:clean_name(Game.Attacks[action.attack_id].name), true)
         local aura_ok, aura_error = pcall(function()
             UiContainer.BattleFx:start_aura(1, Battle.TargetGroup.PARTY, index)
         end)
@@ -3175,6 +3590,7 @@ UiContainer.BattleUi = {
         end
         -- With a recorded effect, the limit applies when it hits.
         local recording = EffectPlayer:find({id = action.attack_id})
+        if special.form ~= nil then recording = nil end
         local started = false
         local function start()
             if recording == nil then apply() return end
@@ -3197,13 +3613,17 @@ UiContainer.BattleUi = {
                 finish()
             end
         end
+        local function transform()
+            if special.form ~= nil then self:transform(index, special.form) end
+        end
         local played = self:play_script(
           Battle.TargetGroup.PARTY, index, self:get_script_number(Battle.TargetGroup.PARTY, index, "magic"), false,
-          start, function() start() current.pending = current.pending - 1 end, nil
+          start, function() start() current.pending = current.pending - 1 transform() end, nil
         )
         if not played then
             current.pending = 0
             start()
+            transform()
         end
         self:update_action(timer:get_game_time_total())
     end,
@@ -3624,7 +4044,12 @@ UiContainer.BattleUi = {
     --- Checks if a combatant is immune to a status. Party members are protected by their
     -- accessory and by Added Effect materia linked in the armor.
     is_immune = function(self, side, index, id)
-        if side == Battle.TargetGroup.PARTY then return self.party[index].effects.status.defense[id] == true end
+        if side == Battle.TargetGroup.PARTY then
+            if self.party[index].form ~= nil then
+                for _, immunity in ipairs(self.FORM_IMMUNITIES) do if immunity == id then return true end end
+            end
+            return self.party[index].effects.status.defense[id] == true
+        end
         local source = battle_manager:get_enemy(index - 1)
         for i = 0, source:get_immunity_count() - 1 do
             if source:get_immunity(i) == id and math.random() < source:get_immunity_rate(i) then return true end
@@ -3858,6 +4283,7 @@ UiContainer.BattleUi = {
             if char.stats.hp.current > 0 then self:update_near_death(side, index) end
             self:update_party_bars(index)
             if char.stats.hp.current == 0 then
+                self:revert_form(index)
                 self.party[index].dead = true
                 self.party[index].atb = 0
                 self.party[index].status = {}
@@ -4056,6 +4482,8 @@ UiContainer.BattleUi = {
 
     --- Leaves the battle, and starts the next one if the formation has any.
     finish_battle = function(self)
+        self:revert_forms()
+        if self.reels ~= nil then self:close_slots() end
         local next_battle = self.pending_next_battle
         self.pending_next_battle = -1
         -- The camera of the victory stays until here: it must not go on in the next battle.
@@ -4111,6 +4539,7 @@ UiContainer.BattleUi = {
     -- The functions of the debug keys return the notice to show on the screen.
     debug_end_battle = function(self)
         if self.active ~= true then return "" end
+        self:revert_forms()
         Battle.finish()
         return "Battle ended"
     end,
@@ -4211,6 +4640,8 @@ UiContainer.BattleUi = {
         self.ending = true
         self.action_queue = {}
         self.command_queue = {}
+        self:revert_forms()
+        if self.reels ~= nil then self:close_slots() end
         if not enemies_alive and party_alive then
             print("Battle won.")
             Battle.won = true
@@ -4852,7 +5283,9 @@ UiContainer.BattleUi = {
             if action.limit ~= nil and (attack.damage.formula == 1 or attack.damage.formula == 11) then script_type = "attack" end
             -- The animation of the limit itself, if the model has it.
             local limit_script, limit_tag = nil, nil
-            if action.limit ~= nil then limit_script, limit_tag = self:get_limit_script(action.actor, action.attack_id) end
+            if action.limit ~= nil then
+                limit_script, limit_tag = self:get_limit_script(action.actor, action.limit_technique or action.attack_id)
+            end
             self.next_animation_tag = limit_tag
             -- A limit that hits several times has no hit marks in its script: the hits start with the animations of
             -- the limit itself (44 to 51) and are spread over their duration.
@@ -4914,7 +5347,7 @@ UiContainer.BattleUi = {
                 end
                 if owned < 1 then fizzle("No more " .. attack.name) return end
                 Inventory.remove_item(action.throw_item, 1)
-            elseif action.attack_id ~= nil and not action.mimed then
+            elseif action.attack_id ~= nil and not action.mimed and not action.slot then
                 local cost = self:get_spell_cost(attack.mp, action.links)
                 local can_pay = stats.mp.current >= cost
                 -- Quadra Magic casts the spell four times with half of its power, for the MP of one cast, a
@@ -6755,6 +7188,8 @@ UiContainer.BattleUi = {
                 self.party[i].independent = Characters.get_independent(Party[i])
                 self.party[i].defending = false
                 self.party[i].targetable = true
+                self.party[i].form = nil
+                self.reels, self.slot_result = nil, nil
                 -- Characters in the back row start a bit behind.
                 local entity = self:get_entity(Battle.TargetGroup.PARTY, i)
                 if entity ~= nil then

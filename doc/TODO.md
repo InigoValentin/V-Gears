@@ -30,12 +30,25 @@ other characters are working fine.
 
 ## Battle: special limits
 
-Not done yet (kernel data in ff7.exe, ids 170-176, see `get_special_limit` in `battle_ui.lua`):
+Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`), with these points open:
 
-- Cait Sith's Slots and Dice (additional effects 8 and 15, formula 6 with power 255): they need a small
-  interactive piece and the random effects of the reels.
-- Vincent's transformations (additional effect 3 with modifiers 0 to 3): they change the model, the
-  stats and the commands during the battle.
+- Transform (the three crowns, additional effect 16) does nothing. In ff7.exe (0x5df547) the other members leave,
+  Cait Sith gets their stats and HP added and averaged, with the percents at 0x7ad6b8.
+- The reels show words instead of the pictures of the original, and what picture each symbol is has not been checked.
+- How fast the reels move is estimated.
+- The dice have no models showing their faces: the message has the numbers.
+- That the damage of Dice stops at 9999 is an assumption.
+- Not played by hand.
+
+Vincent's transformations are done (`BattleUi:transform`), with these points open:
+
+- The transformation itself has no effect (limit effects 45 to 48): the model just changes.
+- Satan Slam does nothing: it has no power, its additional effects (24 and 121) are not decoded and its effect
+  (69) is not recorded.
+- Which animation script of the form models is the attack (64) and the spell (65), and which attack each value of
+  the AI script is, are inferred. Chaos uses one animation for both.
+- That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.
+- Not played by hand.
 
 ## Battle: effects that are missing
 
@@ -45,7 +58,7 @@ is left out). Without an effect:
 - Magic: Slow, Ultima, Escape and Remove.
 - Enemy skills: Death Sentence, Roulette and Pandora's Box.
 - Limits: Blade Beam, Finishing Touch, Satellite Beam, Ungarmax, the ones of Tifa, Stardust Ray (a file is
-  missing), the Cait Sith slots and the Vincent transformations.
+  missing), Vincent's transformations and Satan Slam.
 - Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
 
 ## Battle: effects that are not exact
@@ -73,7 +86,7 @@ is left out). Without an effect:
   Glass Shatter, Suicide Drop and Throw are expected to look wrong or weak.
 - Deaths of enemies: the one that flattens (Tonberry), by poison, in a second battle and of a revived enemy.
 - Impacts: gloves, guns, critical hits, misses and the ones of the enemies.
-- Limits of Cid, Yuffie and Cait Sith's Dice, and the higher levels of the other characters.
+- Limits of Cid, Yuffie and Cait Sith, and the higher levels of the other characters.
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 

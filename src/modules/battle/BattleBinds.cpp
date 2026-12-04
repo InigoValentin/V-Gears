@@ -83,6 +83,7 @@ void BindBattleModule(lua_State* state){
       "is_preemptive_allowed", &BattleManager::IsPreemptiveAllowed,
       "show_victory_pose", &BattleManager::ShowVictoryPose,
       "show_spoils", &BattleManager::ShowSpoils,
+      "set_party_model", &BattleManager::ScriptSetPartyModel,
       "set_enemy_visible", &BattleManager::ScriptSetEnemyVisible,
       "get_enemy_entity_name", &BattleManager::ScriptGetEnemyEntityName,
       "get_party_entity_name", &BattleManager::ScriptGetPartyEntityName,

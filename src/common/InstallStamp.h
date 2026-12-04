@@ -71,8 +71,10 @@ namespace VGears{
          *   makes the chests and the materia glint. Also SBOBJ and RESET of KAWAI, BGMOVIE and MPDSP.
          * - 17: The tutorials of the menus are converted to game/field/tutorials, and the field scripts
          *   play them (TUTOR).
+         * - 18: The kernel data has the attacks of the forms of Vincent, what the forms change and the AI that he
+         *   follows while transformed. Also the reels of the Slots of Cait Sith.
          */
-        const int DATA_VERSION = 17;
+        const int DATA_VERSION = 18;
 
         /**
          * Name of the file, in the installation directory.
