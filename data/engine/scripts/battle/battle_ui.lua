@@ -223,6 +223,7 @@ UiContainer.BattleUi = {
     is_targetable = function(self, side, index)
         if side == Battle.TargetGroup.PARTY then
             local member = self.party[index]
+            if member ~= nil and member.absent then return false end
             return member == nil or member.dead == true or member.targetable ~= false
         end
         local enemy = self.enemies[index]
@@ -1723,6 +1724,14 @@ UiContainer.BattleUi = {
 
     --- Gets the attack data of an action: an item, a spell or summon, or the basic attack.
     get_action_attack = function(self, action)
+        -- The second attack of a limit is one of the kernel.
+        if action.follow_up then
+            local data = self:kernel_attack_to_data(action.attack_id)
+            if data ~= nil then
+                data.name = self:clean_name(data.name)
+                return data
+            end
+        end
         if action.item_id ~= nil then return self:item_to_attack(action.item_id) or self.basic_attack end
         -- Coin: a tenth of the gil thrown as fixed damage, divided among the enemies that are alive (rounded up).
         if action.coin_gil ~= nil then
@@ -2658,7 +2667,7 @@ UiContainer.BattleUi = {
             local str = stats.str.total or stats.str.base or 1
             if char.weapon ~= nil and char.weapon.attack ~= nil then str = str + char.weapon.attack end
             -- Defense, magic defense and the evasions include the armor (Characters.recalculate_stats).
-            return {
+            local result = {
                 level = char.level or 1, str = str,
                 def = stats.def or stats.vit.total or stats.vit.base or 0,
                 mag = stats.mag.total or stats.mag.base or 1,
@@ -2667,6 +2676,11 @@ UiContainer.BattleUi = {
                 hp = stats.hp.current, hp_max = self:get_stat_max(stats.hp),
                 mp = stats.mp.current, mp_max = self:get_stat_max(stats.mp),
             }
+            -- Transform has its own stats.
+            for kind, value in pairs(self.party[index].merged_stats or {}) do
+                if result[kind] ~= nil then result[kind] = value end
+            end
+            return result
         end
         local enemy = self.enemies[index]
         return {
@@ -2679,6 +2693,8 @@ UiContainer.BattleUi = {
     --- Gets the luck of a combatant.
     get_luck = function(self, side, index)
         if side == Battle.TargetGroup.PARTY then
+            local merged = self.party[index].merged_stats
+            if merged ~= nil and merged.lck ~= nil then return merged.lck end
             local stats = Characters[self.party[index].character].stats
             return stats.lck.total or stats.lck.base or 0
         end
@@ -3151,6 +3167,7 @@ UiContainer.BattleUi = {
                 special.user_mods = {{kind = kinds[additional.effect], delta = additional.modifier - 100}}
             end
         end
+        if additional ~= nil and additional.effect == self.MERGE_EFFECT then special.merge = true end
         for _, entry in ipairs(k.status or {}) do
             if entry.mode == 1 then table.insert(special.cures, entry.status)
             else table.insert(special.statuses, entry.status) end
@@ -3467,6 +3484,103 @@ UiContainer.BattleUi = {
     --- Takes all the party members out of their forms: nothing of them stays after the battle.
     revert_forms = function(self)
         for i = 1, #(self.party or {}) do self:revert_form(i) end
+        self:unmerge_party()
+    end,
+
+    --- Additional effect of Transform, one of the results of the reels of Cait Sith.
+    MERGE_EFFECT = 16,
+
+    --- Limits of the HP and MP that Transform adds up, and of the stats it averages.
+    MERGE_HP_LIMIT = 9999,
+    MERGE_MP_LIMIT = 999,
+    MERGE_STAT_LIMIT = 255,
+
+    --- Transform: the other members leave the battle, and the user gets the HP and MP of all of them added up,
+    -- and their stats averaged and changed by the percents of the data (ff7.exe, 0x5df547).
+    --
+    -- @param index Index of the user in the party.
+    merge_party = function(self, index)
+        local user = self.party[index]
+        local percents = Game.CaitSithSlots ~= nil and Game.CaitSithSlots.merge or nil
+        if user == nil or user.dead or percents == nil or self.merged ~= nil then return end
+        local side = Battle.TargetGroup.PARTY
+        local sums, count = {}, 0
+        local hp, mp, hp_max, mp_max = 0, 0, 0, 0
+        for i = 1, #self.party do
+            local stats = self:get_base_combat_stats(side, i)
+            stats.lck = self:get_luck(side, i)
+            for kind in pairs(percents) do sums[kind] = (sums[kind] or 0) + (stats[kind] or 0) end
+            hp, mp = hp + stats.hp, mp + stats.mp
+            hp_max, mp_max = hp_max + stats.hp_max, mp_max + stats.mp_max
+            count = count + 1
+        end
+        local merged = {}
+        for kind, percent in pairs(percents) do
+            -- The divisions of the original round towards zero.
+            local average = math.floor(sums[kind] / count)
+            local bonus = average * percent / 100
+            bonus = bonus < 0 and math.ceil(bonus) or math.floor(bonus)
+            merged[kind] = math.min(self.MERGE_STAT_LIMIT, average + bonus)
+        end
+        local stats = Characters[user.character].stats
+        self.merged = {
+            index = index, count = count,
+            hp = {max = stats.hp.max, base = stats.hp.base}, mp = {max = stats.mp.max, base = stats.mp.base},
+        }
+        stats.hp.max = math.min(self.MERGE_HP_LIMIT, hp_max)
+        stats.hp.current = math.min(stats.hp.max, hp)
+        stats.mp.max = math.min(self.MERGE_MP_LIMIT, mp_max)
+        stats.mp.current = math.min(stats.mp.max, mp)
+        user.merged_stats = merged
+        for i = 1, #self.party do
+            if i ~= index then
+                local member = self.party[i]
+                self:remove_from_command_queue(i)
+                -- Out of the battle: it doesn't act and nothing can be aimed at it.
+                member.absent, member.dead = true, true
+                member.atb, member.held, member.waiting, member.acting = 0, nil, false, false
+                self:set_party_present(i, false)
+            end
+        end
+        self:update_near_death(side, index)
+        self:update_party_bars(index)
+        self:show_max_hp(index, stats.hp.max)
+    end,
+
+    --- Brings back the members that left with Transform. All of them get an even part of the HP and MP that the
+    -- user has left (ff7.exe, 0x430e3f).
+    unmerge_party = function(self)
+        local merged = self.merged
+        if merged == nil then return end
+        self.merged = nil
+        local user = self.party[merged.index]
+        user.merged_stats = nil
+        local stats = Characters[user.character].stats
+        local hp = user.dead and 0 or math.floor(stats.hp.current / merged.count)
+        local mp = math.floor(stats.mp.current / merged.count)
+        stats.hp.max, stats.hp.base = merged.hp.max, merged.hp.base
+        stats.mp.max, stats.mp.base = merged.mp.max, merged.mp.base
+        for i = 1, #self.party do
+            local member = self.party[i]
+            local own = Characters[member.character].stats
+            own.hp.current = math.min(hp, self:get_stat_max(own.hp))
+            own.mp.current = math.min(mp, self:get_stat_max(own.mp))
+            member.dead = own.hp.current <= 0
+            if member.absent then
+                member.absent = nil
+                member.status = {}
+                self:set_party_present(i, true)
+            end
+            self:update_party_bars(i)
+            self:show_max_hp(i, self:get_stat_max(own.hp))
+        end
+    end,
+
+    --- Shows or hides a party member: the model and the row of the window.
+    set_party_present = function(self, index, present)
+        local entity = self:get_entity(Battle.TargetGroup.PARTY, index)
+        if entity ~= nil then entity:set_visible(present) end
+        ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(index)):set_visible(present)
     end,
 
     --- Changes the model of a party member and leaves it idle, an empty name goes back to its own.
@@ -3534,6 +3648,24 @@ UiContainer.BattleUi = {
         return action.target_index ~= nil
     end,
 
+    --- Additional effect of the attacks that another one follows, its modifier is the second one (Satan Slam).
+    FOLLOW_UP_EFFECT = 24,
+
+    --- Puts the second attack of an attack of a transformed member next in the queue.
+    queue_follow_up = function(self, action)
+        if action.follow_up or action.command ~= self.FORM_COMMAND or self.party[action.actor].dead then return end
+        local first = Game.Attacks[action.attack_id]
+        local additional = first ~= nil and first.additional or nil
+        if additional == nil or additional.effect ~= self.FOLLOW_UP_EFFECT or Game.Attacks[additional.modifier] == nil then
+            return
+        end
+        local follow = {
+            actor = action.actor, actor_side = action.actor_side, type = action.type, command = action.command,
+            script = action.script, attack_id = additional.modifier, automatic = true, follow_up = true, no_atb = true,
+        }
+        if self:aim_form_action(follow) then table.insert(self.action_queue, 1, follow) end
+    end,
+
     --- Statuses that Breath of the Earth and Pulse of Life don't cure (the good ones, death and Near Death).
     KEPT_STATUSES = {
         [BattleStatus.DEATH] = true, [BattleStatus.NEAR_DEATH] = true, [BattleStatus.HASTE] = true,
@@ -3565,6 +3697,7 @@ UiContainer.BattleUi = {
             for _, mod in ipairs(special.user_mods or {}) do
                 self:change_stat_mod(Battle.TargetGroup.PARTY, index, mod.kind, mod.delta)
             end
+            if special.merge then self:merge_party(index) end
             local targets = current.targets
             for _, id in ipairs(special.cures or {}) do
                 if id == BattleStatus.DEATH and group == Battle.TargetGroup.PARTY then
@@ -5552,7 +5685,7 @@ UiContainer.BattleUi = {
     -- It comes back with 1 HP at least, the attack heals it afterwards.
     revive = function(self, side, index)
         local combatant = self:get_combatant(side, index)
-        if combatant == nil or combatant.dead == false then do return end end
+        if combatant == nil or combatant.dead == false or combatant.absent then do return end end
         combatant.dead = false
         combatant.atb = 0
         combatant.status = {}
@@ -6083,6 +6216,8 @@ UiContainer.BattleUi = {
         end
         if current.side == Battle.TargetGroup.ENEMIES then
             self:leave_battle(action.actor, self:get_action_attack(action))
+        else
+            self:queue_follow_up(action)
         end
         self.current_action = nil
         self.action_executing = false
@@ -7383,6 +7518,7 @@ UiContainer.BattleUi = {
         BattleDebug.invulnerable = false
         BattleDebug.max_damage = false
         self.party = {}
+        self.merged = nil
         self.enemies = {}
         self.action_queue = {}
         self.command_queue = {}

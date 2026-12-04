@@ -110,3 +110,65 @@ test("Toy Box has one of seven powers", function()
     eq(data.damage.power, (action.toy + 4) * 8)
     truthy(action.toy >= 0 and action.toy <= 6)
 end)
+
+--- Gives the UI a party of three, with made up stats and percents for Transform.
+local function with_party(env, ui)
+    env.Game.CaitSithSlots.merge = {str = 50, mag = 0, def = -10, mdef = 0, eva = 0, meva = 0, dex = -50, lck = 0}
+    local present = {true, true, true}
+    env.Characters = {}
+    ui.party = {}
+    for i = 1, 3 do
+        env.Characters[i] = {level = 20, stats = {
+            str = {base = 10 * i}, mag = {base = 200}, vit = {base = 15}, spr = {base = 30}, dex = {base = 41},
+            lck = {base = 12}, hp = {current = 100 * i, base = 1000, max = 1000}, mp = {current = 10, base = 50, max = 50},
+        }}
+        ui.party[i] = {character = i, dead = false, status = {}}
+    end
+    ui.get_combat_stats = nil
+    ui.set_party_present = function(_, index, value) present[index] = value end
+    ui.update_near_death = function() end
+    ui.update_party_bars = function() end
+    ui.show_max_hp = function() end
+    ui.remove_from_command_queue = function() end
+    return present
+end
+
+test("Transform adds up the HP and MP, averages the stats and takes the others out", function()
+    local env, ui = new_ui()
+    local present = with_party(env, ui)
+    local side = env.Battle.TargetGroup.PARTY
+    ui:merge_party(2)
+    local stats = ui:get_base_combat_stats(side, 2)
+    eq(stats.str, 30)
+    eq(stats.def, 14, "the percents round towards zero")
+    eq(stats.dex, 21)
+    eq(stats.mag, 200)
+    eq(ui:get_luck(side, 2), 12)
+    eq(stats.hp, 600)
+    eq(stats.hp_max, 3000)
+    eq(stats.mp, 30)
+    eq(stats.mp_max, 150)
+    falsy(present[1])
+    truthy(present[2])
+    truthy(ui.party[3].absent)
+    falsy(ui:is_targetable(side, 1))
+    ui:revive(side, 1)
+    truthy(ui.party[1].dead, "an absent member can't be revived")
+end)
+
+test("the members that left with Transform come back with an even part of what is left", function()
+    local env, ui = new_ui()
+    local present = with_party(env, ui)
+    ui:merge_party(2)
+    env.Characters[2].stats.hp.current = 902
+    ui:revert_forms()
+    for i = 1, 3 do
+        eq(env.Characters[i].stats.hp.current, 300)
+        eq(env.Characters[i].stats.hp.max, 1000)
+        eq(env.Characters[i].stats.mp.current, 10)
+        eq(env.Characters[i].stats.mp.max, 50)
+        falsy(ui.party[i].dead)
+        truthy(present[i])
+    end
+    eq(ui:get_base_combat_stats(env.Battle.TargetGroup.PARTY, 2).str, 20)
+end)

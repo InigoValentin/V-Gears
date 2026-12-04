@@ -78,8 +78,9 @@ namespace VGears{
          * - 20: The effects can have shapes placed from the camera, or beside the target: Slow, Ultima and Pandora's
          *   Box are recorded, and others have shapes that were left out.
          * - 21: The attacks of the enemies have their additional effect, which tells the ones that flee.
+         * - 22: The data of the reels of Cait Sith has what Transform adds to the stats.
          */
-        const int DATA_VERSION = 21;
+        const int DATA_VERSION = 22;
 
         /**
          * Name of the file, in the installation directory.

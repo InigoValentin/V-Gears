@@ -89,3 +89,20 @@ test("the attacks of the forms aim at the enemies", function()
     eq(action.target_type, env.Battle.TargetType.GROUP)
     eq(action.target_index, nil)
 end)
+
+test("the attacks with a second one queue it next, once", function()
+    local env, ui = new_ui()
+    env.Game.Attacks[242] = {additional = {effect = 24, modifier = 243}}
+    env.Game.Attacks[243] = {name = "Second", dmg_formula = 2, dmg_modifier = 2, power = 9,
+        target = {default_enemy = 1, default_multiple = 1}}
+    ui.action_queue = {{actor = 1}}
+    local action = {actor = 1, actor_side = env.Battle.TargetGroup.PARTY, command = ui.FORM_COMMAND, attack_id = 242}
+    ui:queue_follow_up(action)
+    eq(#ui.action_queue, 2)
+    local follow = ui.action_queue[1]
+    eq(follow.attack_id, 243)
+    eq(follow.target_group, env.Battle.TargetGroup.ENEMIES)
+    eq(ui:get_action_attack(follow).damage.power, 9)
+    ui:queue_follow_up(follow)
+    eq(#ui.action_queue, 2)
+end)

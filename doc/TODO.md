@@ -32,8 +32,9 @@ other characters are working fine.
 
 Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`), with these points open:
 
-- Transform (the three crowns, additional effect 16) does nothing. In ff7.exe (0x5df547) the other members leave,
-  Cait Sith gets their stats and HP added and averaged, with the percents at 0x7ad6b8.
+- Transform (the three crowns): not done are its effect (limit effect 56) and anything it changes in the model of
+  Cait Sith. Whether the members that leave get experience in the original is not checked (here they do), and
+  neither is what else ff7.exe turns off for the user (0x5df7f0 sets 0x99a46d).
 - The reels show words instead of the pictures of the original, and what picture each symbol is has not been checked.
 - How fast the reels move is estimated.
 - The dice have no models showing their faces: the message has the numbers.
@@ -43,8 +44,8 @@ Cait Sith's Dice and Slots are done (`BattleUi:get_dice_attack` and `open_slots`
 Vincent's transformations are done (`BattleUi:transform`), with these points open:
 
 - The transformation itself has no effect (limit effects 45 to 48): the model just changes.
-- Satan Slam does no damage: it has no power and its additional effects (24 and 121) are not decoded. Its
-  effect (69) leaves many shapes out.
+- Satan Slam: its first part has an effect (69) that leaves many shapes out, and the second one (limit effect 78)
+  has none.
 - Which animation script of the form models is the attack (64) and the spell (65), and which attack each value of
   the AI script is, are inferred. Chaos uses one animation for both.
 - That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.

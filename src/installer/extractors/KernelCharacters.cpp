@@ -290,6 +290,9 @@ void KernelDataInstaller::WriteSlots(std::ostream& file){
     // Code: "add ecx, N" with the attack of the lines and of the first summon, "mov byte [slip], N" with the
     // symbols a reel can slip, and the jump table with the chance to be lucky of each symbol of the first reel.
     const int ATTACK_BASE = 0x5df449, SUMMON_BASE = 0x5df4e1, SLIP = 0x6d86f6, CHANCES = 0x6d885c;
+    // Transform: the instruction that reads the percents added to the averaged stats, and their address.
+    const int RDATA = 0x401600, MERGE_CODE = 0x5df770, MERGE_PERCENTS = 0x7ad6b8, MERGE_STATS = 8;
+    const char* const MERGE_NAMES[] = {"str", "mag", "def", "mdef", "eva", "meva", "dex", "lck"};
 
     std::stringstream out;
     try{
@@ -347,6 +350,16 @@ void KernelDataInstaller::WriteSlots(std::ostream& file){
             out << "[" << i << "] = " << one_in << ", ";
         }
         out << "},\n";
+
+        // movsx eax, byte [edx + MERGE_PERCENTS]
+        expect(MERGE_CODE, 0x0f);
+        expect(MERGE_CODE + 1, 0xbe);
+        out << "    merge = {";
+        for (int i = 0; i < MERGE_STATS; i ++){
+            const int value = read(MERGE_PERCENTS + i - RDATA);
+            out << MERGE_NAMES[i] << " = " << (value > 127 ? value - 256 : value) << ", ";
+        }
+        out << "},\n";
     }
     catch (...){
         std::cerr << "[WARNING] Can't read the reels of Cait Sith from ff7.exe." << std::endl;
@@ -354,7 +367,7 @@ void KernelDataInstaller::WriteSlots(std::ostream& file){
     }
     file << "-- The reels of the Slots of Cait Sith: the strips, the winning lines with their attacks, the attack of\n"
       << "-- any other line, the symbols a reel can slip, and the chances (one in N) of being lucky by the symbol\n"
-      << "-- of the first reel.\n"
+      << "-- of the first reel. merge: the percents that Transform adds to the averaged stats of the party.\n"
       << "Game.CaitSithSlots = {\n" << out.str() << "}\n";
 }
 
