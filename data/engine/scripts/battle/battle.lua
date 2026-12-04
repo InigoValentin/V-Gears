@@ -314,8 +314,10 @@ Encounter = {
 --
 -- Called by the engine when the player walks into one. It isn't a script, so it can't yield.
 -- @param id Battle ID.
-Encounter.start = function(id)
+-- @param preemptive True if the party gets a pre-emptive attack (only in battles of the normal layout).
+Encounter.start = function(id, preemptive)
     if Battle.locked then return end
+    Encounter.preemptive = preemptive == true
     -- The player can't walk during the battle.
     player_lock(true)
     Encounter.active = true

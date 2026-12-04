@@ -307,6 +307,30 @@ function EffectPlayer:lift_position(effect, x, y, z)
     return lifted(effect, along, x, y, z)
 end
 
+--- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
+local function camera_axes(view)
+    local r, u = view.right, view.up
+    return r, {-u[1], -u[2], -u[3]},
+      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
+end
+
+--- Gets the position in the scene of what is placed from the camera: its offset is to the right, down and
+-- forward from it, in units of the original, so it stays in the same place of the screen.
+--
+-- @return X, Y and Z.
+function EffectPlayer:get_view_position(effect, item, view, extent)
+    local x, y, z = 0, 0, 0
+    if item.offset ~= nil then x, y, z = item.offset[1], item.offset[2], item.offset[3] end
+    local per = item.offset_extent
+    if per ~= nil then x, y, z = x + per[1] * extent, y + per[2] * extent, z + per[3] * extent end
+    x, y, z = x * effect.unit, y * effect.unit, z * effect.unit
+    local right, down, forward = camera_axes(view)
+    local p = view.position
+    return p[1] + right[1] * x + down[1] * y + forward[1] * z,
+      p[2] + right[2] * x + down[2] * y + forward[2] * z,
+      p[3] + right[3] * x + down[3] * y + forward[3] * z
+end
+
 --- Gets the position in the scene of what is drawn.
 --
 -- @param item A sprite or model of a recording.
@@ -487,6 +511,7 @@ end
 --
 -- @return X, Y and Z.
 function EffectPlayer:get_moved_position(effect, item, view, extent)
+    if item.view then return self:get_view_position(effect, item, view, extent) end
     local px, py, pz = self:get_position(effect, item, extent)
     local move = ((item.depth or 0) + (item.depth_extent or 0) * extent) * effect.unit
     local ax, ay, az = px - view.position[1], py - view.position[2], pz - view.position[3]
@@ -503,12 +528,6 @@ function EffectPlayer:get_moved_position(effect, item, view, extent)
     return px, py, pz
 end
 
---- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
-local function camera_axes(view)
-    local r, u = view.right, view.up
-    return r, {-u[1], -u[2], -u[3]},
-      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
-end
 
 --- Gets the directions in the scene of the axes of what doesn't face the camera: the ones of x, y
 -- (that goes down) and z of the original.
@@ -589,7 +608,7 @@ function EffectPlayer:draw_model(effect, draw, view)
     local mesh = recording.meshes[draw.mesh]
     -- The original draws the floor first, and what is under it shows over it (like the cracks of
     -- Quake). Here the floor would hide it: what is all under the floor is put on top of it.
-    local under = true
+    local under = not draw.view
     for _, group in ipairs(mesh) do
         local list = group.vertices
         for at = 1, #list, self.CORNER do
@@ -635,7 +654,7 @@ function EffectPlayer:draw_polygon(effect, polygon, view)
     local light, alpha = blending(polygon.blend)
     -- Some summons draw over the floor of the original what here would be hidden by it.
     local lift = effect.scene ~= nil and effect.scene.lift or nil
-    if lift ~= nil and image ~= nil then
+    if lift ~= nil and image ~= nil and not polygon.view then
         for part, height in pairs(lift) do
             if string.find(image.name, part, 1, true) then pz = pz + height * effect.unit end
         end

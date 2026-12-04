@@ -64,7 +64,9 @@ struct Recording{
             /** The origin of the battle scene, where the targets of a summon are. Only in summons. */
             SCENE,
             /** The bone index of the creature of a summon. Only in summons. */
-            CREATURE_BONE
+            CREATURE_BONE,
+            /** The camera: the offset is to the right, down and forward from it. */
+            VIEW
         };
         struct Source{
             Anchor anchor;

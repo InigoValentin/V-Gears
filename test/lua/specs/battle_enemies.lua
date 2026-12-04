@@ -121,3 +121,37 @@ test("the count of an actor field is its value, the count of anything else its b
     truthy(env.BattleAI.run(code, 4, host))
     same(written, {6, 3})
 end)
+
+test("an enemy flees with the additional effect 27, whatever the name of the attack", function()
+    local env, ui, shown = new_ui()
+    env.print = function() end
+    ui.enemies = {enemy(true, true), enemy(true, true)}
+    ui.enemies[1].name, ui.enemies[2].name = "A", "B"
+    ui:leave_battle(1, {name = "Escape", animation = {}})
+    falsy(ui.enemies[1].dead)
+    ui:leave_battle(2, {name = "Run", animation = {}, additional = {effect = 27, modifier = 0}})
+    truthy(ui.enemies[2].dead)
+    truthy(ui.enemies[2].gone)
+    eq(shown[2], false)
+end)
+
+test("the counter materia that cast also work with summon materia", function()
+    local env, ui = new_ui()
+    local c = {
+        get_materia_level = function() return 1 end,
+        get_linked_slots = function(_, slot) return {slot == 1 and 2 or 1} end,
+        get_materia_summons = function() return {{id = 60, times = 1}, {id = 70, times = 1}} end,
+    }
+    env.Characters = c
+    env.Game.Items = {[9] = {slots = {1, 1}}}
+    env.Game.Materia = {
+        [1] = {type = env.Materia.TYPE.SUPPORT, link = {id = env.Materia.LINK.MAGIC_COUNTER, param = {30}}},
+        [2] = {type = env.Materia.TYPE.SUMMON},
+    }
+    local counters = ui:get_counters({weapon = {id = 9, materia = {[0] = {id = 1}, [1] = {id = 2}}},
+        armor = {id = 0, materia = {}}})
+    eq(#counters, 1)
+    eq(counters[1].summon, true)
+    same(counters[1].spells, {60, 70})
+    eq(counters[1].chance, 0.3)
+end)

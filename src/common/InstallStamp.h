@@ -75,8 +75,11 @@ namespace VGears{
          *   follows while transformed. Also the reels of the Slots of Cait Sith.
          * - 19: The effects of the hits of Tifa's limits are recorded, to battle/effects/limit_hit, and the ones of
          *   Blade Beam, Finishing Touch, and the limits 69 and 79.
+         * - 20: The effects can have shapes placed from the camera, or beside the target: Slow, Ultima and Pandora's
+         *   Box are recorded, and others have shapes that were left out.
+         * - 21: The attacks of the enemies have their additional effect, which tells the ones that flee.
          */
-        const int DATA_VERSION = 19;
+        const int DATA_VERSION = 21;
 
         /**
          * Name of the file, in the installation directory.

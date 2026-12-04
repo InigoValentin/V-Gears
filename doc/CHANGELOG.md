@@ -19,6 +19,11 @@
 - Cait Sith's limits work: Dice rolls one die per 10 levels, and Slots stops three reels with the confirm button (Toy Box, Toy Soldier, Mog Dance, Lucky Girl, a summon, Death Joker or Game Over). Transform does nothing yet. **The kernel data has to be installed again.**
 - Tifa's limits have their effects, shown when each one hits, and so do Blade Beam, Finishing Touch, Satan Slam and one more limit. **The battle effects have to be installed again.**
 - Fixed Tifa and many enemies doing their damage after going back to their place, instead of when they hit.
+- Slow, Ultima and Pandora's Box have their effects, and some others show shapes that were missing. **The battle effects have to be installed again.**
+- Magic Counter, Sneak Attack and Final Attack work with summon materia.
+- Enemies that flee are known by the data of their attack, so the Mystery Ninja now leaves with its last Throw. **The battle data has to be installed again.**
+- Pre-emptive attacks happen as in the original: in random encounters only, with a small chance without materia, which Pre-Emptive materia raises. Once mastered it also halves the chance of back, side and pincer attacks.
+- Enemy Away and Enemy Lure change the encounter rate as much as in the original, and now also in the world map.
 - A battle that can't be loaded (for example, a model is missing) is now skipped and logged, instead of leaving the game stuck.
 
 ## 0.6.1

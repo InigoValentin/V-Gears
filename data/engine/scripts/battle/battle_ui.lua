@@ -1548,16 +1548,12 @@ UiContainer.BattleUi = {
     -- full; side attack: party full; pincer attack: enemies full.
     init_atb = function(self)
         local layout = battle_manager:get_layout()
-        -- Pre-Emptive materia can make a normal battle a pre-emptive one. TODO: The chance is a guess
-        -- (its percent points).
-        if layout == 0 then
-            local points = 0
-            for i = 1, #self.party do points = points + (self.party[i].independent ~= nil and self.party[i].independent.preemptive or 0) end
-            if points > 0 and math.random() * 100 < points then
-                print("Pre-Emptive materia: pre-emptive attack")
-                layout = 1
-            end
+        -- The random encounters can start with a pre-emptive attack (see Party.get_preemptive_chance).
+        if layout == 0 and Encounter.preemptive and battle_manager:is_preemptive_allowed() then
+            print("Pre-emptive attack")
+            layout = 1
         end
+        Encounter.preemptive = false
         self.party_hold = false
         self.enemy_hold = false
         self.hold_start = timer:get_game_time_total()
@@ -1698,7 +1694,7 @@ UiContainer.BattleUi = {
                 formula = k.dmg_formula, modifier = k.dmg_modifier, power = k.power,
                 accuracy = (k.accuracy or 255) / 255, restore = k.restore,
             },
-            target = self:convert_kernel_target(k.target), animation = {},
+            target = self:convert_kernel_target(k.target), animation = {}, additional = k.additional,
             effects = self:convert_kernel_effects(k.status), elements = k.elements or {},
         }
     end,
@@ -6093,6 +6089,9 @@ UiContainer.BattleUi = {
         self:check_battle_end()
     end,
 
+    --- Additional effect of the attacks with which an enemy flees.
+    FLEE_ADDITIONAL = 27,
+
     --- Effect of the attacks with which an enemy blows itself up.
     SELF_DESTRUCT_EFFECT = 28,
 
@@ -6101,14 +6100,14 @@ UiContainer.BattleUi = {
 
     --- Removes an enemy from the battle if it has just fled or blown itself up. The first gives no rewards.
     --
-    -- TODO: In ff7.exe this is done by the effect of the attack, here it is known by its name or number.
+    -- TODO: In ff7.exe the blowing up is done by the effect of the attack, here it is known by its number.
     --
     -- @param index Index of the enemy.
     -- @param attack The attack it has used.
     leave_battle = function(self, index, attack)
         local enemy = self.enemies[index]
         if enemy == nil or enemy.dead or attack == nil then return end
-        local flees = attack.name == "Escape"
+        local flees = attack.additional ~= nil and attack.additional.effect == self.FLEE_ADDITIONAL
         local effect = attack.animation ~= nil and tonumber(attack.animation.effect) or nil
         if not flees and effect ~= self.SELF_DESTRUCT_EFFECT then return end
         enemy.stats.hp = 0
@@ -6755,7 +6754,9 @@ UiContainer.BattleUi = {
     -- battle in uses, and Sneak Attack ones with sneak = true.
     --
     -- @return A list of {chance = 0 to 1, command = command ID} or {chance, spells = {attack IDs, from the
-    -- lowest level to the highest}}.
+    -- lowest level to the highest}}, with summon = true if they are summons. Magic Counter, Final Attack and
+    -- Sneak Attack also work with summon materia (Master Summon counts as its last summon, like the highest
+    -- spell of the others).
     get_counters = function(self, char)
         local counters = {}
         for _, equip in ipairs({char.weapon, char.armor}) do
@@ -6789,6 +6790,12 @@ UiContainer.BattleUi = {
                                 elseif (link.id == Materia.LINK.MAGIC_COUNTER or final or sneak) and partner_def.type == 1 then
                                     local spells = Characters.get_materia_spells(partner_def, partner_level)
                                     if #spells > 0 then table.insert(counters, {chance = chance, spells = spells, final = final, sneak = sneak, uses = param}) end
+                                elseif (link.id == Materia.LINK.MAGIC_COUNTER or final or sneak) and partner_def.type == Materia.TYPE.SUMMON then
+                                    local spells = {}
+                                    for _, summon in ipairs(Characters.get_materia_summons(partner_def, partner_level)) do
+                                        table.insert(spells, summon.id)
+                                    end
+                                    if #spells > 0 then table.insert(counters, {chance = chance, spells = spells, summon = true, final = final, sneak = sneak, uses = param}) end
                                 end
                             end
                         end
@@ -6803,10 +6810,10 @@ UiContainer.BattleUi = {
     --
     -- Counter materia attack back with the command they are paired with (the commands that change the
     -- attack, like Slash-All, aren't done and count as a normal attack), and Magic Counter materia cast
-    -- the highest spell of the paired magic materia (nothing if the MP doesn't allow it). Counter Attack
-    -- materia only counter physical attacks. They only
+    -- the highest spell of the paired magic materia, or the summon of a summon materia (nothing if the MP
+    -- doesn't allow it; the uses of the summon aren't spent). Counter Attack materia only counter physical
+    -- attacks. They only
     -- counter the enemy that attacked, and are cancelled if it died. They go in front of the queue.
-    -- TODO: Summons (Magic Counter with a summon materia) aren't done.
     party_counter = function(self, index, attacker_side, attacker_index, physical)
         local member = self.party[index]
         if member == nil or member.dead or self:is_frozen(Battle.TargetGroup.PARTY, index) or self:acts_by_itself(Battle.TargetGroup.PARTY, index) then
@@ -6845,7 +6852,7 @@ UiContainer.BattleUi = {
                     if spell ~= nil then
                         local data = Game.Attacks[spell]
                         action.type = Battle.ActionType.ATTACK
-                        action.command = 2
+                        action.command = counter.summon and 3 or 2
                         action.attack_id = spell
                         if data.target.default_enemy == 0 then
                             -- Restoring spells go to the one that casts them.
@@ -6870,10 +6877,10 @@ UiContainer.BattleUi = {
     end,
 
     --- Queues the Sneak Attacks at the start of the battle: each Sneak Attack materia has a chance (its
-    -- level) of making the character use the paired command (an Attack replacement) or the highest spell
-    -- of the paired magic materia before anyone else acts, on a random enemy. They don't use the turn of
+    -- level) of making the character use the paired command (an Attack replacement), the highest spell
+    -- of the paired magic materia or the summon of a summon materia before anyone else acts, on a random enemy. They don't use the turn of
     -- the character. Nothing happens if the MP doesn't allow the spell.
-    -- TODO: Summons aren't done, and it is unknown if the original also does it in back attacks.
+    -- TODO: It is unknown if the original also does it in back attacks.
     queue_sneak_attacks = function(self)
         local position = 0
         for index = 1, #self.party do
@@ -6904,7 +6911,7 @@ UiContainer.BattleUi = {
                             action = nil
                         else
                             action.type = Battle.ActionType.ATTACK
-                            action.command = 2
+                            action.command = counter.summon and 3 or 2
                             action.attack_id = spell
                             if data.target.default_enemy == 0 then
                                 -- Restoring spells go to a random ally.
@@ -6927,9 +6934,8 @@ UiContainer.BattleUi = {
     end,
 
     --- Queues the Final Attack of a party member that just died: it uses the paired command (a normal
-    -- attack) or the highest spell of the paired magic materia once, on a random enemy, a number of times
-    -- per battle. It does nothing if the MP doesn't allow the spell.
-    -- TODO: Summons aren't done.
+    -- attack), the highest spell of the paired magic materia or the summon of a summon materia once, on a
+    -- random enemy, a number of times per battle. It does nothing if the MP doesn't allow the spell.
     queue_final_attack = function(self, index)
         local member = self.party[index]
         if member == nil or self.ending == true then do return end end
@@ -6959,7 +6965,7 @@ UiContainer.BattleUi = {
                         action = nil
                     elseif data ~= nil then
                         action.type = Battle.ActionType.ATTACK
-                        action.command = 2
+                        action.command = counter.summon and 3 or 2
                         action.attack_id = spell
                         if data.target.default_enemy == 0 then
                             -- Restoring spells go to a random ally that is alive.

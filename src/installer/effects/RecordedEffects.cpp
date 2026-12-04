@@ -86,6 +86,7 @@ namespace{
                 out << ", " << prefix << "model_point = " << from.index + 1;
             else if (from.anchor == Anchor::SCENE) out << ", " << prefix << "scene = true";
             else if (from.anchor == Anchor::CREATURE_BONE) out << ", " << prefix << "bone = " << from.index;
+            else if (from.anchor == Anchor::VIEW) out << ", " << prefix << "view = true";
         };
         source(place.ground, "");
         // The height is written if it doesn't come from the same place.
@@ -200,7 +201,8 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- or height_point or height_model_point, with height_weight for a part of the height of that point.\n"
         << "-- In the effects of the summons the places can also be in the scene (scene: the targets are at its\n"
         << "-- origin and z goes toward them) or from a bone of the creature (bone).\n"
-        << "-- side moves them to the right of the view (impacts).\n"
+        << "-- Some are placed from the camera (view): offset is to the right, down and forward from it.\n"
+        << "-- side moves them to the right of the view (impacts and others).\n"
         << "-- depth moves them along the view (negative is toward the camera). matrix turns and scales them (3\n"
         << "-- by 3, by rows, 4096 is 1), relative to the camera if facing (x to the right, y down, z forward) and\n"
         << "-- to the scene if not.\n"

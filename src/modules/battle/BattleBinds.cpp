@@ -50,6 +50,12 @@ void BindBattleModule(lua_State* state){
           result["name"] = attack->name;
           result["mp"] = attack->mp;
           result["reflectable"] = attack->reflectable;
+          if (attack->additional >= 0){
+              sol::table additional = view.create_table();
+              additional["effect"] = attack->additional;
+              additional["modifier"] = attack->additional_modifier;
+              result["additional"] = additional;
+          }
           sol::table damage = view.create_table();
           for (const auto& p : attack->damage) damage[p.first] = p.second;
           result["damage"] = damage;

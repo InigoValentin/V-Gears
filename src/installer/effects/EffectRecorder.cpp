@@ -269,6 +269,12 @@ namespace{
 
     /** How far in front of the camera the scene is, so what moves along the view moves along its z. */
     constexpr int32_t CAMERA_DISTANCE = 1 << 22;
+    /**
+     * What both cameras see in the same place is beside the target if it's this near the depth of the scene, and
+     * placed from the camera if not, in front of it by at least VIEW_NEAR.
+     */
+    constexpr int32_t BESIDE_DEPTH = 0x8000;
+    constexpr int32_t VIEW_NEAR = 64;
     /** Rotation of the turned camera, a quarter turn: its x is -z of the scene and its z is x. */
     constexpr int TURNED_CAMERA[9] = {0, 0, -4096, 0, 4096, 0, 4096, 0, 0};
 
@@ -1025,7 +1031,14 @@ namespace{
         int side;
         std::array<int, 9> matrix;
         bool facing;
+        /** The position is the one the cameras see: it's placed from them. */
+        bool view;
     };
+
+    /** True if something both cameras see in the same place is placed from them. */
+    bool InView(int32_t depth){
+        return depth >= VIEW_NEAR && depth < CAMERA_DISTANCE / 2;
+    }
 
     /**
      * Thrown for what is drawn on the screen, wherever the camera is.
@@ -1042,7 +1055,7 @@ namespace{
     /**
      * Gets where a translation of the matrix unit is in the scene, from the runs with both cameras.
      */
-    Solved SolvePosition(const Run::Placed& straight, const Run::Placed& turned, bool sideways){
+    Solved SolvePosition(const Run::Placed& straight, const Run::Placed& turned, bool sideways, bool on_screen){
         if (sideways){
             // The straight camera sees x + side and z + depth, and the turned one -z + side and x + depth.
             const int first = straight.translation[0] - (turned.translation[2] - CAMERA_DISTANCE);
@@ -1053,7 +1066,7 @@ namespace{
             return {
               {straight.translation[0] - side, straight.translation[1],
                straight.translation[2] - CAMERA_DISTANCE - depth},
-              depth, side, straight.matrix, true
+              depth, side, straight.matrix, true, false
             };
         }
         // The turned camera sees the z of the scene as -x, so both positions give it and the movement along the view.
@@ -1062,19 +1075,26 @@ namespace{
         const int other = turned.translation[2] - CAMERA_DISTANCE - straight.translation[0];
         if (std::abs(depth - other) > 16 || std::abs(depth) > 0x8000
           || std::abs(straight.translation[1] - turned.translation[1]) > 2){
-            // What both cameras see in the same place is fixed to the screen.
-            if (straight.translation == turned.translation) throw OnScreen();
-            throw Unplaced();
+            // What both cameras see in the same place is fixed to the view.
+            if (straight.translation != turned.translation) throw Unplaced();
+            if (!on_screen) throw OnScreen();
+            // Beside the target: moved to the right of the view from it.
+            if (std::abs(straight.translation[2] - CAMERA_DISTANCE) < BESIDE_DEPTH)
+                return SolvePosition(straight, turned, true, false);
+            if (!InView(straight.translation[2])) throw OnScreen();
+            return {straight.translation, 0, 0, straight.matrix, true, true};
         }
-        Solved result{{straight.translation[0], straight.translation[1], z}, depth, 0, straight.matrix, true};
+        Solved result{{straight.translation[0], straight.translation[1], z}, depth, 0, straight.matrix, true, false};
         return result;
     }
 
     /**
      * Takes the camera out of what was drawn, from the runs with both cameras.
      */
-    Solved Solve(const Run::Placed& straight, const Run::Placed& turned, unsigned int* guessed, bool sideways){
-        Solved result = SolvePosition(straight, turned, sideways);
+    Solved Solve(
+      const Run::Placed& straight, const Run::Placed& turned, unsigned int* guessed, bool sideways, bool on_screen
+    ){
+        Solved result = SolvePosition(straight, turned, sideways, on_screen);
         // What is turned by the camera is in the scene, what isn't faces the camera.
         bool same = true, follows = true;
         for (unsigned int row = 0; row < 3; row ++){
@@ -1092,7 +1112,8 @@ namespace{
             // The summons turn some things in other ways: as the first camera sees them, they face it.
             (*guessed) ++;
         }
-        result.facing = same || !follows;
+        // What is placed from the camera is turned from it too.
+        result.facing = result.view || same || !follows;
         return result;
     }
 
@@ -1111,9 +1132,19 @@ namespace{
      * Takes the camera out of a polygon, from the runs with both cameras.
      */
     SolvedPolygon SolveCorners(
-      const Run::PlacedPolygon& straight, const Run::PlacedPolygon& turned, unsigned int* guessed
+      const Run::PlacedPolygon& straight, const Run::PlacedPolygon& turned, unsigned int* guessed, bool on_screen
     ){
         SolvedPolygon polygon{};
+        // The ones fixed to the view: both cameras see the same corners, near them.
+        bool view = on_screen && straight.unit.translation == turned.unit.translation;
+        for (unsigned int i = 0; view && i < straight.data.corners; i ++)
+            view = straight.corners[i] == turned.corners[i] && InView(straight.corners[i][2]);
+        if (view){
+            polygon.facing = true;
+            polygon.place.view = true;
+            for (unsigned int i = 0; i < straight.data.corners; i ++) polygon.corners[i] = straight.corners[i];
+            return polygon;
+        }
         // It stays in the scene if the turned camera sees the same corners turned.
         bool stays = true, faces = true;
         for (unsigned int i = 0; i < straight.data.corners; i ++){
@@ -1138,7 +1169,8 @@ namespace{
             (*guessed) ++;
         }
         polygon.facing = true;
-        polygon.place = SolvePosition(straight.unit, turned.unit, false);
+        // Polygons have no movement to the side: the ones beside the target are left out.
+        polygon.place = SolvePosition(straight.unit, turned.unit, false, false);
         for (unsigned int i = 0; i < straight.data.corners; i ++)
             for (unsigned int k = 0; k < 3; k ++)
                 polygon.corners[i][k] = straight.corners[i][k] - straight.unit.translation[k];
@@ -1230,21 +1262,21 @@ EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe)
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEffects(){
-    // Not here: Slow (20) and Ultima (52), whose shapes are all fixed to the screen, Escape (25), which only draws
-    // the screen itself, and Remove (26), which reads the pixels of its textures.
+    // Not here: Escape (25), which only draws the screen itself, and Remove (26), which reads the pixels of its
+    // textures.
     static const std::vector<unsigned int> effects = {
       // Cure, Cure2, Cure3, Regen, Poisona, Esuna, Resist.
       0, 1, 2, 3, 4, 5, 6,
       // Life, Life2, Mini, Toad, Sleepel, Confu.
       7, 8, 9, 10, 11, 12,
-      // Silence, Berserk, Barrier, MBarrier, Reflect, Wall, Haste, Stop, DeBarrier, DeSpell, Death.
-      13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24,
+      // Silence, Berserk, Barrier, MBarrier, Reflect, Wall, Haste, Slow, Stop, DeBarrier, DeSpell, Death.
+      13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
       // Fire, Fire2, Fire3, Ice, Ice2, Ice3, Bolt, Bolt2, Bolt3.
       27, 28, 29, 30, 31, 32, 33, 34, 35,
       // Quake, Quake2, Quake3, Bio, Bio2, Bio3, Demi, Demi2, Demi3.
       36, 37, 38, 39, 40, 41, 42, 43, 44,
-      // Comet, Comet2, Freeze, Break, Tornado, Flare, FullCure, Shield.
-      45, 46, 47, 48, 49, 50, 51, 53
+      // Comet, Comet2, Freeze, Break, Tornado, Flare, FullCure, Ultima, Shield.
+      45, 46, 47, 48, 49, 50, 51, 52, 53
     };
     return effects;
 }
@@ -1280,15 +1312,14 @@ Recording EffectRecorder::RecordMagic(unsigned int effect) const{
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEnemySkills(){
-    // Not here: Death Sentence (20) and Pandora's Box (23), which draw nothing that is recorded, and Roulette (21),
-    // which fails.
+    // Not here: Death Sentence (20), which draws nothing that is recorded, and Roulette (21), which fails.
     static const std::vector<unsigned int> skills = {
       // Frog Song, L4 Suicide, Magic Hammer, White Wind, Big Guard, Angel Whisper, Dragon Force, Death Force.
       0, 1, 2, 3, 4, 5, 6, 7,
       // Flame Thrower, Laser, Matra Magic, Bad Breath, Beta, Aqualung, Trine, Magic Breath.
       8, 9, 10, 11, 12, 13, 14, 15,
-      // ????, Goblin Punch, Chocobuckle, L5 Death, Shadow Flare.
-      16, 17, 18, 19, 22
+      // ????, Goblin Punch, Chocobuckle, L5 Death, Shadow Flare, Pandora's Box.
+      16, 17, 18, 19, 22, 23
     };
     return skills;
 }
@@ -1489,9 +1520,23 @@ Recording EffectRecorder::Record(
         return FitPlace(a, b, c, first.points);
     };
 
+    // Where something placed from the camera is, from its positions with the two sizes of the target.
+    const auto view_place = [](const std::array<int, 3>& first_size, const std::array<int, 3>& second_size){
+        Recording::Place place{};
+        place.height_weight = 1;
+        place.ground = {Recording::Place::Anchor::VIEW, 0};
+        place.height = place.ground;
+        for (unsigned int i = 0; i < 3; i ++) place.offset[i] = Fit(first_size[i], second_size[i]);
+        return place;
+    };
+    // The summons have their own camera: what is fixed to the screen in them is left out.
+    const bool on_screen = kind != Kind::SUMMON;
+
     const auto fit = [&](Recording::Drawing& drawing, std::vector<Run::Placed> Run::* list, size_t i){
-        const bool sideways = kind == Kind::IMPACT;
-        const Solved base = Solve((runs[0].*list)[i], (runs[1].*list)[i], guessed, sideways);
+        const bool impact = kind == Kind::IMPACT;
+        const Solved base = Solve((runs[0].*list)[i], (runs[1].*list)[i], guessed, impact, on_screen);
+        // With the target moved, what is beside it has to be solved like the impacts to be seen as that.
+        const bool sideways = impact || base.side != 0;
         drawing.facing = base.facing;
         try{
             if (!comparable) throw Unfit();
@@ -1500,17 +1545,23 @@ Recording EffectRecorder::Record(
                 // The guesses are counted in the first run only.
                 unsigned int ignored = 0;
                 solved[s] = Solve(
-                  (runs[2 * s].*list)[i], (runs[2 * s + 1].*list)[i], summon ? &ignored : nullptr, sideways
+                  // Only the place is taken from the run with the target moved, and some of what is beside it
+                  // turns with where it is.
+                  (runs[2 * s].*list)[i], (runs[2 * s + 1].*list)[i],
+                  summon || (s == 2 && sideways && !impact) ? &ignored : nullptr, sideways, on_screen
                 );
+                if (solved[s].view != base.view) throw Unfit();
             }
-            drawing.place = find_place(solved[0].position, solved[1].position, solved[2].position);
+            drawing.place = base.view ? view_place(solved[0].position, solved[1].position)
+              : find_place(solved[0].position, solved[1].position, solved[2].position);
             drawing.depth = Fit(solved[0].depth, solved[1].depth);
             drawing.side = Fit(solved[0].side, solved[1].side);
             for (unsigned int m = 0; m < 9; m ++)
                 drawing.matrix[m] = Fit(solved[0].matrix[m], solved[1].matrix[m]);
         }
         catch (const Unfit&){
-            drawing.place = summon ? scene_place(base.position, false) : typical_place(base.position);
+            drawing.place = base.view ? view_place(base.position, base.position)
+              : summon ? scene_place(base.position, false) : typical_place(base.position);
             drawing.depth = constant(base.depth);
             drawing.side = constant(base.side);
             for (unsigned int m = 0; m < 9; m ++) drawing.matrix[m] = constant(base.matrix[m]);
@@ -1540,7 +1591,7 @@ Recording EffectRecorder::Record(
     for (size_t i = 0; i < first.polygons.size(); i ++){
         // What is somewhere that can't be said is left out of the summons.
         SolvedPolygon base;
-        try{base = SolveCorners(runs[0].polygons[i], runs[1].polygons[i], guessed);}
+        try{base = SolveCorners(runs[0].polygons[i], runs[1].polygons[i], guessed, on_screen);}
         catch (const OnScreen&){
             recording.left_out ++;
             continue;
@@ -1564,11 +1615,13 @@ Recording EffectRecorder::Record(
             for (unsigned int n = 1; n < 3; n ++){
                 unsigned int ignored = 0;
                 solved[n] = SolveCorners(
-                  runs[2 * n].polygons[i], runs[2 * n + 1].polygons[i], summon ? &ignored : nullptr
+                  runs[2 * n].polygons[i], runs[2 * n + 1].polygons[i], summon ? &ignored : nullptr, on_screen
                 );
-                if (solved[n].facing != polygon.facing) throw Unfit();
+                if (solved[n].facing != polygon.facing || solved[n].place.view != base.place.view) throw Unfit();
             }
-            polygon.place = find_place(reference(solved[0]), reference(solved[1]), reference(solved[2]));
+            // The corners of the ones fixed to the view are all their place.
+            polygon.place = base.place.view ? view_place({0, 0, 0}, {0, 0, 0})
+              : find_place(reference(solved[0]), reference(solved[1]), reference(solved[2]));
             if (polygon.facing) polygon.depth = Fit(solved[0].place.depth, solved[1].place.depth);
             for (unsigned int v = 0; v < polygon.corners; v ++){
                 for (unsigned int c = 0; c < 3; c ++){
@@ -1579,7 +1632,8 @@ Recording EffectRecorder::Record(
             }
         }
         catch (const Unfit&){
-            polygon.place = summon ? scene_place(reference(base), false) : typical_place(reference(base));
+            polygon.place = base.place.view ? view_place(reference(base), reference(base))
+              : summon ? scene_place(reference(base), false) : typical_place(reference(base));
             if (polygon.facing) polygon.depth = constant(base.place.depth);
             for (unsigned int v = 0; v < polygon.corners; v ++)
                 for (unsigned int c = 0; c < 3; c ++) polygon.offsets[v][c] = constant(corner(base, v, c));

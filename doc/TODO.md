@@ -55,14 +55,15 @@ Vincent's transformations are done (`BattleUi:transform`), with these points ope
 The installer records the effects from ff7.exe (`EffectRecorder`, the lists `GetSupported...` say why each one
 is left out). Without an effect:
 
-- Magic: Slow, Ultima, Escape and Remove.
-- Enemy skills: Death Sentence, Roulette and Pandora's Box.
+- Magic: Escape and Remove.
+- Enemy skills: Death Sentence and Roulette.
 - Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effects 56, 77 and 78, and
   Vincent's transformations.
 - Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
 
-Slow, Ultima, Pandora's Box and the enemy attack 119 are fixed to the screen, which the recorder doesn't
-support, and so is part of Escape.
+The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's
+Box leaves out most of its shapes for the same reason. The places given from the camera assume that it sees as the
+one of the original does, which is not checked.
 
 Many effects that are recorded also add parts to the third list of callbacks of ff7.exe (the one of the
 impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
@@ -86,9 +87,12 @@ In the original they are chained. Their effects have not been compared with the 
   - The fireball of Big Shot and Mindblow follows the gun arm of Barret.
   - The model and the animations of the chocobo of Chocobuckle.
   - Which spells and enemy skills are turned when cast on the party (`TURNING_SPELLS` and `TURNING_SKILLS`).
-  - The enemies that escape or blow themselves up are known by the name or the effect of the attack. In the
-    original, escaping is the additional effect 27 of the attack. That an enemy that blows itself up gives
-    rewards is not checked in ff7.exe.
+  - The enemies that blow themselves up are known by the effect of the attack. That one that blows itself up
+    gives rewards is not checked in ff7.exe.
+  - Magic Counter, Sneak Attack and Final Attack with a summon materia: that they don't spend the uses of the
+    summon, and that Master Summon casts the last summon (some guides say a random one).
+  - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
+    value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
 
 ## Battle: not checked in the game
 
