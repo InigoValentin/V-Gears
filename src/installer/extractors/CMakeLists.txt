@@ -12,6 +12,7 @@ vgears_sources(
     FieldModelInstaller.cpp
     FieldScriptInstaller.cpp
     FieldTextWriter.cpp
+    HighwayModelInstaller.cpp
     KernelAttacks.cpp
     KernelCharacters.cpp
     KernelDataInstaller.cpp

@@ -208,7 +208,7 @@ namespace VGears{
         void PrepareDirectory(const bfs::path& directory){
             for (const char* dir : {
               "user/saves", "user/screenshots", "logs", "game/kernel", "game/field/maps", "game/field/models",
-              "game/battle/models", "game/battle/images", "game/world/maps", "game/world/textures", "game/world/models",
+              "game/battle/models", "game/battle/images", "game/world/maps", "game/world/textures", "game/world/models", "game/minigame",
               "game/ui/images", "game/ui/fonts", "game/audio"
             }) bfs::create_directories(directory / dir);
             const bfs::path defaults = directory / "defaults" / "config.cfg";

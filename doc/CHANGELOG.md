@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**The field models have to be installed again to play the motorbike chase.**
+
+### Minigames
+
+- The chase lasts as long as the original (about two minutes): the times of its data are distances down the road.
+- First version of the motorbike chase, in the story and in the arcade, with the original models. Enemies, steering, the sword, hits on the truck and on Cloud, bumping into each other and the Motor Ball at the end of the story follow ff7.exe; The highway has the curves, banks and slopes of the original, with its asphalt, barriers, street lamps, scenery and background. The numbers of the rules are read from ff7.exe when installing. The movement keys ride, the **Menu** or **Extra** key slashes to the left and the **Confirm** key to the right; the screen shows which keys those are.
+- The camera is the original one, with its opening sweep, closer looks at enemies being defeated and roadside view, and both versions end with their scenes: in the story the Motor Ball, the truck and Cloud stop where the highway is unfinished.
+- The results are applied as the original game does: in the story the HP of the characters is scaled by the damage they took, and in the arcade the score is stored for the GP reward.
+- Parts of the chase are approximations. The other minigames are still skipped.
+
 ## 0.6.1
 
 Changes since 0.6.0. Most of the work went into the debug tools and into making the game work at any window size and in full screen.

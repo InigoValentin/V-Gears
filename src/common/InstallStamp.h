@@ -71,8 +71,9 @@ namespace VGears{
          *   makes the chests and the materia glint. Also SBOBJ and RESET of KAWAI, BGMOVIE and MPDSP.
          * - 17: The tutorials of the menus are converted to game/field/tutorials, and the field scripts
          *   play them (TUTOR).
+         * - 18: The field models part also converts the models and the data of the motorbike chase.
          */
-        const int DATA_VERSION = 17;
+        const int DATA_VERSION = 18;
 
         /**
          * Name of the file, in the installation directory.

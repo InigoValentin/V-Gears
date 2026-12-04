@@ -18,6 +18,8 @@
 #include "DataInstaller.h"
 #include "InstallLayout.h"
 #include "InstallLog.h"
+#include "installer/extractors/HighwayModelInstaller.h"
+#include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
 #include "formats/model/AFileManager.h"
 #include "formats/model/HRCFileManager.h"
@@ -501,9 +503,36 @@ void DataInstaller::FieldModelStep(){
     if (cur_substep_ < substeps_)
         field_installer_->ConvertModels(field_model_names_[cur_substep_]);
     if (NextSubstep()){
+        ConvertMinigameModels();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
     }
+}
+
+void DataInstaller::ConvertMinigameModels(){
+    // The minigames are started by the field scripts, so their data is installed with the field models.
+    const auto archive_path = disk_image_.filePath("data/minigame/high-us.lgp");
+    if (!archive_path){
+        Say("data/minigame/high-us.lgp not found: the motorbike chase will be skipped in the game.");
+        return;
+    }
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (!exe_path){
+        Say("ff7.exe not found: the motorbike chase will be skipped in the game.");
+        return;
+    }
+    HighwayExe::Tables exe;
+    try{
+        exe = HighwayExe::Read(ExeImage(*exe_path));
+    }
+    catch (const std::exception& ex){
+        Say(std::string("WARNING: ") + ex.what() + ": the motorbike chase will be skipped in the game.");
+        return;
+    }
+    Say("Converting the motorbike chase...");
+    UseModelParts("temp/minigame_models/");
+    WorldArchive archive(*archive_path);
+    HighwayModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe);
 }
 
 void DataInstaller::WorldStep(){
@@ -597,7 +626,7 @@ void DataInstaller::UseModelParts(const std::string& temp_dir){
             if (manager->getByHandle(handle)) manager->remove(handle);
         }
     }
-    for (const std::string& dir : {"temp/char/", "temp/battle_models/", "temp/spell_models/", "temp/effects/", "temp/world_models/"}){
+    for (const std::string& dir : {"temp/char/", "temp/battle_models/", "temp/spell_models/", "temp/effects/", "temp/world_models/", "temp/minigame_models/"}){
         if (dir != temp_dir) res_mgr.removeResourceLocation(output_dir_ + dir, "FFVII");
     }
 }
