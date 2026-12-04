@@ -403,6 +403,14 @@ UiContainer.BattleUi = {
     on_button = function(self, button, event)
         if self.active == false then do return 0 end end
         if self.window_state == "gameover" then do return 0 end end
+        -- SELECT shows and hides the help bar, and it stays that way in the next battles.
+        if button == Config.ACTIONS.SELECT then
+            if event == "Press" then
+                self.help_visible = self.help_visible == false
+                ui_manager:get_widget("BattleUi.Container.Help"):set_visible(self.help_visible)
+            end
+            do return 0 end
+        end
         if self.window_state == "result" then
             if button == Config.ACTIONS.CONFIRM then
                 audio_manager:play_sound("Cursor")
@@ -1328,8 +1336,7 @@ UiContainer.BattleUi = {
                 ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
                 self.current_list = "none"
                 self.window_state = "command"
-                self:show_message(self:get_w_name(action), false)
-                self.message_until = nil
+                self:show_message(self:get_w_name(action), false, true)
                 self:show_list(self.W_COMMANDS[self.selected_command])
                 return
             end
@@ -1419,6 +1426,7 @@ UiContainer.BattleUi = {
         self:update_row_moves(now)
         self:update_limit_flash(now)
         if self.message_until ~= nil and now >= self.message_until then self:show_message("") end
+        self:update_help()
         self:update_action(now)
         -- The camera of the attacks.
         if self.action_executing ~= true and not BattleCameraController:is_script_running() then
@@ -3208,13 +3216,18 @@ UiContainer.BattleUi = {
     --
     -- @param text The message.
     -- @param pink True for the pink window of the limits.
-    show_message = function(self, text, pink)
+    -- @param keep True to leave it until another message, or an empty one, replaces it. Otherwise it
+    -- goes away by itself.
+    show_message = function(self, text, pink, keep)
+        local empty = text == nil or text == ""
         self:set_window_pink("BattleUi.Container.Message", pink == true)
-        ui_manager:get_widget("BattleUi.Container.Message.Name"):set_text(text)
-        -- The pink messages of the limit bars go away by themselves.
-        self.message_until = (pink == true and self.message_timed)
-          and timer:get_game_time_total() + self:get_message_time() or nil
-        self.message_timed = false
+        ui_manager:get_widget("BattleUi.Container.Message.Name"):set_text(empty and "" or text)
+        -- The window is only there while it has something to say.
+        ui_manager:get_widget("BattleUi.Container.Message"):set_visible(not empty)
+        self.message_until = nil
+        if not empty and keep ~= true then
+            self.message_until = timer:get_game_time_total() + self:get_message_time()
+        end
     end,
 
     --- Gets the statuses that a hit of an attack would cure on a target: the physical formulas wake up, cure
@@ -3392,7 +3405,6 @@ UiContainer.BattleUi = {
     --- Shows a message that goes away by itself after a moment.
     show_timed_message = function(self, text)
         self:show_message(text)
-        self.message_until = timer:get_game_time_total() + self:get_message_time()
     end,
 
     --- Takes from an enemy the MP of an attack, as ff7.exe does for every combatant (0x5dbde0).
@@ -3457,7 +3469,6 @@ UiContainer.BattleUi = {
         -- The message of a limit bar that has just got full (not at the start of the battle).
         local full = bar >= 255
         if member.limit_full == false and full then
-            self.message_timed = true
             self:show_message(self:get_combatant_name(Battle.TargetGroup.PARTY, index) .. " limit break!", true)
         end
         member.limit_full = full
@@ -3985,7 +3996,7 @@ UiContainer.BattleUi = {
             self:finish_battle()
             return
         end
-        self:show_message(self.result_pages[self.result_page])
+        self:show_message(self.result_pages[self.result_page], false, true)
     end,
 
     --- Leaves the battle, and starts the next one if the formation has any.
@@ -5841,65 +5852,39 @@ UiContainer.BattleUi = {
     --- Populates the target selection window (see {@see populate_target_list}).
     populate_target_list_base = function(self)
         print("POPULATE TARGET LIST: H: " .. tostring(self.cursor_target_h) .. " V: " .. tostring(self.cursor_target_v) .. " MODE: " .. tostring(self.target_type))
-        if self.target_options == nil then do return end end
-        if self.target_options.fixed_row == 1 then
-            if self.target_options.default_enemy == 1 then
-                -- Show only enemies
-                print("Enemies only")
-            else
-                -- Show only allies
-                print("Enemies only")
-            end
-            if self.target_type == Battle.TargetType.GROUP then
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(true)
-            else
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_default_animation("Position" .. tostring(self.cursor_target_h) .. "_" .. tostring(self.cursor_target_v))
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(true)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(false)
-            end
-        else
-            -- Enemies and allies
-            for e = 1, 4 do
-                if self.target_enemies[e + self.first_target - 1] ~= nil then
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.L" .. tostring(e)):set_text(self.enemies[self.target_enemies[e + self.first_target - 1]].name)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.L" .. tostring(e)):set_visible(true)
-                else
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.L" .. tostring(e)):set_visible(false)
-                end
-            end
-            for a = 1, 4 do
-                if self.party[a] ~= nil then
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.R" .. tostring(a)):set_text(Characters[self.party[a].character].name)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.R" .. tostring(a)):set_visible(true)
-                else
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.R" .. tostring(a)):set_visible(false)
-                end
-            end
-            if self.target_options.all_rows == 1 or self.target_options.random == 1 then
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(true)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(true)
-            elseif self.target_type == Battle.TargetType.GROUP then
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(false)
-                if self.cursor_target_h == 1 then
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(true)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                else
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(false)
-                    ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(true)
-                end
-            else
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(true)
-
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_default_animation("Position" .. tostring(self.cursor_target_h) .. "_" .. tostring(self.cursor_target_v))
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target.Cursor"):set_visible(true)
-            end
+        local options = self.target_options
+        if options == nil then do return end end
+        -- Some can only aim at one side: the other one is left empty.
+        local fixed = options.fixed_row == 1
+        local enemies = not fixed or options.default_enemy == 1
+        local allies = not fixed or options.default_enemy ~= 1
+        local base = "BattleUi.Container.Bottom.Target."
+        for i = 1, 4 do
+            local enemy = enemies and self.target_enemies[i + self.first_target - 1] or nil
+            local left = ui_manager:get_widget(base .. "L" .. tostring(i))
+            if enemy ~= nil then left:set_text(self.enemies[enemy].name) end
+            left:set_visible(enemy ~= nil)
+            local member = allies and self.party[i] or nil
+            local right = ui_manager:get_widget(base .. "R" .. tostring(i))
+            if member ~= nil then right:set_text(Characters[member.character].name) end
+            right:set_visible(member ~= nil)
         end
+        local all_left, all_right, single = false, false, false
+        if not fixed and (options.all_rows == 1 or options.random == 1) then
+            all_left, all_right = true, true
+        elseif self.target_type == Battle.TargetType.GROUP then
+            all_left = self.cursor_target_h == 1
+            all_right = not all_left
+        else
+            single = true
+        end
+        local cursor = ui_manager:get_widget(base .. "Cursor")
+        if single then
+            cursor:set_default_animation("Position" .. tostring(self.cursor_target_h) .. "_" .. tostring(self.cursor_target_v))
+        end
+        cursor:set_visible(single)
+        ui_manager:get_widget(base .. "CursorAllLeft"):set_visible(all_left)
+        ui_manager:get_widget(base .. "CursorAllRight"):set_visible(all_right)
     end,
 
     --- Populates the magic selction window.
@@ -6000,6 +5985,44 @@ UiContainer.BattleUi = {
 
     --- Colour of the modifiers of the magic list.
     LIST_TAG_COLOUR = {0.8, 0.5, 1},
+
+    --- Gets the description of what the cursor is on, for the help bar.
+    --
+    -- @return The text, empty if there is nothing to describe, or nil to leave what is shown (the
+    -- targets of the command or spell chosen are being picked).
+    get_help_text = function(self)
+        local state, data = self.window_state, nil
+        if state == "target" then return nil end
+        if state == "command" then
+            local list = self:get_command_list(self.current_character_window)
+            data = list ~= nil and Game.Commands[list[self.cursor_command]] or nil
+        elseif state == "change" then data = Game.Commands[18]
+        elseif state == "defend" then data = Game.Commands[19]
+        elseif state == "coin" then data = Game.Commands[self.COIN_COMMAND]
+        elseif state == "list" then
+            local entry = self:get_list_entry()
+            if entry ~= nil then
+                local item = entry.item_id or entry.throw_item
+                if item ~= nil then data = Game.Items[item]
+                else data = Game.Attacks[entry.attack_id or -1]
+                end
+            end
+        end
+        local text = data ~= nil and data.description or ""
+        -- Some descriptions of the kernel have bytes that are not letters at the start or the end.
+        return (text:gsub("^%z+'?", ""):gsub("%z", ""))
+    end,
+
+    --- Writes in the help bar what the cursor is on.
+    update_help = function(self)
+        if self.help_visible == false then do return end end
+        local text = self:get_help_text()
+        if text == nil or text == self.help_text then do return end end
+        self.help_text = text
+        -- The text of the widgets is XML.
+        local escaped = text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+        ui_manager:get_widget("BattleUi.Container.Help.Text"):set_text(escaped)
+    end,
 
     --- Gets the entry under the cursor of the list window.
     get_list_entry = function(self)
@@ -6557,7 +6580,6 @@ UiContainer.BattleUi = {
         end
         if #statuses > 0 then text = text .. " | Status: " .. table.concat(statuses, ", ") end
         self:show_message(text, false)
-        self.message_until = timer:get_game_time_total() + self:get_message_time()
     end,
 
     --- Tries to steal an item from an enemy.
@@ -6889,11 +6911,14 @@ UiContainer.BattleUi = {
         BattleMusic.next = nil
         audio_manager:play_music(track or BattleMusic.battle)
         for i = 1, #self.party do self:update_party_bars(i) end
-        self:show_message("V: target  N/B: anim  F: rotate  C: camera  Z/X: speed  K: end")
+        self:show_message("")
+        ui_manager:get_widget("BattleUi.Container.Help"):set_visible(self.help_visible ~= false)
+        -- Written again in the first update.
+        self.help_text = nil
+        ui_manager:get_widget("BattleUi.Container.Help.Text"):set_text("")
 
         -- Set various transparencies
         ui_manager:get_widget("BattleUi.Container.Help.Center"):set_alpha(0.5)
-        ui_manager:get_widget("BattleUi.Container.Message.Center"):set_alpha(0.5)
         ui_manager:get_widget("BattleUi.Container.Message.Center"):set_alpha(0.5)
         for i = 1, #self.party do
             ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(i) .. ".Right.AtbFill"):set_alpha(0.45)

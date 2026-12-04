@@ -4,6 +4,9 @@
 
 ### Battles
 
+- The message with the debug keys is no longer shown when a battle starts, and the message window is only there while it has a message, which now goes away by itself by the battle message speed. Its text is centered.
+- The bar above the battle windows describes the command, spell or item under the cursor, and SELECT shows and hides it.
+- Fixed the target window of the actions that only aim at one side (summons, limits, some items) showing placeholder texts instead of the names.
 - Enemies that change form keep their HP, MP and statuses (Mighty Grunt, Hell House, Aero Combatant, Lost Number, Scissors and the Manhole).
 - The enemy scripts can bring defeated enemies back, as the Pyramids of Reno do and the parts of some bosses.
 - Fixed enemy scripts counting wrongly, which made some of them pick the wrong target or partner.
