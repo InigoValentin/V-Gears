@@ -198,6 +198,48 @@ UiContainer.BattleUi = {
     -- front: see {@see ai_action}. Actions for enemies and allies are stored here.
     action_queue = {},
 
+    -- The formations and the AI scripts keep three flags of each enemy, as ff7.exe does in the flags of
+    -- its combatants (0x99c790): "shown" (bit 0), "targetable" (bit 3) and "active" (bit 4). An enemy
+    -- without a flag has it set. Some enemies are in the formation without any of them, and the scripts
+    -- bring them in later.
+
+    --- Checks if a combatant can be targeted. Dead ones can, by what revives.
+    is_targetable = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY then return true end
+        local enemy = self.enemies[index]
+        return enemy ~= nil and (enemy.dead == true or enemy.targetable ~= false)
+    end,
+
+    --- Checks if an enemy is still fighting: not defeated, and targetable or active (ff7.exe,
+    -- 0x432efb). The battle is won when there are none.
+    --
+    -- An active enemy that has never been targetable during the battle doesn't count once any other
+    -- has been. Some formations have one that never is (a form of Lost Number that is not used),
+    -- which would make the battle endless. This is not taken from the original.
+    is_in_battle = function(self, index)
+        local enemy = self.enemies[index]
+        if self:is_defeated(index) then return false end
+        if enemy.targetable ~= false then return true end
+        if enemy.active == false then return false end
+        if enemy.was_targetable then return true end
+        for _, other in ipairs(self.enemies) do
+            if other.was_targetable or other.targetable ~= false then return false end
+        end
+        return true
+    end,
+
+    --- Sets whether an enemy can be targeted.
+    set_enemy_targetable = function(self, enemy, targetable)
+        enemy.targetable = targetable
+        if targetable then enemy.was_targetable = true end
+    end,
+
+    --- Shows or hides the model of an enemy, following its flags.
+    update_enemy_visibility = function(self, index)
+        local enemy = self.enemies[index]
+        battle_manager:set_enemy_visible(index - 1, enemy.shown ~= false and not enemy.hidden)
+    end,
+
     --- Indexes in {@see enemies} of the living enemies shown in the target window.
     --
     -- Dead enemies can't be targeted. Refreshed every time the target window opens.
@@ -207,7 +249,9 @@ UiContainer.BattleUi = {
     refresh_target_enemies = function(self)
         self.target_enemies = {}
         for i = 1, #self.enemies do
-            if self.enemies[i].dead == false then table.insert(self.target_enemies, i) end
+            if self.enemies[i].dead == false and self:is_targetable(Battle.TargetGroup.ENEMIES, i) then
+                table.insert(self.target_enemies, i)
+            end
         end
     end,
 
@@ -722,6 +766,10 @@ UiContainer.BattleUi = {
                     end
                 end
             elseif button == Config.ACTIONS.CONFIRM then
+                -- No enemy may be left to target: the scripts can hide them all for a while.
+                local on_enemies = self.cursor_target_h == 1
+                if self.target_options.fixed_row == 1 then on_enemies = self.target_options.default_enemy == 1 end
+                if on_enemies and #self.target_enemies == 0 then do return end end
                 -- Determine target type and target index
                 if self.target_options.fixed_row == 1 then
                     if self.target_options.default_enemy == 1 then
@@ -1424,7 +1472,7 @@ UiContainer.BattleUi = {
         end
         -- Advance enemy ATBs
         for i = 1, #self.enemies do
-            if self.enemies[i].dead == false and self.enemy_hold == false then
+            if self.enemies[i].dead == false and self.enemies[i].active ~= false and self.enemy_hold == false then
                 local rate = self:get_atb_rate(Battle.TargetGroup.ENEMIES, i)
                 if rate > 0 then
                     if self.enemies[i].atb < 255 and self.enemies[i].waiting ~= true then
@@ -1637,7 +1685,9 @@ UiContainer.BattleUi = {
         if action.coin_gil ~= nil then
             if action.coin_damage == nil then
                 local alive = 0
-                for _, enemy in ipairs(self.enemies) do if not enemy.dead then alive = alive + 1 end end
+                for i, enemy in ipairs(self.enemies) do
+                    if not enemy.dead and self:is_targetable(Battle.TargetGroup.ENEMIES, i) then alive = alive + 1 end
+                end
                 action.coin_damage = math.ceil(action.coin_gil / 10 / math.max(1, alive))
             end
             return {
@@ -1778,7 +1828,9 @@ UiContainer.BattleUi = {
         local list = group == Battle.TargetGroup.PARTY and self.party or self.enemies
         local candidates = {}
         for i = 1, #list do
-            if list[i].dead == revives and not (group == side and i == index) then table.insert(candidates, i) end
+            if list[i].dead == revives and self:is_targetable(group, i) and not (group == side and i == index) then
+                table.insert(candidates, i)
+            end
         end
         if #candidates == 0 then
             if group == side and list[index] ~= nil and list[index].dead == revives then return index end
@@ -1921,8 +1973,11 @@ UiContainer.BattleUi = {
     AI_REGISTERS = {
         0x00, 0x20, 0x40, 0x48, 0x58, 0x60, 0x68, 0x70, 0x78, 0x80, 0x88, 0x90, 0x98, 0xA0, 0xA8,
         0xB0, 0xB8, 0xC0, 0xD0, 0xE0, 0xF0, 0x100, 0x110, 0x120, 0x130, 0x140, 0x150, 0x160, 0x180,
-        0x268, 0x270, 0x2B0, 0x2C0, 0x2E0,
+        0x1A0, 0x1C0, 0x1E0, 0x268, 0x270, 0x2B0, 0x2C0, 0x2E0,
     },
+
+    --- Registers that only keep what the scripts write, which they use to send signals to each other.
+    AI_MEMORY_REGISTERS = {[0x1A0] = true, [0x1C0] = true, [0x1E0] = true},
 
     --- Gets the actor number a combatant has in the scripts: 0 to 2 are the party, 4 to 9 enemies.
     ai_actor_of = function(self, side, index)
@@ -2008,11 +2063,20 @@ UiContainer.BattleUi = {
             local flags = 0
             if back then flags = flags + 2 ^ 6 end
             if c.dead then flags = flags + 2 ^ 13 end
-            if side == Battle.TargetGroup.ENEMIES and c.hidden then flags = flags + 2 ^ 14 end
+            if side == Battle.TargetGroup.ENEMIES then
+                if c.shown ~= false then flags = flags + 1 end
+                -- A dead enemy is neither targetable nor active.
+                if not c.dead and c.targetable ~= false then flags = flags + 2 ^ 3 end
+                if not c.dead and c.active ~= false then flags = flags + 2 ^ 4 end
+                if c.hidden then flags = flags + 2 ^ 14 end
+            end
             return flags
-        elseif base == 0x40 or base == 0x120 then return actor
+        elseif base == 0x40 then return actor
+        -- The ID of an enemy: the scripts look for their partners with it.
+        elseif base == 0x120 then return side == Battle.TargetGroup.ENEMIES and c.id or actor
         elseif base == 0x48 then return stats.level
-        elseif base == 0x60 then return side == Battle.TargetGroup.PARTY and (c.character + 16) or index
+        -- Which one of the enemies with its ID it is (the letter after its name): 0, 1...
+        elseif base == 0x60 then return side == Battle.TargetGroup.PARTY and (c.character + 16) or (c.instance or 0)
         elseif base == 0x68 then return stats.str
         elseif base == 0x70 then return stats.mag
         elseif base == 0xA0 then
@@ -2022,7 +2086,7 @@ UiContainer.BattleUi = {
             if side == Battle.TargetGroup.PARTY then return Characters[c.character].stats.lck.total end
             return c.stats.lck
         elseif base == 0x100 then return stats.def
-        elseif base == 0x110 then return stats.mdef
+        elseif base == 0x110 then return stats.mdef or stats.spr
         elseif base == 0x140 then return stats.mp
         elseif base == 0x150 then return stats.mp_max
         elseif base == 0x160 then return stats.hp
@@ -2037,6 +2101,7 @@ UiContainer.BattleUi = {
         elseif base == 0xD0 then return c.ai_prev_attacker or 0
         elseif base == 0xE0 then return c.ai_prev_physical or 0
         elseif base == 0xF0 then return c.ai_prev_magical or 0
+        elseif self.AI_MEMORY_REGISTERS[base] then return c.ai_memory ~= nil and c.ai_memory[base] or 0
         end
         return 0
     end,
@@ -2093,11 +2158,21 @@ UiContainer.BattleUi = {
             end
         elseif field >= 0x20 and field < 0x40 then
             local bit = field - 0x20
-            if size == 0 and bit == 14 and side == Battle.TargetGroup.ENEMIES then
-                -- Invisible: the model is hidden, and it can't be targeted.
+            if size ~= 0 or side ~= Battle.TargetGroup.ENEMIES then do return end end
+            if bit == 14 then
+                -- Invisible.
                 c.hidden = value ~= 0
-                battle_manager:set_enemy_visible(index - 1, value == 0)
+                self:update_enemy_visibility(index)
+            elseif bit == 0 then
+                c.shown = value ~= 0
+                -- A dead enemy disappears with the effect of its death.
+                if not c.dead then self:update_enemy_visibility(index) end
+            elseif bit == 3 then self:set_enemy_targetable(c, value ~= 0)
+            elseif bit == 4 then c.active = value ~= 0
             end
+        elseif self.AI_MEMORY_REGISTERS[field] then
+            c.ai_memory = c.ai_memory or {}
+            c.ai_memory[field] = value
         elseif side == Battle.TargetGroup.ENEMIES and self.AI_ENEMY_STATS[field] ~= nil and size > 0 then
             local stat = self.AI_ENEMY_STATS[field]
             c.stats[stat.name] = math.floor(value) % stat.limit
@@ -2254,6 +2329,9 @@ UiContainer.BattleUi = {
         self.ai_last_command = 0
         self.ai_last_elements = 0
         for i = 1, #self.enemies do self:ai_run(self:ai_actor_of(Battle.TargetGroup.ENEMIES, i), BattleAI.SLOT.INIT) end
+        -- Which enemies have been targetable counts from here: the scripts can hide one for good
+        -- before the battle starts, like the torso of one of the Bizarro Sephiroth fights.
+        for _, enemy in ipairs(self.enemies) do enemy.was_targetable = enemy.targetable ~= false end
     end,
 
     --- Lets the AI scripts of an enemy decide its turn.
@@ -2335,7 +2413,7 @@ UiContainer.BattleUi = {
         local list = target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
         local candidates = {}
         for i = 1, #list do
-            if list[i].dead == false then table.insert(candidates, i) end
+            if list[i].dead == false and self:is_targetable(target_group, i) then table.insert(candidates, i) end
         end
         if #candidates == 0 then do return end end
         local target_index = nil
@@ -3921,7 +3999,7 @@ UiContainer.BattleUi = {
     debug_win_battle = function(self)
         if self.active ~= true or self.ending == true then return "" end
         for i = 1, #self.enemies do
-            if not self.enemies[i].dead then
+            if not self.enemies[i].dead and self:is_in_battle(i) then
                 self:apply_damage(Battle.TargetGroup.ENEMIES, i, self.enemies[i].stats.hp, false)
             end
         end
@@ -4000,7 +4078,7 @@ UiContainer.BattleUi = {
             end
         end
         local enemies_alive = false
-        for i = 1, #self.enemies do if not self:is_defeated(i) then enemies_alive = true end end
+        for i = 1, #self.enemies do if self:is_in_battle(i) then enemies_alive = true end end
         -- Some scripts end the battle (a boss that leaves, for example).
         if self.ai_end_battle == true then enemies_alive = false end
         local party_alive = false
@@ -4569,25 +4647,30 @@ UiContainer.BattleUi = {
             return
         end
         -- Attacks that revive are for the dead, the other ones for the living.
-        local function valid(combatant) return combatant ~= nil and (combatant.dead == revives) end
         local target_list = action.target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
+        -- An enemy can always aim at itself, whether it is targetable or not.
+        local function valid(i)
+            local combatant = target_list[i]
+            if combatant == nil or combatant.dead ~= revives then return false end
+            return self:is_targetable(action.target_group, i) or (action.target_group == actor_side and i == action.actor)
+        end
         if action.target_list ~= nil then
             -- Targets chosen by an AI script.
             for _, target in ipairs(action.target_list) do
-                if valid(target_list[target]) then table.insert(current.targets, target) end
+                if valid(target) then table.insert(current.targets, target) end
             end
         elseif action.target_index ~= nil then
-            if valid(target_list[action.target_index]) then
+            if valid(action.target_index) then
                 table.insert(current.targets, action.target_index)
             elseif not revives and not action.no_retarget then
                 -- The target died: retarget to the first living one of the same group.
                 for i = 1, #target_list do
-                    if valid(target_list[i]) then table.insert(current.targets, i) break end
+                    if valid(i) then table.insert(current.targets, i) break end
                 end
             end
         else
             for i = 1, #target_list do
-                if valid(target_list[i]) then table.insert(current.targets, i) end
+                if valid(i) then table.insert(current.targets, i) end
             end
         end
         -- Allies with Cover materia run in front of a member with critical HP that is the target of an
@@ -4911,6 +4994,9 @@ UiContainer.BattleUi = {
                     if hide.on_done ~= nil then hide.on_done() end
                 end
             end
+            -- As ff7.exe (0x433e00), it is targetable and active again.
+            combatant.shown, combatant.active = true, true
+            self:set_enemy_targetable(combatant, true)
             battle_manager:set_enemy_visible(index - 1, true)
         end
         self:update_near_death(side, index)
@@ -4925,7 +5011,9 @@ UiContainer.BattleUi = {
     random_living = function(self, side)
         local list = side == Battle.TargetGroup.PARTY and self.party or self.enemies
         local alive = {}
-        for i = 1, #list do if list[i].dead == false then table.insert(alive, i) end end
+        for i = 1, #list do
+            if list[i].dead == false and self:is_targetable(side, i) then table.insert(alive, i) end
+        end
         if #alive == 0 then return nil end
         return alive[math.random(1, #alive)]
     end,
@@ -5160,11 +5248,13 @@ UiContainer.BattleUi = {
             local list = action.target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
             targets = {}
             for _, t in ipairs(current.targets) do
-                if list[t] ~= nil and not list[t].dead then table.insert(targets, t) end
+                if list[t] ~= nil and not list[t].dead and self:is_targetable(action.target_group, t) then
+                    table.insert(targets, t)
+                end
             end
             if #targets == 0 then
                 for i = 1, #list do
-                    if not list[i].dead then table.insert(targets, i) break end
+                    if not list[i].dead and self:is_targetable(action.target_group, i) then table.insert(targets, i) break end
                 end
             end
         end
@@ -5956,6 +6046,7 @@ UiContainer.BattleUi = {
     --- Load enemies
     load_enemies = function(self)
         local total = battle_manager:get_enemy_count()
+        local instances = {}
         for e = 0, total - 1 do
             local enemy_src = battle_manager:get_enemy(e)
             enemy = {}
@@ -5986,8 +6077,16 @@ UiContainer.BattleUi = {
                 enemy.stats.hp = Battle.debug_enemy_hp
                 enemy.stats.hp_max = Battle.debug_enemy_hp
             end
+            enemy.instance = instances[enemy.id] or 0
+            instances[enemy.id] = enemy.instance + 1
+            self:set_enemy_targetable(enemy, enemy_src:is_targeteable())
+            enemy.active = enemy_src:is_active()
+            -- Only the ones that aren't in the battle yet start hidden: some that can be targeted are
+            -- marked as not visible too (Motor Ball, Safer Sephiroth), and they are seen.
+            enemy.shown = enemy_src:is_visible() or enemy.targetable
             -- TODO: Get more data
             table.insert(self.enemies, enemy)
+            if not enemy.shown then battle_manager:set_enemy_visible(e, false) end
         end
     end,
 
@@ -6117,7 +6216,8 @@ UiContainer.BattleUi = {
         end
         -- Only the enemy that attacked is countered. If it's gone, there is no counterattack.
         local enemy = attacker_index
-        if self.enemies[enemy] == nil or self.enemies[enemy].dead then do return end end
+        if self.enemies[enemy] == nil or self.enemies[enemy].dead
+          or not self:is_targetable(Battle.TargetGroup.ENEMIES, enemy) then do return end end
         for _, counter in ipairs(member.counters or {}) do
             if not counter.final and not counter.sneak and (not counter.physical or physical) and math.random() < counter.chance then
                 local action = {

@@ -4,6 +4,8 @@
 
 ### Battles
 
+- Enemies that join the battle later start hidden and can't be targeted until the enemy scripts bring them in, and the ones that are not active take no turns (for example Mighty Grunt, the arms of the Guardian or the parts of Hell House).
+- Fixed enemy scripts that read the magic defence of an enemy stopping with an error.
 - Chocobuckle and Time Damage do their damage: one point per battle escaped from, and the time played read as hours and minutes. The escapes are counted and saved from now on.
 - The battles fought are counted too, which some field scripts read (the chocobo farm, for example).
 - A battle that can't be loaded (for example, a model is missing) is now skipped and logged, instead of leaving the game stuck.

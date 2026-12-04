@@ -362,26 +362,24 @@ The fonts are built by the installer from WINDOW.BIN (see `WindowFonts`) and dra
 - The installer could write `ffvii_en.xml` from the width table in WINDOW.BIN (third file, one byte per character: 3 bits of lead, 5 bits of width) instead of keeping it by hand. The XML in the repository matches the table except for `! " , . : ?`, which were made tighter by hand.
 - Loading TTF files makes sense only to support fonts made by users, not for the fonts of the game.
 
-## Battle: the formation flags of the enemies are not applied
+## Battle: hidden and inactive enemies, what is open
 
-Each enemy of a formation has the flags visible, targetable and main script active (`visible`, `targeteable` and
-`main_script_active` in the formation files). In the original data all of them are set for 2057 of the 2401 enemies,
-and the cleared ones are mostly enemies that join the battle later: Bizarro Sephiroth's parts, Mighty Grunt, Pyramid,
-the arms of the Guardian, etc. (199 invisible in 83 formations, 212 untargetable in 95 and 186 inactive in 85). The
-installer writes them, but the engine ignores them, so all the enemies are in the battle from the start.
+The visible, targetable and main script active flags of the formations are applied, and the AI scripts can change
+them. All formations were played with their real AI scripts in a simulation outside the engine. Open points:
 
-To apply them:
-
-- Hide the models of the invisible enemies when the battle starts, and mark them as hidden for the AI
-  (`combatant.hidden` in `battle_ui.lua`).
-- Leave the untargetable enemies out of the target selection.
-- Give no turns to the inactive enemies until a script activates them.
-
-Before that, check in the AI scripts of those formations how each hidden or inactive enemy is activated. This is not
-checked yet. A hidden enemy counts as alive (`is_defeated`), so a battle can't be won if the AI doesn't support what
-reveals it. The AI can already hide and reveal enemies (bit 14 of the status fields, `ai_write_actor`).
-
-The meaning of the `direction` flag (cleared for 95 enemies) is not verified, and the engine doesn't read it.
+- The AI opcode `0x94` (copy the state of an actor to another one) is not implemented. The scripts use it when an
+  enemy changes of form (Mighty Grunt, Lost Number), so the new form starts with full HP.
+- The scripts can't revive an enemy (writing 0 to the death status, field `0x4000`). The Pyramids and the parts of
+  Bizarro Sephiroth do it.
+- The party can't be changed during the last battle. Some formations (917 to 919, 921 to 923, 937 to 939) have only
+  a torso that makes itself untargetable, and can't be won if they are ever started.
+- Enemies marked as not visible that can be targeted are shown (Motor Ball, Safer Sephiroth, the parts of Bizarro
+  Sephiroth). What the original does with them is not checked.
+- An active enemy that has never been targetable doesn't keep the battle going. Without it formation 577 (and 841 to
+  843) would never end. The original may do it in another way.
+- How the formation flags are copied to the combatant flags of ff7.exe was not located: they have the same bit
+  numbers.
+- The meaning of the `direction` flag is not verified, and the engine doesn't read it.
 
 ## Field: replaying a background animation can leave scripts waiting forever
 
