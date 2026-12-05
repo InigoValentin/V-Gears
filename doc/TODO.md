@@ -360,9 +360,69 @@ frames and its way to turn were swapped). None of this has been tried in the gam
 - Calls to a function that doesn't exist (30 lines, 11 fields) and jumps past the end of a function, turned into
   returns (141 lines, 50 fields). Whether any of them is wrong has not been checked.
 
-## Field: minigames
+## Minigames
 
-They are skipped: the game goes on as if they had been played (`minigame` in `field.lua`).
+Only the motorbike chase (0) has a first version (`src/modules/minigame`), the others are skipped: chocobo race (1),
+snowboard (2 and 6), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
+
+### Motorbike chase
+
+Taken from ff7.exe (highway code at 0x64ff90 to 0x660000) and the data of the game: the story or arcade mode
+(`Banks[3][115]`), the results (0x6505a5 and 0x6f467e), the rules of `modules/minigame/HighwayGame` (spawns 0x653630 and
+0x6536ce, movement 0x65399d, steering 0x656350, Motor Ball 0x65416f, sword 0x65456d, damage 0x6560f0, 0x656280 and
+0x651314, collisions 0x655a0e and 0x655e31), and the duration, the times the enemies leave and the Motor Ball comes, and
+the width of the road (event timelines, blocks 17 and 31 of `baaa.bin`, and road scripts, blocks 15 and 29;
+`installer/formats/HighwayData`).
+
+The road is built as ff7.exe does (0x657183, `modules/minigame/HighwayRoad`) from the stretches of blocks 15 and 29:
+turns, radius, bank and slope. Its asphalt comes from the patterns of blocks 16 and 30 and its barriers from
+0x656b01 and 0x657773. The scenery is ten lists (blocks 5 to 14 and 19 to 28) of patterns (blocks 4 and 18), placed as
+0x657fe2 does, and the background is four pieces (0x6590f8) shown and hidden by the timeline (events 10 to 13, 16, 17,
+25 and 26).
+
+The repository has no numbers of the original: the installer reads those of the rules from the instructions of ff7.exe
+that hold them, and the table of models and animations and the names of the scenery and of the road textures
+(`installer/formats/HighwayExe`), and writes them to
+`game/minigame/highway/highway.lua`. Only one version of the code of the chase is known (the one of the 1998 USA install
+disk); with another ff7.exe the chase is not installed.
+
+Approximated or missing:
+
+- The updates per second (30) are the limit of the FFNx driver, ff7.exe does not seem to have one. The road goes by a
+  fixed part of a unit per frame (0x650055 and 0x650b41), and the data counts those units.
+- Which model and animation is used for what is chosen in `HighwayModule.h` by their place in the table.
+- Positions are kept as floating point numbers, ff7.exe uses 256ths of a unit.
+- The circles used for collisions are put ahead of each model, which way ff7.exe puts them has not been checked.
+- Which of the three bike models goes with each of the three kinds of enemy is a guess.
+- The background is centred under the view by the number ff7.exe takes from the view (0x6596c0), which way it moves
+  has not been checked. The road is not darkened with the distance (0x65c6a0).
+- The pieces that bank with the road are turned as the road is, the matrix ff7.exe uses for them (0x662598) has not
+  been checked.
+- The models with a skeleton are drawn 2.3 times as big as their files (0x652b21), which the installer reads.
+- The chase raises the near clip of the camera to 1 (the fields use 0.001): with that one the depth buffer cannot tell
+  the bikes from the road far from the camera.
+- The camera follows 0x65a3ec (`modules/minigame/HighwayCamera`): following Cloud, the paths of the opening and of
+  an enemy being defeated, and the roadside view. It banks with the road as far as read from the code; it has not been
+  compared side by side with the original.
+- Of the events of the timeline (jump table 0x6512b4) the ones of the enemies, the Motor Ball, the background, the
+  camera (5, 6, 18, 19), taking Cloud aside (28) and the endings (20, 21) are used. Events 22 to 24 are not.
+- ff7.exe builds 80 units of road before the chase starts and its clock counts them, so an event of time T runs when
+  T + 45 - 80 units have gone by.
+- The endings follow 0x650e2c, 0x650f00 and 0x650fc5, with the recorded paths of blocks 32 to 34. Missing in them:
+  the lean of Cloud (and any turning of the vehicles) while they follow their paths, the fade that starts before
+  the end, the music fading out in the story (0x65119a), and whatever 0x65161e and the counter at 0xd7d36c change.
+  Whether Cloud's bike should stay with him while he gets off it has not been checked.
+- Only three sounds are played (the Motor Ball coming, an enemy being defeated and the brakes of the endings), once
+  each and by their number; ff7.exe loops some of them and has others. There are no sparks, and the music is the one
+  the field was playing. None of the sounds has been heard in game yet.
+- The animation Cloud leans with (the fifth one) was picked from its frames.
+- The HUD is drawn with the debug draw.
+- The arcade has no screen to retry or show the best score.
+- The animations of the swings were picked from how they move the sword.
+- The bike only plays its riding animation (`lgaa`). The model table gives it `kgaa` first, but that one has the bones
+  of the truck. `mgaa` and `ngaa` move it away (probably falls, with `igaa` and `jgaa` of Cloud) and `ogaa` and `pgaa`
+  have not been checked.
+- Only `high-us.lgp` is read, the name in other languages has not been checked.
 
 ## Field: dialog text codes that are not converted
 

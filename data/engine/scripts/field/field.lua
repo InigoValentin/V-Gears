@@ -14,18 +14,19 @@ load_field_map_request = function(map_name, point_name)
     end
 end
 
---- Starts a minigame (the MINIGAME opcode).
+--- Starts a minigame (the MINIGAME opcode), and goes on to a field when it ends.
 --
--- The minigames are not implemented yet: the game goes on as if the minigame had been played, and
--- jumps to the field that the original game goes to when it ends. The scripts of that field decide
--- from the state of the game what comes next (the bike of blackbgb leads to the fight against the
--- Motor Ball, because the script of the field set that state before starting the minigame).
+-- Only the motorbike chase (0) is implemented. The others are skipped: the game goes on as if they
+-- had been played. The scripts of the field it goes on to decide from the state of the game what
+-- comes next.
 --
 -- @param game Number of the minigame.
 -- @param map_name Field where the game goes on.
 -- @param point_name Point of that field where the player is placed.
 minigame = function(game, map_name, point_name)
-    print("The minigame " .. tostring(game) .. " is not implemented: skipping it.")
+    if not (game == 0 and Highway.play()) then
+        print("The minigame " .. tostring(game) .. " is not available: skipping it.")
+    end
     load_field_map_request(map_name, point_name)
 end
 

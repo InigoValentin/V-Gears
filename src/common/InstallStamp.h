@@ -80,8 +80,9 @@ namespace VGears{
          * - 21: The attacks of the enemies have their additional effect, which tells the ones that flee.
          * - 22: The data of the reels of Cait Sith has what Transform adds to the stats.
          * - 23: And how Cait Sith grows with Transform.
+         * - 24: The field models part also converts the models and the data of the motorbike chase.
          */
-        const int DATA_VERSION = 23;
+        const int DATA_VERSION = 24;
 
         /**
          * Name of the file, in the installation directory.

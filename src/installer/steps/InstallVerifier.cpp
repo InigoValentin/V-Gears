@@ -209,6 +209,7 @@ VerifyResult VerifyInstallation(
     for (const char* file : {"cloud.mesh", "cloud.skeleton", "cloud.material"})
         check.File(field_models, std::string("game/field/models/") + file);
     check.Files(field_models, "game/field/models", ".mesh", 100);
+    check.File(field_models, "game/minigame/highway/highway.lua");
 
     const std::string world = "World map";
     for (const char* file : {"WM0.MAP", "WM2.MAP", "WM3.MAP"}) check.File(world, std::string("game/world/maps/") + file);

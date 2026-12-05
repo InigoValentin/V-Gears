@@ -3,5 +3,7 @@ vgears_tests(
     BattleScene.cpp
     BattleSceneReader.cpp
     DiskImage.cpp
+    HighwayData.cpp
+    HighwayExe.cpp
     Lzs.cpp
 )

@@ -48,6 +48,8 @@
 #include "formats/worldmap/WorldmapFileManager.h"
 #include "modules/worldmap/WorldmapBinds.h"
 #include "modules/worldmap/WorldmapModule.h"
+#include "modules/minigame/HighwayModule.h"
+#include "modules/minigame/MinigameBinds.h"
 
 /**
  * Main application function
@@ -122,6 +124,9 @@ int main(int argc, char *argv[]){
           "./game/battle/models/", "FileSystem", "BATTLE_MODELS", true
         );
         Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+          "./game/minigame/highway/", "FileSystem", "MINIGAME_MODELS"
+        );
+        Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
           "./engine/ui/", "FileSystem", "SCREENS"
         );
         Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
@@ -163,10 +168,13 @@ int main(int argc, char *argv[]){
         auto battle_manager = std::make_unique<BattleManager>();
         auto console = std::make_unique<Console>();
         auto worldMapModule = std::make_unique<VGears::WorldmapModule>();
+        auto highway_module = std::make_unique<VGears::HighwayModule>();
 
         // Initialize after game managers because it attaches them to script.
         auto script_manager = std::make_unique<ScriptManager>(
-          std::vector<ScriptManager::ModuleBinder>{&BindBattleModule, &VGears::BindWorldmapModule}
+          std::vector<ScriptManager::ModuleBinder>{
+            &BindBattleModule, &VGears::BindWorldmapModule, &VGears::BindMinigameModule
+          }
         );
 
         // Set base listener for usual game modules.
