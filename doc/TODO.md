@@ -127,15 +127,18 @@ until the player moves away.
 - Winning against a weapon has only been checked in a simulation, not in the game.
 - The enemy scripts read and write the game variables by one byte of offset (the first 256 bytes). This was checked
   with the scripts of the Ruby, Emerald and Ultimate Weapons only. It affects the battles of the fields too.
-- There is no game over, so a lost battle goes back to the map.
-- When the time of the battle with the Emerald Weapon runs out, it ends without results, as there is no game over.
+- A lost battle shows the game over screen, which goes back to the begin menu. It has not been checked with a
+  battle of the world map, nor what is left of the map behind the menu.
+- When the time of the battle with the Emerald Weapon runs out, it ends without results and not with a game over.
+  What ff7.exe does has not been checked.
 - An enemy that starts a battle with no health doesn't end it. It only happens with test data: the Ultimate Weapon
   has the health that its first battle, in Mideel, saves (bytes 91 to 93 of the game variables, the highest first).
 
 ## World map: catching a Chocobo
 
-The battle doesn't end when the Chocobo is the only enemy left (found testing in the game). Because of it, riding
-the caught Chocobo, getting off it and using it in the stables have not been tested.
+Catching one and riding it have been checked in automated runs only. Using it in the stables has not been tested.
+
+An enemy that flees hides before its escape is seen, and if nobody else is left the battle ends without it.
 
 ## World map: wrapping around
 
@@ -149,9 +152,12 @@ chosen by eye.
 
 ## World map: open points from testing
 
-- Yuffie can still be found after she joins, until the player enters a field and leaves it. The cause is not known.
-  The test had the bit that makes her available in `WorldMapDebug.variables`, which are written again every time
-  the map is loaded.
+- Yuffie being found after she joins was not reproduced (2026-12-05): after a battle with her, and after the
+  bit 3112 is cleared in the field of the scene as it does when she joins, the map comes back without her. The
+  dialogs of the scene were not played in that run. A line for that bit in `WorldMapDebug.variables` makes her
+  available again every time the map is loaded, as the test setup did. It was also reported that visiting a
+  place and leaving it ends it, which that line does not explain. To check by hand, with an empty
+  `WorldMapDebug.variables`.
 - The Diamond Weapon walks further than the user expects. Its speeds, directions and counts are the ones of its
   script, and ff7.exe ignores the terrain for them: it reaches the beach after about 1:41 and stops on a hillside
   after 2:14, at the mesh (22.8, 14.3). Where the original stops has to be compared.

@@ -26,6 +26,7 @@
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
 #include "engine/script/ScriptManager.h"
+#include "engine/Timer.h"
 #include "engine/ui/DialogsManager.h"
 #include "modules/worldmap/WorldmapConstants.h"
 #include "modules/worldmap/WorldmapData.h"
@@ -87,7 +88,8 @@ namespace VGears {
 
     bool WorldmapModule::frameStarted(const Ogre::FrameEvent& event){
         if (!initialized_ || player_entity_ == nullptr || paused_for_battle_) return true;
-        const Ogre::Real delta_time = event.timeSinceLastFrame;
+        // The time of the game, not the real one: it follows the game speed (F3, F4 and F5).
+        const Ogre::Real delta_time = ::Timer::getSingleton().GetGameTimeDelta();
         // A menu or the pause screen is open: nothing moves and there are no battles. The buttons used
         // in it must not count when it closes.
         if (EntityManager::getSingleton().IsPaused()){

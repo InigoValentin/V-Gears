@@ -10,6 +10,7 @@ set(VGEARS_LUA_SPECS
     specs/scripts_load.lua
     specs/menu_helpers.lua
     specs/character_abilities.lua
+    specs/battle_ai_lists.lua
     specs/battle_calculation.lua
     specs/battle_formulas.lua
     specs/battle_start.lua

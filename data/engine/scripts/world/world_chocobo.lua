@@ -65,12 +65,13 @@ local function colour_entity(name, colour)
 end
 
 --- Gives the Chocobo and the submarine the colours that the init of the map asks for.
--- @param chocobo Name of the colour of the Chocobo of the player, nil for a wild one.
+-- @param chocobo Name of the colour of the Chocobo of the player, nil for a wild one, which is yellow
+-- (ff7.exe, 0x757C28, gives its model the first colour of the table).
 -- @param submarine Name of the colour of the submarine, or nil.
 WorldChocobo.apply_colours = function(chocobo, submarine)
     local container = EntityContainer["WorldMapChocobo"]
     if container ~= nil and container.set_color then container:set_color(chocobo or "yellow") end
-    colour_entity("WorldMapChocobo", chocobo and WorldChocobo.COLOURS[chocobo])
+    colour_entity("WorldMapChocobo", WorldChocobo.COLOURS[chocobo or "yellow"])
     colour_entity("WorldMapSubmarine", submarine and WorldChocobo.SUBMARINE_COLOURS[submarine])
 end
 

@@ -25,6 +25,7 @@
 #include "decompiler/world/WorldEngine.h"
 #include "decompiler/world/WorldCodeGenerator.h"
 #include "decompiler/world/WorldDisassembler.h"
+#include "decompiler/world/WorldModelNames.h"
 
 namespace{
 
@@ -173,41 +174,8 @@ void WorldKernelCallInstruction::ProcessInst(
                 std::string type = stack.Pop()->GetString();
                 std::string comment = "-- ";
                 try{
-                    // The names come from the model tables of ff7.exe, see WorldModelTable.h.
-                    switch (std::stoi(type)){
-                        case 0: comment += "Cloud"; break;
-                        case 1: comment += "Tifa"; break;
-                        case 2: comment += "Cid"; break;
-                        case 3: comment += "Highwind"; break;
-                        case 4: comment += "Chocobo"; break;
-                        case 5: comment += "Tiny Bronco"; break;
-                        case 6: comment += "Buggy"; break;
-                        case 7: comment += "Cannon"; break;
-                        case 8: comment += "Warship"; break;
-                        case 9: comment += "Tail"; break;
-                        case 10: comment += "Diamond Weapon"; break;
-                        case 11: comment += "Ultimate Weapon"; break;
-                        case 12: comment += "Condor"; break;
-                        case 13: comment += "Submarine"; break;
-                        case 14: comment += "Gold Saucer"; break;
-                        case 15: comment += "Rocket"; break;
-                        case 16: comment += "Rocket Base"; break;
-                        case 17: comment += "Gernika"; break;
-                        case 18: comment += "Underwater mark"; break;
-                        case 19: comment += "Chocobo (2)"; break;
-                        case 20: comment += "Midgar cannon"; break;
-                        case 21: comment += "Snowpole 1"; break;
-                        case 22: comment += "Snowpole 2"; break;
-                        case 23: comment += "Snowpole 3"; break;
-                        case 24: comment += "Barrier"; break;
-                        case 25: comment += "Rock"; break;
-                        case 26: comment += "Coral key"; break;
-                        case 27: comment += "Sea object"; break;
-                        case 28: comment += "Submarine (2)"; break;
-                        case 29: comment += "Ruby Weapon"; break;
-                        case 30: comment += "Emerald Weapon"; break;
-                        default: comment += "??"; break;
-                    }
+                    const char* name = WorldModelName(std::stoi(type));
+                    comment += name != nullptr ? name : "??";
                 }
                 catch (std::invalid_argument&){}
                 func = "LoadModel(" + type + "); " + comment;
