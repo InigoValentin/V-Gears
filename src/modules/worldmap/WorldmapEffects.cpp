@@ -118,17 +118,19 @@ namespace VGears {
     void WorldmapModule::SetYuffieLevel(const int level){encounters_.SetYuffieLevel(level);}
 
     /// A white texture, for the texture units that only add a colour.
-    static const char* WhiteTexture(){
-        static const char* const NAME = "WorldMapWhite";
-        if (!Ogre::TextureManager::getSingleton().resourceExists(NAME)){
-            Ogre::TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
-              NAME, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, Ogre::TEX_TYPE_2D, 1, 1, 0,
-              Ogre::PF_A8R8G8B8, Ogre::TU_STATIC
-            );
-            Ogre::uint32 white = 0xffffffff;
-            texture->getBuffer()->blitFromMemory(Ogre::PixelBox(1, 1, 1, Ogre::PF_A8R8G8B8, &white));
-        }
-        return NAME;
+    /// The texture is set with its pointer: by name, it isn't found from the materials of other groups.
+    static Ogre::TexturePtr WhiteTexture(){
+        const Ogre::String name = "WorldMapWhite";
+        Ogre::TextureManager& manager = Ogre::TextureManager::getSingleton();
+        Ogre::TexturePtr texture = manager.getByName(name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
+        if (!texture.isNull()) return texture;
+        texture = manager.createManual(
+          name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, Ogre::TEX_TYPE_2D, 1, 1, 0,
+          Ogre::PF_A8R8G8B8, Ogre::TU_STATIC
+        );
+        Ogre::uint32 white = 0xffffffff;
+        texture->getBuffer()->blitFromMemory(Ogre::PixelBox(1, 1, 1, Ogre::PF_A8R8G8B8, &white));
+        return texture;
     }
 
     void WorldmapModule::SetEntityColour(
@@ -159,7 +161,8 @@ namespace VGears {
             const unsigned short count = pass->getNumTextureUnitStates();
             if (count < 2 || pass->getTextureUnitState(count - 1)->getName() != "colour_taken"){
                 for (const char* unit_name : {"colour_added", "colour_taken"}){
-                    Ogre::TextureUnitState* unit = pass->createTextureUnitState(WhiteTexture());
+                    Ogre::TextureUnitState* unit = pass->createTextureUnitState();
+                    unit->setTexture(WhiteTexture());
                     unit->setName(unit_name);
                 }
             }

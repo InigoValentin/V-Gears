@@ -37,6 +37,7 @@ vgears_sources(
     WorldParticleInstaller.cpp
     WorldInstaller.cpp
     WorldModelInstaller.cpp
+    WorldScriptComments.cpp
     WorldScriptInstaller.cpp
     WorldTextInstaller.cpp
 )
