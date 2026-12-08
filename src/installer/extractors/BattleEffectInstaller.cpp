@@ -73,11 +73,18 @@ std::string EffectRsdValue(const std::string& line){
 /**
  * Gets the contents of a file.
  */
-std::vector<uint8_t> EffectBytes(File& file){
-    file.SetOffset(0);
+std::vector<uint8_t> EffectBytes(const File& file){
     std::vector<uint8_t> bytes(file.GetFileSize());
-    for (uint8_t& byte : bytes) byte = file.readU8();
+    if (!bytes.empty()) file.GetFileBuffer(bytes.data(), 0, file.GetFileSize());
     return bytes;
+}
+
+/**
+ * Gets a text in lower case.
+ */
+std::string EffectLower(std::string text){
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c){return std::tolower(c);});
+    return text;
 }
 
 /**
@@ -94,7 +101,9 @@ class LgpEffectAssets : public EffectAssets{
          */
         LgpEffectAssets(std::vector<LgpEntry>& files, DiskImage& disk_image, const std::string& image_dir):
           files_(files), disk_image_(disk_image), image_dir_(image_dir)
-        {}
+        {
+            for (LgpEntry& entry : files_) index_[EffectLower(entry.name)].push_back(&entry);
+        }
 
         std::vector<uint8_t> ReadFile(const std::string& folder, const std::string& name) override{
             std::string extension = name.substr(name.find_last_of('.') + 1);
@@ -108,12 +117,22 @@ class LgpEffectAssets : public EffectAssets{
         }
 
         Texture ReadTexture(const std::string& folder, const std::string& name) override{
-            const TexFile tex = Open(Find(folder, EffectStem(name) + ".tex"));
-            return {tex.GetWidth(), tex.GetHeight(), tex.GetPaletteCount(), tex.GetPaletteRow()};
+            // The effects ask for the same textures for everything they draw with them.
+            LgpEntry& entry = Find(folder, EffectStem(name) + ".tex");
+            auto known = textures_.find(&entry);
+            if (known == textures_.end()){
+                const TexFile tex = Open(entry);
+                const Texture data{tex.GetWidth(), tex.GetHeight(), tex.GetPaletteCount(), tex.GetPaletteRow()};
+                known = textures_.emplace(&entry, data).first;
+            }
+            return known->second;
         }
 
         std::string SaveImage(const std::string& folder, const std::string& name, unsigned int palette) override{
             LgpEntry& entry = Find(folder, EffectStem(name) + ".tex");
+            // Many effects use the same images.
+            const auto saved = images_.find({&entry, palette});
+            if (saved != images_.end()) return saved->second;
             // The name has the folder of the file, as different folders have files with the same name.
             std::string key = entry.folder.empty() ? "common" : entry.folder;
             if (key.compare(0, PREFIX.size(), PREFIX) == 0) key = key.substr(PREFIX.size());
@@ -122,6 +141,7 @@ class LgpEffectAssets : public EffectAssets{
             Open(entry).SavePng(image_dir_ + image, palette);
             if (!boost::filesystem::exists(image_dir_ + image))
                 throw std::runtime_error("Can't save the image " + image + ".");
+            images_.emplace(std::make_pair(&entry, palette), image);
             return image;
         }
 
@@ -136,17 +156,14 @@ class LgpEffectAssets : public EffectAssets{
          * Finds a file in the folder of the effect, or in the root of the archive.
          */
         LgpEntry& Find(const std::string& folder, const std::string& name){
-            std::string lower = folder;
-            std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c){return std::tolower(c);});
+            const std::string wanted = PREFIX + EffectLower(folder);
             LgpEntry* root = nullptr;
-            for (LgpEntry& entry : files_){
-                std::string entry_name = entry.name;
-                std::transform(entry_name.begin(), entry_name.end(), entry_name.begin(), [](unsigned char c){
-                    return std::tolower(c);
-                });
-                if (entry_name != name) continue;
-                if (entry.folder == PREFIX + lower) return entry;
-                if (entry.folder.empty()) root = &entry;
+            const auto found = index_.find(name);
+            if (found != index_.end()){
+                for (LgpEntry* entry : found->second){
+                    if (entry->folder == wanted) return *entry;
+                    if (entry->folder.empty()) root = entry;
+                }
             }
             if (root != nullptr) return *root;
             // The textures shared by the effects are files of the disk, next to the archive.
@@ -172,6 +189,15 @@ class LgpEffectAssets : public EffectAssets{
         std::list<LgpEntry> disk_files_;
 
         std::string image_dir_;
+
+        /** The files of the archive, by their name in lower case. */
+        std::map<std::string, std::vector<LgpEntry*>> index_;
+
+        /** The data of the textures already read. */
+        std::map<const LgpEntry*, Texture> textures_;
+
+        /** The names of the images already saved, by texture and palette. */
+        std::map<std::pair<const LgpEntry*, unsigned int>, std::string> images_;
 };
 
 }
@@ -389,39 +415,51 @@ void BattleEffectInstaller::WriteRecordedEffects(){
         const EffectRecorder recorder(exe, [&](const std::string& folder, const std::string& name){
             return assets.ReadFile(folder, name);
         });
+        // Some effects are the same, and are recorded only once.
+        std::map<std::string, RecordedFile> recorded;
+        const auto routine = [&](unsigned int effect, EffectKind effect_kind){
+            return recorder.GetRoutine(effect, effect_kind);
+        };
         for (unsigned int effect : EffectRecorder::GetSupportedEffects()){
             WriteRecordedEffect(
-              dir, "magic effect", effect, assets, [&](){return recorder.RecordMagic(effect);}
+              dir, "magic effect", effect, assets, [&](){return recorder.RecordMagic(effect);},
+              routine(effect, EffectKind::MAGIC), recorded
             );
         }
         for (unsigned int effect : EffectRecorder::GetSupportedEnemySkills()){
             WriteRecordedEffect(
-              skill_dir, "enemy skill", effect, assets, [&](){return recorder.RecordEnemySkill(effect);}
+              skill_dir, "enemy skill", effect, assets, [&](){return recorder.RecordEnemySkill(effect);},
+              routine(effect, EffectKind::ENEMY_SKILL), recorded
             );
         }
         for (unsigned int effect : EffectRecorder::GetSupportedEnemyAttacks()){
             WriteRecordedEffect(
-              attack_dir, "enemy attack effect", effect, assets, [&](){return recorder.RecordEnemyAttack(effect);}
+              attack_dir, "enemy attack effect", effect, assets, [&](){return recorder.RecordEnemyAttack(effect);},
+              routine(effect, EffectKind::ENEMY_ATTACK), recorded
             );
         }
         for (unsigned int effect : EffectRecorder::GetSupportedLimits()){
             WriteRecordedEffect(
-              limit_dir, "limit effect", effect, assets, [&](){return recorder.RecordLimit(effect);}
+              limit_dir, "limit effect", effect, assets, [&](){return recorder.RecordLimit(effect);},
+              routine(effect, EffectKind::LIMIT), recorded
             );
         }
         for (unsigned int hit : EffectRecorder::GetSupportedLimitHits()){
             WriteRecordedEffect(
-              limit_hit_dir, "limit hit", hit, assets, [&](){return recorder.RecordLimitHit(hit);}
+              limit_hit_dir, "limit hit", hit, assets, [&](){return recorder.RecordLimitHit(hit);},
+              routine(hit, EffectKind::LIMIT_HIT), recorded
             );
         }
         for (unsigned int impact : EffectRecorder::GetSupportedImpacts()){
             WriteRecordedEffect(
-              impact_dir, "impact", impact, assets, [&](){return recorder.RecordImpact(impact);}
+              impact_dir, "impact", impact, assets, [&](){return recorder.RecordImpact(impact);},
+              routine(impact, EffectKind::IMPACT), recorded
             );
         }
         for (unsigned int effect : EffectRecorder::GetSupportedSummons()){
             WriteRecordedEffect(
-              summon_dir, "summon effect", effect, assets, [&](){return recorder.RecordSummon(effect);}
+              summon_dir, "summon effect", effect, assets, [&](){return recorder.RecordSummon(effect);},
+              routine(effect, EffectKind::SUMMON), recorded
             );
         }
     }
@@ -432,21 +470,35 @@ void BattleEffectInstaller::WriteRecordedEffects(){
 
 void BattleEffectInstaller::WriteRecordedEffect(
   const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
-  const std::function<Recording()>& record
+  const std::function<Recording()>& record, const std::string& routine, std::map<std::string, RecordedFile>& files
 ){
     // An effect that fails doesn't stop the others.
     try{
-        // It's written once it's complete, so a failure doesn't leave half a file.
-        std::ostringstream text;
-        RecordedEffects::WriteHeader(text);
-        const Recording recording = record();
-        if (recording.approximate > 0 || recording.left_out > 0){
-            std::cout << "The " << kind << " " << effect << " isn't exact: " << recording.approximate
-              << " places are approximate and " << recording.left_out << " shapes are left out." << std::endl;
+        // Says if what was recorded isn't all as in the game.
+        const auto report = [&](unsigned int approximate, unsigned int left_out){
+            if (approximate == 0 && left_out == 0) return;
+            std::cout << "The " << kind << " " << effect << " isn't exact: " << approximate
+              << " places are approximate and " << left_out << " shapes are left out." << std::endl;
+        };
+        RecordedFile recorded;
+        const auto same = routine.empty() ? files.end() : files.find(routine);
+        if (same != files.end()){
+            recorded = same->second;
+            report(recorded.approximate, recorded.left_out);
         }
-        RecordedEffects::WriteEffect(text, recording, assets);
+        else{
+            std::ostringstream text;
+            RecordedEffects::WriteHeader(text);
+            const Recording recording = record();
+            report(recording.approximate, recording.left_out);
+            RecordedEffects::WriteEffect(text, recording, assets);
+            recorded = {text.str(), recording.approximate, recording.left_out};
+            // One that reads its number could do something else with another.
+            if (!routine.empty() && !recording.reads_number) files.emplace(routine, recorded);
+        }
+        // It's written once it's complete, so a failure doesn't leave half a file.
         std::ofstream file(dir + std::to_string(effect) + ".lua");
-        file << text.str();
+        file << recorded.text;
         file.close();
         if (!file) throw std::runtime_error("Can't write its file.");
     }

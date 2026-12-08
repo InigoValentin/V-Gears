@@ -40,6 +40,10 @@
 - The results are applied as the original game does: in the story the HP of the characters is scaled by the damage they took, and in the arcade the score is stored for the GP reward.
 - Parts of the chase are approximations. The other minigames are still skipped.
 
+### Installer
+
+- Recording the battle effects takes about a third of the time it did: the files of the effects are read once, and effects that are the same are recorded once. What is installed doesn't change.
+
 ## 0.6.1
 
 Changes since 0.6.0. Most of the work went into the debug tools and into making the game work at any window size and in full screen.

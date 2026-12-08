@@ -19,6 +19,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 #include <OgreResourceGroupManager.h>
@@ -120,6 +121,15 @@ class BattleEffectInstaller{
         void WriteBattleCameras();
 
         /**
+         * The file of a recorded effect, for the others that are the same.
+         */
+        struct RecordedFile{
+            std::string text;
+            unsigned int approximate;
+            unsigned int left_out;
+        };
+
+        /**
          * Records an effect and writes its file, NUMBER.lua. Failures are only reported.
          *
          * @param[in] dir Directory of the file.
@@ -127,10 +137,14 @@ class BattleEffectInstaller{
          * @param[in] effect Number of the effect.
          * @param[in] assets Files of the effects.
          * @param[in] record Records the effect.
+         * @param[in] routine What the effect runs (see EffectRecorder::GetRoutine), empty if it is never the same
+         * as another. If there is a file of the same routine, it is written without recording the effect.
+         * @param[in,out] files The files that others can use, by routine.
          */
         static void WriteRecordedEffect(
           const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
-          const std::function<Recording()>& record
+          const std::function<Recording()>& record, const std::string& routine,
+          std::map<std::string, RecordedFile>& files
         );
 
         /**

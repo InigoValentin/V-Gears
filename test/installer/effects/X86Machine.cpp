@@ -82,3 +82,23 @@ BOOST_AUTO_TEST_CASE(emulator_errors){
     BOOST_CHECK_THROW(machine.Call(CODE + 1), std::runtime_error);
     BOOST_CHECK_NO_THROW(machine.Call(CODE));
 }
+
+BOOST_AUTO_TEST_CASE(emulator_watched_byte){
+    // mov eax, [esp + 4]; mov al, [eax]; ret
+    X86Machine machine(MakeImage({0x8b, 0x44, 0x24, 0x04, 0x8a, 0x00, 0xc3}));
+    const uint32_t byte = X86Machine::SCRATCH + 2;
+    machine.WriteByte(byte, 7);
+    machine.Watch(byte);
+    // Writing it, and reading the ones next to it, isn't reading it.
+    machine.WriteByte(byte, 8);
+    machine.Call(CODE, {byte - 1});
+    machine.Call(CODE, {byte + 1});
+    BOOST_CHECK(!machine.WasRead());
+    machine.Call(CODE, {byte});
+    BOOST_CHECK(machine.WasRead());
+    // Reads of this program count too, also as part of a number.
+    machine.Watch(byte);
+    BOOST_CHECK(!machine.WasRead());
+    machine.ReadDword(byte - 2);
+    BOOST_CHECK(machine.WasRead());
+}
