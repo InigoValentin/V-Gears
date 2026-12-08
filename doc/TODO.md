@@ -105,12 +105,6 @@ In the original they are chained. Their effects have not been compared with the 
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 
-## Installer: recording the battle effects is slow
-
-It takes most of the time of the battle parts (about 25 minutes in a debug build), because ff7.exe runs in an x86
-emulator on one core, several times for each effect. It is a separate part (`battle-effects`) so the rest can be
-installed without it. To try: an optimized build (not measured), and recording several effects in parallel.
-
 ## World map: what is kept
 
 The vehicles and the Diamond, Ultimate and Ruby Weapons stay where they were left, between fields and in saved
