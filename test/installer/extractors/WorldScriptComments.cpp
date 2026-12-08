@@ -77,7 +77,7 @@ BOOST_AUTO_TEST_CASE(TestWorldScriptCommentsMessages){
     }
     const WorldScriptComments::Messages messages = WorldScriptComments::ReadMessages(path.string());
     boost::filesystem::remove(path);
-    BOOST_CHECK_EQUAL(messages.at(3), "{Tifa} \"Hi\" there / [A] [button]");
+    BOOST_CHECK_EQUAL(messages.at(3), "{Tifa} \"Hi\" there / [A][button]");
     BOOST_CHECK_EQUAL(messages.at(4), std::string(80, 'a') + "...");
     BOOST_CHECK(WorldScriptComments::ReadMessages(path.string()).empty());
 }
