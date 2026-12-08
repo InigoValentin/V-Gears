@@ -43,6 +43,7 @@
 ### Installer
 
 - Recording the battle effects is much faster (under 2 minutes instead of 25 in a debug build on a 14 core computer): the files of the effects are read once, effects that are the same are recorded once, and up to 8 are recorded at the same time. What is installed doesn't change.
+- After an update, only the parts that the installer now converts differently are reported as outdated, instead of all of them. A change to the minigame no longer asks to record the battle effects again.
 
 ## 0.6.1
 
