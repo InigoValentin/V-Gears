@@ -65,8 +65,7 @@ namespace VGears{
             // See DATA_VERSION for what each version changed.
             static const std::map<std::string, int> versions = {
               {"kernel", 23},
-              // 18 and not 17: some fields installed with 17 have the depths of their backgrounds wrong.
-              {"fields", 18},
+              {"fields", 25},
               {"field-models", 24},
               // 14 has the changes of 12, which an installation with 13 doesn't have.
               {"world-map", 14},

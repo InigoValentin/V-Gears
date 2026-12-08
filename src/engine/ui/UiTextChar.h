@@ -30,6 +30,9 @@ struct TextChar{
       skip(false),
       variable(""),
       variable_len(0),
+      variable_width(0),
+      variable_hex(false),
+      fixed_width(false),
       pause_ok(false),
       pause_time(0.0f),
       next_page(false),
@@ -63,6 +66,22 @@ struct TextChar{
      * If the character is a variable, the variable length.
      */
     unsigned int variable_len;
+
+    /**
+     * If the character is a variable, the least characters of its value, which is aligned to the
+     * right.
+     */
+    unsigned int variable_width;
+
+    /**
+     * If the character is a variable, whether its value is shown in hexadecimal.
+     */
+    bool variable_hex;
+
+    /**
+     * Indicates if the character takes the same width as the others of its kind.
+     */
+    bool fixed_width;
 
     /**
      * Indicates if the OK button has been pressed during a text pause.

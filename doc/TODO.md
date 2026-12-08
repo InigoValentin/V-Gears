@@ -105,12 +105,6 @@ In the original they are chained. Their effects have not been compared with the 
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 
-## Installer: recording the battle effects is slow
-
-It takes most of the time of the battle parts (about 25 minutes in a debug build), because ff7.exe runs in an x86
-emulator on one core, several times for each effect. It is a separate part (`battle-effects`) so the rest can be
-installed without it. To try: an optimized build (not measured), and recording several effects in parallel.
-
 ## World map: what is kept
 
 The vehicles and the Diamond, Ultimate and Ruby Weapons stay where they were left, between fields and in saved
@@ -424,13 +418,12 @@ Approximated or missing:
   have not been checked.
 - Only `high-us.lgp` is read, the name in other languages has not been checked.
 
-## Field: dialog text codes that are not converted
+## Field: dialog texts
 
-The variable code (`FE DE`, a number given by `MPARA` or `MPRA2`) is implemented. These codes still show as
-`[MISSING 0xFE xx]` in the converted dialogs: `E1` (about 30 uses, it looks like a tab or spacing, as in
-"Current GP[E1] GP"), `E2` (7 uses, button icons, followed by characters such as `@#&`) and `E9` (32 uses,
-it looks like a spacer, as in "1BET [E9]100[E9]gil"). Their meaning has not been checked. No documentation
-for them was found.
+The codes for numbers in columns (`FE E1`), hexadecimal numbers (`FE DF`), texts kept in the variables (`FE E2`) and
+characters of the same width (`FE E9`) are converted as ff7.exe reads them, but they have not been tried in the game.
+`FE DA` (flash) and `FE DB` (rainbow) are still ignored. Some debug texts show `[MISSING CHAR ..]`, and the font has
+no glyph for the marks around "FIN" (`5E`).
 
 ## Field: colne_3, the guards can trap the player
 
@@ -482,15 +475,6 @@ them. All formations were played with their real AI scripts in a simulation outs
 - How the formation flags are copied to the combatant flags of ff7.exe was not located: they have the same bit
   numbers.
 - The meaning of the `direction` flag is not verified, and the engine doesn't read it.
-
-## Field: replaying a background animation can leave scripts waiting forever
-
-`Background2D::PlayAnimation` removes the entry of an animation that is already playing, with the list of the scripts
-that wait for it (`animation_sync`), and doesn't let them continue. Replaying an animation that a script waits for
-would leave that script stopped.
-
-Found by reading the code. No case is known in the game: no use of these functions was found in the installer or in
-the engine scripts. The fix is to continue the waiting scripts, or to move them to the new entry.
 
 ## Field: tutorials of the menus (`TUTOR`)
 

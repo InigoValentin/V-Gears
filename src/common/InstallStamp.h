@@ -82,8 +82,10 @@ namespace VGears{
          * - 22: The data of the reels of Cait Sith has what Transform adds to the stats.
          * - 23: And how Cait Sith grows with Transform.
          * - 24: The field models part also converts the models and the data of the motorbike chase.
+         * - 25: The dialogs of the fields have the codes for numbers in columns, texts kept in the variables and
+         *   characters of the same width, and keep the spaces between two of them.
          */
-        const int DATA_VERSION = 24;
+        const int DATA_VERSION = 25;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

@@ -309,12 +309,33 @@ void FieldTextWriter::Write(const std::vector<u8>& script_section_buffer, std::s
                     AddText(dialog);
                     logger_->Log("<pause_ok />");
                 }
-                else if (temp2 == 0xDE){
+                else if (temp2 == 0xDE || temp2 == 0xDF || temp2 == 0xE1){
                     // A variable: a number that the script gives to the window (MPARA, MPRA2).
                     // The codes of a dialog are numbered from zero, in the order they appear.
+                    // 0xDF shows it in hexadecimal, and 0xE1 at the right of 5 columns
+                    // (ff7.exe, 0x6323e5).
                     AddText(dialog);
-                    logger_->Log("<variable name=\"var" + IntToString(variable_count) + "\" />");
+                    std::string format;
+                    if (temp2 == 0xDF) format = " format=\"hex\"";
+                    else if (temp2 == 0xE1) format = " width=\"5\"";
+                    logger_->Log("<variable name=\"var" + IntToString(variable_count) + "\"" + format + " />");
                     variable_count ++;
+                }
+                else if (temp2 == 0xE2){
+                    // A text kept in the saved variables of the game, such as the name of a chocobo:
+                    // where it starts and its length follow (ff7.exe, 0x63260e).
+                    const u16 start = GetU16LE(offset + 1);
+                    const u16 length = GetU16LE(offset + 3);
+                    offset += 4;
+                    AddText(dialog);
+                    logger_->Log(
+                      "<stored_text offset=\"" + IntToString(start) + "\" length=\"" + IntToString(length) + "\" />"
+                    );
+                }
+                else if (temp2 == 0xE9){
+                    // Starts or ends the characters of the same width (ff7.exe, 0x6dd4cd).
+                    AddText(dialog);
+                    logger_->Log("<fixed_width />");
                 }
                 else if (temp2 == 0xDD){
                     u16 wait = GetU16LE(offset + 1);
@@ -378,6 +399,9 @@ void FieldTextWriter::AddText(std::vector< unsigned char >& text){
     str = Ogre::StringUtil::replaceAll(str, "'", "&apos;");
     str = Ogre::StringUtil::replaceAll(str, "<", "&lt;");
     str = Ogre::StringUtil::replaceAll(str, ">", "&gt;");
+    // The XML reader drops a text between two elements that is only spaces or line breaks, unless
+    // it is a CDATA section.
+    if (str.find_first_not_of(" \r\n") == std::string::npos) str = "<![CDATA[" + str + "]]>";
     logger_->Log(str);
     text.clear();
 }
