@@ -20,6 +20,7 @@
 
 #include <functional>
 #include <map>
+#include <ostream>
 #include <string>
 #include <vector>
 #include <OgreResourceGroupManager.h>
@@ -140,11 +141,13 @@ class BattleEffectInstaller{
          * @param[in] routine What the effect runs (see EffectRecorder::GetRoutine), empty if it is never the same
          * as another. If there is a file of the same routine, it is written without recording the effect.
          * @param[in,out] files The files that others can use, by routine.
+         * @param[out] notes Where to say what isn't exact.
+         * @param[out] warnings Where to report the failures.
          */
         static void WriteRecordedEffect(
           const std::string& dir, const std::string& kind, unsigned int effect, EffectAssets& assets,
           const std::function<Recording()>& record, const std::string& routine,
-          std::map<std::string, RecordedFile>& files
+          std::map<std::string, RecordedFile>& files, std::ostream& notes, std::ostream& warnings
         );
 
         /**

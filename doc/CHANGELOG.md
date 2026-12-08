@@ -42,7 +42,7 @@
 
 ### Installer
 
-- Recording the battle effects takes about a third of the time it did: the files of the effects are read once, and effects that are the same are recorded once. What is installed doesn't change.
+- Recording the battle effects is much faster (under 2 minutes instead of 25 in a debug build on a 14 core computer): the files of the effects are read once, effects that are the same are recorded once, and up to 8 are recorded at the same time. What is installed doesn't change.
 
 ## 0.6.1
 
