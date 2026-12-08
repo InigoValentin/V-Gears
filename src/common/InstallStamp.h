@@ -34,8 +34,9 @@ namespace VGears{
         /**
          * Version of the converted data.
          *
-         * Increase it when the installer converts something differently, so the installations made before have to
-         * be done again. The parts installed with an older version are reported as outdated.
+         * Increase it when the installer converts something differently, and set the new number to the parts that
+         * convert it in the list of RequiredVersion (InstallStamp.cpp), so the ones installed before have to be
+         * installed again. The other parts stay as they are.
          *
          * - 1: First version of the record.
          * - 2: The converted data moved from "data" to "game".
@@ -83,6 +84,15 @@ namespace VGears{
          * - 24: The field models part also converts the models and the data of the motorbike chase.
          */
         const int DATA_VERSION = 24;
+
+        /**
+         * Gets the last version of the data that changed what a part installs: the part has to be installed again
+         * if it was installed with an older one.
+         *
+         * @param[in] part Name of the part, as in the command line of the installer.
+         * @return The version. The current one for a part that is not known.
+         */
+        int RequiredVersion(const std::string& part);
 
         /**
          * Name of the file, in the installation directory.

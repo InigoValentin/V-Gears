@@ -224,6 +224,12 @@ struct Recording{
     unsigned int approximate = 0;
     /** Number of shapes drawn on the screen that aren't recorded. */
     unsigned int left_out = 0;
+
+    /**
+     * True if the effect read its own number. If it didn't, the others with the same routine (see
+     * EffectRecorder::GetRoutine) have this same recording.
+     */
+    bool reads_number = false;
     /**
      * For the effects that go from the caster to the target, how far from it the caster is, along the z axis. Their
      * places are in the scene, with the target at its origin. 0 for the others.

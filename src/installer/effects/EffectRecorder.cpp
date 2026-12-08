@@ -406,6 +406,15 @@ namespace{
         return call + 5 + exe.ReadDword(call + 1);
     }
 
+    /** The function of an effect in the table of its kind. Only for the kinds that have one. */
+    uint32_t TableFunction(const ExeImage& exe, Kind kind, unsigned int number){
+        return exe.ReadDword((
+          kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE
+          : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_TABLE
+          : IsLimit(kind) ? LIMIT_TABLE : MAGIC_TABLE
+        ) + 4 * number);
+    }
+
     /**
      * Runs an effect.
      *
@@ -943,11 +952,9 @@ namespace{
         // The impacts have no function of their own.
         const uint32_t function = summon ? SummonFunction(exe, effect)
           : kind == Kind::IMPACT ? 0
-          : exe.ReadDword((
-            kind == Kind::ENEMY_SKILL ? ENEMY_SKILL_TABLE
-            : kind == Kind::ENEMY_ATTACK ? ENEMY_ATTACK_TABLE
-            : IsLimit(kind) ? LIMIT_TABLE : MAGIC_TABLE
-          ) + 4 * number);
+          : TableFunction(exe, kind, number);
+        // Everything above gives the effect its number: from here, reading it is noted.
+        machine.Watch(ACTORS + CASTER * ACTOR_SIZE + ACTOR_EFFECT);
         if (kind == Kind::IMPACT) machine.Call(SHOW_IMPACT, {TARGET, effect});
         else machine.Call(function, {1u << TARGET, CASTER});
         if (kind == Kind::LIMIT_HIT) machine.Call(TIFA_HITS + TIFA_HIT_SIZE * effect, {1u << TARGET, CASTER});
@@ -1018,6 +1025,7 @@ namespace{
             }
         }
         recording.ticks = tick;
+        recording.reads_number = machine.WasRead();
         return run;
     }
 
@@ -1399,6 +1407,15 @@ Recording EffectRecorder::RecordSummon(unsigned int effect) const{
     return Record(effect, Kind::SUMMON);
 }
 
+std::string EffectRecorder::GetRoutine(unsigned int effect, EffectKind kind) const{
+    // The summons and Tifa's hits use their number in more ways, and the impacts have no routine of their own.
+    if (kind == Kind::SUMMON || kind == Kind::IMPACT || kind == Kind::LIMIT_HIT) return "";
+    // All that the number changes in the recording, apart from what the effect does when it reads it.
+    return std::to_string(static_cast<int>(kind)) + ":" + std::to_string(TableFunction(exe_, kind, effect))
+      + (UsesImpactList(effect, kind) ? ":impacts" : "")
+      + (kind == Kind::ENEMY_SKILL && effect == CHOCOBUCKLE ? ":creature" : "");
+}
+
 Recording EffectRecorder::Record(unsigned int effect, Kind kind) const{
     bool too_many_points = false;
     try{
@@ -1418,11 +1435,13 @@ Recording EffectRecorder::Record(
     // depends on each thing. All of it with two cameras, to take the camera out.
     std::vector<Run> runs;
     bool directed = false;
+    bool reads_number = false;
     for (unsigned int i = 0; i < 6; i ++){
         runs.push_back(RunEffect(
           exe_, files_, effect, kind, i / 2 == 1 ? SECOND_EXTENT : FIRST_EXTENT, i / 2 == 2, i % 2 == 1, false,
           point_count, too_many_points
         ));
+        reads_number = reads_number || runs.back().recording.reads_number;
         // The limits are done by the caster, and many read where it is without asking for its points.
         if (!runs.back().uses_caster && !IsLimit(kind)) continue;
         // What goes from the caster to the target is recorded as it is, with the caster away from it: there is
@@ -1434,6 +1453,7 @@ Recording EffectRecorder::Record(
         const Run turned = RunEffect(
           exe_, files_, effect, kind, FIRST_EXTENT, false, true, true, point_count, too_many_points
         );
+        reads_number = reads_number || straight.recording.reads_number || turned.recording.reads_number;
         runs = {straight, turned, straight, turned, straight, turned};
         break;
     }
@@ -1454,6 +1474,7 @@ Recording EffectRecorder::Record(
     }
 
     Recording recording = first.recording;
+    recording.reads_number = reads_number;
     if (directed){
         recording.distance = CasterDistance(kind);
         if (first.caster_point >= 0){
