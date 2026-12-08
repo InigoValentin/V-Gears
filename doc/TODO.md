@@ -18,6 +18,14 @@ the `dialog_open` and `Start script` lines with log level 3.
 layer of mds5_4 has no such opcodes and still scrolls with the rest, and it is not known why it should
 not.
 
+Played (2026-12-09): the parallax check of the field opcodes fails, both backgrounds move at the same speed and
+there is no parallax.
+
+## Field: game over opcode
+
+Tested by hand (2026-12-09): running the command from the test list takes the player to the map, an FMV plays and
+the next map loads. The game over never triggers. To find out why (the command, or the opcode).
+
 ## Battle: recruits that remain untested
 
 Yuffie, Vincent and Cait Sith remain untested: the level they join with (`Characters.join` in `system.lua`)
@@ -49,6 +57,7 @@ Vincent's transformations are done (`BattleUi:transform`), with these points ope
   the AI script is, are inferred. Chaos uses one animation for both.
 - That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.
 - Not played by hand.
+- The transformations should use a transparency transition (the model fades from one form to the other).
 
 ## Battle: effects that are missing
 
@@ -70,8 +79,20 @@ Many effects that are recorded also add parts to the third list of callbacks of 
 impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
 attacks, and a few of them fail then.
 
+Not working (2026-12-09), found playing:
+
+- Carry Armor's arm grab: the character is not grabbed or moved, and can still act and be targeted.
+- Bottomswell never uses Water Bubble. The messages "Appear" and "Banish" show in the bar, but nothing happens.
+- Counter linked with Master Summon does nothing.
+- Ultima and Pandora's Box don't cover the whole screen.
+- Slow shows a white orb, its texture is missing.
+- Reno's Pyramid is drawn behind Reno instead of over the character.
+- Time Damage was not tested (the user doesn't know how to trigger it, see the test list).
+- Cait Sith's Transform and Vincent's Satan Slam were not seen yet.
+
 Tifa's limits are done one at a time, and the techniques after the first one use the normal attack animation.
-In the original they are chained. Their effects have not been compared with the original.
+In the original they are chained. Their effects have not been compared with the original. To do: her limit must
+also have a reel, and she must run every technique she has learned, one after another, up to her limit level.
 
 ## Battle: effects that are not exact
 
@@ -94,6 +115,10 @@ In the original they are chained. Their effects have not been compared with the 
     summon, and that Master Summon casts the last summon (some guides say a random one).
   - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
     value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
+
+## Battle: names of the attacks
+
+Not every attack should show its name in the bar above the windows. Which ones do has to be checked.
 
 ## Battle: not checked in the game
 
@@ -155,7 +180,13 @@ chosen by eye.
 - The Diamond Weapon walks further than the user expects. Its speeds, directions and counts are the ones of its
   script, and ff7.exe ignores the terrain for them: it reaches the beach after about 1:41 and stops on a hillside
   after 2:14, at the mesh (22.8, 14.3). Where the original stops has to be compared.
-- The clock of the timed battles was made wider after its last digit was cut off. Not checked since.
+- The clock of the timed battles works, but when it runs out there must be a game over and there is none.
+- The Diamond Weapon walk should stop about 4 seconds earlier than it does.
+- Losing a world map battle: the game over menu appears, but the world map is still shown behind it and the player
+  can still move.
+- The submarine doesn't surface by itself the first time (arrival 42): the player can move around.
+- The setups for the Ruby and Ultimate Weapons of the test list don't work: the weapon is not there.
+- The Meteor sky is still untested.
 
 ## World map: estimates and values not compared with the original
 
@@ -418,6 +449,18 @@ Approximated or missing:
   have not been checked.
 - Only `high-us.lgp` is read, the name in other languages has not been checked.
 
+Found playing the story route (2026-12-09), to do:
+
+- The hits and the deaths of the enemies have no particles.
+- On a slope the models don't turn with it: going up they sink into the road and going down they look like they do a
+  wheelie.
+- A depth of field mist is missing.
+- In the scripted ending Cloud and his bike suddenly separate: Cloud ends up off the road and the bike goes on in a
+  straight line.
+- The UI (the HP bars) has to be changed.
+- The background doesn't look like a picture: it may be behind the camera instead of in front of it.
+- In the arcade, after the end the player doesn't go back to the map games_2.
+
 ## Field: dialog texts
 
 The codes for numbers in columns (`FE E1`), hexadecimal numbers (`FE DF`), texts kept in the variables (`FE E2`) and
@@ -470,6 +513,7 @@ them. All formations were played with their real AI scripts in a simulation outs
   a torso that makes itself untargetable, and can't be won if they are ever started.
 - Enemies marked as not visible that can be targeted are shown (Motor Ball, Safer Sephiroth, the parts of Bizarro
   Sephiroth). What the original does with them is not checked.
+- An enemy that disappears or appears has no transition: it should have one (fade or the effect of the original).
 - An active enemy that has never been targetable doesn't keep the battle going. Without it formation 577 (and 841 to
   843) would never end. The original may do it in another way.
 - How the formation flags are copied to the combatant flags of ff7.exe was not located: they have the same bit
