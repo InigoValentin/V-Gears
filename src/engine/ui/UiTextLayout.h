@@ -68,6 +68,13 @@ class UiTextLayout{
         typedef QuadWriter::Rectangle Box;
 
         /**
+         * Gives a character the width of the characters of the same width.
+         *
+         * @param[in,out] character The data of the character.
+         */
+        static void SetFixedWidth(UiCharData& character);
+
+        /**
          * Constructor. The first character goes at the beginning of the first line.
          *
          * @param[in] area The text area.

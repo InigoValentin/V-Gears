@@ -42,6 +42,7 @@
 
 ### Fields
 
+- Numbers in columns, the names of the chocobos and the columns of some lists show in the dialogs instead of `[MISSING 0xFE ..]` marks. The fields have to be installed again.
 - A script waiting for a background animation no longer stays stopped if the animation is started again.
 
 ### Installer

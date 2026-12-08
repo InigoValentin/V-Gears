@@ -159,6 +159,13 @@ BOOST_AUTO_TEST_CASE(VariablesAreReplacedInTheText){
     BOOST_CHECK_EQUAL(area.GetVariable(""), "");
 }
 
+BOOST_AUTO_TEST_CASE(VariablesKeepTheirColumnsWhenTheyChange){
+    area.SetText("<variable name=\"count\" width=\"5\"/>");
+    const unsigned int size = area.GetTextSize();
+    area.SetVariable("count", "42");
+    BOOST_CHECK_EQUAL(area.GetTextSize(), size);
+}
+
 BOOST_AUTO_TEST_CASE(TimerUpdatesItsVariable){
     area.SetText("<timer/>");
     // The game timer counts down.

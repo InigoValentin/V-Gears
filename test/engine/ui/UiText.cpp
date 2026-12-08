@@ -35,6 +35,9 @@ namespace{
             };
             sources.character_name = [](int id){return "Name" + std::to_string(id);};
             sources.party_name = [](int position){return "Party" + std::to_string(position);};
+            sources.stored_text = [](int offset, int length){
+                return std::to_string(offset) + "x" + std::to_string(length);
+            };
             sources.text = [this](const Ogre::String& name){
                 return name == "greeting" ? included.RootElement() : nullptr;
             };
@@ -98,6 +101,29 @@ BOOST_AUTO_TEST_CASE(TestUiTextNamesAndVariables){
     bool timer = false;
     BOOST_CHECK_EQUAL(Parse("<timer/>", &timer)[0].variable, UiTextParser::TIMER_VARIABLE);
     BOOST_CHECK(timer);
+}
+
+BOOST_AUTO_TEST_CASE(TestUiTextColumns){
+    // A variable can take a number of columns, and be hexadecimal.
+    BOOST_CHECK_EQUAL(Letters(Parse("<variable name=\"money\" width=\"5\"/>")), "  150");
+    BOOST_CHECK_EQUAL(Letters(Parse("<variable name=\"money\" format=\"hex\"/>")), "96");
+    BOOST_CHECK_EQUAL(Letters(Parse("<stored_text offset=\"800\" length=\"6\"/>")), "800x6");
+    // Each fixed_width starts or ends the characters of the same width.
+    const auto text = Parse("a<fixed_width/>b<fixed_width/>c");
+    BOOST_REQUIRE_EQUAL(text.size(), 3u);
+    BOOST_CHECK(!text[0].fixed_width);
+    BOOST_CHECK(text[1].fixed_width);
+    BOOST_CHECK(!text[2].fixed_width);
+    // They are as wide as each other, whatever the glyph is.
+    UiCharData glyph = Glyph('i');
+    UiTextLayout::SetFixedWidth(glyph);
+    BOOST_CHECK_EQUAL(glyph.pre + glyph.width + glyph.post, 13);
+}
+
+BOOST_AUTO_TEST_CASE(TestUiTextKeepsTheBlanksBetweenTwoElements){
+    // As the installer writes them: the XML reader drops them otherwise.
+    const auto text = Parse("<character id=\"1\"/><![CDATA[\n  ]]><character id=\"2\"/>");
+    BOOST_CHECK_EQUAL(Letters(text), "Name1\n  Name2");
 }
 
 BOOST_AUTO_TEST_CASE(TestUiTextCommands){
