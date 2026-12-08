@@ -483,15 +483,6 @@ them. All formations were played with their real AI scripts in a simulation outs
   numbers.
 - The meaning of the `direction` flag is not verified, and the engine doesn't read it.
 
-## Field: replaying a background animation can leave scripts waiting forever
-
-`Background2D::PlayAnimation` removes the entry of an animation that is already playing, with the list of the scripts
-that wait for it (`animation_sync`), and doesn't let them continue. Replaying an animation that a script waits for
-would leave that script stopped.
-
-Found by reading the code. No case is known in the game: no use of these functions was found in the installer or in
-the engine scripts. The fix is to continue the waiting scripts, or to move them to the new entry.
-
 ## Field: tutorials of the menus (`TUTOR`)
 
 `TUTOR` is converted: the installer converts the tutorial files (`*.tut`) to `game/field/tutorials/<name>.lua`
