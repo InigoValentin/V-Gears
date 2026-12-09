@@ -150,6 +150,16 @@ class EffectRecorder{
          */
         Recording RecordSummon(unsigned int effect) const;
 
+        /**
+         * Identifies what an effect runs, to record only once the ones that are the same: two effects with the same
+         * text have the same recording, if the recording of one of them says it didn't read its number.
+         *
+         * @param[in] effect Number of the effect.
+         * @param[in] kind What the effect is of.
+         * @return The identifier, empty if the effect is never the same as another.
+         */
+        std::string GetRoutine(unsigned int effect, EffectKind kind) const;
+
     private:
 
         Recording Record(unsigned int effect, EffectKind kind) const;

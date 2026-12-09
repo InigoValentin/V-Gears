@@ -31,6 +31,7 @@
 
     <script file="engine/scripts/field/field.lua" />
     <script file="engine/scripts/menu/tutorial.lua" />
+    <script file="engine/scripts/minigame/highway.lua" />
     <script file="engine/scripts/world/triangle_triggers.lua" />
     <script file="engine/scripts/world/vehicles.lua" />
     <script file="engine/scripts/world/world_model_table.lua" />

@@ -13,13 +13,15 @@
  * GNU General Public License for more details.
  */
 
+#include <cstdlib>
+#include <sstream>
 #include <OgreStringConverter.h>
 #include "UiTextParser.h"
 
 const char* const UiTextParser::TIMER_VARIABLE = "UITextAreaTimer";
 
 UiTextParser::UiTextParser(const Sources& sources, std::vector<TextChar>& text):
-  sources_(sources), text_(text), uses_timer_(false)
+  sources_(sources), text_(text), uses_timer_(false), fixed_width_(false)
 {}
 
 void UiTextParser::Parse(TiXmlNode* node, const Ogre::ColourValue& colour){
@@ -66,8 +68,24 @@ Ogre::ColourValue UiTextParser::ParseElement(
     }
     else if (name == "variable"){
         const char* variable = element.Attribute("name");
-        if (variable != nullptr) AddVariable(variable, colour);
+        const char* format = element.Attribute("format");
+        int width = 0;
+        element.QueryIntAttribute("width", &width);
+        if (variable != nullptr){
+            AddVariable(
+              variable, colour, width > 0 ? width : 0, format != nullptr && std::string(format) == "hex"
+            );
+        }
     }
+    else if (name == "stored_text"){
+        int offset = 0;
+        int length = 0;
+        if (
+          element.QueryIntAttribute("offset", &offset) == TIXML_SUCCESS
+          && element.QueryIntAttribute("length", &length) == TIXML_SUCCESS
+        ) AddName(sources_.stored_text(offset, length), colour);
+    }
+    else if (name == "fixed_width") fixed_width_ = !fixed_width_;
     else if (name == "character"){
         int id = 0;
         if (element.QueryIntAttribute("id", &id) == TIXML_SUCCESS)
@@ -91,14 +109,29 @@ Ogre::ColourValue UiTextParser::ParseElement(
     return colour;
 }
 
-void UiTextParser::AddVariable(const Ogre::String& name, const Ogre::ColourValue& colour){
-    const Ogre::UTFString value = sources_.variable(name);
+Ogre::UTFString UiTextParser::FormatVariable(const Ogre::UTFString& value, const TextChar& mark){
+    Ogre::UTFString shown = value;
+    if (mark.variable_hex && !value.empty()){
+        std::stringstream hex;
+        hex << std::hex << std::uppercase << std::atoi(value.asUTF8_c_str());
+        shown = hex.str();
+    }
+    while (shown.size() < mark.variable_width) shown = Ogre::UTFString(" ") + shown;
+    return shown;
+}
+
+void UiTextParser::AddVariable(
+  const Ogre::String& name, const Ogre::ColourValue& colour, const unsigned int width, const bool hex
+){
     TextChar mark;
     mark.skip = true;
     mark.variable = name;
-    mark.variable_len = value.size();
+    mark.variable_width = width;
+    mark.variable_hex = hex;
     mark.colour = colour;
-    text_.push_back(mark);
+    const Ogre::UTFString value = FormatVariable(sources_.variable(name), mark);
+    mark.variable_len = value.size();
+    Add(mark);
     AddString(value, colour);
 }
 
@@ -107,7 +140,7 @@ void UiTextParser::AddName(const std::string& name, const Ogre::ColourValue& col
         TextChar character;
         character.char_code = letter;
         character.colour = colour;
-        text_.push_back(character);
+        Add(character);
     }
 }
 
@@ -116,6 +149,11 @@ void UiTextParser::AddString(const Ogre::UTFString& string, const Ogre::ColourVa
         TextChar character;
         character.char_code = string[i];
         character.colour = colour;
-        text_.push_back(character);
+        Add(character);
     }
+}
+
+void UiTextParser::Add(TextChar character){
+    character.fixed_width = fixed_width_;
+    text_.push_back(character);
 }

@@ -12,6 +12,8 @@ vgears_sources(
     DiskPaths.cpp
     DiskReleases.cpp
     DiskVideoExtractor.cpp
+    HighwayData.cpp
+    HighwayExe.cpp
     Iso9660Reader.cpp
     TexFile.cpp
 )

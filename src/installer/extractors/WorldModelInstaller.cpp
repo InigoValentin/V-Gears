@@ -50,9 +50,13 @@ std::vector<std::string> WorldModelInstaller::ExtractFiles(WorldArchive& archive
         if (!archive.Contains(entry)) continue;
         const std::string name = WorldArchive::LowerName(entry);
         archive.Open(entry).WriteFile(TempDir() + name);
-        if (name.size() >= 7 && name.substr(4, 3) == "hrc") models.push_back(name);
+        if (IsModel(name)) models.push_back(name);
     }
     return models;
+}
+
+bool WorldModelInstaller::IsModel(const std::string& file_name) const{
+    return file_name.size() >= 7 && file_name.substr(4, 3) == "hrc";
 }
 
 void WorldModelInstaller::ConvertModel(const std::string& file_name){
@@ -83,25 +87,32 @@ void WorldModelInstaller::ConvertModel(const std::string& file_name){
     }
 }
 
-void WorldModelInstaller::AddAnimations(const std::string& model_name, Ogre::SkeletonPtr& skeleton){
+void WorldModelInstaller::AddAnimations(
+  const std::string& model_name, Ogre::SkeletonPtr& skeleton
+) const{
     // The animations of the model, from the tables of ff7.exe (see WorldModelTable.h). Their
     // names are the ones of the A files, in lower case.
     for (const WorldModelTable::Model& model : WorldModelTable::MODELS){
         if (model_name != model.hrc) continue;
-        for (unsigned int i = 0; i < model.animation_count; ++ i){
-            const std::string animation_file = std::string(model.animations[i]) + ".a";
-            try{
-                VGears::AFilePtr animation = VGears::AFileManager::GetSingleton().load(
-                  animation_file, "FFVII"
-                ).staticCast<VGears::AFile>();
-                animation->AddTo(skeleton, model.animations[i]);
-            }
-            catch (const std::exception& ex){
-                std::cerr << "[ERROR] Exception converting animation " << animation_file
-                  << " of world model " << model_name << ".hrc: " << ex.what() << std::endl;
-            }
-        }
+        for (unsigned int i = 0; i < model.animation_count; ++ i)
+            AddAnimation(model_name, model.animations[i], skeleton);
         return;
+    }
+}
+
+void WorldModelInstaller::AddAnimation(
+  const std::string& model_name, const std::string& animation, Ogre::SkeletonPtr& skeleton
+){
+    const std::string animation_file = animation + ".a";
+    try{
+        VGears::AFilePtr file = VGears::AFileManager::GetSingleton().load(
+          animation_file, "FFVII"
+        ).staticCast<VGears::AFile>();
+        file->AddTo(skeleton, animation);
+    }
+    catch (const std::exception& ex){
+        std::cerr << "[ERROR] Exception converting animation " << animation_file
+          << " of model " << model_name << ".hrc: " << ex.what() << std::endl;
     }
 }
 
@@ -112,7 +123,9 @@ void WorldModelInstaller::ExportMesh(const Ogre::MeshPtr& mesh){
     }
     VGears::String base_mesh_name;
     VGears::StringUtil::splitFull(mesh->getName(), base_mesh_name);
+    base_mesh_name = OutputPrefix() + base_mesh_name;
     MakeMaterialsUnique(mesh, base_mesh_name);
+    PrepareMesh(mesh);
     Ogre::SkeletonPtr skeleton(mesh->getSkeleton());
     if (!skeleton.isNull()){
         Ogre::SkeletonSerializer skeleton_serializer;
@@ -122,7 +135,7 @@ void WorldModelInstaller::ExportMesh(const Ogre::MeshPtr& mesh){
         mesh->setSkeletonName(base_mesh_name + ".skeleton");
     }
     Ogre::MeshSerializer mesh_serializer;
-    mesh_serializer.exportMesh(mesh.getPointer(), ModelsDir() + mesh->getName());
+    mesh_serializer.exportMesh(mesh.getPointer(), ModelsDir() + OutputPrefix() + mesh->getName());
     Ogre::MaterialSerializer material_serializer;
     std::set<std::string> queued_materials;
     Ogre::Mesh::SubMeshIterator it(mesh->getSubMeshIterator());
@@ -161,7 +174,7 @@ void WorldModelInstaller::ConvertTexture(
     // converted for a field or battle model (its texture is then a png).
     if (!boost::filesystem::exists(TempDir() + unit.getTextureName())){
         std::cerr << "[WARNING] Texture " << unit.getTextureName()
-          << " not found in temp/world_models; skipping it." << std::endl;
+          << " not found in " << TempDir() << "; skipping it." << std::endl;
         return;
     }
     try{

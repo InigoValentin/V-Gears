@@ -739,14 +739,23 @@ void Background2D::PlayAnimation(
             animations_[i]->AddTime(0);
         }
     }
+    // The scripts that wait for the animation keep waiting for the new play of it.
+    std::vector<ScriptId> waiting;
     for (unsigned int i = 0; i < animation_played_.size(); ++ i){
-        if (animation_played_[i].name == animation)
+        if (animation_played_[i].name == animation){
+            waiting = animation_played_[i].sync;
             animation_played_.erase(animation_played_.begin() + i);
+        }
     }
     if(found == true){
         AnimationPlayed anim;
         anim.name = animation;
         anim.state = state;
+        // A looped one never ends: they go on now.
+        if (state == Background2DAnimation::LOOPED){
+            for (const ScriptId& script : waiting) ScriptManager::getSingleton().ContinueScriptExecution(script);
+        }
+        else anim.sync = waiting;
         animation_played_.push_back(anim);
     }
     else LOG_ERROR("Background2D doesn't has animation '" + animation + "'.");

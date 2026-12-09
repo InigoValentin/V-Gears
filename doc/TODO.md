@@ -18,6 +18,14 @@ the `dialog_open` and `Start script` lines with log level 3.
 layer of mds5_4 has no such opcodes and still scrolls with the rest, and it is not known why it should
 not.
 
+Played (2026-12-09): the parallax check of the field opcodes fails, both backgrounds move at the same speed and
+there is no parallax.
+
+## Field: game over opcode
+
+Tested by hand (2026-12-09): running the command from the test list takes the player to the map, an FMV plays and
+the next map loads. The game over never triggers. To find out why (the command, or the opcode).
+
 ## Battle: recruits that remain untested
 
 Yuffie, Vincent and Cait Sith remain untested: the level they join with (`Characters.join` in `system.lua`)
@@ -49,6 +57,7 @@ Vincent's transformations are done (`BattleUi:transform`), with these points ope
   the AI script is, are inferred. Chaos uses one animation for both.
 - That the maximum HP stops at 9999 and that a transformed Vincent doesn't counter are assumptions.
 - Not played by hand.
+- The transformations should use a transparency transition (the model fades from one form to the other).
 
 ## Battle: effects that are missing
 
@@ -70,8 +79,20 @@ Many effects that are recorded also add parts to the third list of callbacks of 
 impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
 attacks, and a few of them fail then.
 
+Not working (2026-12-09), found playing:
+
+- Carry Armor's arm grab: the character is not grabbed or moved, and can still act and be targeted.
+- Bottomswell never uses Water Bubble. The messages "Appear" and "Banish" show in the bar, but nothing happens.
+- Counter linked with Master Summon does nothing.
+- Ultima and Pandora's Box don't cover the whole screen.
+- Slow shows a white orb, its texture is missing.
+- Reno's Pyramid is drawn behind Reno instead of over the character.
+- Time Damage was not tested (the user doesn't know how to trigger it, see the test list).
+- Cait Sith's Transform and Vincent's Satan Slam were not seen yet.
+
 Tifa's limits are done one at a time, and the techniques after the first one use the normal attack animation.
-In the original they are chained. Their effects have not been compared with the original.
+In the original they are chained. Their effects have not been compared with the original. To do: her limit must
+also have a reel, and she must run every technique she has learned, one after another, up to her limit level.
 
 ## Battle: effects that are not exact
 
@@ -95,6 +116,10 @@ In the original they are chained. Their effects have not been compared with the 
   - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
     value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
 
+## Battle: names of the attacks
+
+Not every attack should show its name in the bar above the windows. Which ones do has to be checked.
+
 ## Battle: not checked in the game
 
 - Enemy attacks: only Search Scope and Tail Laser were checked. Whirlsand, Snowstorm, Cold Breath, Rolling Fire,
@@ -104,12 +129,6 @@ In the original they are chained. Their effects have not been compared with the 
 - Limits of Cid, Yuffie and Cait Sith, and the higher levels of the other characters.
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
-
-## Installer: recording the battle effects is slow
-
-It takes most of the time of the battle parts (about 25 minutes in a debug build), because ff7.exe runs in an x86
-emulator on one core, several times for each effect. It is a separate part (`battle-effects`) so the rest can be
-installed without it. To try: an optimized build (not measured), and recording several effects in parallel.
 
 ## World map: what is kept
 
@@ -161,7 +180,13 @@ chosen by eye.
 - The Diamond Weapon walks further than the user expects. Its speeds, directions and counts are the ones of its
   script, and ff7.exe ignores the terrain for them: it reaches the beach after about 1:41 and stops on a hillside
   after 2:14, at the mesh (22.8, 14.3). Where the original stops has to be compared.
-- The clock of the timed battles was made wider after its last digit was cut off. Not checked since.
+- The clock of the timed battles works, but when it runs out there must be a game over and there is none.
+- The Diamond Weapon walk should stop about 4 seconds earlier than it does.
+- Losing a world map battle: the game over menu appears, but the world map is still shown behind it and the player
+  can still move.
+- The submarine doesn't surface by itself the first time (arrival 42): the player can move around.
+- The setups for the Ruby and Ultimate Weapons of the test list don't work: the weapon is not there.
+- The Meteor sky is still untested.
 
 ## World map: estimates and values not compared with the original
 
@@ -360,17 +385,88 @@ frames and its way to turn were swapped). None of this has been tried in the gam
 - Calls to a function that doesn't exist (30 lines, 11 fields) and jumps past the end of a function, turned into
   returns (141 lines, 50 fields). Whether any of them is wrong has not been checked.
 
-## Field: minigames
+## Minigames
 
-They are skipped: the game goes on as if they had been played (`minigame` in `field.lua`).
+Only the motorbike chase (0) has a first version (`src/modules/minigame`), the others are skipped: chocobo race (1),
+snowboard (2 and 6), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
 
-## Field: dialog text codes that are not converted
+### Motorbike chase
 
-The variable code (`FE DE`, a number given by `MPARA` or `MPRA2`) is implemented. These codes still show as
-`[MISSING 0xFE xx]` in the converted dialogs: `E1` (about 30 uses, it looks like a tab or spacing, as in
-"Current GP[E1] GP"), `E2` (7 uses, button icons, followed by characters such as `@#&`) and `E9` (32 uses,
-it looks like a spacer, as in "1BET [E9]100[E9]gil"). Their meaning has not been checked. No documentation
-for them was found.
+Taken from ff7.exe (highway code at 0x64ff90 to 0x660000) and the data of the game: the story or arcade mode
+(`Banks[3][115]`), the results (0x6505a5 and 0x6f467e), the rules of `modules/minigame/HighwayGame` (spawns 0x653630 and
+0x6536ce, movement 0x65399d, steering 0x656350, Motor Ball 0x65416f, sword 0x65456d, damage 0x6560f0, 0x656280 and
+0x651314, collisions 0x655a0e and 0x655e31), and the duration, the times the enemies leave and the Motor Ball comes, and
+the width of the road (event timelines, blocks 17 and 31 of `baaa.bin`, and road scripts, blocks 15 and 29;
+`installer/formats/HighwayData`).
+
+The road is built as ff7.exe does (0x657183, `modules/minigame/HighwayRoad`) from the stretches of blocks 15 and 29:
+turns, radius, bank and slope. Its asphalt comes from the patterns of blocks 16 and 30 and its barriers from
+0x656b01 and 0x657773. The scenery is ten lists (blocks 5 to 14 and 19 to 28) of patterns (blocks 4 and 18), placed as
+0x657fe2 does, and the background is four pieces (0x6590f8) shown and hidden by the timeline (events 10 to 13, 16, 17,
+25 and 26).
+
+The repository has no numbers of the original: the installer reads those of the rules from the instructions of ff7.exe
+that hold them, and the table of models and animations and the names of the scenery and of the road textures
+(`installer/formats/HighwayExe`), and writes them to
+`game/minigame/highway/highway.lua`. Only one version of the code of the chase is known (the one of the 1998 USA install
+disk); with another ff7.exe the chase is not installed.
+
+Approximated or missing:
+
+- The updates per second (30) are the limit of the FFNx driver, ff7.exe does not seem to have one. The road goes by a
+  fixed part of a unit per frame (0x650055 and 0x650b41), and the data counts those units.
+- Which model and animation is used for what is chosen in `HighwayModule.h` by their place in the table.
+- Positions are kept as floating point numbers, ff7.exe uses 256ths of a unit.
+- The circles used for collisions are put ahead of each model, which way ff7.exe puts them has not been checked.
+- Which of the three bike models goes with each of the three kinds of enemy is a guess.
+- The background is centred under the view by the number ff7.exe takes from the view (0x6596c0), which way it moves
+  has not been checked. The road is not darkened with the distance (0x65c6a0).
+- The pieces that bank with the road are turned as the road is, the matrix ff7.exe uses for them (0x662598) has not
+  been checked.
+- The models with a skeleton are drawn 2.3 times as big as their files (0x652b21), which the installer reads.
+- The chase raises the near clip of the camera to 1 (the fields use 0.001): with that one the depth buffer cannot tell
+  the bikes from the road far from the camera.
+- The camera follows 0x65a3ec (`modules/minigame/HighwayCamera`): following Cloud, the paths of the opening and of
+  an enemy being defeated, and the roadside view. It banks with the road as far as read from the code; it has not been
+  compared side by side with the original.
+- Of the events of the timeline (jump table 0x6512b4) the ones of the enemies, the Motor Ball, the background, the
+  camera (5, 6, 18, 19), taking Cloud aside (28) and the endings (20, 21) are used. Events 22 to 24 are not.
+- ff7.exe builds 80 units of road before the chase starts and its clock counts them, so an event of time T runs when
+  T + 45 - 80 units have gone by.
+- The endings follow 0x650e2c, 0x650f00 and 0x650fc5, with the recorded paths of blocks 32 to 34. Missing in them:
+  the lean of Cloud (and any turning of the vehicles) while they follow their paths, the fade that starts before
+  the end, the music fading out in the story (0x65119a), and whatever 0x65161e and the counter at 0xd7d36c change.
+  Whether Cloud's bike should stay with him while he gets off it has not been checked.
+- Only three sounds are played (the Motor Ball coming, an enemy being defeated and the brakes of the endings), once
+  each and by their number; ff7.exe loops some of them and has others. There are no sparks, and the music is the one
+  the field was playing. None of the sounds has been heard in game yet.
+- The animation Cloud leans with (the fifth one) was picked from its frames.
+- The HUD is drawn with the debug draw.
+- The arcade has no screen to retry or show the best score.
+- The animations of the swings were picked from how they move the sword.
+- The bike only plays its riding animation (`lgaa`). The model table gives it `kgaa` first, but that one has the bones
+  of the truck. `mgaa` and `ngaa` move it away (probably falls, with `igaa` and `jgaa` of Cloud) and `ogaa` and `pgaa`
+  have not been checked.
+- Only `high-us.lgp` is read, the name in other languages has not been checked.
+
+Found playing the story route (2026-12-09), to do:
+
+- The hits and the deaths of the enemies have no particles.
+- On a slope the models don't turn with it: going up they sink into the road and going down they look like they do a
+  wheelie.
+- A depth of field mist is missing.
+- In the scripted ending Cloud and his bike suddenly separate: Cloud ends up off the road and the bike goes on in a
+  straight line.
+- The UI (the HP bars) has to be changed.
+- The background doesn't look like a picture: it may be behind the camera instead of in front of it.
+- In the arcade, after the end the player doesn't go back to the map games_2.
+
+## Field: dialog texts
+
+The codes for numbers in columns (`FE E1`), hexadecimal numbers (`FE DF`), texts kept in the variables (`FE E2`) and
+characters of the same width (`FE E9`) are converted as ff7.exe reads them, but they have not been tried in the game.
+`FE DA` (flash) and `FE DB` (rainbow) are still ignored. Some debug texts show `[MISSING CHAR ..]`, and the font has
+no glyph for the marks around "FIN" (`5E`).
 
 ## Field: colne_3, the guards can trap the player
 
@@ -417,20 +513,12 @@ them. All formations were played with their real AI scripts in a simulation outs
   a torso that makes itself untargetable, and can't be won if they are ever started.
 - Enemies marked as not visible that can be targeted are shown (Motor Ball, Safer Sephiroth, the parts of Bizarro
   Sephiroth). What the original does with them is not checked.
+- An enemy that disappears or appears has no transition: it should have one (fade or the effect of the original).
 - An active enemy that has never been targetable doesn't keep the battle going. Without it formation 577 (and 841 to
   843) would never end. The original may do it in another way.
 - How the formation flags are copied to the combatant flags of ff7.exe was not located: they have the same bit
   numbers.
 - The meaning of the `direction` flag is not verified, and the engine doesn't read it.
-
-## Field: replaying a background animation can leave scripts waiting forever
-
-`Background2D::PlayAnimation` removes the entry of an animation that is already playing, with the list of the scripts
-that wait for it (`animation_sync`), and doesn't let them continue. Replaying an animation that a script waits for
-would leave that script stopped.
-
-Found by reading the code. No case is known in the game: no use of these functions was found in the installer or in
-the engine scripts. The fix is to continue the waiting scripts, or to move them to the new entry.
 
 ## Field: tutorials of the menus (`TUTOR`)
 

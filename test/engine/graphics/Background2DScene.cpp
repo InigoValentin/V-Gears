@@ -18,6 +18,7 @@
 #include "engine/entity/EntityManager.h"
 #include "engine/graphics/Background2D.h"
 #include "engine/graphics/Background2DAnimation.h"
+#include "engine/script/ScriptManager.h"
 #include "engine/config/ConfigVar.h"
 #include "engine/entity/EntityManager.h"
 
@@ -188,6 +189,40 @@ BOOST_AUTO_TEST_CASE(AnimationsOfTilesChangeTheirTextureAndWakeTheScripts){
     Run(25);
     BOOST_CHECK_EQUAL(background.ScriptAnimationSync("flow"), -1);
     background.ScriptPlayAnimationOnce("missing");
+}
+
+BOOST_AUTO_TEST_CASE(AScriptThatWaitsForAnAnimationGoesOnAfterItStartsAgain){
+    Background2DAnimation* animation = new Background2DAnimation("again", &background, 0);
+    animation->SetLength(1.0f);
+    background.AddAnimation(animation);
+    ScriptManager& scripts = ScriptManager::getSingleton();
+    scripts.RunString(
+      "System.Waiter = { go = function(self) background2d:animation_sync('again') waiter_done = 1 end }"
+    );
+    scripts.AddEntity(ScriptManager::SYSTEM, "Waiter", nullptr);
+    const auto done = [&scripts](){return scripts.EvaluateNumber("waiter_done", -1.0f);};
+    const auto start = [&scripts](){
+        scripts.RunString("waiter_done = 0");
+        scripts.ScriptRequest(ScriptManager::SYSTEM, "Waiter", "go", 1);
+        scripts.Update(ScriptManager::SYSTEM);
+    };
+    // Started again while it is waited for: the script waits for the new play.
+    background.ScriptPlayAnimationOnce("again");
+    start();
+    Run(5);
+    background.ScriptPlayAnimationOnce("again");
+    scripts.Update(ScriptManager::SYSTEM);
+    BOOST_CHECK_EQUAL(done(), 0.0f);
+    Run(15);
+    scripts.Update(ScriptManager::SYSTEM);
+    BOOST_CHECK_EQUAL(done(), 1.0f);
+    // Started again in a loop, which never ends: the script goes on.
+    background.ScriptPlayAnimationOnce("again");
+    start();
+    background.ScriptPlayAnimationLooped("again");
+    scripts.Update(ScriptManager::SYSTEM);
+    BOOST_CHECK_EQUAL(done(), 1.0f);
+    scripts.RemoveEntity(ScriptManager::SYSTEM, "Waiter");
 }
 
 BOOST_AUTO_TEST_CASE(TheBackgroundIsDrawnInTheMainQueueUnlessAMovieIsBehind){

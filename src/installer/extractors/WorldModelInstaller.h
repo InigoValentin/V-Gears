@@ -48,6 +48,77 @@ class WorldModelInstaller{
          */
         void Install(WorldArchive& archive);
 
+        /** Destructor. */
+        virtual ~WorldModelInstaller() = default;
+
+    protected:
+
+        /**
+         * Checks if a file of the archive is a model.
+         *
+         * @param[in] file_name Name of the file, in lower case.
+         * @return True for the HRC files.
+         */
+        virtual bool IsModel(const std::string& file_name) const;
+
+        /**
+         * Prefix of the names of the converted files, to keep apart models with the same name.
+         */
+        virtual std::string OutputPrefix() const{return "";}
+
+        /**
+         * Folder where the files of the models are extracted.
+         */
+        virtual std::string TempDir() const;
+
+        /**
+         * Folder of the converted models.
+         */
+        virtual std::string ModelsDir() const;
+
+        /**
+         * Adds the animations of a model to its skeleton.
+         *
+         * @param[in] model_name Name of the model, without extension.
+         * @param[in,out] skeleton The skeleton.
+         */
+        virtual void AddAnimations(const std::string& model_name, Ogre::SkeletonPtr& skeleton) const;
+
+        /**
+         * Changes a converted mesh before it is written.
+         *
+         * @param[in] mesh The mesh.
+         */
+        virtual void PrepareMesh(const Ogre::MeshPtr& mesh) const{static_cast<void>(mesh);}
+
+        /**
+         * Converts a model of the temporary folder.
+         *
+         * @param[in] file_name Name of the HRC file of the model.
+         */
+        void ConvertModel(const std::string& file_name);
+
+        /**
+         * Adds an animation file to a skeleton, with its name. Errors are written to the log.
+         *
+         * @param[in] model_name Name of the model, for the log.
+         * @param[in] animation Name of the A file, without extension.
+         * @param[in,out] skeleton The skeleton.
+         */
+        static void AddAnimation(
+          const std::string& model_name, const std::string& animation, Ogre::SkeletonPtr& skeleton
+        );
+
+        /**
+         * The installation folder.
+         */
+        std::string output_dir_;
+
+        /**
+         * The game data folder.
+         */
+        std::string data_dir_;
+
     private:
 
         /**
@@ -57,21 +128,6 @@ class WorldModelInstaller{
          * @return The names of the model (HRC) files.
          */
         std::vector<std::string> ExtractFiles(WorldArchive& archive);
-
-        /**
-         * Converts a model.
-         *
-         * @param[in] file_name Name of the HRC file of the model.
-         */
-        void ConvertModel(const std::string& file_name);
-
-        /**
-         * Adds the animations of a model to its skeleton.
-         *
-         * @param[in] model_name Name of the model, without extension.
-         * @param[in,out] skeleton The skeleton.
-         */
-        static void AddAnimations(const std::string& model_name, Ogre::SkeletonPtr& skeleton);
 
         /**
          * Exports a mesh, with its skeleton, materials and textures.
@@ -89,26 +145,6 @@ class WorldModelInstaller{
          * @param[in] base_mesh_name Name of the mesh, without extension.
          */
         void ConvertTexture(Ogre::TextureUnitState& unit, const std::string& base_mesh_name);
-
-        /**
-         * Folder where the files of the models are extracted.
-         */
-        std::string TempDir() const;
-
-        /**
-         * Folder of the converted models.
-         */
-        std::string ModelsDir() const;
-
-        /**
-         * The installation folder.
-         */
-        std::string output_dir_;
-
-        /**
-         * The game data folder.
-         */
-        std::string data_dir_;
 
         /**
          * The application resource manager.
