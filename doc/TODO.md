@@ -89,9 +89,13 @@ Not working (2026-12-09), found playing:
   scripts write now (160 scripts use them). "Appear" and "Banish" are the attacks of the Waterpolos, its bubbles.
 - Magic Counter linked with Master Summon: it works when the character has the MP (checked 2026-12-09 in a run): it
   casts Knights of the Round, the last summon, which costs 250 MP, and with less it shows "No MP" and does nothing.
-- Ultima and Pandora's Box don't cover the whole screen.
+- Pandora's Box: the white-out is the view-attached model `mesh = 1` of enemy_skill/23 (offset -170,-130,512, scale
+  up to 3260); only one copy is drawn and it covers the right and bottom of the screen only. The original probably
+  draws more copies or mirrors; look in ff7.exe. Ultima's screen flash now draws under the battle UI (own screen
+  BattleFlash, 2026-12-09, user to check). Ultima's gradient bands are screen-space quads that the recorder turns into
+  full-screen flashes; drawing them as view polygons gave a white block, so it was dropped.
 - Slow shows a white orb, its texture is missing.
-- Reno's Pyramid is drawn behind Reno instead of over the character.
+- Reno's Pyramid: each Pyramid is hidden until it holds a member, then goes over them, translucent, and the member can't be targeted by enemies (2026-12-09, waiting for the user to check it). The original place and size of the Pyramids are not verified; they are put at the home position of the member.
 - Time Damage was not tested (the user doesn't know how to trigger it, see the test list).
 - Cait Sith's Transform and Vincent's Satan Slam were not seen yet.
 

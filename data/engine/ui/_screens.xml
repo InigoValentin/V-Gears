@@ -27,6 +27,7 @@
     <prototype file_name="ui/save_menu/prototypes.xml" />
     <!-- Battle UI -->
     <prototype file_name="ui/battle/prototypes.xml" />
+    <screen file_name="ui/battle/battle_flash.xml" />
     <screen file_name="ui/battle/battle.xml" />
     <screen file_name="ui/battle/battle_fx.xml" />
 

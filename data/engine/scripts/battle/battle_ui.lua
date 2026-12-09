@@ -224,6 +224,11 @@ UiContainer.BattleUi = {
         if side == Battle.TargetGroup.PARTY then
             local member = self.party[index]
             if member ~= nil and member.absent then return false end
+            if member ~= nil and member.dead ~= true and self.trap_kind == BattleStatus.TRAP.PYRAMID
+              and self:has_status(side, index, BattleStatus.IMPRISONED) then
+                -- The ones in a Pyramid are out of reach.
+                return false
+            end
             return member == nil or member.dead == true or member.targetable ~= false
         end
         local enemy = self.enemies[index]
@@ -257,7 +262,7 @@ UiContainer.BattleUi = {
     --- Shows or hides the model of an enemy, following its flags.
     update_enemy_visibility = function(self, index)
         local enemy = self.enemies[index]
-        battle_manager:set_enemy_visible(index - 1, enemy.shown ~= false and not enemy.hidden)
+        battle_manager:set_enemy_visible(index - 1, enemy.shown ~= false and not enemy.hidden and not enemy.pyramid_waiting)
     end,
 
     --- Indexes in {@see enemies} of the living enemies shown in the target window.
@@ -1500,6 +1505,7 @@ UiContainer.BattleUi = {
         self:update_help()
         self:update_slots(delta)
         self:update_tifa_reels(delta)
+        self:update_pyramids()
         self:update_action(now)
         -- The camera of the attacks.
         if self.action_executing ~= true and not BattleCameraController:is_script_running() then
@@ -2131,6 +2137,7 @@ UiContainer.BattleUi = {
         for i = 1, #list do
             local c = list[i]
             if (c.dead == true) == dead and c.targetable ~= false and not c.gone
+                    and (side ~= Battle.TargetGroup.PARTY or self:is_targetable(side, i))
                     and not (unpetrified and self:has_status(side, i, BattleStatus.PETRIFY)) then
                 mask = mask + 2 ^ self:ai_actor_of(side, i)
             end
@@ -3414,6 +3421,51 @@ UiContainer.BattleUi = {
             end
         end
         return list
+    end,
+
+    --- Puts the Pyramids of Reno over the party members that they hold. Their enemies are at the formation
+    -- positions (behind Reno), and the one that is shown when a member is trapped goes to that member.
+    update_pyramids = function(self)
+        if self.trap_kind ~= BattleStatus.TRAP.PYRAMID or self.enemies == nil then return end
+        local taken = {}
+        for _, enemy in ipairs(self.enemies) do
+            local member = enemy.pyramid_member
+            if member ~= nil then
+                if enemy.dead or not self:has_status(Battle.TargetGroup.PARTY, member, BattleStatus.IMPRISONED) then
+                    enemy.pyramid_member = nil
+                else taken[member] = true
+                end
+            end
+        end
+        for member = 1, #self.party do
+            if not taken[member] and self:has_status(Battle.TargetGroup.PARTY, member, BattleStatus.IMPRISONED) then
+                for i, enemy in ipairs(self.enemies) do
+                    if enemy.pyramid_member == nil and not enemy.dead and enemy.shown
+                      and string.find(self:get_model_name(Battle.TargetGroup.ENEMIES, i), "pyramid", 1, true) then
+                        enemy.pyramid_member = member
+                        enemy.pyramid_waiting = nil
+                        self:update_enemy_visibility(i)
+                        local entity = self:get_entity(Battle.TargetGroup.ENEMIES, i)
+                        if entity ~= nil then entity:set_transparent(true) end
+                        break
+                    end
+                end
+            end
+        end
+        for i, enemy in ipairs(self.enemies) do
+            -- A Pyramid that is shown before it holds someone waits, so it isn't seen where its enemy is.
+            local pyramid = enemy.pyramid_member == nil and not enemy.dead and enemy.shown
+              and string.find(self:get_model_name(Battle.TargetGroup.ENEMIES, i), "pyramid", 1, true) ~= nil
+            if (pyramid or false) ~= (enemy.pyramid_waiting or false) then
+                enemy.pyramid_waiting = pyramid or nil
+                self:update_enemy_visibility(i)
+            end
+            if enemy.pyramid_member ~= nil then
+                local home = self.party[enemy.pyramid_member].home
+                local entity = self:get_entity(Battle.TargetGroup.ENEMIES, i)
+                if home ~= nil and entity ~= nil then entity:set_position(home.x, home.y, home.z) end
+            end
+        end
     end,
 
     --- Shows the reels of the limit of Tifa, one for each technique that she has learned.

@@ -725,7 +725,7 @@ end
 -- @param flash A flash of a recording, nil for none.
 function EffectPlayer:show_flash(flash)
     if flash == nil and not self.flashing then return end
-    local widget = ui_manager:get_widget("BattleFx.EffectFlash")
+    local widget = ui_manager:get_widget("BattleFlash.EffectFlash")
     self.flashing = flash ~= nil
     if flash ~= nil then
         local c = flash.colour
@@ -741,6 +741,7 @@ function EffectPlayer:show_flash(flash)
         end
     end
     widget:set_visible(flash ~= nil)
+    ui_manager:get_widget("BattleFlash"):set_visible(flash ~= nil)
 end
 
 --- Calls the function of the hit, once.
