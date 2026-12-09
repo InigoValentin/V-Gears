@@ -276,9 +276,14 @@ if(OGRE_PKG_FOUND)
     message(STATUS "Using OGRE_LIBRARIES: ${OGRE_LIBRARIES}")
 endif()
 
-# Find OIS.
-find_package(OIS QUIET)
-if(NOT OIS_FOUND)
+# Find OIS. Android has its own (see android/ois), with nothing to find or link.
+if(ANDROID)
+    unset(OIS_INCLUDE_DIRS CACHE)
+    unset(OIS_INCLUDE_DIR CACHE)
+else()
+    find_package(OIS QUIET)
+endif()
+if(NOT OIS_FOUND AND NOT ANDROID)
     find_library(_ois_lib NAMES OIS libOIS ois HINTS /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib)
     if(_ois_lib)
         set(OIS_LIBRARIES ${_ois_lib})
@@ -717,6 +722,12 @@ elseif(PKG_CONFIG_FOUND)
 endif()
 set(VGEARS_OGRE_PLUGIN_DIR "${_vgears_default_plugin_dir}" CACHE PATH "Directory of the Ogre plugins")
 message(STATUS "Ogre plugin directory: ${VGEARS_OGRE_PLUGIN_DIR}")
+
+# OIS has no backend for Android: its headers and an Android keyboard, mouse and manager are compiled in (see android/ois).
+if(ANDROID)
+    list(APPEND VGEARS_SOURCE_FILES ${CMAKE_SOURCE_DIR}/android/ois/OISAndroid.cpp)
+    include_directories(BEFORE ${CMAKE_SOURCE_DIR}/android/ois)
+endif()
 
 add_library(libvgears STATIC ${VGEARS_SOURCE_FILES})
 if(BUILD_INSTALLER)
