@@ -65,11 +65,12 @@ The installer records the effects from ff7.exe (`EffectRecorder`, the lists `Get
 is left out). Without an effect:
 
 - Magic: Escape and Remove.
-- Enemy skills: Death Sentence and Roulette.
 - Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effect 77, and Vincent's
   transformations. (The effects 56, the one of Transform, and 78 draw nothing: the first is the growth of Cait
   Sith, and the second is part of the effect of the first attack of Satan Slam.)
-- Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
+- Enemy attacks: effects 52, 119, 143, 150, 151 and 157 of the table of ff7.exe. (52 and Remove read the pixels of
+  their textures from the graphics driver, 143, 150 and 151 draw a sky that needs the sky loader of ff7.exe, and 157
+  has no function.) The effects 42, 66, 83 and 147 are recorded, but 147 leaves out what is fixed to the camera.
 
 The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's
 Box leaves out most of its shapes for the same reason. The places given from the camera assume that it sees as the
@@ -81,18 +82,42 @@ attacks, and a few of them fail then.
 
 Not working (2026-12-09), found playing:
 
-- Carry Armor's arm grab: the character is not grabbed or moved, and can still act and be targeted.
-- Bottomswell never uses Water Bubble. The messages "Appear" and "Banish" show in the bar, but nothing happens.
-- Counter linked with Master Summon does nothing.
-- Ultima and Pandora's Box don't cover the whole screen.
-- Slow shows a white orb, its texture is missing.
-- Reno's Pyramid is drawn behind Reno instead of over the character.
+- Carry Armor's arm grab (fixed 2026-12-09, waiting for the user to check it): the AI of the arms makes the target
+  untargetable when it queues the grab, and then the grab found no target and did nothing. Targets chosen by an AI
+  are not checked for targeting now. The character is still not moved to the claw of the arm.
+- Bottomswell never used Water Bubble (fixed 2026-12-09, waiting for the user to check it): its AI keeps its phase in the
+  actor fields 0x80 and 0x88, which the engine read as 0 and never saved. Fields 0x78, 0x80, 0x88 and 0x98 keep what the
+  scripts write now (160 scripts use them). "Appear" and "Banish" are the attacks of the Waterpolos, its bubbles.
+- Magic Counter linked with Master Summon: it works when the character has the MP (checked 2026-12-09 in a run): it
+  casts Knights of the Round, the last summon, which costs 250 MP, and with less it shows "No MP" and does nothing.
+- Pandora's Box: the white-out is the view-attached model `mesh = 1` of enemy_skill/23 (offset -170,-130,512, scale
+  up to 3260); only one copy is drawn and it covers the right and bottom of the screen only. The original probably
+  draws more copies or mirrors; look in ff7.exe. Ultima's screen flash now draws under the battle UI (own screen
+  BattleFlash, 2026-12-09, user to check). Ultima's gradient bands are screen-space quads that the recorder turns into
+  full-screen flashes; drawing them as view polygons gave a white block, so it was dropped.
+- Slow showed a white orb (changed 2026-12-09, waiting for the user to check it): its model was added to the scene
+  (white), subtracting it gave a black disc, and now it is mixed with the scene at 35% of its colours (a translucent
+  grey disc). All guesses: the blending of the models is not read from ff7.exe (the page of a model only chooses its
+  texture); they are set by hand in `MODEL_BLENDS`.
+- Still missing after the user's check (2026-12-09): (1) Slow looks wrong (a grey disc, the real blending and look are
+  unknown); (2) Roulette shows no animation when its target is picked (the death only plays if the target dies; check
+  what the original shows at that moment, and bosses that resist show nothing); (3) Death Sentence shows nothing,
+  ff7.exe draws no shapes for it (only a sound and queued battle events at ticks 1, 32 and 36, types 1, 2 and 4/6 of
+  the queue at 0x5BFA10, not decoded): find what it should show.
+- Death Sentence and Roulette (2026-12-09, waiting for the user to check them): recorded for their sounds and hit
+  (Death Sentence draws nothing). Roulette's pointer is drawn by the game (its rectangles are left out): it jumps
+  over the living combatants of both sides as the table at 0x89EC40 says (48 jumps, slower at the end) and lands on
+  the target, which is picked at random from the targets. Open: the pointer is not the original size and place.
+- Reno's Pyramid: each Pyramid is hidden until it holds a member, then goes over them, translucent, and the member can't be targeted by enemies (2026-12-09, waiting for the user to check it). The original place and size of the Pyramids are not verified; they are put at the home position of the member.
 - Time Damage was not tested (the user doesn't know how to trigger it, see the test list).
 - Cait Sith's Transform and Vincent's Satan Slam were not seen yet.
 
-Tifa's limits are done one at a time, and the techniques after the first one use the normal attack animation.
-In the original they are chained. Their effects have not been compared with the original. To do: her limit must
-also have a reel, and she must run every technique she has learned, one after another, up to her limit level.
+Tifa's limit has its reels now (2026-12-09, untested by the user): the Limit command goes straight to the reels,
+then (it affects all the enemies, and each technique hits a random one; only the first plays the aura) one reel per learned technique of her limit levels spins (strips from ff7.exe 0x910190, Miss / Hit / Yeah), each
+press stops one, and every technique that is not a miss is done in order. A Hit is never
+critical and a Yeah! always is (the user's rule; ff7.exe clears a flag for Yeah!, not decoded). Open: the speed and
+the first position of the reels are guesses, and the reels are letters (- H Y) instead of pictures. The techniques
+after the first one use the normal attack animation if their own is missing; their effects were not compared with the original.
 
 ## Battle: effects that are not exact
 

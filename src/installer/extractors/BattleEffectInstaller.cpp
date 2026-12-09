@@ -16,6 +16,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cstdlib>
 #include <Ogre.h>
 #include <iostream>
 #include <fstream>
@@ -438,6 +439,7 @@ void BattleEffectInstaller::WriteRecordedEffects(){
             std::ostringstream warnings;
         };
         std::list<Job> jobs;
+        const char* only_effects = std::getenv("VG_ONLY_EFFECTS");
         // The effects of a task are recorded one after the other. The ones that can be the same are in one.
         std::vector<std::vector<Job*>> tasks;
         std::map<std::string, size_t> routine_tasks;
@@ -446,6 +448,12 @@ void BattleEffectInstaller::WriteRecordedEffects(){
           const std::vector<unsigned int>& effects, Recording (EffectRecorder::*record)(unsigned int) const
         ){
             for (unsigned int effect : effects){
+                // For development: VG_ONLY_EFFECTS="enemy attack effect:119,magic effect:25" records only those.
+                if (only_effects != nullptr
+                  && (std::string(",") + only_effects + ",").find(
+                    std::string(",") + kind + ":" + std::to_string(effect) + ","
+                  ) == std::string::npos)
+                    continue;
                 jobs.emplace_back();
                 Job& job = jobs.back();
                 job.dir = job_dir;

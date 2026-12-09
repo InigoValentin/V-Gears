@@ -1,7 +1,7 @@
 <screen name="BattleFx" script="engine/ui/battle/battle_fx.lua" visible="false">
     <!-- Battle visual effects: a screen flash, a pool of animated sprites and a pool of floating numbers. -->
     <sprite name="Flash" x="0" y="0" width="100%" height="100%" colour="1 1 1" alpha="0" visible="false" />
-    <sprite name="EffectFlash" x="0" y="0" width="100%" height="100%" colour="1 1 1" alpha="0" visible="false" />
+    <sprite name="Pointer" image="icons/cursor.png" x="0" y="0" width="36" height="24" colour="1 1 1" alpha="1" visible="false" />
     <sprite name="S1" x="0" y="0" width="32" height="32" colour="1 1 1" alpha="0" visible="false" />
     <sprite name="S2" x="0" y="0" width="32" height="32" colour="1 1 1" alpha="0" visible="false" />
     <sprite name="S3" x="0" y="0" width="32" height="32" colour="1 1 1" alpha="0" visible="false" />

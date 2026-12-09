@@ -1,0 +1,5 @@
+<screen name="BattleFlash" visible="false">
+    <!-- The colour that the effects put over the whole screen. It is its own screen, before the battle UI, so the
+         interface stays over it, as in the original. -->
+    <sprite name="EffectFlash" x="0" y="0" width="100%" height="100%" colour="1 1 1" alpha="0" visible="false" />
+</screen>

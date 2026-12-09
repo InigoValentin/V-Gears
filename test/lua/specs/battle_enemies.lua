@@ -67,6 +67,18 @@ test("the scripts show, hide and change the targeting of the enemies", function(
     falsy(shown[1])
 end)
 
+test("the scripts keep the values they write in their own fields (the phase of Bottomswell)", function()
+    local env, ui = new_ui()
+    ui.enemies = {enemy(true, true)}
+    local actor = ui:ai_actor_of(env.Battle.TargetGroup.ENEMIES, 1)
+    eq(ui:ai_read_actor(actor, 0x80, 1), 0)
+    ui:ai_write_actor(actor, 0x80, 1, 12)
+    eq(ui:ai_read_actor(actor, 0x80, 1), 12)
+    ui:ai_write_actor(actor, 0x88, 1, 7)
+    eq(ui:ai_read_actor(actor, 0x88, 1), 7)
+    eq(ui:ai_read_actor(actor, 0x80, 1), 12)
+end)
+
 test("the scripts read the magic defence of an enemy", function()
     local env, ui = new_ui()
     ui.enemies = {enemy(true, true)}
