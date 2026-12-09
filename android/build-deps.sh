@@ -14,7 +14,7 @@
 # The result is in $DEPS_DIR/prefix/$ANDROID_ABI, to be used as CMAKE_FIND_ROOT_PATH / CMAKE_PREFIX_PATH.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_NDK="${ANDROID_NDK:-/usr/lib/android-ndk}"
 ANDROID_ABI="${ANDROID_ABI:-arm64-v8a}"
 ANDROID_API="${ANDROID_API:-26}"
