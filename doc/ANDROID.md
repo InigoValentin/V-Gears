@@ -29,7 +29,7 @@ copied to the device, so the installer (Qt GUI, FFmpeg, TiMidity, libx86emu) sta
    `-DANDROID_ABI=arm64-v8a`, `-DANDROID_PLATFORM=android-26`) that skips `BUILD_INSTALLER`, the Qt lookups, the Linux
    package rules and the `/usr/lib` search paths of `src/CMakeLists.txt` (`USE_DETERMINISTIC_FALLBACKS` must be
    OFF there, or the paths must not point at the host), and builds the engine as a shared library `libvgears_app.so`.
-2. **Third-party build**: a script in `tools/android/` that builds Ogre, OpenAL Soft, libvorbis/libogg, LuaJIT, TinyXML and Boost
+2. **Third-party build**: a script in `android/` that builds Ogre, OpenAL Soft, libvorbis/libogg, LuaJIT, TinyXML and Boost
    for arm64 into one prefix, passed to CMake as `CMAKE_FIND_ROOT_PATH`.
 3. **Activity**: a minimal `NativeActivity`/Gradle project that loads the library, creates the EGL window with Ogre, sets the
    data directory and forwards the lifecycle (pause, resume, window lost). Ogre has an Android sample to follow
