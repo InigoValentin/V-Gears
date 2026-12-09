@@ -95,9 +95,12 @@ Not working (2026-12-09), found playing:
 - Time Damage was not tested (the user doesn't know how to trigger it, see the test list).
 - Cait Sith's Transform and Vincent's Satan Slam were not seen yet.
 
-Tifa's limits are done one at a time, and the techniques after the first one use the normal attack animation.
-In the original they are chained. Their effects have not been compared with the original. To do: her limit must
-also have a reel, and she must run every technique she has learned, one after another, up to her limit level.
+Tifa's limit has its reels now (2026-12-09, untested by the user): the Limit command goes straight to the reels,
+then (it affects all the enemies, and each technique hits a random one; only the first plays the aura) one reel per learned technique of her limit levels spins (strips from ff7.exe 0x910190, Miss / Hit / Yeah), each
+press stops one, and every technique that is not a miss is done in order. A Hit is never
+critical and a Yeah! always is (the user's rule; ff7.exe clears a flag for Yeah!, not decoded). Open: the speed and
+the first position of the reels are guesses, and the reels are letters (- H Y) instead of pictures. The techniques
+after the first one use the normal attack animation if their own is missing; their effects were not compared with the original.
 
 ## Battle: effects that are not exact
 

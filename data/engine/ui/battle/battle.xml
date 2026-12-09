@@ -24,6 +24,40 @@
             <text_area name="Reel3Row1" x="70%" y="22" font="FFVIIFont" visible="true" />
             <text_area name="Reel3Row2" x="70%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
         </widget>
+        <widget name="TifaReels" x="15%" y="75%-100" width="70%" height="72" visible="false">
+            <prototype name="Window" />
+            <text_area name="Reel1Row0" x="3.0%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel1Row1" x="3.0%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel1Row2" x="3.0%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel2Row0" x="12.4%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel2Row1" x="12.4%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel2Row2" x="12.4%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel3Row0" x="21.8%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel3Row1" x="21.8%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel3Row2" x="21.8%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel4Row0" x="31.2%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel4Row1" x="31.2%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel4Row2" x="31.2%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel5Row0" x="40.6%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel5Row1" x="40.6%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel5Row2" x="40.6%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel6Row0" x="50.0%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel6Row1" x="50.0%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel6Row2" x="50.0%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel7Row0" x="59.4%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel7Row1" x="59.4%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel7Row2" x="59.4%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel8Row0" x="68.8%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel8Row1" x="68.8%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel8Row2" x="68.8%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel9Row0" x="78.2%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel9Row1" x="78.2%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel9Row2" x="78.2%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel10Row0" x="87.6%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Reel10Row1" x="87.6%" y="22" font="FFVIIFont" visible="false" />
+            <text_area name="Reel10Row2" x="87.6%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
+            <text_area name="Legend" x="3%" y="54" colour="0.7 0.7 0.7" font="FFVIIFont" visible="true" />
+        </widget>
         <widget name="Bottom" x="0%" y="75%" width="100%" height="25%" visible="true">
             <widget name="Left" x="0%" y="0%" width="40%" height="100%" visible="true">
                 <prototype name="Window" />

@@ -563,6 +563,10 @@ UiContainer.BattleUi = {
                     self:show_list(cmd.menu)
                 end
             end
+        elseif self.window_state == "tifa_reels" then
+            if button == Config.ACTIONS.CONFIRM and self.tifa_reels ~= nil and self:press_tifa_reels(self.tifa_reels) then
+                audio_manager:play_sound("Cursor")
+            end
         elseif self.window_state == "slots" then
             -- There is no way back: each press stops a reel.
             if button == Config.ACTIONS.CONFIRM and self.reels ~= nil and self:press_reels(self.reels) then
@@ -1339,6 +1343,14 @@ UiContainer.BattleUi = {
             self:open_slots()
             return
         end
+        -- The limit of Tifa stops its reels first, and each one that is not a miss is a technique.
+        local chain = self.tifa_chain
+        self.tifa_chain = nil
+        if chain == nil and self.current_list ~= "none" and self.selected_limit ~= nil and self.selected_limit.chain == true then
+            self:open_tifa_reels()
+            return
+        end
+        self.tifa_direct = nil
         local action = {}
         action.actor = self.current_character_window
         action.actor_side = Battle.TargetGroup.PARTY
@@ -1383,7 +1395,21 @@ UiContainer.BattleUi = {
             self.w_first = nil
             self:show_message("")
         end
-        table.insert(self.action_queue, action)
+        if chain ~= nil then
+            -- One action for each technique; only the last one ends the turn.
+            for i, hit in ipairs(chain) do
+                local copy = {}
+                for key, value in pairs(action) do copy[key] = value end
+                copy.attack_id = hit.command
+                copy.limit = {level = hit.level, index = hit.index, chain = true}
+                copy.limit_yeah = hit.yeah
+                copy.limit_follow = i > 1 or nil
+                copy.no_atb = i < #chain or nil
+                table.insert(self.action_queue, copy)
+            end
+        else
+            table.insert(self.action_queue, action)
+        end
         -- The member has chosen: it doesn't choose again until the action is executed.
         self.party[action.actor].acting = true
 
@@ -1473,6 +1499,7 @@ UiContainer.BattleUi = {
         if self.message_until ~= nil and now >= self.message_until then self:show_message("") end
         self:update_help()
         self:update_slots(delta)
+        self:update_tifa_reels(delta)
         self:update_action(now)
         -- The camera of the attacks.
         if self.action_executing ~= true and not BattleCameraController:is_script_running() then
@@ -1798,6 +1825,13 @@ UiContainer.BattleUi = {
                 if data ~= nil then
                     if self.LIMIT_MP_DAMAGE[action.attack_id] then data.damage.mp_damage = true end
                     self:roll_toy(action, data)
+                    -- A "Yeah!" of the reels of Tifa is always a critical hit.
+                    if action.limit_yeah then
+                        local damage = {}
+                        for key, value in pairs(data.damage) do damage[key] = value end
+                        damage.always_critical = 1
+                        data.damage = damage
+                    end
                     return data
                 end
             end
@@ -2850,7 +2884,7 @@ UiContainer.BattleUi = {
         local is_item = attack.item == true
         -- Limit breaks (11) are physical attacks that check the hit chance but never are critical.
         local no_critical = false
-        if formula == 11 then formula = 1; no_critical = true end
+        if formula == 11 then formula = 1; no_critical = (data.always_critical or 0) ~= 1 end
         -- Level attacks (L4 Suicide, L5 Death...): the accuracy holds the divisor, and they only affect
         -- the targets whose level is a multiple of it (a divisor of 0 affects all). Then they do the
         -- damage of their modifier (L4 Suicide: 31/32 of the current HP) and apply their effects.
@@ -3078,7 +3112,8 @@ UiContainer.BattleUi = {
         local barret = {"hvshot", "limbr5", "limbr2", "limbr6", "limbr3", "limbr7", "limbr4"}
         return {
             rt = cloud, si = cloud,
-            ru = {"limfast"},
+            -- Tifa has all of them in one file (animations 44 to 50, one for each technique).
+            ru = {"limfast", "limfast", "limfast", "limfast", "limfast", "limfast", "limfast"},
             rv = {"iyash", "limea5", "limea2", "limea6", "limea3", "kodo", "limea4"},
             rw = {"limsled", "limrd5", "limsled", "limrd6", "limrd3", "limrd7", "limrd4"},
             rx = {"limyf1", "limyf5", "limyf2", "limyf6", "limyf3", "limyf7", "limyf4"},
@@ -3345,6 +3380,153 @@ UiContainer.BattleUi = {
             end
         end
         return data.other
+    end,
+
+    --- Strips of the reels of the limit of Tifa (ff7.exe, 0x910190): 16 positions for each technique (the bit
+    -- of the technique among the ones of her limit levels; 2, 5 and 8 are not used). 0 is a miss, 1 a hit and
+    -- 2 a "Yeah!".
+    TIFA_STRIPS = {
+        [0] = {1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+        [1] = {1, 0, 2, 2, 2, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+        [2] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        [3] = {1, 1, 0, 2, 2, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+        [4] = {1, 1, 1, 0, 2, 2, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1},
+        [5] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        [6] = {1, 1, 1, 0, 0, 2, 0, 2, 0, 1, 1, 1, 1, 1, 1, 1},
+        [7] = {1, 1, 1, 1, 0, 0, 2, 0, 2, 0, 0, 1, 1, 1, 1, 1},
+        [8] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        [9] = {1, 1, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 1, 1, 1, 1},
+    },
+    TIFA_SYMBOLS = {[0] = "-", [1] = "H", [2] = "Y"},
+
+    --- Gets the techniques that Tifa has learned in the levels up to her limit level, in the order of their bits
+    -- (ff7.exe, 0x6d91ce): each level has three, and the third one is not used.
+    get_tifa_techniques = function(self, member)
+        local char = Characters[member.character]
+        local definition = Game.Characters[member.character]
+        local list = {}
+        for level = 1, char.limit.current do
+            local techniques = definition.limits[level] ~= nil and definition.limits[level].techniques or {}
+            for k, technique in ipairs(techniques) do
+                if char.limit.learned[level] ~= nil and char.limit.learned[level][k] == true then
+                    table.insert(list, {bit = 3 * (level - 1) + k - 1, level = level, index = k, command = technique.command})
+                end
+            end
+        end
+        return list
+    end,
+
+    --- Shows the reels of the limit of Tifa, one for each technique that she has learned.
+    open_tifa_reels = function(self)
+        ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
+        ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
+        ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
+        local techniques = self:get_tifa_techniques(self.party[self.current_character_window])
+        local reels = {
+            owner = self.current_character_window, techniques = techniques, positions = {}, stopped = {}, pressed = 0,
+            wait = self.SLOT_START_DELAY, time = 0,
+        }
+        for i = 1, #techniques do
+            reels.positions[i] = math.random(0, 63)
+            reels.stopped[i] = false
+        end
+        self.tifa_reels = reels
+        self.window_state = "tifa_reels"
+        local window = ui_manager:get_widget("BattleUi.Container.TifaReels")
+        window:set_visible(true)
+        ui_manager:get_widget("BattleUi.Container.TifaReels.Legend"):set_text("- Miss    H Hit    Y Yeah!")
+        for reel = 1, 10 do
+            for row = 0, 2 do
+                ui_manager:get_widget("BattleUi.Container.TifaReels.Reel" .. reel .. "Row" .. row):set_visible(reel <= #techniques)
+            end
+        end
+        self:draw_tifa_reels()
+    end,
+
+    --- Gets what a reel shows in a row (0, 1 and 2 from above; 1 is the line that counts): 0 miss, 1 hit, 2 Yeah.
+    get_tifa_symbol = function(self, reels, reel, row)
+        local strip = self.TIFA_STRIPS[reels.techniques[reel].bit]
+        return strip[(row + 1 - math.floor(reels.positions[reel] / 4)) % 16 + 1]
+    end,
+
+    draw_tifa_reels = function(self)
+        local reels = self.tifa_reels
+        for reel = 1, #reels.techniques do
+            for row = 0, 2 do
+                local widget = ui_manager:get_widget("BattleUi.Container.TifaReels.Reel" .. reel .. "Row" .. row)
+                widget:set_text(self.TIFA_SYMBOLS[self:get_tifa_symbol(reels, reel, row)])
+                -- The one that is going to be stopped is yellow.
+                if row == 1 then
+                    if reel == reels.pressed + 1 then widget:set_colour(1, 1, 0) else widget:set_colour(1, 1, 1) end
+                end
+            end
+        end
+    end,
+
+    close_tifa_reels = function(self)
+        self.tifa_reels = nil
+        ui_manager:get_widget("BattleUi.Container.TifaReels"):set_visible(false)
+    end,
+
+    --- Stops the next reel, when the first moments are over.
+    press_tifa_reels = function(self, reels)
+        if reels.wait > 0 or reels.pressed >= #reels.techniques then return false end
+        reels.pressed = reels.pressed + 1
+        reels.stopped[reels.pressed] = true
+        return true
+    end,
+
+    --- Moves the reels a position (ff7.exe, 0x6d9486): a stopped one goes on until it is in place.
+    step_tifa_reels = function(self, reels)
+        if reels.wait > 0 then reels.wait = reels.wait - 1 end
+        for i = 1, #reels.techniques do
+            if not reels.stopped[i] or reels.positions[i] % 4 ~= 0 then reels.positions[i] = reels.positions[i] + 1 end
+        end
+    end,
+
+    --- Spins the reels, and does what they show a moment after the last one stops.
+    update_tifa_reels = function(self, delta)
+        local reels = self.tifa_reels
+        if reels == nil then return end
+        if self.window_state ~= "tifa_reels" or self.current_character_window ~= reels.owner then
+            self:close_tifa_reels()
+            return
+        end
+        local finished = reels.pressed >= #reels.techniques
+        if finished then
+            for i = 1, #reels.techniques do if reels.positions[i] % 4 ~= 0 then finished = false end end
+        end
+        if finished then
+            reels.shown = (reels.shown or 0) + delta
+            if reels.shown >= self.SLOT_RESULT_TIME then self:finish_tifa_reels() end
+            return
+        end
+        reels.time = reels.time + math.min(delta, 0.2) * self.SLOT_STEPS_PER_SECOND
+        while reels.time >= 1 do
+            reels.time = reels.time - 1
+            self:step_tifa_reels(reels)
+        end
+        self:draw_tifa_reels()
+    end,
+
+    --- Queues the techniques of the reels that are not misses (ff7.exe, 0x5dcf2c: a miss still uses up its
+    -- technique). If all of them are, the first technique is done as a hit.
+    finish_tifa_reels = function(self)
+        local reels = self.tifa_reels
+        local chain = {}
+        for i, technique in ipairs(reels.techniques) do
+            local result = self:get_tifa_symbol(reels, i, 1)
+            if result > 0 then
+                table.insert(chain, {command = technique.command, level = technique.level, index = technique.index, yeah = result == 2})
+            end
+        end
+        if #chain == 0 then
+            local first = reels.techniques[1]
+            chain[1] = {command = first.command, level = first.level, index = first.index, yeah = false}
+        end
+        self:close_tifa_reels()
+        self.tifa_chain = chain
+        self:queue_character_action()
     end,
 
     --- Shows the reels of the Slots in place of the target window.
@@ -5454,6 +5636,18 @@ UiContainer.BattleUi = {
             for key, value in pairs(action) do last[key] = value end
             self.last_party_action = last
         end
+        -- Each technique of the limit of Tifa hits a random enemy.
+        if actor_side == Battle.TargetGroup.PARTY and action.limit ~= nil and action.limit.chain == true then
+            action.target_index = self:random_living(Battle.TargetGroup.ENEMIES)
+            action.target_group = Battle.TargetGroup.ENEMIES
+            action.target_type = Battle.TargetType.SINGLE
+            if action.target_index == nil then
+                current.hit_done = true
+                current.targets = {}
+                self:update_action(timer:get_game_time_total())
+                return
+            end
+        end
         local attack = self:get_action_attack(action)
         local revives = self:attack_revives(attack)
         if not self:apply_confusion(action, attack) then
@@ -5577,6 +5771,19 @@ UiContainer.BattleUi = {
             end
             if action.command == Characters.E_SKILL_COMMAND and action.attack_id ~= nil then script_type = "eskill" end
             script = limit_script or self:get_script_number(actor_side, action.actor, script_type)
+            -- The techniques of the chain of Tifa don't run to the enemy (the first one does it): she goes to
+            -- the new target if it is another one, and stays in front of the enemy until the last one.
+            if type(script) == "number" and action.limit ~= nil and action.limit.chain == true then
+                local member = self.party[action.actor]
+                if action.limit_follow and member.chain_target ~= action.target_index then
+                    local steps = {{type = "anim", number = 26}, {type = "move", distance = 300}}
+                    for _, step in ipairs(BattleAnimations.get_scripts(self:get_model_name(actor_side, action.actor))[script] or {}) do
+                        table.insert(steps, step)
+                    end
+                    script = steps
+                end
+                member.chain_target = (action.no_atb and action.target_index) or nil
+            end
         end
         -- Using things costs something. If it can't be paid anymore, the action fizzles.
         local function fizzle(message)
@@ -5738,7 +5945,8 @@ UiContainer.BattleUi = {
         end
         current.pending = (summon or throw or late) and 2 or 1
         -- The aura of the caster.
-        if action.attack_id ~= nil and actor_side == Battle.TargetGroup.PARTY then
+        -- Only the first technique of a chain has it.
+        if action.attack_id ~= nil and actor_side == Battle.TargetGroup.PARTY and not action.limit_follow then
             local ok, err = pcall(function()
                 local kind = action.limit ~= nil and 1 or UiContainer.BattleFx:aura_kind(action, summon)
                 UiContainer.BattleFx:start_aura(kind, actor_side, action.actor)
@@ -5755,7 +5963,7 @@ UiContainer.BattleUi = {
         -- The effects of the limits start where their scripts say, with the animations.
         if late ~= nil and action.limit ~= nil then self.next_effect_start = start_late end
         local played = self:play_script(
-          actor_side, action.actor, script, false,
+          actor_side, action.actor, script, action.no_atb == true and action.limit ~= nil and action.limit.chain == true,
           function()
               if summon then start_summon() elseif throw then start_throw() elseif late then reach_late()
               else self:apply_action_hit()
@@ -6435,6 +6643,19 @@ UiContainer.BattleUi = {
             -- The window of the limits is pink.
             self:set_window_pink("BattleUi.Container.Bottom.List", kind == "limit")
             self.list_entries = self:build_list_entries(kind)
+            -- The limit of Tifa goes straight to the target.
+            local first = self.list_entries[1]
+            if kind == "limit" and first ~= nil and first.entries[1].limit.chain == true then
+                -- It affects all the enemies, and the target of each technique is chosen when it is done.
+                local entry = first.entries[1]
+                self.selected_attack, self.selected_limit, self.selected_item = entry.attack_id, entry.limit, nil
+                self.selected_summon, self.selected_links, self.selected_throw = nil, nil, nil
+                self.target_group = Battle.TargetGroup.ENEMIES
+                self.target_type = Battle.TargetType.GROUP
+                self.target_index = nil
+                self:queue_character_action()
+                return
+            end
             -- The magic list is wider, with a row for each materia.
             local window = ui_manager:get_widget("BattleUi.Container.Bottom.List")
             if kind == "magic" then
@@ -6581,7 +6802,13 @@ UiContainer.BattleUi = {
 
     --- Closes the target window and activates the previous cursor.
     close_target = function(self)
-        if self.current_list == "none" then self.window_state = "command"
+        if self.tifa_direct then
+            -- The list of the limit of Tifa was never shown.
+            self.tifa_direct = nil
+            self.current_list = "none"
+            self.window_state = "command"
+            ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
+        elseif self.current_list == "none" then self.window_state = "command"
         else self.window_state = "list"
         end
         ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
@@ -6711,6 +6938,14 @@ UiContainer.BattleUi = {
                     local name = string.gsub(attack.name, "^[^%w]+", "")
                     table.insert(entries, {name = name, attack_id = technique.command, enabled = true, limit = {level = level, index = k}})
                 end
+            end
+            -- Tifa has no list: the reels choose the techniques she does.
+            if #entries > 0 and self.LIMIT_ATTACK_DATA[entries[1].attack_id] ~= nil then
+                local chain = self:get_tifa_techniques(member)
+                entries = {{
+                    name = Game.Commands[20].name, attack_id = chain[1].command, enabled = true,
+                    limit = {level = chain[1].level, index = chain[1].index, chain = true},
+                }}
             end
         elseif kind == "throw" then
             -- Everything that can be thrown: items, weapons, armor and accessories.
