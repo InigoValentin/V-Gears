@@ -47,7 +47,9 @@ namespace{
               return a == std::toupper(static_cast<unsigned char>(b));
             })) return file;
         }
-        throw std::runtime_error("A resource of the effect has no " + extension + " file.");
+        std::string files;
+        for (const std::string& file : resource.files) files += (files.empty() ? "" : ", ") + file;
+        throw std::runtime_error("A resource of the effect has no " + extension + " file (it has: " + files + ").");
     }
 
     /**
@@ -298,6 +300,16 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
                     const SpriteFile::Quad& quad = frame[q];
                     // A file with one texture page uses the texture of the effect. With more, each page has its own.
                     unsigned int texture = sprite.texture;
+                    // A file of sprites loaded alone shares the texture of the one before it.
+                    const auto has_texture = [&](unsigned int index){
+                        const Recording::Resource& r = resource(index);
+                        return std::any_of(r.files.begin(), r.files.end(), [](const std::string& f){
+                            return f.size() > 4 && std::equal(f.end() - 4, f.end(), ".TIM", [](char c, char d){
+                                return std::toupper(static_cast<unsigned char>(c)) == d;
+                            });
+                        });
+                    };
+                    while (texture > 0 && !has_texture(texture) && pages.size() <= 1) texture --;
                     const size_t page = std::find(pages.begin(), pages.end(), quad.page) - pages.begin();
                     if (pages.size() > 1 && page < sprite.pages.size()) texture = sprite.pages[page];
                     const std::string& name = FileOf(resource(texture), ".TIM");
@@ -352,7 +364,9 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
                 if (group.textured){
                     std::string name;
                     const bool has_second = std::any_of(source.files.begin(), source.files.end(), [](const std::string& f){
-                        return f.size() > 4 && f.compare(f.size() - 4, 4, ".TIM") == 0;
+                        return f.size() > 4 && std::equal(f.end() - 4, f.end(), ".TIM", [](char c, char d){
+                                return std::toupper(static_cast<unsigned char>(c)) == d;
+                            });
                     });
                     if (second && has_second) name = FileOf(source, ".TIM");
                     else if (group.texture < description.textures.size()) name = description.textures[group.texture];

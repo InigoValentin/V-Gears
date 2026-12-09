@@ -18,6 +18,7 @@
 
 #include "installer/effects/EffectRecorder.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cctype>
 #include <cmath>
 #include <numeric>
@@ -101,6 +102,8 @@ namespace{
     /** The enemy skills that don't draw shapes that can be recorded. */
     constexpr unsigned int DEATH_SENTENCE = 20;
     constexpr unsigned int ROULETTE = 21;
+    /** The enemy attack effect of Sephiroth's Super Nova. */
+    constexpr unsigned int SUPER_NOVA = 143;
     constexpr uint8_t ENEMY_ATTACK_COMMAND = 32;
     constexpr uint8_t LIMIT_COMMAND = 20;
     /** The skills that use the caster are recorded with it this far from the target, and this tall. */
@@ -304,7 +307,7 @@ namespace{
     /** Place, in the data of an animation, of the textures of its pages. */
     constexpr uint32_t ANIMATION_TEXTURES = 0x20;
 
-    constexpr unsigned int MAX_TICKS = 2000;
+    constexpr unsigned int MAX_TICKS = 20000;
     /** Number of scripts of the table of the impacts (0x7B9098). */
     constexpr unsigned int IMPACT_COUNT = 72;
     /**
@@ -325,6 +328,8 @@ namespace{
 
     /** Size of an entry of the file tables of the effects, in numbers: flags and size, and up to 4 names. */
     constexpr unsigned int TABLE_ENTRY = 5;
+    /** The names of the files are in the executable: smaller values are not addresses. */
+    constexpr uint32_t MIN_NAME_ADDRESS = 0x400000;
 
     /** What an effect is of. */
     using Kind = EffectKind;
@@ -451,6 +456,8 @@ namespace{
             return (random >> 16) & 0x7FFF;
         });
         machine.Replace(INIT_LOAD, [](){return 0u;});
+        // Makes the table of flags per actor of an enemy attack (147): an empty one in scratch memory.
+        machine.Replace(0x455690, [](){return X86Machine::SCRATCH + 0x6000;});
         machine.Replace(BUILD_PATH, [&](){
             folder = machine.ReadString(machine.GetArgument(0));
             return 0u;
@@ -466,7 +473,8 @@ namespace{
                 Recording::Resource resource{folder, {}, machine.ReadWord(entry + 2)};
                 for (uint32_t field = 1; field < TABLE_ENTRY; field ++){
                     const uint32_t name = machine.ReadDword(entry + 4 * field);
-                    if (name != 0) resource.files.push_back(machine.ReadString(name));
+                    // Some entries have a number (flags) in the place of the last names.
+                    if (name >= MIN_NAME_ADDRESS) resource.files.push_back(machine.ReadString(name));
                 }
                 // Effects ask how many frames their sprite files have, from the data of the loaded file.
                 const uint32_t index = static_cast<uint32_t>(recording.resources.size());
@@ -554,6 +562,13 @@ namespace{
                     if (texture == 0) break;
                     pages.push_back(FileIndex(texture, TEXTURES, recording));
                 }
+                // Some effects draw with a model as if it were a sprite file: it has no frames.
+                const unsigned int animation_index = FileIndex(animation, ANIMATIONS, recording);
+                bool has_frames = false;
+                for (const std::string& file : recording.resources.at(animation_index).files)
+                    has_frames = has_frames || (file.size() > 4 && (file.compare(file.size() - 4, 4, ".SPT") == 0
+                      || file.compare(file.size() - 4, 4, ".spt") == 0));
+                if (!has_frames) return machine.GetArgument(3);
                 // The highest bit of the frame says that the effect chooses the palette.
                 const uint16_t frame = machine.ReadWord(description + 0xC);
                 Recording::Sprite sprite{};
@@ -958,6 +973,15 @@ namespace{
         // Roulette picks one of the actors that can be hit (the battle's mask of the ones that are alive, and the
         // one of those left out): the only one there is.
         machine.WriteWord(HITTABLE_ACTORS, static_cast<uint16_t>(1u << TARGET));
+        // Some effects keep their state in tables that the battle makes: they are empty ones here.
+        machine.WriteDword(0xBF7698, X86Machine::SCRATCH + 0x4000);
+        machine.WriteDword(0x9E4FCC, X86Machine::SCRATCH + 0x5000);
+        // Super Nova (143) waits until the members of the party don't face the same way.
+        if (kind == Kind::ENEMY_ATTACK && effect == SUPER_NOVA){
+            machine.WriteWord(0xBE386E, 0);
+            machine.WriteWord(0xBE38A2, 0x400);
+            machine.WriteWord(0xBE38D6, 0x800);
+        }
         machine.WriteWord(EXCLUDED_ACTORS, 0);
         // The impacts have no function of their own.
         const uint32_t function = summon ? SummonFunction(exe, effect)
@@ -1281,7 +1305,7 @@ EffectRecorder::EffectRecorder(const ExeImage& exe, FileReader files): exe_(exe)
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEffects(){
     // Not here: Escape (25), which only draws the screen itself, and Remove (26), which reads the pixels of its
-    // textures.
+    // textures from the graphics driver.
     static const std::vector<unsigned int> effects = {
       // Cure, Cure2, Cure3, Regen, Poisona, Esuna, Resist.
       0, 1, 2, 3, 4, 5, 6,
@@ -1349,13 +1373,13 @@ Recording EffectRecorder::RecordEnemySkill(unsigned int effect) const{
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEnemyAttacks(){
-    // Not here: 52, 83, 147, 150 and 151, which read data that isn't there, 119, which draws nothing that is
-    // recorded, 143, which doesn't end, and 157, which has no function.
+    // Not here: 52, which reads the pixels of its textures, 119, which draws nothing that is recorded, 143, 150 and
+    // 151, which draw a sky, and 157, which has no function.
     static const std::vector<unsigned int> attacks = [](){
         std::vector<unsigned int> all;
         for (unsigned int i = 0; i < ENEMY_ATTACK_COUNT; i ++){
-            if (i != 52 && i != 83 && i != 119 && i != 143 && i != 147 && i != 150 && i != 151 && i != 157)
-                all.push_back(i);
+            if (i == 52 || i == 119 || i == 143 || i == 150 || i == 151 || i == 157) continue;
+            all.push_back(i);
         }
         return all;
     }();
@@ -1610,7 +1634,7 @@ Recording EffectRecorder::Record(
             catch (const OnScreen&){recording.left_out ++;}
             // The summons have some that follow the camera.
             catch (const Unplaced&){
-                if (!summon) throw;
+                if (!summon && kind != Kind::ENEMY_ATTACK) throw;
                 recording.left_out ++;
             }
         }
@@ -1627,7 +1651,7 @@ Recording EffectRecorder::Record(
             continue;
         }
         catch (const Unplaced&){
-            if (!summon) throw;
+            if (!summon && kind != Kind::ENEMY_ATTACK) throw;
             recording.left_out ++;
             continue;
         }
@@ -1677,6 +1701,9 @@ Recording EffectRecorder::Record(
     // the screen, which are left out: the game draws the pointer.
     const bool without_shapes = kind == Kind::ENEMY_SKILL && (effect == DEATH_SENTENCE || effect == ROULETTE);
     if (!without_shapes && recording.sprites.empty() && recording.models.empty() && recording.polygons.empty())
-        throw std::runtime_error("The effect didn't draw anything.");
+        throw std::runtime_error(
+          "The effect didn't draw anything (" + std::to_string(recording.flashes.size()) + " flashes, "
+          + std::to_string(recording.left_out) + " shapes left out, " + std::to_string(recording.ticks) + " ticks)."
+        );
     return recording;
 }

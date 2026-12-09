@@ -68,7 +68,9 @@ is left out). Without an effect:
 - Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effect 77, and Vincent's
   transformations. (The effects 56, the one of Transform, and 78 draw nothing: the first is the growth of Cait
   Sith, and the second is part of the effect of the first attack of Satan Slam.)
-- Enemy attacks: effects 42, 52, 66, 83, 119, 143, 147, 150, 151 and 157 of the table of ff7.exe.
+- Enemy attacks: effects 52, 119, 143, 150, 151 and 157 of the table of ff7.exe. (52 and Remove read the pixels of
+  their textures from the graphics driver, 143, 150 and 151 draw a sky that needs the sky loader of ff7.exe, and 157
+  has no function.) The effects 42, 66, 83 and 147 are recorded, but 147 leaves out what is fixed to the camera.
 
 The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's
 Box leaves out most of its shapes for the same reason. The places given from the camera assume that it sees as the
