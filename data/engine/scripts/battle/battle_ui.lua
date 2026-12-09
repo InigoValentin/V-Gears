@@ -2053,8 +2053,10 @@ UiContainer.BattleUi = {
         0x1A0, 0x1C0, 0x1E0, 0x268, 0x270, 0x2B0, 0x2C0, 0x2E0,
     },
 
-    --- Registers that only keep what the scripts write, which they use to send signals to each other.
-    AI_MEMORY_REGISTERS = {[0x1A0] = true, [0x1C0] = true, [0x1E0] = true},
+    --- Registers that only keep what the scripts write, which they use to send signals to each other. The fields
+    -- 0x78, 0x80, 0x88 and 0x98 are not known to be anything else, and many scripts use them as their own variables
+    -- (the phase of Bottomswell, the state of the arms of Carry Armor).
+    AI_MEMORY_REGISTERS = {[0x78] = true, [0x80] = true, [0x88] = true, [0x98] = true, [0x1A0] = true, [0x1C0] = true, [0x1E0] = true},
 
     --- Gets the actor number a combatant has in the scripts: 0 to 2 are the party, 4 to 9 enemies.
     ai_actor_of = function(self, side, index)
@@ -5462,15 +5464,18 @@ UiContainer.BattleUi = {
         -- Attacks that revive are for the dead, the other ones for the living.
         local target_list = action.target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
         -- An enemy can always aim at itself, whether it is targetable or not.
-        local function valid(i)
+        local function valid(i, chosen_by_ai)
             local combatant = target_list[i]
             if combatant == nil or combatant.dead ~= revives then return false end
+            -- The scripts of the arms of Carry Armor make a party member untargetable when they queue the grab,
+            -- which still has to reach it.
+            if chosen_by_ai and actor_side == Battle.TargetGroup.ENEMIES and not combatant.absent then return true end
             return self:is_targetable(action.target_group, i) or (action.target_group == actor_side and i == action.actor)
         end
         if action.target_list ~= nil then
             -- Targets chosen by an AI script.
             for _, target in ipairs(action.target_list) do
-                if valid(target) then table.insert(current.targets, target) end
+                if valid(target, true) then table.insert(current.targets, target) end
             end
         elseif action.target_index ~= nil then
             if valid(action.target_index) then

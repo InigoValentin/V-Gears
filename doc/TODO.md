@@ -81,9 +81,14 @@ attacks, and a few of them fail then.
 
 Not working (2026-12-09), found playing:
 
-- Carry Armor's arm grab: the character is not grabbed or moved, and can still act and be targeted.
-- Bottomswell never uses Water Bubble. The messages "Appear" and "Banish" show in the bar, but nothing happens.
-- Counter linked with Master Summon does nothing.
+- Carry Armor's arm grab (fixed 2026-12-09, waiting for the user to check it): the AI of the arms makes the target
+  untargetable when it queues the grab, and then the grab found no target and did nothing. Targets chosen by an AI
+  are not checked for targeting now. The character is still not moved to the claw of the arm.
+- Bottomswell never used Water Bubble (fixed 2026-12-09, waiting for the user to check it): its AI keeps its phase in the
+  actor fields 0x80 and 0x88, which the engine read as 0 and never saved. Fields 0x78, 0x80, 0x88 and 0x98 keep what the
+  scripts write now (160 scripts use them). "Appear" and "Banish" are the attacks of the Waterpolos, its bubbles.
+- Magic Counter linked with Master Summon: it works when the character has the MP (checked 2026-12-09 in a run): it
+  casts Knights of the Round, the last summon, which costs 250 MP, and with less it shows "No MP" and does nothing.
 - Ultima and Pandora's Box don't cover the whole screen.
 - Slow shows a white orb, its texture is missing.
 - Reno's Pyramid is drawn behind Reno instead of over the character.
