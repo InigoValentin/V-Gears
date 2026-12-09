@@ -91,7 +91,7 @@ namespace InstallLayout{
           "kernel", "field/maps", "field/models", "battle/enemies", "battle/attacks", "battle/formations",
           "battle/effects", "battle/scripts", "battle/images", "battle/models/characters", "battle/models/scenes",
           "battle/models/enemies", "battle/models/attacks", "battle/models/effects", "world/maps", "world/textures",
-          "world/scripts", "world/models", "ui/images/icons", "ui/images/other",
+          "world/scripts", "world/models", "minigame/highway", "ui/images/icons", "ui/images/other",
           "ui/images/characters", "ui/images/fonts", "ui/images/reels", "ui/images/window", "ui/fonts",
           "audio/music", "audio/sounds"
         };
@@ -99,7 +99,7 @@ namespace InstallLayout{
     }
 
     const std::vector<std::string>& TempSubdirs(){
-        static const std::vector<std::string> dirs = {"char", "battle_models", "world_models", "spell_models", "effects"};
+        static const std::vector<std::string> dirs = {"char", "battle_models", "world_models", "spell_models", "effects", "minigame_models"};
         return dirs;
     }
 
@@ -107,7 +107,7 @@ namespace InstallLayout{
         static const std::vector<std::string> dirs = {
           "engine/system", "engine/fonts", "engine/images", "engine/ui", "engine/scripts", "engine/texts",
           "game/kernel", "game/field/maps", "game/field/models", "game/battle/models", "game/battle/images",
-          "game/world/maps", "game/world/textures", "game/world/models", "game/ui/images", "game/ui/fonts",
+          "game/world/maps", "game/world/textures", "game/world/models", "game/minigame", "game/ui/images", "game/ui/fonts",
           "game/audio"
         };
         return dirs;

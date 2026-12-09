@@ -68,16 +68,17 @@ void FieldEncounters::AddTable(
 
 void FieldEncounters::SetTable(const int id){table_ = id;}
 
-int FieldEncounters::RollBattle() const{
+int FieldEncounters::RollBattle(const bool preemptive, const int special_divisor) const{
     auto found = tables_.find(table_);
     if (found == tables_.end()) return -1;
     const Table& table = found->second;
     // Like the original game: a roll out of 64 is checked against the special battles one after
     // the other (each one adds its probability). If none is hit, a new roll chooses a standard
-    // battle, the last one being the default.
-    int roll = std::rand() % 64;
+    // battle, the last one being the default. A pre-emptive attack is always a standard battle.
+    int roll = (std::rand() % 64) * special_divisor;
     int sum = 0;
     for (const auto& special : table.specials){
+        if (preemptive) break;
         sum += special.second;
         if (roll < sum) return special.first;
     }
@@ -131,16 +132,25 @@ void FieldEncounters::Update(const Entity* player, const bool player_locked, con
             );
         }
         if (roll >= accumulator_) continue;
-        int battle = RollBattle();
+        // The Pre-Emptive materia change the chance of a pre-emptive attack and, once mastered, of the
+        // special battles.
+        ScriptManager& scripts = ScriptManager::getSingleton();
+        const bool preemptive
+          = std::rand() % 256 < scripts.EvaluateNumber("Party.get_preemptive_chance()", 0.0f);
+        const int divisor
+          = static_cast<int>(scripts.EvaluateNumber("Party.get_special_battle_divisor()", 1.0f));
+        int battle = RollBattle(preemptive, divisor);
         // The same battle is not repeated: it's rolled again once.
-        if (battle == last_battle_) battle = RollBattle();
+        if (battle == last_battle_) battle = RollBattle(preemptive, divisor);
         if (battle < 0) return;
         distance_ = 0.0f;
         accumulator_ = 0;
         last_battle_ = battle;
         LOG_TRIVIAL("Random encounter: battle " + std::to_string(battle));
         // The battle is started by a script, as it has to change the module of every manager.
-        ScriptManager::getSingleton().RunString("Encounter.start(" + std::to_string(battle) + ")");
+        scripts.RunString(
+          "Encounter.start(" + std::to_string(battle) + (preemptive ? ", true)" : ", false)")
+        );
         return;
     }
 }

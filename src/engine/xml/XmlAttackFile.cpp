@@ -37,6 +37,8 @@ bool XmlAttackFile::LoadAttack(AttackData& attack){
     attack.name = GetString(root, "name");
     attack.mp = GetInt(root, "mp");
     attack.reflectable = GetInt(root, "reflectable") == 1;
+    attack.additional = GetInt(root, "additional", -1);
+    attack.additional_modifier = GetInt(root, "additional_modifier", 0);
     for (TiXmlNode* node = root->FirstChild(); node != nullptr; node = node->NextSibling()){
         if (node->Type() != TiXmlNode::TINYXML_ELEMENT) continue;
         if (node->ValueStr() == "Damage") ReadParameters(node, attack.damage);

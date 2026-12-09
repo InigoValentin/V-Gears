@@ -160,3 +160,54 @@ test("get_materia_links reads the support materia linked to the slot", function(
     -- Slot 3 isn't linked to anything.
     eq(e.Characters.get_materia_links(equip, 3).all, 0)
 end)
+
+-- A party of one with some independent materia in the weapon.
+local function with_materia(list)
+    local e = abilities()
+    e.Party = e.Party or {}
+    e.Party.MAX = 3
+    e.Party[1] = 0
+    local weapon = {materia = {}}
+    for slot, entry in ipairs(list) do
+        e.Game.Materia[slot] = {
+            type = e.Materia.TYPE.INDEPENDENT, levels_ap = {0, 100},
+            ability = {id = entry.id, param = entry.param},
+        }
+        weapon.materia[slot - 1] = {id = slot, ap = entry.ap or 0}
+    end
+    e.Characters[0] = {weapon = weapon, armor = {materia = {}}}
+    return e
+end
+
+test("a party without materia has the usual encounters and pre-emptive chance", function()
+    local e = with_materia({})
+    eq(e.Party.get_encounter_modifier(), 1)
+    eq(e.Party.get_encounter_modifier(true), 1)
+    eq(e.Party.get_preemptive_chance(), 16)
+    eq(e.Party.get_special_battle_divisor(), 1)
+end)
+
+test("Enemy Lure and Enemy Away add and take sixteenths of the encounter rate", function()
+    local lure = {id = 108, param = {8, 12}}
+    local e = with_materia({lure})
+    eq(e.Party.get_encounter_modifier(true), 24 / 16)
+    -- In the fields the part over 16 counts double.
+    eq(e.Party.get_encounter_modifier(), 3)
+    e = with_materia({{id = 107, param = {8, 12}}})
+    eq(e.Party.get_encounter_modifier(), 0.5)
+    -- Never under 2 sixteenths nor over 32.
+    e = with_materia({{id = 107, param = {12}}, {id = 107, param = {12}}})
+    eq(e.Party.get_encounter_modifier(true), 2 / 16)
+    e = with_materia({{id = 108, param = {12}}, {id = 108, param = {12}}})
+    eq(e.Party.get_encounter_modifier(true), 2)
+end)
+
+test("Pre-Emptive materia raise the chance and, mastered, halve the special battles", function()
+    local e = with_materia({{id = 103, param = {10, 40}}})
+    eq(e.Party.get_preemptive_chance(true), 26)
+    eq(e.Party.get_preemptive_chance(), 52)
+    eq(e.Party.get_special_battle_divisor(), 1)
+    e = with_materia({{id = 103, param = {10, 40}, ap = 100}, {id = 103, param = {10, 40}, ap = 100}})
+    eq(e.Party.get_preemptive_chance(true), 85)
+    eq(e.Party.get_special_battle_divisor(), 2)
+end)

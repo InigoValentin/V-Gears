@@ -21,7 +21,7 @@
 BOOST_AUTO_TEST_CASE(TestXmlAttackLoadsEverything){
     TestLog::Ensure();
     TempFile file(
-      "<Attack id=\"27\" name=\"Fire\" mp=\"4\" reflectable=\"1\">"
+      "<Attack id=\"27\" name=\"Fire\" mp=\"4\" reflectable=\"1\" additional=\"27\" additional_modifier=\"2\">"
       "<Damage><Parameter id=\"power\" value=\"20\"/><Parameter id=\"formula\" value=\"2\"/></Damage>"
       "<Target><Parameter id=\"multiple\" value=\"1\"/></Target>"
       "<Animation><Parameter id=\"camera\" value=\"6.5\"/></Animation>"
@@ -36,6 +36,8 @@ BOOST_AUTO_TEST_CASE(TestXmlAttackLoadsEverything){
     BOOST_CHECK_EQUAL(attack.name, "Fire");
     BOOST_CHECK_EQUAL(attack.mp, 4);
     BOOST_CHECK(attack.reflectable);
+    BOOST_CHECK_EQUAL(attack.additional, 27);
+    BOOST_CHECK_EQUAL(attack.additional_modifier, 2);
     BOOST_CHECK_EQUAL(attack.damage.at("power"), 20.0f);
     BOOST_CHECK_EQUAL(attack.damage.at("formula"), 2.0f);
     BOOST_CHECK_EQUAL(attack.target.at("multiple"), 1.0f);
@@ -56,6 +58,7 @@ BOOST_AUTO_TEST_CASE(TestXmlAttackDefaults){
     BOOST_REQUIRE(xml.LoadAttack(attack));
     BOOST_CHECK_EQUAL(attack.mp, 0);
     BOOST_CHECK(!attack.reflectable);
+    BOOST_CHECK_EQUAL(attack.additional, -1);
     BOOST_CHECK(attack.effects.empty());
     BOOST_CHECK(attack.damage.empty());
 }

@@ -139,6 +139,10 @@ void BattleSceneInstaller::WriteAttacks(){
         container->SetAttribute("name", attack.name);
         container->SetAttribute("mp", attack.mp);
         container->SetAttribute("reflectable", attack.reflectable);
+        if (attack.additional_effect >= 0){
+            container->SetAttribute("additional", attack.additional_effect);
+            container->SetAttribute("additional_modifier", attack.additional_modifier);
+        }
         AddAttackDamage(*container, attack);
         AddAttackTarget(*container, attack);
         TiXmlElement& effects = AddElement(*container, "Effects");

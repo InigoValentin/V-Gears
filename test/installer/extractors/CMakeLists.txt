@@ -29,6 +29,7 @@ vgears_tests(
     WorldEncounterInstaller.cpp
     WorldInfoInstallers.cpp
     WorldInstaller.cpp
+    WorldScriptComments.cpp
     WorldScriptInstaller.cpp
     WorldData.cpp
 )

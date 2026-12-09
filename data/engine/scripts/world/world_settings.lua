@@ -30,6 +30,11 @@ WorldMapSettings = {
     -- (the Warship sails at 10 to 40 in them). From ff7.exe: a mesh is 8192 units and the ship moves
     -- speed / 8192 of a mesh each frame, which is this value with 30 frames per second (a unit of 30 / 4096).
     scene_speed_unit = 30 / 4096,
+    --- The Diamond Weapon walks less than its script says: when its counter (the word 912) reaches `at`, which is
+    -- when the splash of its trail ends, `frames` are added to it, so it stops 1 second (30 frames) after that and
+    -- not after 350 frames (11.7 s). Tested by hand: with the 4036 frames of the script it goes further than the
+    -- user remembers. Set frames to 0 for the script's.
+    diamond_walk_skip = {at = 3686, frames = 320},
     --- Frames of the scene scripts for each second. The distance does not depend on it (it is for each frame, in
     -- the exe), only how long the waits and the movement take. 15 is what the user remembers of the original.
     scene_fps = 30,

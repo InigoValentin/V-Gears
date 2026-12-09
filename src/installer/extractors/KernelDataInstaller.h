@@ -129,6 +129,23 @@ class KernelDataInstaller{
         void WriteCharacters(std::string file_name);
 
         /**
+         * Writes the forms that Vincent turns into with his limit breaks: the changes to the stats, from
+         * ff7.exe, and the AI script that he follows while transformed, from the kernel. Nothing is written
+         * if ff7.exe is not the expected one.
+         *
+         * @param[in,out] file Lua script to add them to.
+         */
+        void WriteTransformations(std::ostream& file);
+
+        /**
+         * Writes the reels of the Slots of Cait Sith, from ff7.exe. Nothing is written if ff7.exe is not the
+         * expected one.
+         *
+         * @param[in,out] file Lua script to add them to.
+         */
+        void WriteSlots(std::ostream& file);
+
+        /**
          * Reads growth data from the kernel.
          */
         void ReadGrowth();

@@ -22,6 +22,7 @@
 #include "decompiler/DecompilerException.h"
 #include "decompiler/world/WorldEngine.h"
 #include "WorldScriptInstaller.h"
+#include "WorldScriptComments.h"
 
 const size_t WorldScriptInstaller::FIELD_TABLE_SIZE = 64 * 24;
 
@@ -93,9 +94,14 @@ bool WorldScriptInstaller::Install(
     }
     const std::vector<u8> field_table = archive.Read(*field_table_entry);
     boost::filesystem::create_directories(script_dir_);
+    // The texts are installed before the scripts, next to their folder.
+    const WorldScriptComments comments(
+      WorldScriptComments::ReadMessages(script_dir_ + "/../texts.xml"),
+      WorldScriptComments::ReadPlaces(field_table, field_names)
+    );
     for (const VGears::LGPArchive::FileEntry* event_entry : event_entries){
         if (!WriteScript(
-          archive, *event_entry, field_table, field_names, field_scale_factors, converted_fields,
+          archive, *event_entry, field_table, field_names, field_scale_factors, converted_fields, comments,
           error_message
         )) return false;
     }
@@ -115,7 +121,8 @@ bool WorldScriptInstaller::WriteScript(
   WorldArchive& archive, const VGears::LGPArchive::FileEntry& event_entry,
   const std::vector<u8>& field_table, const std::vector<std::string>& field_names,
   const std::map<u16, float>& field_scale_factors,
-  const std::vector<std::string>& converted_fields, std::string& error_message
+  const std::vector<std::string>& converted_fields, const WorldScriptComments& comments,
+  std::string& error_message
 ){
     const std::vector<u8> event_data = archive.Read(event_entry);
     if (event_data.empty()){
@@ -131,7 +138,7 @@ bool WorldScriptInstaller::WriteScript(
         return false;
     }
     script << "-- Decompiled from the user's " << event_entry.file_name << " data.\n\n";
-    const std::vector<bool> generated = WriteFunctions(script, event_data, map_name);
+    const std::vector<bool> generated = WriteFunctions(script, event_data, map_name, comments);
     script << "-- " << map_name << " mesh-function call-table mapping.\n";
     WriteMeshFunctions(script, event_data, generated);
     WriteEntityFunctions(script, event_data, generated);
@@ -149,9 +156,12 @@ bool WorldScriptInstaller::WriteScript(
 }
 
 std::vector<bool> WorldScriptInstaller::WriteFunctions(
-  std::ostream& script, const std::vector<u8>& event_data, const std::string& map_name
+  std::ostream& script, const std::vector<u8>& event_data, const std::string& map_name,
+  const WorldScriptComments& comments
 ){
     std::vector<bool> generated(FUNCTION_COUNT, false);
+    // The comments need all the functions: they are written at the end.
+    std::vector<std::string> functions(FUNCTION_COUNT), failures(FUNCTION_COUNT);
     for (unsigned int index = 0; index < FUNCTION_COUNT; ++ index){
         try{
             WorldEngine engine(index);
@@ -166,19 +176,24 @@ std::vector<bool> WorldScriptInstaller::WriteFunctions(
             std::unique_ptr<CodeGenerator> code_generator
               = engine.GetCodeGenerator(instructions, function);
             code_generator->Generate(instructions, control_flow.GetGraph());
-            script << function.str() << "\n";
+            functions[index] = function.str();
             generated[index] = true;
         }
         catch (const DecompilerException&){
             std::cerr << "[WARNING] World function " << index << " of " << map_name
               << " could not be decompiled." << std::endl;
-            script << "-- world function " << index << " could not be decompiled.\n";
+            failures[index] = "-- world function " + std::to_string(index) + " could not be decompiled.\n";
         }
         catch (const std::exception& exception){
             std::cerr << "[WARNING] World function " << index << " of " << map_name
               << " failed: " << exception.what() << std::endl;
-            script << "-- world function " << index << " failed: " << exception.what() << ".\n";
+            failures[index] = "-- world function " + std::to_string(index) + " failed: " + exception.what() + ".\n";
         }
+    }
+    comments.Annotate(event_data, functions, map_name);
+    for (unsigned int index = 0; index < FUNCTION_COUNT; ++ index){
+        if (generated[index]) script << functions[index] << "\n";
+        else script << failures[index];
     }
     return generated;
 }

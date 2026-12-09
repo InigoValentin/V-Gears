@@ -128,7 +128,7 @@ BOOST_AUTO_TEST_CASE(TestKernelAttacksHaveTheirDataNamesAndDescriptions){
     files.Kernel({{ATTACK_DATA, data}, {ATTACK_DESCRIPTIONS, TextSection(descriptions)}, {ATTACK_NAMES, TextSection(names)}});
     files.Exe({{0x910d94 - 0x7b0000 + 0x3ae000, Bytes(56 * 0x1c, 0)}});
     KernelDataInstaller installer(files.KernelPath(), files.ExePath());
-    BOOST_CHECK_EQUAL(installer.ReadAttacks(), 184);
+    BOOST_CHECK_EQUAL(installer.ReadAttacks(), 192);
     installer.WriteAttacks(files.Output("attacks.lua"));
     const std::string lua = files.Read("attacks.lua");
     BOOST_CHECK(Has(lua, "Game.Attacks[0] = {\n    name = \"Attack0\",\n    description = \"Description0\""));
@@ -144,16 +144,16 @@ BOOST_AUTO_TEST_CASE(TestKernelAttacksHaveTheirDataNamesAndDescriptions){
     BOOST_CHECK(Has(lua, "chance = 3"));
     // The limits that the characters use are read from the executable, with the letters of the name.
     BOOST_CHECK(Has(lua, "Game.Attacks[130] = {\n    name = \"Braver\",\n    description = \"Cut\""));
-    // And the names after the 183 are only names, without data.
+    // The ones between those and the attacks of the forms of Vincent (190 to 197) are only names, without data.
     BOOST_CHECK(Has(lua, "Game.Attacks[184] = {\n    name = \"\""));
 }
 
 BOOST_AUTO_TEST_CASE(TestKernelAttacksAfterTheLimitsOfTheExecutableAreOnlyNames){
     Files files;
     files.Kernel({{ATTACK_DATA, Bytes(128 * 28, 0)}, {ATTACK_DESCRIPTIONS, TextSection(Texts("d", 256, 256))}, {ATTACK_NAMES, TextSection(Texts("Name", 256, 256))}});
-    // The executable is not there (an empty file is read as zeros): the 56 limits of the characters are read as attacks.
+    // The executable is not there (an empty file is read as zeros): the 56 limits of the characters and the 8 attacks of the forms are read as attacks.
     KernelDataInstaller installer(files.KernelPath(), files.Output("missing.exe"));
-    BOOST_CHECK_EQUAL(installer.ReadAttacks(), 184);
+    BOOST_CHECK_EQUAL(installer.ReadAttacks(), 192);
     installer.WriteAttacks(files.Output("attacks.lua"));
     const std::string lua = files.Read("attacks.lua");
     BOOST_CHECK(Has(lua, "Game.Attacks[200] = {\n    name = \"Name200\",\n    description = \"d200\"\n}"));

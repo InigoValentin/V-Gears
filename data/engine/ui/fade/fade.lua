@@ -25,11 +25,17 @@ UiContainer.Fade = {
         fade:set_colour( 1, 1, 1 )
         fade:play_animation_stop( "BattleFlash" )
         fade:animation_sync()
-        battle_manager:start_battle( Battle.pending_id )
-        -- The battle takes over the screen, so the cover of the field goes away.
+        local started = battle_manager:start_battle( Battle.pending_id )
+        -- The battle takes over the screen, so the cover of the field goes away. It also goes away
+        -- if the battle couldn't start.
         fade:set_alpha( 0 )
         fade:set_colour( 0, 0, 0 )
-        UiContainer.BattleUi.show( UiContainer.BattleUi )
+        if started then
+            Battle.count_battle()
+            UiContainer.BattleUi.show( UiContainer.BattleUi )
+        else
+            Battle.cancel()
+        end
         return 0
     end,
 

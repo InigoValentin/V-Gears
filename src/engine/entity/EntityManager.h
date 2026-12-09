@@ -614,6 +614,20 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         );
 
         /**
+         * Creates the model of a battle entity or background.
+         *
+         * If the model can't be loaded, the node is destroyed and the exception is thrown again.
+         *
+         * @param[in] name Entity name.
+         * @param[in] file_name Path to the model file.
+         * @param[in] node Node made for the model, a child of the one of the manager.
+         * @return The new model.
+         */
+        EntityModel* CreateModel(
+          const Ogre::String& name, const Ogre::String& file_name, Ogre::SceneNode* node
+        );
+
+        /**
          * Checks for entity triggers near a entity.
          *
          * If there are triggers, and the conditions are met, the appropriate trigger function will

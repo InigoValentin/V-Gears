@@ -262,7 +262,7 @@
 262 hit=true amount=-8281 mp=true extra_mp=0 critical=true
 263 hit=true amount=0 mp=false extra_mp=0 critical=false
 264 hit=false amount=0 mp=true extra_mp=0 critical=false
-265 hit=true amount=3045 mp=false extra_mp=0 critical=false
+265 hit=true amount=6090 mp=false extra_mp=0 critical=true
 266 hit=true amount=5942 mp=false extra_mp=0 critical=false
 267 hit=true amount=0 mp=true extra_mp=0 critical=false
 268 hit=true amount=-1060 mp=false extra_mp=0 critical=false
@@ -616,7 +616,7 @@
 616 hit=false amount=0 mp=false extra_mp=0 critical=false
 617 hit=true amount=412 mp=false extra_mp=0 critical=false
 618 hit=true amount=0 mp=true extra_mp=0 critical=false
-619 hit=true amount=5051 mp=false extra_mp=0 critical=false
+619 hit=true amount=9999 mp=false extra_mp=0 critical=true
 620 hit=false amount=0 mp=true extra_mp=0 critical=false
 621 hit=true amount=0 mp=true extra_mp=0 critical=false
 622 hit=true amount=1 mp=false extra_mp=0 critical=true
@@ -744,7 +744,7 @@
 744 hit=true amount=0 mp=true extra_mp=0 critical=false
 745 hit=true amount=1 mp=true extra_mp=0 critical=true
 746 hit=true amount=2192 mp=false extra_mp=0 critical=false
-747 hit=true amount=1112 mp=false extra_mp=0 critical=false
+747 hit=true amount=2224 mp=false extra_mp=0 critical=true
 748 hit=true amount=0 mp=false extra_mp=0 critical=false
 749 hit=false amount=0 mp=false extra_mp=0 critical=false
 750 hit=true amount=238 mp=true extra_mp=0 critical=true
@@ -1090,7 +1090,7 @@
 1090 hit=true amount=0 mp=true extra_mp=0 critical=false
 1091 hit=true amount=0 mp=true extra_mp=0 critical=false
 1092 hit=true amount=10 mp=true extra_mp=0 critical=false
-1093 hit=true amount=1 mp=true extra_mp=0 critical=false
+1093 hit=true amount=1 mp=true extra_mp=0 critical=true
 1094 hit=true amount=54 mp=true extra_mp=0 critical=false
 1095 hit=true amount=0 mp=false extra_mp=0 critical=false
 1096 hit=true amount=335 mp=true extra_mp=0 critical=false
@@ -1253,7 +1253,7 @@
 1253 hit=true amount=0 mp=false extra_mp=0 critical=false
 1254 hit=true amount=0 mp=true extra_mp=0 critical=false
 1255 hit=true amount=-928 mp=true extra_mp=0 critical=false
-1256 hit=true amount=2659 mp=false extra_mp=0 critical=false
+1256 hit=true amount=5318 mp=false extra_mp=0 critical=true
 1257 hit=true amount=0 mp=false extra_mp=0 critical=false
 1258 hit=true amount=2083 mp=false extra_mp=0 critical=true
 1259 hit=true amount=0 mp=true extra_mp=0 critical=false
@@ -1983,7 +1983,7 @@
 1983 hit=true amount=0 mp=false extra_mp=0 critical=false
 1984 hit=true amount=0 mp=true extra_mp=0 critical=false
 1985 hit=true amount=122 mp=false extra_mp=0 critical=false
-1986 hit=true amount=1 mp=false extra_mp=0 critical=false
+1986 hit=true amount=1 mp=false extra_mp=0 critical=true
 1987 hit=true amount=1 mp=false extra_mp=0 critical=true
 1988 hit=true amount=0 mp=true extra_mp=0 critical=false
 1989 hit=true amount=0 mp=false extra_mp=0 critical=false
@@ -2189,7 +2189,7 @@
 2189 hit=true amount=0 mp=false extra_mp=0 critical=false
 2190 hit=true amount=0 mp=false extra_mp=0 critical=false
 2191 hit=true amount=-3 mp=true extra_mp=0 critical=true
-2192 hit=true amount=92 mp=false extra_mp=0 critical=false
+2192 hit=true amount=185 mp=false extra_mp=0 critical=true
 2193 hit=false amount=0 mp=true extra_mp=0 critical=false
 2194 hit=true amount=0 mp=false extra_mp=0 critical=false
 2195 hit=true amount=-14799 mp=false extra_mp=0 critical=false
@@ -2496,7 +2496,7 @@
 2496 hit=true amount=3272 mp=true extra_mp=0 critical=true
 2497 hit=true amount=0 mp=true extra_mp=0 critical=false
 2498 hit=true amount=1562 mp=true extra_mp=0 critical=true
-2499 hit=true amount=0 mp=true extra_mp=0 critical=false
+2499 hit=true amount=0 mp=true extra_mp=0 critical=true
 2500 hit=true amount=0 mp=false extra_mp=0 critical=false
 2501 hit=true amount=0 mp=false extra_mp=0 critical=false
 2502 hit=true amount=0 mp=true extra_mp=0 critical=false
@@ -2691,7 +2691,7 @@
 2691 hit=false amount=0 mp=true extra_mp=0 critical=false
 2692 hit=true amount=6443 mp=false extra_mp=0 critical=false
 2693 hit=true amount=347 mp=true extra_mp=0 critical=false
-2694 hit=true amount=56 mp=true extra_mp=0 critical=false
+2694 hit=true amount=112 mp=true extra_mp=0 critical=true
 2695 hit=false amount=0 mp=false extra_mp=0 critical=false
 2696 hit=true amount=0 mp=false extra_mp=0 critical=false
 2697 hit=true amount=0 mp=true extra_mp=0 critical=false
@@ -2758,7 +2758,7 @@
 2758 hit=true amount=534 mp=false extra_mp=0 critical=false
 2759 hit=false amount=0 mp=true extra_mp=0 critical=false
 2760 hit=false amount=0 mp=false extra_mp=0 critical=false
-2761 hit=true amount=154 mp=true extra_mp=0 critical=false
+2761 hit=true amount=308 mp=true extra_mp=0 critical=true
 2762 hit=true amount=0 mp=true extra_mp=0 critical=false
 2763 hit=true amount=59 mp=true extra_mp=0 critical=false
 2764 hit=true amount=-5329 mp=false extra_mp=0 critical=false
@@ -2767,7 +2767,7 @@
 2767 hit=true amount=-3385 mp=true extra_mp=0 critical=false
 2768 hit=true amount=0 mp=false extra_mp=0 critical=false
 2769 hit=true amount=0 mp=false extra_mp=0 critical=false
-2770 hit=true amount=0 mp=false extra_mp=0 critical=false
+2770 hit=true amount=0 mp=false extra_mp=0 critical=true
 2771 hit=true amount=0 mp=false extra_mp=0 critical=false
 2772 hit=true amount=0 mp=false extra_mp=0 critical=false
 2773 hit=true amount=0 mp=true extra_mp=0 critical=false
@@ -2806,7 +2806,7 @@
 2806 hit=true amount=0 mp=false extra_mp=0 critical=false
 2807 hit=true amount=0 mp=false extra_mp=0 critical=false
 2808 hit=true amount=39 mp=false extra_mp=0 critical=false
-2809 hit=true amount=0 mp=true extra_mp=0 critical=false
+2809 hit=true amount=0 mp=true extra_mp=0 critical=true
 2810 hit=true amount=0 mp=false extra_mp=0 critical=false
 2811 hit=true amount=2606 mp=false extra_mp=0 critical=false
 2812 hit=false amount=0 mp=true extra_mp=0 critical=false
@@ -3034,7 +3034,7 @@
 3034 hit=true amount=0 mp=true extra_mp=0 critical=false
 3035 hit=true amount=4212 mp=true extra_mp=0 critical=true
 3036 hit=true amount=0 mp=true extra_mp=0 critical=false
-3037 hit=true amount=9999 mp=false extra_mp=0 critical=false
+3037 hit=true amount=9999 mp=false extra_mp=0 critical=true
 3038 hit=true amount=0 mp=false extra_mp=0 critical=false
 3039 hit=true amount=0 mp=true extra_mp=0 critical=false
 3040 hit=true amount=-1191 mp=false extra_mp=0 critical=true
@@ -3090,7 +3090,7 @@
 3090 hit=true amount=0 mp=true extra_mp=0 critical=false
 3091 hit=true amount=0 mp=false extra_mp=0 critical=false
 3092 hit=true amount=0 mp=false extra_mp=0 critical=false
-3093 hit=true amount=672 mp=false extra_mp=0 critical=false
+3093 hit=true amount=1345 mp=false extra_mp=0 critical=true
 3094 hit=true amount=311 mp=true extra_mp=0 critical=false
 3095 hit=true amount=0 mp=true extra_mp=0 critical=false
 3096 hit=true amount=0 mp=true extra_mp=0 critical=false
@@ -3099,7 +3099,7 @@
 3099 hit=true amount=0 mp=false extra_mp=0 critical=false
 3100 hit=true amount=0 mp=true extra_mp=0 critical=false
 3101 hit=true amount=0 mp=true extra_mp=0 critical=false
-3102 hit=true amount=16 mp=false extra_mp=0 critical=false
+3102 hit=true amount=32 mp=false extra_mp=0 critical=true
 3103 hit=true amount=0 mp=true extra_mp=0 critical=false
 3104 hit=true amount=0 mp=true extra_mp=0 critical=false
 3105 hit=true amount=0 mp=false extra_mp=0 critical=false
@@ -3314,7 +3314,7 @@
 3314 hit=false amount=0 mp=false extra_mp=0 critical=false
 3315 hit=true amount=9999 mp=true extra_mp=0 critical=false
 3316 hit=true amount=0 mp=false extra_mp=0 critical=false
-3317 hit=true amount=1 mp=true extra_mp=0 critical=false
+3317 hit=true amount=1 mp=true extra_mp=0 critical=true
 3318 hit=true amount=3043 mp=true extra_mp=0 critical=true
 3319 hit=true amount=426 mp=false extra_mp=0 critical=true
 3320 hit=true amount=0 mp=true extra_mp=0 critical=false
@@ -3623,7 +3623,7 @@
 3623 hit=true amount=0 mp=true extra_mp=0 critical=false
 3624 hit=true amount=0 mp=false extra_mp=0 critical=false
 3625 hit=true amount=1 mp=false extra_mp=0 critical=false
-3626 hit=true amount=7530 mp=true extra_mp=0 critical=false
+3626 hit=true amount=9999 mp=true extra_mp=0 critical=true
 3627 hit=true amount=0 mp=false extra_mp=0 critical=false
 3628 hit=true amount=363 mp=true extra_mp=0 critical=false
 3629 hit=true amount=0 mp=true extra_mp=0 critical=false

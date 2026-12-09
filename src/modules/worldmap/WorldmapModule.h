@@ -357,6 +357,12 @@ namespace VGears {
             bool IsActive() const;
 
             /**
+             * Removes the world map and everything in it (the game over screen does it before going
+             * back to the begin menu). Nothing happens if no map is loaded.
+             */
+            void Close();
+
+            /**
              * Retrieves the loaded map.
              *
              * @return 0 for WM0, 1 for WM2, 2 for WM3, -1 if there is none.

@@ -775,12 +775,33 @@ BOOST_AUTO_TEST_CASE(InstallStampReportsUnfinishedAndOldInstallations){
     BOOST_CHECK(stamp::Outdated(record) == std::vector<std::string>({"battle-data"}));
     BOOST_CHECK_EQUAL(record.parts["kernel"], stamp::DATA_VERSION);
     // A part of an older version of the data.
-    record.parts["fields"] = stamp::DATA_VERSION - 1;
+    record.parts["fields"] = stamp::RequiredVersion("fields") - 1;
     BOOST_REQUIRE(stamp::Write(dir.path, record));
     const std::vector<std::string> problems = stamp::Problems(dir.path);
     BOOST_REQUIRE_EQUAL(problems.size(), 1u);
     BOOST_CHECK(problems[0].find("battle-data") != std::string::npos);
     BOOST_CHECK(problems[0].find("fields") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(InstallStampAsksOnlyForThePartsThatChanged){
+    namespace stamp = VGears::InstallStamp;
+    // Every part has its version, and the current one is of some of them: a new number can't be forgotten.
+    int newest = 0;
+    for (const InstallCommandLine::Part& part : InstallCommandLine::Parts()){
+        const int version = stamp::RequiredVersion(part.name);
+        BOOST_CHECK_LE(version, stamp::DATA_VERSION);
+        newest = std::max(newest, version);
+    }
+    BOOST_CHECK_EQUAL(newest, stamp::DATA_VERSION);
+    BOOST_CHECK_EQUAL(stamp::RequiredVersion("unknown"), stamp::DATA_VERSION);
+    // A part installed with the version that last changed it is not asked for, however old it is.
+    stamp::Stamp record;
+    record.complete = true;
+    for (const InstallCommandLine::Part& part : InstallCommandLine::Parts())
+        record.parts[part.name] = stamp::RequiredVersion(part.name);
+    BOOST_CHECK(stamp::Outdated(record).empty());
+    record.parts["battle-effects"] --;
+    BOOST_CHECK(stamp::Outdated(record) == std::vector<std::string>({"battle-effects"}));
 }
 
 BOOST_AUTO_TEST_CASE(VerifierReportsTheRecord){

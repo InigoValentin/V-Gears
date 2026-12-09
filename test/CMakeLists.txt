@@ -49,6 +49,7 @@ add_subdirectory(common)
 add_subdirectory(engine)
 add_subdirectory(formats)
 add_subdirectory(installer)
+add_subdirectory(modules)
 # Lua script tests: not compiled, only registered in CTest.
 add_subdirectory(lua)
 

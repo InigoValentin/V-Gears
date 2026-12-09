@@ -313,7 +313,7 @@ It only checks that the files exist, it doesn't open them. If you skipped a part
 It also reads `install.info`, the record that the installer keeps of the installations, and reports:
 
 - An installation that didn't finish, because it was interrupted (Ctrl+C, closing the window) or it failed.
-- The parts that were converted by an older installer: when a new version of the installer converts something differently, the parts installed before have to be installed again. Installing only those parts is enough.
+- The parts that were converted by an older installer: when a new version of the installer converts something differently, the parts that convert it have to be installed again. Installing only those parts is enough, and the others stay as they are.
 - An installation without a record, made before the installer kept one. Its data may be outdated.
 
 The game checks the same record when it starts, and writes a warning if the data has to be installed again.

@@ -26,8 +26,9 @@
  * Reads the markup of a text into the list of its characters.
  *
  * The elements it knows are: colour (value), pause_ok, pause (time, in frames of the game),
- * next_page, timer, variable (name), character (id), party (pos), include (name) and image
- * (sprite). The contents of the elements are read too.
+ * next_page, timer, variable (name, width, format), stored_text (offset, length), fixed_width,
+ * character (id), party (pos), include (name) and image (sprite). The contents of the elements are
+ * read too. Each fixed_width starts or ends the characters of the same width.
  */
 class UiTextParser{
 
@@ -57,6 +58,11 @@ class UiTextParser{
              * Retrieves the name of a party member, by position.
              */
             std::function<std::string(int)> party_name;
+
+            /**
+             * Retrieves a text kept in the variables of the game, by its place and length.
+             */
+            std::function<std::string(int, int)> stored_text;
 
             /**
              * Retrieves a text to include, by name. Null if there is none.
@@ -91,6 +97,14 @@ class UiTextParser{
          */
         bool UsesTimer() const{return uses_timer_;}
 
+        /**
+         * Gives the value of a variable as it is shown.
+         *
+         * @param[in] value The value.
+         * @param[in] mark The character that marks where the variable is.
+         */
+        static Ogre::UTFString FormatVariable(const Ogre::UTFString& value, const TextChar& mark);
+
     private:
 
         /**
@@ -105,7 +119,10 @@ class UiTextParser{
         /**
          * Adds a variable: a character that marks where it is, followed by its value.
          */
-        void AddVariable(const Ogre::String& name, const Ogre::ColourValue& colour);
+        void AddVariable(
+          const Ogre::String& name, const Ogre::ColourValue& colour, const unsigned int width = 0,
+          const bool hex = false
+        );
 
         /**
          * Adds the characters of a name.
@@ -116,6 +133,11 @@ class UiTextParser{
          * Adds the characters of a string.
          */
         void AddString(const Ogre::UTFString& string, const Ogre::ColourValue& colour);
+
+        /**
+         * Adds a character to the list, with the width that applies to it.
+         */
+        void Add(TextChar character);
 
         /**
          * Where the contents of the elements come from.
@@ -131,4 +153,9 @@ class UiTextParser{
          * True if any text shows the timer.
          */
         bool uses_timer_;
+
+        /**
+         * Whether the characters that are being added have the same width.
+         */
+        bool fixed_width_;
 };

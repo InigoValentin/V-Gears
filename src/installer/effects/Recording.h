@@ -64,7 +64,9 @@ struct Recording{
             /** The origin of the battle scene, where the targets of a summon are. Only in summons. */
             SCENE,
             /** The bone index of the creature of a summon. Only in summons. */
-            CREATURE_BONE
+            CREATURE_BONE,
+            /** The camera: the offset is to the right, down and forward from it. */
+            VIEW
         };
         struct Source{
             Anchor anchor;
@@ -222,6 +224,12 @@ struct Recording{
     unsigned int approximate = 0;
     /** Number of shapes drawn on the screen that aren't recorded. */
     unsigned int left_out = 0;
+
+    /**
+     * True if the effect read its own number. If it didn't, the others with the same routine (see
+     * EffectRecorder::GetRoutine) have this same recording.
+     */
+    bool reads_number = false;
     /**
      * For the effects that go from the caster to the target, how far from it the caster is, along the z axis. Their
      * places are in the scene, with the target at its origin. 0 for the others.

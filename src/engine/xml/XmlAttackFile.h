@@ -54,6 +54,16 @@ struct AttackData{
     bool reflectable = false;
 
     /**
+     * Additional effect of the attack, -1 for none.
+     */
+    int additional = -1;
+
+    /**
+     * Value used by the additional effect.
+     */
+    int additional_modifier = 0;
+
+    /**
      * Damage parameters ({@see XmlAttackFile} for the names): power, formula, modifier, accuracy,
      * affected_by_darkness, restore, damage_mp, drain_hp, drain_mp, ignore_status_defense,
      * always_critical.

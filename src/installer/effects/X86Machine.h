@@ -108,6 +108,18 @@ class X86Machine{
          */
         void SetAx(uint16_t value);
 
+        /**
+         * Notes from now on whether a byte is read, by the code or by this program. Only one byte can be watched.
+         *
+         * @param[in] address Address of the byte.
+         */
+        void Watch(uint32_t address);
+
+        /**
+         * @return True if the watched byte has been read.
+         */
+        bool WasRead() const{return watched_read_;}
+
         uint8_t ReadByte(uint32_t address) const;
         float ReadFloat(uint32_t address) const;
         void WriteFloat(uint32_t address, float value);
@@ -149,6 +161,11 @@ class X86Machine{
         uint8_t* Find(uint32_t address, unsigned int size);
         const uint8_t* Find(uint32_t address, unsigned int size) const;
 
+        /** Notes a read of some bytes, for the watched one. */
+        void NoteRead(uint32_t address, unsigned int size) const{
+            if (watching_ && watched_ - address < size) watched_read_ = true;
+        }
+
         struct EmulatorDeleter{void operator()(x86emu_s* emulator) const;};
 
         std::unique_ptr<x86emu_s, EmulatorDeleter> emulator_;
@@ -161,6 +178,10 @@ class X86Machine{
         std::map<uint32_t, Replacement> replacements_;
 
         X87 fpu_;
+
+        bool watching_ = false;
+        uint32_t watched_ = 0;
+        mutable bool watched_read_ = false;
 
         /** Set when the called function returns. */
         bool returned_ = false;

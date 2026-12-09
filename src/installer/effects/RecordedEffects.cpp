@@ -47,7 +47,9 @@ namespace{
               return a == std::toupper(static_cast<unsigned char>(b));
             })) return file;
         }
-        throw std::runtime_error("A resource of the effect has no " + extension + " file.");
+        std::string files;
+        for (const std::string& file : resource.files) files += (files.empty() ? "" : ", ") + file;
+        throw std::runtime_error("A resource of the effect has no " + extension + " file (it has: " + files + ").");
     }
 
     /**
@@ -86,6 +88,7 @@ namespace{
                 out << ", " << prefix << "model_point = " << from.index + 1;
             else if (from.anchor == Anchor::SCENE) out << ", " << prefix << "scene = true";
             else if (from.anchor == Anchor::CREATURE_BONE) out << ", " << prefix << "bone = " << from.index;
+            else if (from.anchor == Anchor::VIEW) out << ", " << prefix << "view = true";
         };
         source(place.ground, "");
         // The height is written if it doesn't come from the same place.
@@ -200,7 +203,8 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- or height_point or height_model_point, with height_weight for a part of the height of that point.\n"
         << "-- In the effects of the summons the places can also be in the scene (scene: the targets are at its\n"
         << "-- origin and z goes toward them) or from a bone of the creature (bone).\n"
-        << "-- side moves them to the right of the view (impacts).\n"
+        << "-- Some are placed from the camera (view): offset is to the right, down and forward from it.\n"
+        << "-- side moves them to the right of the view (impacts and others).\n"
         << "-- depth moves them along the view (negative is toward the camera). matrix turns and scales them (3\n"
         << "-- by 3, by rows, 4096 is 1), relative to the camera if facing (x to the right, y down, z forward) and\n"
         << "-- to the scene if not.\n"
@@ -242,12 +246,23 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
         if (index >= recording.resources.size()) throw std::runtime_error("The effect uses an unknown resource.");
         return recording.resources[index];
     };
+    // The data of a texture, asked for once: it is used for every sprite and polygon.
+    std::map<std::pair<unsigned int, std::string>, EffectAssets::Texture> textures;
+    const auto read_texture = [&](unsigned int holder, const std::string& name){
+        auto known = textures.find({holder, name});
+        if (known == textures.end()){
+            known = textures.emplace(
+              std::make_pair(holder, name), assets.ReadTexture(resource(holder).folder, name)
+            ).first;
+        }
+        return known->second;
+    };
     // Saves a texture with a palette, and gets its number in the list of images.
     const auto use_image = [&](unsigned int holder, const std::string& name, unsigned int palette){
         const std::string& folder = resource(holder).folder;
         auto image = image_index.find({holder, name, palette});
         if (image == image_index.end()){
-            const EffectAssets::Texture data = assets.ReadTexture(folder, name);
+            const EffectAssets::Texture data = read_texture(holder, name);
             // A texture without palettes has only the first one.
             if (palette >= std::max(data.palettes, 1u))
                 throw std::runtime_error("The texture " + name + " doesn't have the palette used.");
@@ -285,11 +300,21 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
                     const SpriteFile::Quad& quad = frame[q];
                     // A file with one texture page uses the texture of the effect. With more, each page has its own.
                     unsigned int texture = sprite.texture;
+                    // A file of sprites loaded alone shares the texture of the one before it.
+                    const auto has_texture = [&](unsigned int index){
+                        const Recording::Resource& r = resource(index);
+                        return std::any_of(r.files.begin(), r.files.end(), [](const std::string& f){
+                            return f.size() > 4 && std::equal(f.end() - 4, f.end(), ".TIM", [](char c, char d){
+                                return std::toupper(static_cast<unsigned char>(c)) == d;
+                            });
+                        });
+                    };
+                    while (texture > 0 && !has_texture(texture) && pages.size() <= 1) texture --;
                     const size_t page = std::find(pages.begin(), pages.end(), quad.page) - pages.begin();
                     if (pages.size() > 1 && page < sprite.pages.size()) texture = sprite.pages[page];
                     const std::string& name = FileOf(resource(texture), ".TIM");
                     unsigned int palette = std::max(sprite.palette, 0);
-                    const EffectAssets::Texture data = assets.ReadTexture(resource(texture).folder, name);
+                    const EffectAssets::Texture data = read_texture(texture, name);
                     if (sprite.palette < 0){
                         palette = std::max(
                           static_cast<int>(quad.clut >> 6) - static_cast<int>(data.palette_row), 0
@@ -339,7 +364,9 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
                 if (group.textured){
                     std::string name;
                     const bool has_second = std::any_of(source.files.begin(), source.files.end(), [](const std::string& f){
-                        return f.size() > 4 && f.compare(f.size() - 4, 4, ".TIM") == 0;
+                        return f.size() > 4 && std::equal(f.end() - 4, f.end(), ".TIM", [](char c, char d){
+                                return std::toupper(static_cast<unsigned char>(c)) == d;
+                            });
                     });
                     if (second && has_second) name = FileOf(source, ".TIM");
                     else if (group.texture < description.textures.size()) name = description.textures[group.texture];
@@ -394,7 +421,7 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
         const bool textured = polygon.texture >= 0;
         if (textured){
             const std::string& name = FileOf(resource(polygon.texture), ".TIM");
-            const EffectAssets::Texture data = assets.ReadTexture(resource(polygon.texture).folder, name);
+            const EffectAssets::Texture data = read_texture(polygon.texture, name);
             const int row = static_cast<int>(polygon.clut >> 6) - static_cast<int>(data.palette_row);
             // Some textures have one palette and the polygons ask for others: they get the first one (assumed).
             const bool known = row >= 0 && row < static_cast<int>(data.palettes);

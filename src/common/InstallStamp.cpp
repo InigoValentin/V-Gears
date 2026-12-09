@@ -61,6 +61,28 @@ namespace VGears{
             }
         }
 
+        int RequiredVersion(const std::string& part){
+            // See DATA_VERSION for what each version changed.
+            static const std::map<std::string, int> versions = {
+              {"kernel", 23},
+              {"fields", 25},
+              {"field-models", 24},
+              // 14 has the changes of 12, which an installation with 13 doesn't have.
+              {"world-map", 14},
+              {"world-map-models", 3},
+              {"battle-data", 21},
+              {"battle-models", 9},
+              {"battle-effects", 27},
+              // 4 and not 3, which had fixes to the images and sounds without a new number.
+              {"images", 4},
+              {"sounds", 4},
+              {"music", 10},
+              {"videos", 3}
+            };
+            const auto version = versions.find(part);
+            return version == versions.end() ? DATA_VERSION : version->second;
+        }
+
         bool Read(const bfs::path& directory, Stamp& stamp){
             stamp = Stamp();
             std::ifstream file((directory / FILE_NAME).string());
@@ -127,7 +149,9 @@ namespace VGears{
 
         std::vector<std::string> Outdated(const Stamp& stamp){
             std::set<std::string> outdated;
-            for (const auto& part : stamp.parts) if (part.second < DATA_VERSION) outdated.insert(part.first);
+            for (const auto& part : stamp.parts){
+                if (part.second < RequiredVersion(part.first)) outdated.insert(part.first);
+            }
             if (!stamp.complete) outdated.insert(stamp.installing.begin(), stamp.installing.end());
             return std::vector<std::string>(outdated.begin(), outdated.end());
         }
@@ -148,7 +172,8 @@ namespace VGears{
             for (const auto& part : stamp.parts){
                 const bool interrupted = std::find(stamp.installing.begin(), stamp.installing.end(), part.first)
                   != stamp.installing.end();
-                if (part.second < DATA_VERSION && !(interrupted && !stamp.complete)) old.push_back(part.first);
+                if (part.second < RequiredVersion(part.first) && !(interrupted && !stamp.complete))
+                    old.push_back(part.first);
             }
             if (!old.empty()){
                 problems.push_back(

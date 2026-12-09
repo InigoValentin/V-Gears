@@ -306,11 +306,21 @@ struct Attack{
     Animation animation;
 
     /**
+     * Additional effect of the attack (27 makes an enemy flee), -1 for none.
+     */
+    int additional_effect;
+
+    /**
+     * Value used by the additional effect.
+     */
+    int additional_modifier;
+
+    /**
      * Constructor.
      *
      * Initializes data to default values.
      */
-    Attack(): id(0), name(""), mp(0), reflectable(false){
+    Attack(): id(0), name(""), mp(0), reflectable(false), additional_effect(-1), additional_modifier(0){
         damage.physical = false;
         damage.magical = false;
         damage.power = 0;

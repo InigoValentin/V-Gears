@@ -22,6 +22,8 @@
 #include "common/TypeDefine.h"
 #include "WorldArchive.h"
 
+class WorldScriptComments;
+
 /**
  * Writes the scripts of the world maps (world/scripts/wm<N>.lua), decompiled from the event files
  * of the game, with the tables that tell when each function runs and where the field exits are.
@@ -117,10 +119,12 @@ class WorldScriptInstaller{
          * @param[out] script The script.
          * @param[in] event_data The event file.
          * @param[in] map_name Name of the map, for the warnings.
+         * @param[in] comments What adds the comments to the functions.
          * @return Which functions were written.
          */
         static std::vector<bool> WriteFunctions(
-          std::ostream& script, const std::vector<u8>& event_data, const std::string& map_name
+          std::ostream& script, const std::vector<u8>& event_data, const std::string& map_name,
+          const WorldScriptComments& comments
         );
 
         /**
@@ -132,6 +136,7 @@ class WorldScriptInstaller{
          * @param[in] field_names The names of the fields, by ID.
          * @param[in] field_scale_factors The scale factors of the fields.
          * @param[in] converted_fields The names of the installed fields.
+         * @param[in] comments What adds the comments to the functions.
          * @param[out] error_message Why the script could not be written.
          * @return True if the script was written.
          */
@@ -139,7 +144,7 @@ class WorldScriptInstaller{
           WorldArchive& archive, const VGears::LGPArchive::FileEntry& event_entry,
           const std::vector<u8>& field_table, const std::vector<std::string>& field_names,
           const std::map<u16, float>& field_scale_factors,
-          const std::vector<std::string>& converted_fields, std::string& error_message
+          const std::vector<std::string>& converted_fields, const WorldScriptComments& comments, std::string& error_message
         );
 
         /**

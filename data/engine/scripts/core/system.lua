@@ -139,6 +139,25 @@ export_character_names = function()
     end
 end
 
+--- Gets a text kept in the saved variables of the game, in its encoding (ASCII minus 32, ended with
+-- 255), such as the name of a chocobo. The dialogs call it.
+--
+-- @param offset Place of the first character in the saved variables: 256 for each bank.
+-- @param length Most characters the text has.
+get_stored_text = function(offset, length)
+    local banks = { [0] = 1, 3, 11, 13, 15 }
+    local text = ""
+    for position = offset, offset + length - 1 do
+        local bank = banks[math.floor(position / 256)]
+        if bank == nil then break end
+        local byte = Banks[bank][position % 256]
+        if byte == 255 then break end
+        -- Only the characters that are in ASCII.
+        if byte < 95 then text = text .. string.char(byte + 32) end
+    end
+    return text
+end
+
 --- Export party members to the text manager.
 --
 -- Used to compose dialog with party character names. Must be called when the party formation is

@@ -25,7 +25,7 @@
 #include "installer/effects/Recording.h"
 
 /** What an effect of the game is of. */
-enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK, LIMIT};
+enum class EffectKind{MAGIC, ENEMY_SKILL, SUMMON, IMPACT, ENEMY_ATTACK, LIMIT, LIMIT_HIT};
 
 /**
  * Records effects of ff7.exe.
@@ -107,6 +107,21 @@ class EffectRecorder{
         Recording RecordLimit(unsigned int effect) const;
 
         /**
+         * @return The hits of Tifa's limits that can be recorded, one for each of her techniques and in their
+         * order.
+         */
+        static const std::vector<unsigned int>& GetSupportedLimitHits();
+
+        /**
+         * Records the effect of a hit of one of Tifa's limits on one target, as {@see RecordLimit} does.
+         *
+         * @param[in] hit Number of the technique, from 0.
+         * @return The recording.
+         * @throws std::runtime_error if there is none or it fails.
+         */
+        Recording RecordLimitHit(unsigned int hit) const;
+
+        /**
          * @return The impacts that can be recorded.
          */
         static const std::vector<unsigned int>& GetSupportedImpacts();
@@ -134,6 +149,16 @@ class EffectRecorder{
          * @throws std::runtime_error if the effect isn't supported or fails.
          */
         Recording RecordSummon(unsigned int effect) const;
+
+        /**
+         * Identifies what an effect runs, to record only once the ones that are the same: two effects with the same
+         * text have the same recording, if the recording of one of them says it didn't read its number.
+         *
+         * @param[in] effect Number of the effect.
+         * @param[in] kind What the effect is of.
+         * @return The identifier, empty if the effect is never the same as another.
+         */
+        std::string GetRoutine(unsigned int effect, EffectKind kind) const;
 
     private:
 

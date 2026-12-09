@@ -25,12 +25,37 @@ EffectPlayer = {
     --- Directory of the files of the limit breaks.
     LIMIT_PATH = "./game/battle/effects/limit/",
 
+    --- Directory of the files of the hits of Tifa's limits, one for each technique.
+    LIMIT_HIT_PATH = "./game/battle/effects/limit_hit/",
+
+    --- Effect of the enemy skill Roulette, which shows a pointer that jumps from one combatant to the next.
+    ROULETTE_EFFECT = 21,
+
+    --- Ticks that the pointer of Roulette waits at each jump (0x89EC40), and at the ones after those.
+    ROULETTE_DELAYS = {
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      2, 2, 3, 3, 4, 4, 6, 6,
+    },
+    ROULETTE_JUMPS = 48,
+
+    --- Where the pointer is, from the left of the combatant, and the height over the ground it points at.
+    POINTER_LEFT = 44,
+    POINTER_HEIGHT = 1.0,
+
+    --- The blending of the models of some images, when the one that was recorded is not right (see draw_model): the
+    -- blending, and how much of the colours is used.
+    MODEL_BLENDS = {["battle_fx/common_slou_p0.png"] = {0, 0.35}},
+
     --- Ids of the kernel attacks of the limit breaks: Tifa's data and the ones of Cait Sith and
     -- Vincent, and then the techniques.
     FIRST_LIMIT_DATA = 98,
     END_LIMIT_DATA = 122,
     FIRST_LIMIT = 128,
     LAST_LIMIT = 183,
+
+    --- Ids of the attacks of the forms of Vincent, after the techniques.
+    FIRST_FORM_ATTACK = 190,
+    LAST_FORM_ATTACK = 197,
 
     --- The attacks of the battle scenes (the ones of the enemies) start at this id.
     FIRST_ENEMY_ATTACK = 256,
@@ -157,9 +182,14 @@ function EffectPlayer:find_recording(attack)
     local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
     if data == nil or data.effect == nil then return nil end
     if attack.id <= 55 then return self:load(data.effect) end
-    if attack.id >= 72 and attack.id <= 95 then return self:load(data.effect, self.SKILL_PATH) end
+    if attack.id >= 72 and attack.id <= 95 then
+        local recording = self:load(data.effect, self.SKILL_PATH)
+        if recording ~= nil and data.effect == self.ROULETTE_EFFECT then recording.roulette = true end
+        return recording
+    end
     local data_of_limit = attack.id >= self.FIRST_LIMIT_DATA and attack.id < self.END_LIMIT_DATA
-    if data_of_limit or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
+    local form = attack.id >= self.FIRST_FORM_ATTACK and attack.id <= self.LAST_FORM_ATTACK
+    if data_of_limit or form or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
         local recording = self:load(data.effect, self.LIMIT_PATH)
         -- A limit shows its effect once, when it starts, however many times it hits.
         if recording ~= nil then recording.once = true end
@@ -304,6 +334,30 @@ function EffectPlayer:lift_position(effect, x, y, z)
     return lifted(effect, along, x, y, z)
 end
 
+--- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
+local function camera_axes(view)
+    local r, u = view.right, view.up
+    return r, {-u[1], -u[2], -u[3]},
+      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
+end
+
+--- Gets the position in the scene of what is placed from the camera: its offset is to the right, down and
+-- forward from it, in units of the original, so it stays in the same place of the screen.
+--
+-- @return X, Y and Z.
+function EffectPlayer:get_view_position(effect, item, view, extent)
+    local x, y, z = 0, 0, 0
+    if item.offset ~= nil then x, y, z = item.offset[1], item.offset[2], item.offset[3] end
+    local per = item.offset_extent
+    if per ~= nil then x, y, z = x + per[1] * extent, y + per[2] * extent, z + per[3] * extent end
+    x, y, z = x * effect.unit, y * effect.unit, z * effect.unit
+    local right, down, forward = camera_axes(view)
+    local p = view.position
+    return p[1] + right[1] * x + down[1] * y + forward[1] * z,
+      p[2] + right[2] * x + down[2] * y + forward[2] * z,
+      p[3] + right[3] * x + down[3] * y + forward[3] * z
+end
+
 --- Gets the position in the scene of what is drawn.
 --
 -- @param item A sprite or model of a recording.
@@ -420,6 +474,59 @@ function EffectPlayer:play_scene(recording, scene)
     self:start(recording, {scene = scene, unit = scene.unit})
 end
 
+--- Gets the combatants that the pointer of Roulette goes through: the living ones, the party first.
+function EffectPlayer:get_roulette_list(roulette)
+    local ui = UiContainer.BattleUi
+    local list = {}
+    for _, side in ipairs({Battle.TargetGroup.PARTY, Battle.TargetGroup.ENEMIES}) do
+        local group = side == Battle.TargetGroup.PARTY and ui.party or ui.enemies
+        for i = 1, #group do
+            local chosen = side == roulette.side and i == roulette.index
+            if chosen or (group[i].dead == false and ui:is_targetable(side, i)) then
+                table.insert(list, {side = side, index = i})
+                if chosen then roulette.chosen = #list - 1 end
+            end
+        end
+    end
+    roulette.list = list
+    -- The tick of each jump.
+    roulette.ticks = {}
+    local tick = 0
+    for jump = 1, self.ROULETTE_JUMPS do
+        roulette.ticks[jump] = tick
+        tick = tick + (self.ROULETTE_DELAYS[jump] or 6)
+    end
+end
+
+--- Puts the pointer of Roulette over the combatant it is at in a tick: it lands on the target in the last jump.
+function EffectPlayer:draw_roulette(effect, tick)
+    local roulette = effect.roulette
+    if roulette.list == nil then self:get_roulette_list(roulette) end
+    local jumps = 0
+    for jump = 1, self.ROULETTE_JUMPS do
+        if roulette.ticks[jump] <= tick then jumps = jump end
+    end
+    local list = roulette.list
+    local position = (roulette.chosen - self.ROULETTE_JUMPS + jumps) % #list
+    local at = list[position + 1]
+    local entity = UiContainer.BattleUi:get_entity(at.side, at.index)
+    local widget = ui_manager:get_widget("BattleFx.Pointer")
+    if entity == nil then
+        widget:set_visible(false)
+        return
+    end
+    local x, y, z = entity:get_position()
+    local ux, uy = camera_manager:project_to_ui(x, y, z + self.POINTER_HEIGHT)
+    widget:set_x(0, ux - self.POINTER_LEFT)
+    widget:set_y(0, uy - 12)
+    widget:set_visible(true)
+end
+
+--- Hides the pointer of Roulette.
+function EffectPlayer:hide_pointer()
+    ui_manager:get_widget("BattleFx.Pointer"):set_visible(false)
+end
+
 --- Starts an effect on a target.
 --
 -- @param recording A recording, from EffectPlayer:find.
@@ -427,14 +534,16 @@ end
 -- @param on_end Called when it ends.
 -- @param body The body of the caster, for the effects that come from it: entity, model (its data) and, for the
 -- ones that come from a bone, bone and along (where the recording has it, along z).
+-- @param on_second Called at the second hit, for the recordings that have one.
 -- @return True if it was started. If not, the functions aren't called.
-function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body)
+function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body, on_second)
     local entity = UiContainer.BattleUi:get_entity(side, index)
     if entity == nil then return false end
     self:start(recording, {
-        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit,
+        entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit, on_second = on_second,
         on_end = on_end, scene = recording.distance ~= nil and self:get_path(recording, entity, source) or nil,
         body = body, turns = side == Battle.TargetGroup.PARTY and recording.turns or nil, source = source,
+        roulette = recording.roulette and {side = side, index = index} or nil,
     })
     return true
 end
@@ -484,6 +593,7 @@ end
 --
 -- @return X, Y and Z.
 function EffectPlayer:get_moved_position(effect, item, view, extent)
+    if item.view then return self:get_view_position(effect, item, view, extent) end
     local px, py, pz = self:get_position(effect, item, extent)
     local move = ((item.depth or 0) + (item.depth_extent or 0) * extent) * effect.unit
     local ax, ay, az = px - view.position[1], py - view.position[2], pz - view.position[3]
@@ -500,12 +610,6 @@ function EffectPlayer:get_moved_position(effect, item, view, extent)
     return px, py, pz
 end
 
---- Gets the directions in the scene of the axes of what faces the camera: right, down and forward.
-local function camera_axes(view)
-    local r, u = view.right, view.up
-    return r, {-u[1], -u[2], -u[3]},
-      {u[2] * r[3] - u[3] * r[2], u[3] * r[1] - u[1] * r[3], u[1] * r[2] - u[2] * r[1]}
-end
 
 --- Gets the directions in the scene of the axes of what doesn't face the camera: the ones of x, y
 -- (that goes down) and z of the original.
@@ -581,12 +685,20 @@ function EffectPlayer:draw_model(effect, draw, view)
         local placed = transform
         transform = function(x, y, z) return self:lift_position(effect, placed(x, y, z)) end
     end
-    local light, alpha = blending(draw.blend)
-    light = light * draw.brightness
     local mesh = recording.meshes[draw.mesh]
+    -- The blending of a model is not known from the original (its page says how the textures are chosen), so a few
+    -- are set by hand.
+    local blend, strength = draw.blend, 1
+    for _, group in ipairs(mesh) do
+        local image = group.image ~= nil and recording.images[group.image] or nil
+        local set = image ~= nil and self.MODEL_BLENDS[image.name] or nil
+        if set ~= nil then blend, strength = set[1], set[2] end
+    end
+    local light, alpha = blending(blend)
+    light = light * draw.brightness * strength
     -- The original draws the floor first, and what is under it shows over it (like the cracks of
     -- Quake). Here the floor would hide it: what is all under the floor is put on top of it.
-    local under = true
+    local under = not draw.view
     for _, group in ipairs(mesh) do
         local list = group.vertices
         for at = 1, #list, self.CORNER do
@@ -600,7 +712,7 @@ function EffectPlayer:draw_model(effect, draw, view)
     end
     for _, group in ipairs(mesh) do
         local image = group.image ~= nil and recording.images[group.image] or nil
-        local batch = self:get_batch(image, draw.blend)
+        local batch = self:get_batch(image, blend)
         if batch ~= nil then
             local list = group.vertices
             for at = 1, #list, self.CORNER do
@@ -632,7 +744,7 @@ function EffectPlayer:draw_polygon(effect, polygon, view)
     local light, alpha = blending(polygon.blend)
     -- Some summons draw over the floor of the original what here would be hidden by it.
     local lift = effect.scene ~= nil and effect.scene.lift or nil
-    if lift ~= nil and image ~= nil then
+    if lift ~= nil and image ~= nil and not polygon.view then
         for part, height in pairs(lift) do
             if string.find(image.name, part, 1, true) then pz = pz + height * effect.unit end
         end
@@ -697,7 +809,7 @@ end
 -- @param flash A flash of a recording, nil for none.
 function EffectPlayer:show_flash(flash)
     if flash == nil and not self.flashing then return end
-    local widget = ui_manager:get_widget("BattleFx.EffectFlash")
+    local widget = ui_manager:get_widget("BattleFlash.EffectFlash")
     self.flashing = flash ~= nil
     if flash ~= nil then
         local c = flash.colour
@@ -713,6 +825,7 @@ function EffectPlayer:show_flash(flash)
         end
     end
     widget:set_visible(flash ~= nil)
+    ui_manager:get_widget("BattleFlash"):set_visible(flash ~= nil)
 end
 
 --- Calls the function of the hit, once.
@@ -796,6 +909,12 @@ function EffectPlayer:update(dt)
         self:play_sounds(effect, tick)
         local hit_tick = recording.hits[1] or 0
         if tick >= hit_tick or tick >= recording.ticks then hit(effect) end
+        local second = recording.hits[2]
+        if effect.on_second ~= nil and second ~= nil and (tick >= second or tick >= recording.ticks) then
+            local call = effect.on_second
+            effect.on_second = nil
+            call()
+        end
         -- The caster moves until the hit, then what comes from it stays where it was.
         if effect.body ~= nil and (effect.lift == nil or tick < hit_tick) then effect.lift = self:get_lift(effect) end
         if tick < recording.ticks then
@@ -805,6 +924,7 @@ function EffectPlayer:update(dt)
             for _, model in ipairs(effect.models[tick] or {}) do self:draw_model(effect, model, view) end
             for _, polygon in ipairs(effect.polygons[tick] or {}) do self:draw_polygon(effect, polygon, view) end
             for _, f in ipairs(effect.flashes[tick] or {}) do flash = f end
+            if effect.roulette ~= nil then self:draw_roulette(effect, tick) end
             if effect.creature_ticks ~= nil then
                 local ok, err = pcall(self.update_creature, self, effect, tick)
                 if not ok then
@@ -815,6 +935,7 @@ function EffectPlayer:update(dt)
             alive[#alive + 1] = effect
         else
             self:remove_creature(effect)
+            if effect.roulette ~= nil then self:hide_pointer() end
             finished[#finished + 1] = effect
         end
         effect.age = effect.age + dt
@@ -842,5 +963,6 @@ function EffectPlayer:clear()
     for _, effect in ipairs(self.active) do pcall(self.remove_creature, self, effect) end
     self.active, self.sounds, self.recordings = {}, {}, {}
     self:show_flash(nil)
+    self:hide_pointer()
     self:remove_meshes()
 end

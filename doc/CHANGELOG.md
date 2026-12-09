@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.7.0
+
+Changes since 0.6.1. Most of the work went into the battles: the effects of limits, summons and enemy attacks, and the enemy scripts. The motorbike chase is the first minigame.
+
+**The kernel data, the battle data, the battle effects and the field models have to be installed again.**
+
+### Battles
+
+- Cait Sith's Transform works: the other members leave the battle, Cait Sith gets their HP and MP and averaged and boosted stats, and everyone shares what is left when the battle ends. The kernel data has to be installed again.
+- Fixed Satan Slam doing no damage: its second attack now follows the first, in the middle of its effect.
+- Cait Sith grows to twice the size with Transform. The kernel data has to be installed again.
+- Fixed the attacks of Vincent's forms (Beast Flare, Livewire, Nightmare, Satan Slam) showing no effect.
+- The message with the debug keys is no longer shown when a battle starts, and the message window is only there while it has a message, which now goes away by itself by the battle message speed. Its text is centered.
+- The bar above the battle windows describes the command, spell or item under the cursor, and SELECT shows and hides it.
+- Fixed the target window of the actions that only aim at one side (summons, limits, some items) showing placeholder texts instead of the names.
+- Enemies that change form keep their HP, MP and statuses (Mighty Grunt, Hell House, Aero Combatant, Lost Number, Scissors and the Manhole).
+- The enemy scripts can bring defeated enemies back, as the Pyramids of Reno do and the parts of some bosses.
+- Fixed enemy scripts counting wrongly, which made some of them pick the wrong target or partner.
+- Enemies that join the battle later start hidden and can't be targeted until the enemy scripts bring them in, and the ones that are not active take no turns (for example Mighty Grunt, the arms of the Guardian or the parts of Hell House).
+- Fixed enemy scripts that read the magic defence of an enemy stopping with an error.
+- Chocobuckle and Time Damage do their damage: one point per battle escaped from, and the time played read as hours and minutes. The escapes are counted and saved from now on.
+- Fixed the attacks that imprison (Reno's Pyramid, the water bubble of Bottomswell and the arm grabs): the Waterball and arm grabs killed their target instead of trapping it, and a trapped character could keep acting. Trapped characters can't act now, the water bubble drains their HP, being all in pyramids or grabbed loses the battle, and a grabbed character can't be targeted.
+- The battles fought are counted too, which some field scripts read (the chocobo farm, for example).
+- Vincent's limits transform him into Galian Beast, Death Gigas, Hellmasker or Chaos: the model, stats and HP change, he attacks by himself with the moves of the form, and he goes back when he dies or the battle ends. **The kernel data has to be installed again.**
+- Cait Sith's limits work: Dice rolls one die per 10 levels, and Slots stops three reels with the confirm button (Toy Box, Toy Soldier, Mog Dance, Lucky Girl, a summon, Death Joker or Game Over). Transform does nothing yet. **The kernel data has to be installed again.**
+- Tifa's limits have their effects, shown when each one hits, and so do Blade Beam, Finishing Touch, Satan Slam and one more limit. **The battle effects have to be installed again.**
+- Fixed Tifa and many enemies doing their damage after going back to their place, instead of when they hit.
+- Slow, Ultima and Pandora's Box have their effects, and some others show shapes that were missing. **The battle effects have to be installed again.**
+- Magic Counter, Sneak Attack and Final Attack work with summon materia.
+- Reno's Pyramid appears over the trapped character once it is assigned, is translucent and makes the character untargetable. Ultima's flash is drawn under the battle windows.
+- Tifa's limit has reels and chains the techniques she has learned, each hit on a random enemy with its own animation. Yeah! is always critical and Hit never is.
+- Death Sentence and Roulette have their effects. Roulette's pointer jumps over the living combatants of both sides and picks a random target. Slow's clock is a translucent disc.
+- The arm grab of Carry Armor reaches its target, and Bottomswell keeps its phase and uses Water Bubble.
+- The effects of the enemy attacks 42, 66, 83 and 147 and of one more limit are recorded. A few effects (Escape, Remove, and the enemy attacks 52, 119, 143, 150, 151 and 157) still have none.
+- Enemies that flee are known by the data of their attack, so the Mystery Ninja now leaves with its last Throw. **The battle data has to be installed again.**
+- Pre-emptive attacks happen as in the original: in random encounters only, with a small chance without materia, which Pre-Emptive materia raises. Once mastered it also halves the chance of back, side and pincer attacks.
+- Enemy Away and Enemy Lure change the encounter rate as much as in the original, and now also in the world map.
+- A battle that can't be loaded (for example, a model is missing) is now skipped and logged, instead of leaving the game stuck.
+
+**The field models have to be installed again to play the motorbike chase.**
+
+### Minigames
+
+- The chase lasts as long as the original (about two minutes): the times of its data are distances down the road.
+- First version of the motorbike chase, in the story and in the arcade, with the original models. Enemies, steering, the sword, hits on the truck and on Cloud, bumping into each other and the Motor Ball at the end of the story follow ff7.exe; The highway has the curves, banks and slopes of the original, with its asphalt, barriers, street lamps, scenery and background. The numbers of the rules are read from ff7.exe when installing. The movement keys ride, the **Menu** or **Extra** key slashes to the left and the **Confirm** key to the right; the screen shows which keys those are.
+- The camera is the original one, with its opening sweep, closer looks at enemies being defeated and roadside view, and both versions end with their scenes: in the story the Motor Ball, the truck and Cloud stop where the highway is unfinished.
+- The results are applied as the original game does: in the story the HP of the characters is scaled by the damage they took, and in the arcade the score is stored for the GP reward.
+- Parts of the chase are approximations. The other minigames are still skipped.
+
+### World map
+
+- A battle on the world map ends in the game over when its clock runs out, and losing one closes the map and stops its music.
+- The Diamond Weapon stops walking sooner, a battle that starts with every enemy down ends as won, and the Chocobos and the game speed were fixed.
+
+### Fields
+
+- Numbers in columns, the names of the chocobos and the columns of some lists show in the dialogs instead of `[MISSING 0xFE ..]` marks. The fields have to be installed again.
+- A script waiting for a background animation no longer stays stopped if the animation is started again.
+
+### Installer
+
+- Recording the battle effects is much faster (under 2 minutes instead of 25 in a debug build on a 14 core computer): the files of the effects are read once, effects that are the same are recorded once, and up to 8 are recorded at the same time. What is installed doesn't change.
+- After an update, only the parts that the installer now converts differently are reported as outdated, instead of all of them. A change to the minigame no longer asks to record the battle effects again.
+
 ## 0.6.1
 
 Changes since 0.6.0. Most of the work went into the debug tools and into making the game work at any window size and in full screen.

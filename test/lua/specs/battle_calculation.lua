@@ -26,6 +26,8 @@ local function new_ui()
     if shared_env ~= nil then return shared_env, shared_ui end
     local env = sandbox({"core/config.lua", "core/data.lua", "core/character_effects.lua", "battle/battle.lua",
         "battle/battle_formulas.lua"})
+    -- Time Damage reads the time played. No time and no escapes, as the golden results expect.
+    env.timer = {get_play_time = function() return 0 end}
     local chunk = assert(loadfile(SCRIPTS .. "/battle/battle_ui.lua"))
     setfenv(chunk, env)
     chunk()
