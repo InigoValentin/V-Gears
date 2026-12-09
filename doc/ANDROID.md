@@ -1,6 +1,21 @@
 # Android port
 
-Status: planning (branch `feature/android`). Nothing here is built or tested on a device yet.
+Status (branch `feature/android`): the engine cross-compiles and links for `arm64-v8a`. Nothing has been run on a device or an
+emulator yet, and there is no activity (the executable is not usable on its own).
+
+Build:
+
+```bash
+android/build-deps.sh            # libraries into build-android/deps/prefix/arm64-v8a (once)
+P=$PWD/build-android/deps/prefix/arm64-v8a
+cmake -S . -B build-android/engine -G Ninja -DCMAKE_TOOLCHAIN_FILE=/usr/lib/android-ndk/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DBUILD_INSTALLER=OFF -DUSE_COTIRE=OFF \
+  -DUSE_DETERMINISTIC_FALLBACKS=OFF -DCMAKE_PREFIX_PATH=$P -DCMAKE_FIND_ROOT_PATH=$P -DOGRE_ROOT=$P
+cmake --build build-android/engine --target v-gears
+```
+
+Input: OIS has no Android backend, so `android/ois` has its headers and a keyboard, mouse and input manager (`OISAndroid.h`) that
+the activity feeds with `VGears::AndroidInput::Inject...`. The engine code is unchanged.
 
 ## Goal of the first milestone
 
