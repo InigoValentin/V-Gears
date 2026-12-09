@@ -745,6 +745,9 @@ WorldEvents.tick = function()
     end
     -- The transitions of the maps unlock the player when they end.
     if WorldEvents.control_locked then player_lock(true) end
+    -- The Diamond Weapon walks a bit less than its script says (see WorldMapSettings.diamond_walk_skip).
+    local skip = WorldMapSettings and WorldMapSettings.diamond_walk_skip
+    if skip and WorldEvents.threads[10] and ReadWord(912) == skip.at then WriteWord(912, skip.at + skip.frames) end
     start_next_init()
     start_loop()
     start_entity_loops()
