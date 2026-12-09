@@ -1453,6 +1453,12 @@ UiContainer.BattleUi = {
             if self.intro ~= true then self.hold_start = now end
             do return end
         end
+        -- The end of the battle is only looked at after an action. If the enemies are already down when the
+        -- battle starts (a script that gives them the health that they saved: none), nothing would end it.
+        if self.start_checked ~= true then
+            self.start_checked = true
+            if self.action_executing ~= true and self:check_battle_end() then return end
+        end
         local delta = now - self.last_tick_time
         self.last_tick_time = now
         if self:update_escape(now, delta) then return end
@@ -2487,6 +2493,7 @@ UiContainer.BattleUi = {
         self.ai_counter = false
         self.ai_counter_count = 0
         self.ai_end_battle = false
+        self.start_checked = false
         self.trap_kind = BattleStatus.TRAP.PYRAMID
         self.ai_end_flags = 0
         self.ai_last_action = 0
@@ -4871,6 +4878,12 @@ UiContainer.BattleUi = {
                 self.action_queue = {}
                 self.command_queue = {}
                 self.pending_next_battle = -1
+                -- On the world map (the Emerald Weapon) running out of time ends the game.
+                if world_map_module:is_active() and not Battle.has_mode(Battle.Mode.NO_GAME_OVER) then
+                    self.window_state = "gameover"
+                    script:request(Script.UI, "GameOver", "show", 0)
+                    return true
+                end
                 self:finish_battle()
                 return true
             end

@@ -458,6 +458,11 @@ namespace VGears {
         map_id_ = -1;
     }
 
+    void WorldmapModule::Close(){
+        if (initialized_) DestroyWorldMap();
+        reload_requested_ = false;
+    }
+
     void WorldmapModule::RequestReload(){reload_requested_ = true;}
 
     void WorldmapModule::Enter(const int map_id){

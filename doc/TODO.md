@@ -150,8 +150,9 @@ until the player moves away.
   battle of the world map, nor what is left of the map behind the menu.
 - When the time of the battle with the Emerald Weapon runs out, it ends without results and not with a game over.
   What ff7.exe does has not been checked.
-- An enemy that starts a battle with no health doesn't end it. It only happens with test data: the Ultimate Weapon
-  has the health that its first battle, in Mideel, saves (bytes 91 to 93 of the game variables, the highest first).
+- The Ultimate Weapon has the health that its first battle, in Mideel, saves (bytes 91 to 93 of the game variables,
+  the highest first: 100000 is 1, 134, 160). Started without them (the test setup) it starts with no health; the
+  battle now ends as won in that case.
 
 ## World map: catching a Chocobo
 
@@ -177,15 +178,14 @@ chosen by eye.
   available again every time the map is loaded, as the test setup did. It was also reported that visiting a
   place and leaving it ends it, which that line does not explain. To check by hand, with an empty
   `WorldMapDebug.variables`.
-- The Diamond Weapon walks further than the user expects. Its speeds, directions and counts are the ones of its
-  script, and ff7.exe ignores the terrain for them: it reaches the beach after about 1:41 and stops on a hillside
-  after 2:14, at the mesh (22.8, 14.3). Where the original stops has to be compared.
-- The clock of the timed battles works, but when it runs out there must be a game over and there is none.
-- The Diamond Weapon walk should stop about 4 seconds earlier than it does.
-- Losing a world map battle: the game over menu appears, but the world map is still shown behind it and the player
-  can still move.
-- The submarine doesn't surface by itself the first time (arrival 42): the player can move around.
-- The setups for the Ruby and Ultimate Weapons of the test list don't work: the weapon is not there.
+- The Diamond Weapon walked further than the user expects (the script stops it at the frame 4036, 2:14). It now
+  skips 320 frames when the splash of its trail ends (`WorldMapSettings.diamond_walk_skip`, so it stops one second
+  later, at about 2:00 and much less far): that is a deviation from the script, taken from the user's memory of the
+  original (it should stop by the time the splash stops, or a second after). If the exact value is ever found,
+  set frames to 0 or to the right number.
+- Fixed and waiting for the user to check them (2026-12-09): game over when the clock of a world map battle runs out and
+  after losing one (the map closes), the submarine that surfaces by itself (it needs the story bit 6787), and the test
+  setups of Ruby and Ultimate Weapon (they need the bit 1020, the Highwind).
 - The Meteor sky is still untested.
 
 ## World map: estimates and values not compared with the original
