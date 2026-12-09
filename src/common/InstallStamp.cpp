@@ -72,7 +72,7 @@ namespace VGears{
               {"world-map-models", 3},
               {"battle-data", 21},
               {"battle-models", 9},
-              {"battle-effects", 20},
+              {"battle-effects", 26},
               // 4 and not 3, which had fixes to the images and sounds without a new number.
               {"images", 4},
               {"sounds", 4},

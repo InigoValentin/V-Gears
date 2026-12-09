@@ -28,6 +28,24 @@ EffectPlayer = {
     --- Directory of the files of the hits of Tifa's limits, one for each technique.
     LIMIT_HIT_PATH = "./game/battle/effects/limit_hit/",
 
+    --- Effect of the enemy skill Roulette, which shows a pointer that jumps from one combatant to the next.
+    ROULETTE_EFFECT = 21,
+
+    --- Ticks that the pointer of Roulette waits at each jump (0x89EC40), and at the ones after those.
+    ROULETTE_DELAYS = {
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      2, 2, 3, 3, 4, 4, 6, 6,
+    },
+    ROULETTE_JUMPS = 48,
+
+    --- Where the pointer is, from the left of the combatant, and the height over the ground it points at.
+    POINTER_LEFT = 44,
+    POINTER_HEIGHT = 1.0,
+
+    --- The blending of the models of some images, when the one that was recorded is not right (see draw_model): the
+    -- blending, and how much of the colours is used.
+    MODEL_BLENDS = {["battle_fx/common_slou_p0.png"] = {0, 0.35}},
+
     --- Ids of the kernel attacks of the limit breaks: Tifa's data and the ones of Cait Sith and
     -- Vincent, and then the techniques.
     FIRST_LIMIT_DATA = 98,
@@ -164,7 +182,11 @@ function EffectPlayer:find_recording(attack)
     local data = Game ~= nil and Game.Attacks ~= nil and Game.Attacks[attack.id] or nil
     if data == nil or data.effect == nil then return nil end
     if attack.id <= 55 then return self:load(data.effect) end
-    if attack.id >= 72 and attack.id <= 95 then return self:load(data.effect, self.SKILL_PATH) end
+    if attack.id >= 72 and attack.id <= 95 then
+        local recording = self:load(data.effect, self.SKILL_PATH)
+        if recording ~= nil and data.effect == self.ROULETTE_EFFECT then recording.roulette = true end
+        return recording
+    end
     local data_of_limit = attack.id >= self.FIRST_LIMIT_DATA and attack.id < self.END_LIMIT_DATA
     local form = attack.id >= self.FIRST_FORM_ATTACK and attack.id <= self.LAST_FORM_ATTACK
     if data_of_limit or form or (attack.id >= self.FIRST_LIMIT and attack.id <= self.LAST_LIMIT) then
@@ -452,6 +474,59 @@ function EffectPlayer:play_scene(recording, scene)
     self:start(recording, {scene = scene, unit = scene.unit})
 end
 
+--- Gets the combatants that the pointer of Roulette goes through: the living ones, the party first.
+function EffectPlayer:get_roulette_list(roulette)
+    local ui = UiContainer.BattleUi
+    local list = {}
+    for _, side in ipairs({Battle.TargetGroup.PARTY, Battle.TargetGroup.ENEMIES}) do
+        local group = side == Battle.TargetGroup.PARTY and ui.party or ui.enemies
+        for i = 1, #group do
+            local chosen = side == roulette.side and i == roulette.index
+            if chosen or (group[i].dead == false and ui:is_targetable(side, i)) then
+                table.insert(list, {side = side, index = i})
+                if chosen then roulette.chosen = #list - 1 end
+            end
+        end
+    end
+    roulette.list = list
+    -- The tick of each jump.
+    roulette.ticks = {}
+    local tick = 0
+    for jump = 1, self.ROULETTE_JUMPS do
+        roulette.ticks[jump] = tick
+        tick = tick + (self.ROULETTE_DELAYS[jump] or 6)
+    end
+end
+
+--- Puts the pointer of Roulette over the combatant it is at in a tick: it lands on the target in the last jump.
+function EffectPlayer:draw_roulette(effect, tick)
+    local roulette = effect.roulette
+    if roulette.list == nil then self:get_roulette_list(roulette) end
+    local jumps = 0
+    for jump = 1, self.ROULETTE_JUMPS do
+        if roulette.ticks[jump] <= tick then jumps = jump end
+    end
+    local list = roulette.list
+    local position = (roulette.chosen - self.ROULETTE_JUMPS + jumps) % #list
+    local at = list[position + 1]
+    local entity = UiContainer.BattleUi:get_entity(at.side, at.index)
+    local widget = ui_manager:get_widget("BattleFx.Pointer")
+    if entity == nil then
+        widget:set_visible(false)
+        return
+    end
+    local x, y, z = entity:get_position()
+    local ux, uy = camera_manager:project_to_ui(x, y, z + self.POINTER_HEIGHT)
+    widget:set_x(0, ux - self.POINTER_LEFT)
+    widget:set_y(0, uy - 12)
+    widget:set_visible(true)
+end
+
+--- Hides the pointer of Roulette.
+function EffectPlayer:hide_pointer()
+    ui_manager:get_widget("BattleFx.Pointer"):set_visible(false)
+end
+
 --- Starts an effect on a target.
 --
 -- @param recording A recording, from EffectPlayer:find.
@@ -468,6 +543,7 @@ function EffectPlayer:play(recording, side, index, on_hit, on_end, source, body,
         entity = entity, model = self:get_model(side, index), unit = self.UNIT, on_hit = on_hit, on_second = on_second,
         on_end = on_end, scene = recording.distance ~= nil and self:get_path(recording, entity, source) or nil,
         body = body, turns = side == Battle.TargetGroup.PARTY and recording.turns or nil, source = source,
+        roulette = recording.roulette and {side = side, index = index} or nil,
     })
     return true
 end
@@ -609,9 +685,17 @@ function EffectPlayer:draw_model(effect, draw, view)
         local placed = transform
         transform = function(x, y, z) return self:lift_position(effect, placed(x, y, z)) end
     end
-    local light, alpha = blending(draw.blend)
-    light = light * draw.brightness
     local mesh = recording.meshes[draw.mesh]
+    -- The blending of a model is not known from the original (its page says how the textures are chosen), so a few
+    -- are set by hand.
+    local blend, strength = draw.blend, 1
+    for _, group in ipairs(mesh) do
+        local image = group.image ~= nil and recording.images[group.image] or nil
+        local set = image ~= nil and self.MODEL_BLENDS[image.name] or nil
+        if set ~= nil then blend, strength = set[1], set[2] end
+    end
+    local light, alpha = blending(blend)
+    light = light * draw.brightness * strength
     -- The original draws the floor first, and what is under it shows over it (like the cracks of
     -- Quake). Here the floor would hide it: what is all under the floor is put on top of it.
     local under = not draw.view
@@ -628,7 +712,7 @@ function EffectPlayer:draw_model(effect, draw, view)
     end
     for _, group in ipairs(mesh) do
         local image = group.image ~= nil and recording.images[group.image] or nil
-        local batch = self:get_batch(image, draw.blend)
+        local batch = self:get_batch(image, blend)
         if batch ~= nil then
             local list = group.vertices
             for at = 1, #list, self.CORNER do
@@ -840,6 +924,7 @@ function EffectPlayer:update(dt)
             for _, model in ipairs(effect.models[tick] or {}) do self:draw_model(effect, model, view) end
             for _, polygon in ipairs(effect.polygons[tick] or {}) do self:draw_polygon(effect, polygon, view) end
             for _, f in ipairs(effect.flashes[tick] or {}) do flash = f end
+            if effect.roulette ~= nil then self:draw_roulette(effect, tick) end
             if effect.creature_ticks ~= nil then
                 local ok, err = pcall(self.update_creature, self, effect, tick)
                 if not ok then
@@ -850,6 +935,7 @@ function EffectPlayer:update(dt)
             alive[#alive + 1] = effect
         else
             self:remove_creature(effect)
+            if effect.roulette ~= nil then self:hide_pointer() end
             finished[#finished + 1] = effect
         end
         effect.age = effect.age + dt
@@ -877,5 +963,6 @@ function EffectPlayer:clear()
     for _, effect in ipairs(self.active) do pcall(self.remove_creature, self, effect) end
     self.active, self.sounds, self.recordings = {}, {}, {}
     self:show_flash(nil)
+    self:hide_pointer()
     self:remove_meshes()
 end

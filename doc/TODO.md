@@ -65,7 +65,6 @@ The installer records the effects from ff7.exe (`EffectRecorder`, the lists `Get
 is left out). Without an effect:
 
 - Magic: Escape and Remove.
-- Enemy skills: Death Sentence and Roulette.
 - Limits: Satellite Beam, Ungarmax, Stardust Ray (a file is missing), the limit effect 77, and Vincent's
   transformations. (The effects 56, the one of Transform, and 78 draw nothing: the first is the growth of Cait
   Sith, and the second is part of the effect of the first attack of Satan Slam.)
@@ -94,7 +93,19 @@ Not working (2026-12-09), found playing:
   draws more copies or mirrors; look in ff7.exe. Ultima's screen flash now draws under the battle UI (own screen
   BattleFlash, 2026-12-09, user to check). Ultima's gradient bands are screen-space quads that the recorder turns into
   full-screen flashes; drawing them as view polygons gave a white block, so it was dropped.
-- Slow shows a white orb, its texture is missing.
+- Slow showed a white orb (changed 2026-12-09, waiting for the user to check it): its model was added to the scene
+  (white), subtracting it gave a black disc, and now it is mixed with the scene at 35% of its colours (a translucent
+  grey disc). All guesses: the blending of the models is not read from ff7.exe (the page of a model only chooses its
+  texture); they are set by hand in `MODEL_BLENDS`.
+- Still missing after the user's check (2026-12-09): (1) Slow looks wrong (a grey disc, the real blending and look are
+  unknown); (2) Roulette shows no animation when its target is picked (the death only plays if the target dies; check
+  what the original shows at that moment, and bosses that resist show nothing); (3) Death Sentence shows nothing,
+  ff7.exe draws no shapes for it (only a sound and queued battle events at ticks 1, 32 and 36, types 1, 2 and 4/6 of
+  the queue at 0x5BFA10, not decoded): find what it should show.
+- Death Sentence and Roulette (2026-12-09, waiting for the user to check them): recorded for their sounds and hit
+  (Death Sentence draws nothing). Roulette's pointer is drawn by the game (its rectangles are left out): it jumps
+  over the living combatants of both sides as the table at 0x89EC40 says (48 jumps, slower at the end) and lands on
+  the target, which is picked at random from the targets. Open: the pointer is not the original size and place.
 - Reno's Pyramid: each Pyramid is hidden until it holds a member, then goes over them, translucent, and the member can't be targeted by enemies (2026-12-09, waiting for the user to check it). The original place and size of the Pyramids are not verified; they are put at the home position of the member.
 - Time Damage was not tested (the user doesn't know how to trigger it, see the test list).
 - Cait Sith's Transform and Vincent's Satan Slam were not seen yet.

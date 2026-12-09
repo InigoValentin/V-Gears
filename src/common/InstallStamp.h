@@ -84,8 +84,9 @@ namespace VGears{
          * - 24: The field models part also converts the models and the data of the motorbike chase.
          * - 25: The dialogs of the fields have the codes for numbers in columns, texts kept in the variables and
          *   characters of the same width, and keep the spaces between two of them.
+         * - 26: The effects of Death Sentence and Roulette are recorded (their sounds and hits).
          */
-        const int DATA_VERSION = 25;
+        const int DATA_VERSION = 26;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

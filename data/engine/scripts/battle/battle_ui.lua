@@ -5707,6 +5707,20 @@ UiContainer.BattleUi = {
             self:update_action(timer:get_game_time_total())
             return
         end
+        -- The attacks that pick one target at random (Roulette) hit any of the living combatants, from both sides.
+        if attack.target ~= nil and attack.target.random == 1 and not revives then
+            local candidates = {}
+            for _, side in ipairs({Battle.TargetGroup.PARTY, Battle.TargetGroup.ENEMIES}) do
+                local group = side == Battle.TargetGroup.PARTY and self.party or self.enemies
+                for i = 1, #group do
+                    if group[i].dead == false and self:is_targetable(side, i) then table.insert(candidates, {side, i}) end
+                end
+            end
+            if #candidates > 0 then
+                local pick = candidates[math.random(1, #candidates)]
+                action.target_group, action.target_index, action.target_list = pick[1], pick[2], nil
+            end
+        end
         -- Attacks that revive are for the dead, the other ones for the living.
         local target_list = action.target_group == Battle.TargetGroup.PARTY and self.party or self.enemies
         -- An enemy can always aim at itself, whether it is targetable or not.

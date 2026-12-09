@@ -98,6 +98,9 @@ namespace{
     constexpr uint32_t ACTOR_COMMAND = 0x2B;
     constexpr uint8_t MAGIC_COMMAND = 2;
     constexpr uint8_t ENEMY_SKILL_COMMAND = 13;
+    /** The enemy skills that don't draw shapes that can be recorded. */
+    constexpr unsigned int DEATH_SENTENCE = 20;
+    constexpr unsigned int ROULETTE = 21;
     constexpr uint8_t ENEMY_ATTACK_COMMAND = 32;
     constexpr uint8_t LIMIT_COMMAND = 20;
     /** The skills that use the caster are recorded with it this far from the target, and this tall. */
@@ -106,6 +109,9 @@ namespace{
     /** Who is acting (a byte), and the combatants it targets (a bit each). */
     constexpr uint32_t ACTING = 0xBD2820;
     constexpr uint32_t TARGETS = 0xBEE7A8;
+    /** Masks of the actors that can be picked at random, and of the ones that are not. */
+    constexpr uint32_t HITTABLE_ACTORS = 0x999F44;
+    constexpr uint32_t EXCLUDED_ACTORS = 0x999F52;
     /** Scale of the combatant, number of points of its model, and its size. */
     constexpr uint32_t ACTOR_SCALE = 0x0E;
     constexpr uint32_t ACTOR_POINTS = 0x18;
@@ -949,6 +955,10 @@ namespace{
         );
         machine.WriteByte(ACTING, CASTER);
         machine.WriteWord(TARGETS, 1u << TARGET);
+        // Roulette picks one of the actors that can be hit (the battle's mask of the ones that are alive, and the
+        // one of those left out): the only one there is.
+        machine.WriteWord(HITTABLE_ACTORS, static_cast<uint16_t>(1u << TARGET));
+        machine.WriteWord(EXCLUDED_ACTORS, 0);
         // The impacts have no function of their own.
         const uint32_t function = summon ? SummonFunction(exe, effect)
           : kind == Kind::IMPACT ? 0
@@ -1320,14 +1330,13 @@ Recording EffectRecorder::RecordMagic(unsigned int effect) const{
 }
 
 const std::vector<unsigned int>& EffectRecorder::GetSupportedEnemySkills(){
-    // Not here: Death Sentence (20), which draws nothing that is recorded, and Roulette (21), which fails.
     static const std::vector<unsigned int> skills = {
       // Frog Song, L4 Suicide, Magic Hammer, White Wind, Big Guard, Angel Whisper, Dragon Force, Death Force.
       0, 1, 2, 3, 4, 5, 6, 7,
       // Flame Thrower, Laser, Matra Magic, Bad Breath, Beta, Aqualung, Trine, Magic Breath.
       8, 9, 10, 11, 12, 13, 14, 15,
-      // ????, Goblin Punch, Chocobuckle, L5 Death, Shadow Flare, Pandora's Box.
-      16, 17, 18, 19, 22, 23
+      // ????, Goblin Punch, Chocobuckle, L5 Death, Death Sentence, Roulette, Shadow Flare, Pandora's Box.
+      16, 17, 18, 19, 20, 21, 22, 23
     };
     return skills;
 }
@@ -1664,7 +1673,10 @@ Recording EffectRecorder::Record(
     }
     // The game needs to know when to apply the damage: at the end if the effect doesn't say.
     if (recording.hits.empty() && recording.ticks > 0) recording.hits.push_back(recording.ticks - 1);
-    if (recording.sprites.empty() && recording.models.empty() && recording.polygons.empty())
+    // Death Sentence only has its sound and the moment of the hit, and Roulette draws its pointer with rectangles of
+    // the screen, which are left out: the game draws the pointer.
+    const bool without_shapes = kind == Kind::ENEMY_SKILL && (effect == DEATH_SENTENCE || effect == ROULETTE);
+    if (!without_shapes && recording.sprites.empty() && recording.models.empty() && recording.polygons.empty())
         throw std::runtime_error("The effect didn't draw anything.");
     return recording;
 }
