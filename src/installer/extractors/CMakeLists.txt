@@ -12,6 +12,7 @@ vgears_sources(
     FieldModelInstaller.cpp
     FieldScriptInstaller.cpp
     FieldTextWriter.cpp
+    HighwayModelInstaller.cpp
     KernelAttacks.cpp
     KernelCharacters.cpp
     KernelDataInstaller.cpp
@@ -37,6 +38,7 @@ vgears_sources(
     WorldParticleInstaller.cpp
     WorldInstaller.cpp
     WorldModelInstaller.cpp
+    WorldScriptComments.cpp
     WorldScriptInstaller.cpp
     WorldTextInstaller.cpp
 )

@@ -34,8 +34,9 @@ namespace VGears{
         /**
          * Version of the converted data.
          *
-         * Increase it when the installer converts something differently, so the installations made before have to
-         * be done again. The parts installed with an older version are reported as outdated.
+         * Increase it when the installer converts something differently, and set the new number to the parts that
+         * convert it in the list of RequiredVersion (InstallStamp.cpp), so the ones installed before have to be
+         * installed again. The other parts stay as they are.
          *
          * - 1: First version of the record.
          * - 2: The converted data moved from "data" to "game".
@@ -80,8 +81,20 @@ namespace VGears{
          * - 21: The attacks of the enemies have their additional effect, which tells the ones that flee.
          * - 22: The data of the reels of Cait Sith has what Transform adds to the stats.
          * - 23: And how Cait Sith grows with Transform.
+         * - 24: The field models part also converts the models and the data of the motorbike chase.
+         * - 25: The dialogs of the fields have the codes for numbers in columns, texts kept in the variables and
+         *   characters of the same width, and keep the spaces between two of them.
          */
-        const int DATA_VERSION = 23;
+        const int DATA_VERSION = 25;
+
+        /**
+         * Gets the last version of the data that changed what a part installs: the part has to be installed again
+         * if it was installed with an older one.
+         *
+         * @param[in] part Name of the part, as in the command line of the installer.
+         * @return The version. The current one for a part that is not known.
+         */
+        int RequiredVersion(const std::string& part);
 
         /**
          * Name of the file, in the installation directory.

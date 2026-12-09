@@ -158,6 +158,10 @@ int X86Machine::OnInterrupt(x86emu_s* emulator, uint8_t number, unsigned int){
 
 unsigned int X86Machine::OnMemory(x86emu_s* emulator, uint32_t address, uint32_t* value, unsigned int type){
     X86Machine* machine = static_cast<X86Machine*>(emulator->_private);
+    if ((type & ~0xFFu) == X86EMU_MEMIO_R){
+        const unsigned int width = type & 0xFF;
+        machine->NoteRead(address, width == X86EMU_MEMIO_32 ? 4 : width == X86EMU_MEMIO_16 ? 2 : 1);
+    }
     const unsigned int failed = machine->memory_(emulator, address, value, type);
     if (failed && machine->error_.empty()){
         machine->error_ = "Invalid memory access at " + Hex(address) + ", from " + Hex(emulator->x86.saved_eip) + ".";
@@ -210,9 +214,19 @@ uint8_t* X86Machine::Find(uint32_t address, unsigned int size){
     return const_cast<uint8_t*>(static_cast<const X86Machine*>(this)->Find(address, size));
 }
 
-uint8_t X86Machine::ReadByte(uint32_t address) const{return *Find(address, 1);}
+void X86Machine::Watch(uint32_t address){
+    watching_ = true;
+    watched_ = address;
+    watched_read_ = false;
+}
+
+uint8_t X86Machine::ReadByte(uint32_t address) const{
+    NoteRead(address, 1);
+    return *Find(address, 1);
+}
 
 uint16_t X86Machine::ReadWord(uint32_t address) const{
+    NoteRead(address, 2);
     const uint8_t* data = Find(address, 2);
     return static_cast<uint16_t>(data[0] | (data[1] << 8));
 }

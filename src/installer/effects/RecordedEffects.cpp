@@ -244,12 +244,23 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
         if (index >= recording.resources.size()) throw std::runtime_error("The effect uses an unknown resource.");
         return recording.resources[index];
     };
+    // The data of a texture, asked for once: it is used for every sprite and polygon.
+    std::map<std::pair<unsigned int, std::string>, EffectAssets::Texture> textures;
+    const auto read_texture = [&](unsigned int holder, const std::string& name){
+        auto known = textures.find({holder, name});
+        if (known == textures.end()){
+            known = textures.emplace(
+              std::make_pair(holder, name), assets.ReadTexture(resource(holder).folder, name)
+            ).first;
+        }
+        return known->second;
+    };
     // Saves a texture with a palette, and gets its number in the list of images.
     const auto use_image = [&](unsigned int holder, const std::string& name, unsigned int palette){
         const std::string& folder = resource(holder).folder;
         auto image = image_index.find({holder, name, palette});
         if (image == image_index.end()){
-            const EffectAssets::Texture data = assets.ReadTexture(folder, name);
+            const EffectAssets::Texture data = read_texture(holder, name);
             // A texture without palettes has only the first one.
             if (palette >= std::max(data.palettes, 1u))
                 throw std::runtime_error("The texture " + name + " doesn't have the palette used.");
@@ -291,7 +302,7 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
                     if (pages.size() > 1 && page < sprite.pages.size()) texture = sprite.pages[page];
                     const std::string& name = FileOf(resource(texture), ".TIM");
                     unsigned int palette = std::max(sprite.palette, 0);
-                    const EffectAssets::Texture data = assets.ReadTexture(resource(texture).folder, name);
+                    const EffectAssets::Texture data = read_texture(texture, name);
                     if (sprite.palette < 0){
                         palette = std::max(
                           static_cast<int>(quad.clut >> 6) - static_cast<int>(data.palette_row), 0
@@ -396,7 +407,7 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
         const bool textured = polygon.texture >= 0;
         if (textured){
             const std::string& name = FileOf(resource(polygon.texture), ".TIM");
-            const EffectAssets::Texture data = assets.ReadTexture(resource(polygon.texture).folder, name);
+            const EffectAssets::Texture data = read_texture(polygon.texture, name);
             const int row = static_cast<int>(polygon.clut >> 6) - static_cast<int>(data.palette_row);
             // Some textures have one palette and the polygons ask for others: they get the first one (assumed).
             const bool known = row >= 0 && row < static_cast<int>(data.palettes);

@@ -60,6 +60,11 @@ UiContainer.GameOver = {
         end
         -- A script of a field can end the game with no battle.
         if not self.from_field then Battle.finish() end
+        -- A battle on the world map goes back to it when it finishes: it is closed, or it would go on
+        -- behind the menu.
+        if world_map_module:is_active() then world_map_module:close() end
+        -- The music of the battle's field or map starts again when the battle ends: the menu has none.
+        audio_manager:stop_music()
         self.from_field = false
         MenuSettings.pause_available = false
         UiContainer.current_menu = ""

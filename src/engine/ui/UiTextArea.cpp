@@ -24,6 +24,7 @@
 #include <OgreMaterial.h>
 #include <OgreMaterialManager.h>
 #include "common/Logger.h"
+#include "engine/script/ScriptManager.h"
 #include "engine/ui/UiManager.h"
 #include "engine/ui/UiTextArea.h"
 #include "engine/ui/UiTextParser.h"
@@ -280,6 +281,12 @@ void UiTextArea::ShowText(TiXmlNode* node){
     sources.party_name = [](int position){
         return TextHandler::getSingleton().GetPartyCharacterName(position);
     };
+    sources.stored_text = [](int offset, int length){
+        if (ScriptManager::getSingletonPtr() == nullptr) return std::string();
+        return std::string(ScriptManager::getSingleton().EvaluateString(
+          "get_stored_text(" + std::to_string(offset) + ", " + std::to_string(length) + ")"
+        ));
+    };
     sources.text = [](const Ogre::String& name){return TextHandler::getSingleton().GetText(name);};
     sources.image = [this](const Ogre::String& name, TextChar& character){
         return CreateImage(name, character);
@@ -401,35 +408,37 @@ void UiTextArea::SetTextScrollTime(const float time){text_scroll_time_ = time;}
 
 void UiTextArea::SetVariable(const Ogre::String& name, const Ogre::UTFString& value){
     if (name == "") return;
-    bool update = false;
+    bool found = false;
     for (unsigned int i = 0; i < text_variable_.size(); ++ i){
         if (text_variable_[i].name == name){
             text_variable_[i].value = value;
-            update = true;
-            for (unsigned int j = 0; j < text_.size(); ++ j){
-                if (text_[j].variable == name){
-                    text_.erase(
-                      text_.begin() + j + 1, text_.begin() + j + 1 + text_[j].variable_len
-                    );
-                }
-            }
+            found = true;
         }
     }
-    if (update == false){
+    if (found == false){
         TextVariable var;
         var.name = name;
         var.value = value;
         text_variable_.push_back(var);
     }
+    // What is shown of the variable is removed, even before it has a value: its columns are there.
+    for (unsigned int j = 0; j < text_.size(); ++ j){
+        if (text_[j].variable == name){
+            text_.erase(text_.begin() + j + 1, text_.begin() + j + 1 + text_[j].variable_len);
+            text_[j].variable_len = 0;
+        }
+    }
 
     for (unsigned int i = 0; i < text_.size(); ++ i){
         if (text_[i].variable == name){
-            text_[i].variable_len = value.size();
+            const Ogre::UTFString shown = UiTextParser::FormatVariable(value, text_[i]);
+            text_[i].variable_len = shown.size();
             unsigned int j = 0;
             for (; j < text_[i].variable_len; ++ j){
                 TextChar text_char;
-                text_char.char_code = value[j];
+                text_char.char_code = shown[j];
                 text_char.colour = text_[i].colour;
+                text_char.fixed_width = text_[i].fixed_width;
                 text_.insert(text_.begin() + i + 1 + j, text_char);
             }
             i += j;
@@ -480,11 +489,12 @@ void UiTextArea::UpdateGeometry(){
             PlaceSprite(character, layout);
             continue;
         }
-        const UiCharData data = font_->GetCharData(character.char_code);
+        UiCharData data = font_->GetCharData(character.char_code);
         if (data.char_code == 10){ // LF (line feed): \n
             layout.NewLine();
             continue;
         }
+        if (character.fixed_width) UiTextLayout::SetFixedWidth(data);
         UiTextLayout::Box box;
         // The text goes below the area: the rest is not drawn.
         if (!layout.Place(data, box)){

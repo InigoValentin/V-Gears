@@ -23,6 +23,16 @@ namespace{
      * Height of the screen the sizes are for.
      */
     const float REFERENCE_HEIGHT = 720.0f;
+
+    /**
+     * Width of the characters of the same width, in the units of the font (ff7.exe, 0x6ddcc3).
+     */
+    const int FIXED_WIDTH = 13;
+}
+
+void UiTextLayout::SetFixedWidth(UiCharData& character){
+    character.pre = 0;
+    character.post = FIXED_WIDTH - character.width;
 }
 
 UiTextLayout::UiTextLayout(
@@ -67,7 +77,8 @@ float UiTextLayout::TextWidth(
     float width = 0;
     float longest = 0;
     for (const TextChar& character : text){
-        const UiCharData data = character_data(character.char_code);
+        UiCharData data = character_data(character.char_code);
+        if (character.fixed_width) SetFixedWidth(data);
         // Line feed.
         if (data.char_code == 10){
             longest = std::max(longest, width);

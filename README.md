@@ -21,7 +21,7 @@ It's a work in progress: there is plenty to see and play, but expect bugs and mi
 | [Battles](#battles) | 🟢 Mostly playable | Most commands and spells work; many are still missing their effects |
 | [Menus](#menus) | 🟢 Mostly complete | Items, materia, equipment, party, shops, saving and more |
 | [World map](#world-map) | 🟡 Playable, with bugs | Walk, drive, sail and fly around |
-| Minigames | 🔴 Missing | They are skipped, and the story goes on |
+| Minigames | 🔴 Barely started | A first version of the motorbike chase; the others are skipped, and the story goes on |
 
 This page describes the current development code, which can be ahead of the latest release. The [changelog](doc/CHANGELOG.md "Changelog") tells what each release brought.
 

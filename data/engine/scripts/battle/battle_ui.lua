@@ -1453,6 +1453,12 @@ UiContainer.BattleUi = {
             if self.intro ~= true then self.hold_start = now end
             do return end
         end
+        -- The end of the battle is only looked at after an action. If the enemies are already down when the
+        -- battle starts (a script that gives them the health that they saved: none), nothing would end it.
+        if self.start_checked ~= true then
+            self.start_checked = true
+            if self.action_executing ~= true and self:check_battle_end() then return end
+        end
         local delta = now - self.last_tick_time
         self.last_tick_time = now
         if self:update_escape(now, delta) then return end
@@ -2075,6 +2081,27 @@ UiContainer.BattleUi = {
         return mask
     end,
 
+    --- Gets the actor mask of the ones of a side that can be targeted and are alive, or dead.
+    --
+    -- These are the lists that ff7.exe makes for the script that runs (0x5d95a0). The dead mask
+    -- leaves out the ones that have fled.
+    --
+    -- @param side Battle.TargetGroup of the side.
+    -- @param dead True for the dead ones.
+    -- @param unpetrified True to leave out the petrified ones, as in the list of the opponents.
+    ai_target_mask = function(self, side, dead, unpetrified)
+        local list = side == Battle.TargetGroup.PARTY and self.party or self.enemies
+        local mask = 0
+        for i = 1, #list do
+            local c = list[i]
+            if (c.dead == true) == dead and c.targetable ~= false and not c.gone
+                    and not (unpetrified and self:has_status(side, i, BattleStatus.PETRIFY)) then
+                mask = mask + 2 ^ self:ai_actor_of(side, i)
+            end
+        end
+        return mask
+    end,
+
     --- Gets the side of an actor number.
     ai_side_of = function(self, actor)
         if actor <= 2 then return Battle.TargetGroup.PARTY end
@@ -2085,13 +2112,14 @@ UiContainer.BattleUi = {
     ai_read_global = function(self, owner, address)
         local own = self:ai_side_of(owner)
         local other = own == Battle.TargetGroup.PARTY and Battle.TargetGroup.ENEMIES or Battle.TargetGroup.PARTY
-        if address == 0x2060 then return 2 ^ owner
+        if self.ai_lists ~= nil and self.ai_lists[address] ~= nil then return self.ai_lists[address]
+        elseif address == 0x2060 then return 2 ^ owner
         elseif address == 0x2050 then return self:ai_mask(Battle.TargetGroup.PARTY, true) + self:ai_mask(Battle.TargetGroup.ENEMIES, true)
         elseif address == 0x2070 then return self.ai_targets or 0
-        elseif address == 0x2080 then return self:ai_mask(own, false)
-        elseif address == 0x2090 then return self:ai_mask(own, true)
-        elseif address == 0x20A0 then return self:ai_mask(other, false)
-        elseif address == 0x20B0 then return self:ai_mask(other, true)
+        elseif address == 0x2080 then return self:ai_target_mask(own, false)
+        elseif address == 0x2090 then return self:ai_target_mask(own, true)
+        elseif address == 0x20A0 then return self:ai_target_mask(other, false, true)
+        elseif address == 0x20B0 then return self:ai_target_mask(other, true)
         elseif address == 0x20C0 then return self:ai_mask(Battle.TargetGroup.PARTY, true)
         elseif address == 0x20E0 then return self:ai_mask(Battle.TargetGroup.PARTY, false) + self:ai_mask(Battle.TargetGroup.ENEMIES, false)
         elseif address == 0x2020 then return battle_manager:get_layout()
@@ -2430,7 +2458,17 @@ UiContainer.BattleUi = {
         local previous_targets, previous_revived = self.ai_targets, self.ai_revived
         self.ai_targets = 0
         self.ai_revived = {}
+        -- The lists of who is alive and dead are the ones of the start of the script: what it
+        -- changes while it runs doesn't change them.
+        local previous_lists = self.ai_lists
+        self.ai_lists = nil
+        local lists = {}
+        for _, address in ipairs({0x2080, 0x2090, 0x20A0, 0x20B0}) do
+            lists[address] = self:ai_read_global(owner, address)
+        end
+        self.ai_lists = lists
         BattleAI.run_safe(code, owner, self:get_ai_host())
+        self.ai_lists = previous_lists
         self.ai_targets = previous_targets
         -- An enemy that comes back but is left out of reach, like a broken Pyramid, is not seen.
         for _, revived in ipairs(self.ai_revived) do
@@ -2455,6 +2493,7 @@ UiContainer.BattleUi = {
         self.ai_counter = false
         self.ai_counter_count = 0
         self.ai_end_battle = false
+        self.start_checked = false
         self.trap_kind = BattleStatus.TRAP.PYRAMID
         self.ai_end_flags = 0
         self.ai_last_action = 0
@@ -2479,7 +2518,10 @@ UiContainer.BattleUi = {
         self:ai_run(owner, BattleAI.SLOT.MAIN)
         self.enemies[index].atb = 0
         -- Without actions, the enemy skips the turn. Otherwise it waits for them to be executed.
-        if self.ai_queued > 0 then self.enemies[index].waiting = true end
+        if self.ai_queued > 0 then self.enemies[index].waiting = true
+        -- A script can end the battle without an action: a Chocobo that is caught leaves it.
+        elseif self.action_executing ~= true then self:check_battle_end()
+        end
         return true
     end,
 
@@ -4836,6 +4878,12 @@ UiContainer.BattleUi = {
                 self.action_queue = {}
                 self.command_queue = {}
                 self.pending_next_battle = -1
+                -- On the world map (the Emerald Weapon) running out of time ends the game.
+                if world_map_module:is_active() and not Battle.has_mode(Battle.Mode.NO_GAME_OVER) then
+                    self.window_state = "gameover"
+                    script:request(Script.UI, "GameOver", "show", 0)
+                    return true
+                end
                 self:finish_battle()
                 return true
             end

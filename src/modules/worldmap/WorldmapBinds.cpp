@@ -52,6 +52,7 @@ namespace VGears{
           "set_model_offset", &WorldmapModule::SetModelOffset,
           "set_entity_altitude", &WorldmapModule::SetEntityAltitude,
           "enter", &WorldmapModule::Enter,
+          "close", &WorldmapModule::Close,
           "set_spawn", &WorldmapModule::SetSpawn,
           "set_speed", &WorldmapModule::SetSpeed,
           "set_camera", &WorldmapModule::SetCamera,

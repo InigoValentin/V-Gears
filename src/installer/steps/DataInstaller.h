@@ -569,6 +569,11 @@ class DataInstaller{
         static const char* StepGroup(int state);
 
         /**
+         * Converts the models and data of the minigames. Done at the end of the field models.
+         */
+        void ConvertMinigameModels();
+
+        /**
          * Prepares the resources for the conversion of a kind of models.
          *
          * The parts of the models of every kind (field, battle, spells, effects, world map) are in the same resource

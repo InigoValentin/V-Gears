@@ -106,6 +106,28 @@ BOOST_AUTO_TEST_CASE(TestFieldTextWriterVariablesAreNumberedInOrder){
     BOOST_CHECK(Has(xml, "<variable name=\"var0\" /><variable name=\"var1\" />"));
 }
 
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterVariablesCanHaveAFormat){
+    // The three kinds of variables share their numbers.
+    const std::string xml = Convert(Section({Bytes{0xFE, 0xE1, 0xFE, 0xDF, 0xFE, 0xDE}}));
+    BOOST_CHECK_MESSAGE(Has(xml,
+      "<variable name=\"var0\" width=\"5\" /><variable name=\"var1\" format=\"hex\" /><variable name=\"var2\" />"
+    ), xml);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterStoredTextsTakeTheirPlaceAndLength){
+    // The four bytes after the code are not characters of the text.
+    Bytes text = {0xFE, 0xE2, 0x20, 0x03, 0x06, 0x00};
+    const Bytes a = Encode("a");
+    text.insert(text.end(), a.begin(), a.end());
+    const std::string xml = Convert(Section({text}));
+    BOOST_CHECK_MESSAGE(Has(xml, "<stored_text offset=\"800\" length=\"6\" />a</dialog>"), xml);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterKeepsTheSpacesBetweenTwoCodes){
+    const std::string xml = Convert(Section({Bytes{0xFE, 0xE9, 0x00, 0x00, 0xFE, 0xE9}}));
+    BOOST_CHECK_MESSAGE(Has(xml, "<fixed_width /><![CDATA[  ]]><fixed_width />"), xml);
+}
+
 BOOST_AUTO_TEST_CASE(TestFieldTextWriterPauseHasItsTime){
     const std::string xml = Convert(Section({Bytes{0xFE, 0xDD, 0x2C, 0x01}}));
     BOOST_CHECK(Has(xml, "<pause time=\"300\" />"));
@@ -194,8 +216,8 @@ BOOST_AUTO_TEST_CASE(TestFieldTextWriterPauseForTheButtonAndEffectsThatAreNotWri
 
 BOOST_AUTO_TEST_CASE(TestFieldTextWriterEnglishSpacesAndSignsOfTheEndOfSentences){
     // 0xE0, 0xE1 and 0xE2 are runs of spaces of 10, 4 and 2 characters (the second one with a comma before).
-    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE0}).size(), 10u);
-    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE1}).size(), 4u);
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE0}), "<![CDATA[" + std::string(10, ' ') + "]]>");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xE1}), "<![CDATA[" + std::string(4, ' ') + "]]>");
     BOOST_CHECK_EQUAL(Dialog(Bytes{0xE2}).size(), 2u);
     BOOST_CHECK_EQUAL(Dialog(Bytes{0xE3}), ".");
     BOOST_CHECK_EQUAL(Dialog(Bytes{0xE4}), "!");
