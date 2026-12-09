@@ -209,13 +209,8 @@ if(ANDROID)
     message(STATUS "Using OGRE for Android: includes=${OGRE_INCLUDE_DIRS} libraries=${OGRE_LIBRARIES}")
 endif()
 if (MINGW)
-    # Ensure OgreBites is linked (provides WindowEventUtilities and related
-    # symbols).
-    find_library(_ogrebites_lib OgreBites HINTS ${OGRE_ROOT} /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib)
-    if(_ogrebites_lib)
-    # This is probably a bug in CMake: the boost find module tries to look for
-    # boost libraries with name libboost_*, but CMake already prefixes library
-    # search names with "lib". This is the workaround.
+    # The Boost find module looks for libraries named libboost_*, but CMake already prefixes the names it searches
+    # with "lib". This is the workaround.
     set(CMAKE_FIND_LIBRARY_PREFIXES ${CMAKE_FIND_LIBRARY_PREFIXES} "")
 endif ()
 # Components that need linking (NB does not include header-only components like
@@ -267,15 +262,16 @@ endif()
 if(OGRE_PKG_FOUND)
     set(_extra_ogre_libs)
     foreach(_comp IN ITEMS OgreOverlay OgreBites OgreRTShaderSystem)
-        find_library(_lib ${_comp} HINTS ${OGRE_ROOT} /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib PATHS ${OGRE_ROOT}/lib)
-        if(_lib)
-            list(APPEND _extra_ogre_libs ${_lib})
-            message(STATUS "Found OGRE component ${_comp}: ${_lib}")
+        find_library(_lib_${_comp} ${_comp} HINTS ${OGRE_ROOT} /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib PATHS ${OGRE_ROOT}/lib)
+        if(_lib_${_comp})
+            list(APPEND _extra_ogre_libs ${_lib_${_comp}})
+            message(STATUS "Found OGRE component ${_comp}: ${_lib_${_comp}}")
         endif()
     endforeach()
     if(_extra_ogre_libs)
         list(APPEND OGRE_LIBRARIES ${_extra_ogre_libs})
     endif()
+    list(REMOVE_DUPLICATES OGRE_LIBRARIES)
     # Display final OGRE libraries that will be linked
     message(STATUS "Using OGRE_LIBRARIES: ${OGRE_LIBRARIES}")
 endif()
@@ -332,6 +328,12 @@ if(NOT OGGVORBIS_FOUND)
     else()
         message(STATUS "Ogg/Vorbis not found by find_package; will attempt to continue and emit clearer diagnostics later.")
     endif()
+endif()
+
+# The libraries of Android are static, and the order of a static link matters: the one that uses the others goes first.
+if(ANDROID)
+    set(OGGVORBIS_LIBRARIES
+        ${VGEARS_ANDROID_PREFIX}/lib/libvorbisfile.a ${VGEARS_ANDROID_PREFIX}/lib/libvorbis.a ${VGEARS_ANDROID_PREFIX}/lib/libogg.a)
 endif()
 
 # If the installer is requested, ensure Qt is available. If Qt is missing,
@@ -595,8 +597,6 @@ if(NOT OGRE_LIBRARIES MATCHES ".*OgreBites.*")
 endif()
 
 
-endif()
-
 # Compiler options.
 if(APPLE) # Apple specific options
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -m32")
@@ -672,6 +672,10 @@ endif()
 # Conservative global Qt include probe (ensure headers visible when
 # generating libvgears target). Prefer distro qt5 include locations.
 set(_qt_global_candidates /usr/include/x86_64-linux-gnu/qt5 /usr/include/qt5 /usr/include)
+# The host's headers are not for a cross-build (Android has no Qt in the engine).
+if(ANDROID)
+    set(_qt_global_candidates)
+endif()
 foreach(_qinc IN LISTS _qt_global_candidates)
     if(EXISTS "${_qinc}/QtCore/QtGlobal")
         message(STATUS "Global probe: adding Qt include directory ${_qinc}")
