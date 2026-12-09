@@ -22,8 +22,8 @@
 /**
  * Application version.
  */
-#define VGEARS_VERSION "0.6.1"
+#define VGEARS_VERSION "0.7.0"
 #define VGEARS_VERSION_MAJOR "0"
-#define VGEARS_VERSION_MINOR "6"
-#define VGEARS_VERSION_PATCH "1"
-#define VGEARS_VERSION_SIGNATURE "V-Gears v0.6.1"
+#define VGEARS_VERSION_MINOR "7"
+#define VGEARS_VERSION_PATCH "0"
+#define VGEARS_VERSION_SIGNATURE "V-Gears v0.7.0"
