@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+Changes since 0.6.1. Most of the work went into the battles: the effects of limits, summons and enemy attacks, and the enemy scripts. The motorbike chase is the first minigame.
+
+**The kernel data, the battle data, the battle effects and the field models have to be installed again.**
 
 ### Battles
 
@@ -25,6 +29,11 @@
 - Fixed Tifa and many enemies doing their damage after going back to their place, instead of when they hit.
 - Slow, Ultima and Pandora's Box have their effects, and some others show shapes that were missing. **The battle effects have to be installed again.**
 - Magic Counter, Sneak Attack and Final Attack work with summon materia.
+- Reno's Pyramid appears over the trapped character once it is assigned, is translucent and makes the character untargetable. Ultima's flash is drawn under the battle windows.
+- Tifa's limit has reels and chains the techniques she has learned, each hit on a random enemy with its own animation. Yeah! is always critical and Hit never is.
+- Death Sentence and Roulette have their effects. Roulette's pointer jumps over the living combatants of both sides and picks a random target. Slow's clock is a translucent disc.
+- The arm grab of Carry Armor reaches its target, and Bottomswell keeps its phase and uses Water Bubble.
+- The effects of the enemy attacks 42, 66, 83 and 147 and of one more limit are recorded. A few effects (Escape, Remove, and the enemy attacks 52, 119, 143, 150, 151 and 157) still have none.
 - Enemies that flee are known by the data of their attack, so the Mystery Ninja now leaves with its last Throw. **The battle data has to be installed again.**
 - Pre-emptive attacks happen as in the original: in random encounters only, with a small chance without materia, which Pre-Emptive materia raises. Once mastered it also halves the chance of back, side and pincer attacks.
 - Enemy Away and Enemy Lure change the encounter rate as much as in the original, and now also in the world map.
@@ -39,6 +48,11 @@
 - The camera is the original one, with its opening sweep, closer looks at enemies being defeated and roadside view, and both versions end with their scenes: in the story the Motor Ball, the truck and Cloud stop where the highway is unfinished.
 - The results are applied as the original game does: in the story the HP of the characters is scaled by the damage they took, and in the arcade the score is stored for the GP reward.
 - Parts of the chase are approximations. The other minigames are still skipped.
+
+### World map
+
+- A battle on the world map ends in the game over when its clock runs out, and losing one closes the map and stops its music.
+- The Diamond Weapon stops walking sooner, a battle that starts with every enemy down ends as won, and the Chocobos and the game speed were fixed.
 
 ### Fields
 
