@@ -18,7 +18,7 @@ copied to the device, so the installer (Qt GUI, FFmpeg, TiMidity, libx86emu) sta
 | LuaJIT | Scripts | LuaJIT builds for arm64 Android (needs the NDK clang, and `-fPIC`; no JIT restrictions on non-iOS). The `pkg-config` lookup in the root `CMakeLists.txt` must be bypassed with `VGEARS_LUAJIT_*`. sol2 is header-only. |
 | TinyXML | Maps, UI, configuration | Cross-compiles as is. |
 | Boost (`filesystem`, `thread`, `format`, `algorithm`, `intrusive_ptr`) | Everywhere | Boost has Android builds, but `filesystem` and `thread` could be replaced by `std::filesystem` and `std::thread` over time. Header-only parts need nothing. |
-| libarchive | Used by 3 files (installer and savemap code) | Check which of the 3 files are in the engine. If only the installer uses it, it is not needed. |
+| libarchive | Reading the game disks (`DiskExtractor`, `DiskIdentifier`, `DiskVideoExtractor`) | Installer only, so not needed on Android. |
 | X11 (`Xlib.h`, `Xatom.h`, one file) | Window handling on Linux | Guard with the platform (`#ifdef __linux__ && !__ANDROID__`). |
 | Qt (installer only) | Installer GUI | Not built on Android. |
 | `~/.v-gears` (`DataDirectory`) | Data, saves, config | Use the app's own storage: `getExternalFilesDir()` (shared with a PC over USB) or an `--data-dir` given by the activity. `DataDirectory.cpp` needs an Android branch. |
