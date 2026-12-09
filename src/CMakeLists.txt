@@ -195,6 +195,19 @@ else()
     # 64bit.
     set(Boost_USE_STATIC_LIBS ${OGRE_STATIC})
 endif ()
+# Android: Ogre is built static by android/build-deps.sh, with its CMake package, which gives the includes and all the
+# libraries (the components and the plugins that are linked in). This is before the block that follows, which has no
+# end of its own where it seems to.
+if(ANDROID)
+    # The targets of the Ogre package link to these.
+    # The libraries are built into one prefix, outside of the toolchain's sysroot, so its headers are listed.
+    list(GET CMAKE_PREFIX_PATH 0 VGEARS_ANDROID_PREFIX)
+    include_directories(SYSTEM ${VGEARS_ANDROID_PREFIX}/include)
+    find_package(ZLIB REQUIRED)
+    find_package(Freetype REQUIRED)
+    find_package(OGRE CONFIG REQUIRED COMPONENTS Bites Overlay RTShaderSystem)
+    message(STATUS "Using OGRE for Android: includes=${OGRE_INCLUDE_DIRS} libraries=${OGRE_LIBRARIES}")
+endif()
 if (MINGW)
     # Ensure OgreBites is linked (provides WindowEventUtilities and related
     # symbols).

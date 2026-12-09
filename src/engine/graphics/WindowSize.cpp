@@ -14,14 +14,14 @@
  */
 
 #include <OgreRenderWindow.h>
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #endif
 #include "engine/graphics/WindowSize.h"
 
 void SetWindowSize(Ogre::RenderWindow* window, const unsigned int width, const unsigned int height){
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
     // The GLX window of Ogre gives its display and window.
     Display* display = nullptr;
     Window x_window = 0;
@@ -37,7 +37,7 @@ void SetWindowSize(Ogre::RenderWindow* window, const unsigned int width, const u
 }
 
 void SetWindowFullScreen(Ogre::RenderWindow* window, const bool full_screen){
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
     Display* display = nullptr;
     Window x_window = 0;
     window->getCustomAttribute("DISPLAY", &display);
@@ -64,7 +64,7 @@ void SetWindowFullScreen(Ogre::RenderWindow* window, const bool full_screen){
 }
 
 bool IsWindowFullScreen(Ogre::RenderWindow* window){
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
     Display* display = nullptr;
     Window x_window = 0;
     window->getCustomAttribute("DISPLAY", &display);
