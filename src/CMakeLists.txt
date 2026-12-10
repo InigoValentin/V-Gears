@@ -618,12 +618,10 @@ if(WIN32) # Check usage and remove if uneccessary
     add_definitions(-DWIN32 -D__WIN32__ -D_WINDOWS)
     # V-Gears is linked statically: do not mark its classes dllimport.
     add_definitions(-DVGEARS_STATIC_LIB)
-    add_definitions(-W -mthreads -fmessage-length=0 -fexceptions -fident)
-    # Linker options
-    add_definitions(
-    -Wl,--enable-runtime-pseudo-reloc
-    -Wl,--enable-auto-image-base
-    -Wl,--add-stdcall-alias
+    # Compiler and linker options. Not for the resource compiler (windres), which rejects them.
+    add_compile_options(
+    "$<$<NOT:$<COMPILE_LANGUAGE:RC>>:-W;-mthreads;-fmessage-length=0;-fexceptions;-fident>"
+    "$<$<NOT:$<COMPILE_LANGUAGE:RC>>:-Wl,--enable-runtime-pseudo-reloc;-Wl,--enable-auto-image-base;-Wl,--add-stdcall-alias>"
     )
 endif()
 if (MSVC)
