@@ -23,6 +23,10 @@
 
 - L2 and R2 have keys (Home and End by default, and the triggers of a gamepad), a row in the controller settings and buttons on Android, on top of L1 and R1 (with << and >>). Running with a gamepad is a click of a stick now (it was L2 and R2).
 
+### Debug
+
+- A new game starts with the real data of the game: the test items, money, materia, equipment and stats (`debug_data.lua`) are only given by the test entries of the begin menu (Quick map, World map test and Test Battle), as are the debug options of the world map. The HP and MP of the test data are filled up to the maximums (they were 99999).
+
 ### Windows
 
 - The GCC and linker options are no longer passed to the resource compiler, which rejected them and stopped the build since the icons were added.

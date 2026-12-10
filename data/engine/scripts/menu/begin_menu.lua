@@ -39,8 +39,9 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             script:request_end_sync(Script.UI, "SaveMenu", "show", 0)
         end,
 
-        -- 3: NMKIN_3 test.
+        -- 3: Quick map (NMKIN_3 test), with the test data.
         function(self)
+            if DebugData then DebugData.apply() end
             Data.progress_game = 27
             set_party(0, 1, -1)
             load_field_map_request("nmkin_3", "")
@@ -82,8 +83,9 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             MenuSettings.pause_available = true
         end,
 
-        -- 5: World map.
+        -- 5: World map test, with the test data.
         function(self)
+            if DebugData then DebugData.apply() end
             set_party(0, 2, 3)
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
             -- console("camera_free true")
@@ -117,8 +119,9 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             MenuSettings.pause_available = true
         end,
 
-        -- 9: Test battle.
+        -- 9: Test battle, with the test data.
         function(self)
+            if DebugData then DebugData.apply() end
             --load_field_map_request("startmap", "")
             -- console("camera_free false")
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
