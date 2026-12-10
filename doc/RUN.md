@@ -1,4 +1,4 @@
-# <img src="../v-gears.png" alt="V-Gears" width="50"/> V-Gears Run Guide
+# <picture><source media="(prefers-color-scheme: dark)" srcset="../logo/doc/v-gears-alt.png"/><img src="../logo/doc/v-gears.png" alt="V-Gears" width="50"/></picture> V-Gears Run Guide
 
 ## Run the engine
 

@@ -1,4 +1,4 @@
-# <img src="v-gears.png" alt="V-Gears" width="50"/> V-Gears
+# <picture><source media="(prefers-color-scheme: dark)" srcset="logo/doc/v-gears-alt.png"/><img src="logo/doc/v-gears.png" alt="V-Gears" width="50"/></picture> V-Gears
 
 **Final Fantasy VII, running on a new, free engine.**
 
@@ -21,6 +21,7 @@ It's a work in progress: there is plenty to see and play, but expect bugs and mi
 | [Battles](#battles) | 🟢 Mostly playable | Most commands and spells work; many are still missing their effects |
 | [Menus](#menus) | 🟢 Mostly complete | Items, materia, equipment, party, shops, saving and more |
 | [World map](#world-map) | 🟡 Playable, with bugs | Walk, drive, sail and fly around |
+| [Android](#android) | 🟡 Playable on a phone | The same game on arm64 phones, with touch controls |
 | Minigames | 🔴 Barely started | A first version of the motorbike chase; the others are skipped, and the story goes on |
 
 This page describes the current development code, which can be ahead of the latest release. The [changelog](doc/CHANGELOG.md "Changelog") tells what each release brought.
@@ -83,6 +84,10 @@ You can choose which parts to install, start again from a clean directory, and c
 |--|--|
 |[<img src="https://v-gears.inigovalentin.com/img/screenshot/installer.png" alt="Installer" width="250"/>](https://v-gears.inigovalentin.com/img/screenshot/installer.png "Installer")|[<img src="https://v-gears.inigovalentin.com/img/screenshot/installer_advanced.png" alt="Advanced options" width="250"/>](https://v-gears.inigovalentin.com/img/screenshot/installer_advanced.png "Advanced options")|
 
+## Android
+
+V-Gears also runs on Android phones (arm64): the installer installs the data on your computer and copies it to the phone over USB, with a **Copy to Android** button or `--copy-to-android`. The game is shown in 4:3, and the controls are drawn on the black bars at the sides of the screen (a stick, four buttons with the letters A, C, M and E, run, L1, R1, start and select), or a gamepad can be used. The console has its own on-screen keyboard. It is a work in progress: the heavier summons are slow, and the battery use has not been measured. See the [Android notes](doc/ANDROID.md "Android port") to build the app, and the [data installation guide](doc/INSTALL_DATA.md#copy-to-android "Copy to Android") to copy the data.
+
 ## Under the hood
 
 V-Gears is written in C++14, with [Ogre](https://www.ogre3d.org/ "Ogre") for the graphics and LuaJIT for the scripts. The original field and world scripts are decompiled into Lua during the installation, and the battles and menus are written in Lua too, so a lot of the game can be read and changed without recompiling. The [building guide](doc/BUILD.md#source-layout "Source layout") shows how the source code is organized.
@@ -102,6 +107,8 @@ You need your own copy of the PC version of Final Fantasy VII, as disk images. T
 1. **Get V-Gears:** download a package from the [releases](https://github.com/InigoValentin/V-Gears/releases "Releases") (they only work on systems with the same library versions as the one they were built on), or [build it yourself](doc/BUILD.md "Building guide").
 2. **Add the game data** with `v-gears-installer`, following the [data installation guide](doc/INSTALL_DATA.md "Data installation guide").
 3. **Play:** start `v-gears`. The [run guide](doc/RUN.md "Run guide") lists the controls.
+
+For a phone, install the Android app instead of step 3 (an APK is attached to the releases, or [build it](doc/ANDROID.md "Android port")) and [copy the data to it](doc/INSTALL_DATA.md#copy-to-android "Copy to Android").
 
 ## A bit of history
 

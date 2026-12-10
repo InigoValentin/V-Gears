@@ -1,7 +1,7 @@
 # Minimum required CMake and project declaration
 cmake_minimum_required(VERSION 3.5)
 # Enable both C and CXX languages so C and C++ toolchains are configured.
-project(V-Gears VERSION 0.7.0 LANGUAGES C CXX)
+project(V-Gears VERSION 1.0.0 LANGUAGES C CXX)
 
 # Provide a central common include for project-wide policies and defaults.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/CMake")
@@ -37,7 +37,7 @@ if(USE_COTIRE)
         message(WARNING "cotire requested but cotire.cmake not found in CMake modules; skipping")
     endif()
 endif()
-set(CMAKE_PACKAGE_ICON v-gears.png)
+set(CMAKE_PACKAGE_ICON logo/icons/256x256/v-gears.png)
 
 # Generate version header into the build tree so source tree is not modified.
 set(VGEARS_VERSION ${PROJECT_VERSION})

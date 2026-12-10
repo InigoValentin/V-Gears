@@ -195,14 +195,28 @@ else()
     # 64bit.
     set(Boost_USE_STATIC_LIBS ${OGRE_STATIC})
 endif ()
+# Android: Ogre is built static by android/build-deps.sh, with its CMake package, which gives the includes and all the
+# libraries (the components and the plugins that are linked in). This is before the block that follows, which has no
+# end of its own where it seems to.
+if(ANDROID)
+    # The targets of the Ogre package link to these.
+    # The libraries are built into one prefix, outside of the toolchain's sysroot, so its headers are listed.
+    list(GET CMAKE_PREFIX_PATH 0 VGEARS_ANDROID_PREFIX)
+    include_directories(SYSTEM ${VGEARS_ANDROID_PREFIX}/include ${VGEARS_ANDROID_PREFIX}/include/freetype2)
+    link_directories(${VGEARS_ANDROID_PREFIX}/lib ${VGEARS_ANDROID_PREFIX}/lib/OGRE)
+    # Ogre's plugins are static libraries linked in: the engine installs them itself.
+    include_directories(
+        SYSTEM ${VGEARS_ANDROID_PREFIX}/include/OGRE/RenderSystems/GLES2
+        ${VGEARS_ANDROID_PREFIX}/include/OGRE/Plugins/STBICodec
+    )
+    find_package(ZLIB REQUIRED)
+    find_package(Freetype REQUIRED)
+    find_package(OGRE CONFIG REQUIRED COMPONENTS Bites Overlay RTShaderSystem)
+    message(STATUS "Using OGRE for Android: includes=${OGRE_INCLUDE_DIRS} libraries=${OGRE_LIBRARIES}")
+endif()
 if (MINGW)
-    # Ensure OgreBites is linked (provides WindowEventUtilities and related
-    # symbols).
-    find_library(_ogrebites_lib OgreBites HINTS ${OGRE_ROOT} /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib)
-    if(_ogrebites_lib)
-    # This is probably a bug in CMake: the boost find module tries to look for
-    # boost libraries with name libboost_*, but CMake already prefixes library
-    # search names with "lib". This is the workaround.
+    # The Boost find module looks for libraries named libboost_*, but CMake already prefixes the names it searches
+    # with "lib". This is the workaround.
     set(CMAKE_FIND_LIBRARY_PREFIXES ${CMAKE_FIND_LIBRARY_PREFIXES} "")
 endif ()
 # Components that need linking (NB does not include header-only components like
@@ -254,22 +268,28 @@ endif()
 if(OGRE_PKG_FOUND)
     set(_extra_ogre_libs)
     foreach(_comp IN ITEMS OgreOverlay OgreBites OgreRTShaderSystem)
-        find_library(_lib ${_comp} HINTS ${OGRE_ROOT} /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib PATHS ${OGRE_ROOT}/lib)
-        if(_lib)
-            list(APPEND _extra_ogre_libs ${_lib})
-            message(STATUS "Found OGRE component ${_comp}: ${_lib}")
+        find_library(_lib_${_comp} ${_comp} HINTS ${OGRE_ROOT} /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib PATHS ${OGRE_ROOT}/lib)
+        if(_lib_${_comp})
+            list(APPEND _extra_ogre_libs ${_lib_${_comp}})
+            message(STATUS "Found OGRE component ${_comp}: ${_lib_${_comp}}")
         endif()
     endforeach()
     if(_extra_ogre_libs)
         list(APPEND OGRE_LIBRARIES ${_extra_ogre_libs})
     endif()
+    list(REMOVE_DUPLICATES OGRE_LIBRARIES)
     # Display final OGRE libraries that will be linked
     message(STATUS "Using OGRE_LIBRARIES: ${OGRE_LIBRARIES}")
 endif()
 
-# Find OIS.
-find_package(OIS QUIET)
-if(NOT OIS_FOUND)
+# Find OIS. Android has its own (see android/ois), with nothing to find or link.
+if(ANDROID)
+    unset(OIS_INCLUDE_DIRS CACHE)
+    unset(OIS_INCLUDE_DIR CACHE)
+else()
+    find_package(OIS QUIET)
+endif()
+if(NOT OIS_FOUND AND NOT ANDROID)
     find_library(_ois_lib NAMES OIS libOIS ois HINTS /usr/lib /usr/lib/x86_64-linux-gnu /usr/local/lib)
     if(_ois_lib)
         set(OIS_LIBRARIES ${_ois_lib})
@@ -319,6 +339,12 @@ if(NOT OGGVORBIS_FOUND)
     else()
         message(STATUS "Ogg/Vorbis not found by find_package; will attempt to continue and emit clearer diagnostics later.")
     endif()
+endif()
+
+# The libraries of Android are static, and the order of a static link matters: the one that uses the others goes first.
+if(ANDROID)
+    set(OGGVORBIS_LIBRARIES
+        ${VGEARS_ANDROID_PREFIX}/lib/libvorbisfile.a ${VGEARS_ANDROID_PREFIX}/lib/libvorbis.a ${VGEARS_ANDROID_PREFIX}/lib/libogg.a)
 endif()
 
 # If the installer is requested, ensure Qt is available. If Qt is missing,
@@ -582,8 +608,6 @@ if(NOT OGRE_LIBRARIES MATCHES ".*OgreBites.*")
 endif()
 
 
-endif()
-
 # Compiler options.
 if(APPLE) # Apple specific options
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -m32")
@@ -659,6 +683,10 @@ endif()
 # Conservative global Qt include probe (ensure headers visible when
 # generating libvgears target). Prefer distro qt5 include locations.
 set(_qt_global_candidates /usr/include/x86_64-linux-gnu/qt5 /usr/include/qt5 /usr/include)
+# The host's headers are not for a cross-build (Android has no Qt in the engine).
+if(ANDROID)
+    set(_qt_global_candidates)
+endif()
 foreach(_qinc IN LISTS _qt_global_candidates)
     if(EXISTS "${_qinc}/QtCore/QtGlobal")
         message(STATUS "Global probe: adding Qt include directory ${_qinc}")
@@ -700,6 +728,12 @@ elseif(PKG_CONFIG_FOUND)
 endif()
 set(VGEARS_OGRE_PLUGIN_DIR "${_vgears_default_plugin_dir}" CACHE PATH "Directory of the Ogre plugins")
 message(STATUS "Ogre plugin directory: ${VGEARS_OGRE_PLUGIN_DIR}")
+
+# OIS has no backend for Android: its headers and an Android keyboard, mouse and manager are compiled in (see android/ois).
+if(ANDROID)
+    list(APPEND VGEARS_SOURCE_FILES ${CMAKE_SOURCE_DIR}/android/ois/OISAndroid.cpp)
+    include_directories(BEFORE ${CMAKE_SOURCE_DIR}/android/ois)
+endif()
 
 add_library(libvgears STATIC ${VGEARS_SOURCE_FILES})
 if(BUILD_INSTALLER)
@@ -748,6 +782,35 @@ if(UNIX AND NOT APPLE)
         target_link_libraries(libvgears PUBLIC ${VGEARS_X11_LIBRARY})
     endif()
 endif()
+
+# The icon of the game window under X11 (engine/graphics/WindowIcon.cpp): the PNG files of logo/icons, put in the
+# executable as arrays. Under Windows the icon is a resource of the executable (app/v-gears.rc).
+if(VGEARS_X11_LIBRARY)
+    set(_icon_source "${CMAKE_BINARY_DIR}/generated/WindowIconData.cpp")
+    set(_icon_code "// Generated by src/CMakeLists.txt from logo/icons.\n#include <cstddef>\n")
+    set(_icon_list "")
+    set(_icon_index 0)
+    foreach(_size 16 24 32 48 64 128)
+        set(_png "${PROJECT_SOURCE_DIR}/logo/icons/${_size}x${_size}/v-gears.png")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_png}")
+        file(READ "${_png}" _hex HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _hex "${_hex}")
+        string(APPEND _icon_code "static const unsigned char ICON_${_icon_index}[] = {${_hex}};\n")
+        string(APPEND _icon_list "{ICON_${_icon_index}, sizeof(ICON_${_icon_index})},")
+        math(EXPR _icon_index "${_icon_index} + 1")
+    endforeach()
+    string(APPEND _icon_code
+        "struct WindowIconFile{const unsigned char* data; std::size_t size;};\n"
+        "extern const WindowIconFile WINDOW_ICON_FILES[] = {${_icon_list}};\n"
+        "extern const std::size_t WINDOW_ICON_FILE_COUNT = ${_icon_index};\n"
+    )
+    # Copied only when it changes, so the game isn't built again at each configuration.
+    file(WRITE "${_icon_source}.tmp" "${_icon_code}")
+    configure_file("${_icon_source}.tmp" "${_icon_source}" COPYONLY)
+    set(VGEARS_WINDOW_ICON_SOURCE "${_icon_source}")
+    target_sources(libvgears PRIVATE "${VGEARS_WINDOW_ICON_SOURCE}")
+    set_source_files_properties(engine/graphics/WindowIcon.cpp PROPERTIES COMPILE_DEFINITIONS VGEARS_WINDOW_ICON_DATA)
+endif()
 target_compile_definitions(libvgears PUBLIC TIXML_USE_STL)
 target_compile_definitions(libvgears PUBLIC VGEARS_OGRE_PLUGIN_DIR="${VGEARS_OGRE_PLUGIN_DIR}")
 if(NOT MSVC)
@@ -794,7 +857,29 @@ foreach(_f IN LISTS VGEARS_SOURCE_FILES)
     endif()
 endforeach()
 
-add_executable(v-gears ${VGEARS_SOURCE_FILES})
+if(ANDROID)
+    # The activity loads the engine as a library (the NativeActivity of the manifest names it) and calls android_main,
+    # which is in the glue of the NDK together with the thread that reads the messages of the system.
+    set(_glue ${ANDROID_NDK}/sources/android/native_app_glue)
+    add_library(v-gears SHARED ${VGEARS_SOURCE_FILES} ${_glue}/android_native_app_glue.c)
+    target_include_directories(v-gears PRIVATE ${_glue})
+    # Ogre's Android window, which the activity tells when its surface is lost or created again.
+    foreach(_d IN ITEMS "" /EGL /EGL/Android)
+        target_include_directories(v-gears PRIVATE ${VGEARS_ANDROID_PREFIX}/include/OGRE/RenderSystems/GLSupport${_d})
+    endforeach()
+    # android_main is only referenced by the glue.
+    set_target_properties(v-gears PROPERTIES LINK_FLAGS "-Wl,-u,ANativeActivity_onCreate")
+else()
+    add_executable(v-gears ${VGEARS_SOURCE_FILES})
+    if(WIN32)
+        # The icon of the executable and of its window.
+        configure_file(app/v-gears.rc.in "${CMAKE_BINARY_DIR}/generated/v-gears.rc" @ONLY)
+        target_sources(v-gears PRIVATE "${CMAKE_BINARY_DIR}/generated/v-gears.rc")
+    endif()
+endif()
+if(VGEARS_WINDOW_ICON_SOURCE)
+    target_sources(v-gears PRIVATE "${VGEARS_WINDOW_ICON_SOURCE}")
+endif()
 SET_PROPERTY(TARGET v-gears PROPERTY FOLDER "build/v-gears")
 if(APPLE)
     target_link_libraries(v-gears "-framework CoreFoundation -framework Cocoa -framework IOKit" ${ois_lib})
@@ -862,6 +947,14 @@ foreach(_comp IN ITEMS filesystem program_options)
     endif()
 endforeach()
 list(APPEND VGEARS_LIBRARIES ${BOOST_LINK_LIBS} ${OIS_LIBRARIES} ${TinyXML_LIBRARIES})
+if(ANDROID)
+    # Ogre uses the CPU features of the NDK (a source file of it), the log, and the system's EGL and GLES.
+    add_library(cpufeatures STATIC ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
+    target_include_directories(cpufeatures PUBLIC ${ANDROID_NDK}/sources/android/cpufeatures)
+    # The plugins come first: they use Ogre's main library.
+    set(VGEARS_LIBRARIES RenderSystem_GLES2Static OgreGLSupportStatic Codec_STBIStatic ${VGEARS_LIBRARIES})
+    list(APPEND VGEARS_LIBRARIES cpufeatures log android EGL GLESv3 z)
+endif()
 if(VGEARS_X11_LIBRARY)
     list(APPEND VGEARS_LIBRARIES ${VGEARS_X11_LIBRARY})
 endif()

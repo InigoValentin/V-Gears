@@ -16,6 +16,7 @@
 #include <iostream>
 #include <OgreHardwareBufferManager.h>
 #include <OgreMaterialManager.h>
+#include "engine/graphics/QuadShaders.h"
 #include <OgreTechnique.h>
 #include "common/Logger.h"
 #include "engine/ui/UiSprite.h"
@@ -35,6 +36,9 @@ void UiSprite::Initialise(){
     render_system_ = Ogre::Root::getSingletonPtr()->getRenderSystem();
     material_ = Ogre::MaterialManager::getSingleton().create("UiMaterials." + path_name_, "IMAGES");
     Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Apply(pass);
+#endif
     pass->setVertexColourTracking(Ogre::TVC_AMBIENT);
     pass->setCullingMode(Ogre::CULL_NONE);
     pass->setDepthCheckEnabled(true);
@@ -55,10 +59,14 @@ void UiSprite::Update(){UiWidget::Update();}
 void UiSprite::Render(){
     if(visible_ == true){
         if(render_operation_.vertexData->vertexCount != 0){
+#ifdef __ANDROID__
+            QuadShaders::Use(*scene_manager_, *render_system_, material_->getTechnique(0)->getPass(0));
+#else
             render_system_->_setWorldMatrix(Ogre::Matrix4::IDENTITY);
             render_system_->_setProjectionMatrix(Ogre::Matrix4::IDENTITY);
             render_system_->_setViewMatrix(Ogre::Matrix4::IDENTITY);
             scene_manager_->_setPass(material_->getTechnique(0)->getPass(0), true, false);
+#endif
             render_system_->setScissorTest(true, GetWindowScissor());
             render_system_->_render(render_operation_);
             render_system_->setScissorTest(false);
@@ -94,12 +102,21 @@ void UiSprite::SetAdditive(const bool additive){
 }
 
 void UiSprite::SetVertexShader(const Ogre::String& shader){
+#ifdef __ANDROID__
+    // The shaders of the screens are written in desktop GLSL, and the sprites have their own ones.
+    LOG_ERROR("The vertex shader '" + shader + "' is not used on Android.");
+    return;
+#endif
     Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
     pass->setVertexProgram(shader, true);
     pass->getVertexProgram()->load();
 }
 
 void UiSprite::SetFragmentShader(const Ogre::String& shader){
+#ifdef __ANDROID__
+    LOG_ERROR("The fragment shader '" + shader + "' is not used on Android.");
+    return;
+#endif
     Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
     pass->setFragmentProgram(shader, true);
     pass->getFragmentProgram()->load();

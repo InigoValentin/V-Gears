@@ -672,6 +672,15 @@ BOOST_AUTO_TEST_CASE(CommandLineErrors){
 BOOST_AUTO_TEST_CASE(CommandLineOtherModes){
     using namespace InstallCommandLine;
     BOOST_CHECK(Parse({"--verify"}).mode == Mode::VERIFY);
+    BOOST_CHECK(Parse({"--copy-to-android"}).mode == Mode::COPY_TO_ANDROID);
+    BOOST_CHECK(Parse({"--copy-to-android", "--device", "abc", "--no-user", "-o", "/x"}).device == "abc");
+    BOOST_CHECK(Parse({"--copy-to-android", "--package", "p.q"}).package == "p.q");
+    BOOST_CHECK(Parse({"--cli", "--iso", "a.iso", "--package", "p"}).mode == Mode::INVALID);
+    BOOST_CHECK(!Parse({"--copy-to-android", "--no-user"}).copy_user);
+    BOOST_CHECK(Parse({"--copy-to-android"}).copy_user);
+    BOOST_CHECK(Parse({"--copy-to-android", "--iso", "a.iso"}).mode == Mode::INVALID);
+    BOOST_CHECK(Parse({"--copy-to-android", "--verify"}).mode == Mode::INVALID);
+    BOOST_CHECK(Parse({"--cli", "--iso", "a.iso", "--no-user"}).mode == Mode::INVALID);
     BOOST_CHECK_EQUAL(Parse({"--verify", "-o", "/x"}).output, "/x");
     BOOST_CHECK(Parse({"--help"}).mode == Mode::HELP);
     BOOST_CHECK(Parse({"-i", "d.iso", "-h"}).mode == Mode::HELP);

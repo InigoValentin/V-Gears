@@ -577,3 +577,9 @@ These passed only tests outside the game:
   checked.
 - The shop seems to play the sound 264 of ff7.exe, and the engine plays another one. Not checked.
 
+## Android: open points
+- Battery use has not been measured.
+- The heavier summons (Bahamut ZERO, Knights of the Round) are a bit slow, and the textures of the effects load the first time they are used (a frame of about 70 ms for
+  Bahamut). Preloading them was discarded: there are too many summons and effects.
+- If Android kills the app in the background, the game starts again from the title: nothing of the game in progress is kept.
+- Only arm64 is built.

@@ -62,7 +62,7 @@ namespace VGears {
         TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
           std::string("WorldMapTex_") + name,
           ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, TEX_TYPE_2D,
-          image_data->width, image_data->height, 0, image_data->format, TU_STATIC
+          image_data->width, image_data->height, 0, Ogre::PF_BYTE_RGBA, TU_STATIC
         );
         texture->getBuffer()->blitFromMemory(Ogre::PixelBox(
           image_data->width, image_data->height, 1, image_data->format,
@@ -109,7 +109,7 @@ namespace VGears {
         }
         TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
           texture_name, ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, TEX_TYPE_2D, width, height, 0,
-          Ogre::PF_A8R8G8B8, TU_STATIC
+          Ogre::PF_BYTE_RGBA, TU_STATIC
         );
         texture->getBuffer()->blitFromMemory(
           Ogre::PixelBox(width, height, 1, Ogre::PF_A8R8G8B8, image.data())
@@ -133,7 +133,7 @@ namespace VGears {
         }
         TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
           texture_name, ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, TEX_TYPE_2D,
-          image_data->width, image_data->height, 0, image_data->format, TU_STATIC
+          image_data->width, image_data->height, 0, Ogre::PF_BYTE_RGBA, TU_STATIC
         );
         texture->getBuffer()->blitFromMemory(Ogre::PixelBox(
           image_data->width, image_data->height, 1, image_data->format, pixel_data->getPtr()

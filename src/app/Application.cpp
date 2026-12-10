@@ -25,6 +25,7 @@
 #include "common/DataDirectory.h"
 #include "common/OgrePlugins.h"
 #include "engine/GameState.h"
+#include "engine/graphics/WindowIcon.h"
 #include "formats/model/AFileManager.h"
 #include "formats/field/BackgroundFileManager.h"
 #include "formats/field/CameraMatrixFileManager.h"
@@ -46,6 +47,11 @@
 #include <OgreDefaultHardwareBufferManager.h>
 #include <OgreMaterialManager.h>
 #include <OgreMeshManager.h>
+#ifdef __ANDROID__
+#include <OgreGLES2Plugin.h>
+#include <OgreSTBICodec.h>
+#include "app/AndroidApp.h"
+#endif
 
 /**
  * Application singleton.
@@ -103,7 +109,13 @@ namespace VGears{
 
         // No plugins file is passed to Ogre: the plugins are looked for in several places, see loadPlugins.
         _root = std::make_unique<Ogre::Root>("", config_filename_, log_filename_);
+#ifdef __ANDROID__
+        // Ogre is a static library there: its plugins are linked in, not loaded from files.
+        _root->installPlugin(new Ogre::GLES2Plugin());
+        _root->installPlugin(new Ogre::STBIPlugin());
+#else
         loadPlugins();
+#endif
         _overlay_system = std::make_unique<Ogre::OverlaySystem>();
 
         Ogre::Log* default_log(
@@ -111,6 +123,20 @@ namespace VGears{
         );
         assert(default_log);
         default_log->setLogDetail(Ogre::LL_BOREME);
+
+#ifdef __ANDROID__
+        // There is no configuration dialog: the only render system is OpenGL ES, and the window is the one of the
+        // activity, which sets its size.
+        if (_root->getAvailableRenderers().empty()) return false;
+        _root->setRenderSystem(_root->getAvailableRenderers().front());
+        _root->initialise(false, getWindowTitle());
+        _render_window = AndroidApp::CreateRenderWindow(_root.get(), getWindowTitle());
+        if (_render_window == nullptr) return false;
+        registerArchiveFactories();
+        loadResourcesConfig();
+        initComponents();
+        return true;
+#endif
 
         // configure
         // Show the configuration dialog and initialise the system
@@ -132,6 +158,7 @@ namespace VGears{
             _render_window = _root->initialise(false, getWindowTitle());
             // TODO: Get actual resolution from config
             _render_window = _root->createRenderWindow(getWindowTitle(), 1024, 768, false);
+            SetWindowIcon(_render_window);
         }
         registerArchiveFactories();
         loadResourcesConfig();

@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.0.0
+
+Changes since 0.7.0. V-Gears runs on Android phones, and it has a new logo.
+
+### Android
+
+- The engine runs on arm64 phones as an app (OpenGL ES): the title, the fields, the battles, the menus, the world map with its vehicles and sky, sound, music, videos and saving and loading.
+- Touch controls in the black bars at the sides of the 4:3 game: a stick, grey buttons with the letters A (confirm), C (cancel), M (menu) and E (extra), run, L1, R1, start and select, and a panel with the debug keys. A gamepad can be used too, and it hides them.
+- The console has an on-screen keyboard.
+- The sound stops while the app is in the background, and the time spent there doesn't make the game jump ahead.
+- Without game data, the app shows a message that says to install it from a computer, instead of closing.
+- `android/build-apk.sh` builds the APKs: the debug one (`com.inigovalentin.vgears.debug`) and, with `--release`, the signed release one (`com.inigovalentin.vgears`), which can be installed together. The release skill builds and publishes the APK.
+- The textures made in code were black on Android (the world map terrain, water and minimap): they use a format OpenGL ES can load.
+- See the new Android notes (`doc/ANDROID.md`) to build the app.
+
+### Installer
+
+- A **Copy to Android** button copies the installation to a phone with adb. The window looks for adb and a phone, and explains how to install adb and turn on USB debugging.
+- `--copy-to-android` does the same from the command line, with `--device`, `--package` and `--no-user`.
+- The copied files get open permissions, as on Android 16 the app can't use the ones adb copies as its own user.
+
+### Logo
+
+- New logo, for V-Gears and for the installer, in every size: the menu icons on Linux, the icons of the Windows executables, the windows of the game and the installer, the Android launcher (an adaptive icon), and the documentation, with a version for dark backgrounds.
+- The begin menu shows the logo and the version in the bottom left corner. Existing installations get it when the data installer runs again, which copies the engine files.
+- The game window tells the desktop that it is V-Gears, so it can show it on the V-Gears entry of the task bar.
+- `logo/generate.sh` makes all the sizes from the originals in `logo/`.
+
+### Fields and camera
+
+- Loading a field turns the free camera off (it stopped the 2D scroll from moving the models), and the default configuration no longer turns it on.
+- The near plane of the camera is 0.05 in battles only; fields and the world map keep 0.001.
+
+### Building
+
+- Fixed the Linux build failing to find Boost and OgreBites with `USE_DETERMINISTIC_FALLBACKS` off: the MinGW block of `src/CMakeLists.txt` skipped the library detection on the other platforms.
+
 ## 0.7.0
 
 Changes since 0.6.1. Most of the work went into the battles: the effects of limits, summons and enemy attacks, and the enemy scripts. The motorbike chase is the first minigame.

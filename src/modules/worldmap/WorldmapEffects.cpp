@@ -126,7 +126,7 @@ namespace VGears {
         if (!texture.isNull()) return texture;
         texture = manager.createManual(
           name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, Ogre::TEX_TYPE_2D, 1, 1, 0,
-          Ogre::PF_A8R8G8B8, Ogre::TU_STATIC
+          Ogre::PF_BYTE_RGBA, Ogre::TU_STATIC
         );
         Ogre::uint32 white = 0xffffffff;
         texture->getBuffer()->blitFromMemory(Ogre::PixelBox(1, 1, 1, Ogre::PF_A8R8G8B8, &white));

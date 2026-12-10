@@ -28,6 +28,10 @@ around it.
 - Git push access to all the configured remotes.
 - Build dependencies for `v-gears` and `v-gears-installer` and `cpack` (see
   `doc/BUILD.md`).
+- For the Android APK (step 5b): the NDK, the libraries of `android/build-deps.sh` in
+  `build-android/deps/prefix/arm64-v8a`, `aapt2`, `zipalign`, `apksigner`, a JDK, and the release keystore
+  (`~/.android/vgears-release.keystore`, alias `vgears`; see `doc/ANDROID.md`). If any is missing, warn the user in the
+  preflight: the release can be cut without the APK.
 
 ## 1. Preflight
 
@@ -139,6 +143,23 @@ the checksums (`sha256sum -c` from inside `build-release`, for the new files
 only). Report failures and stop. Note the packages only work on the distribution
 and version they were built on; mention this in the final report.
 
+## 5b. Android APK
+
+The APK is built after the version bump (step 3), because its version comes from `CMakeLists.txt`. Build the engine in
+`build-android/engine` (configured as in `doc/ANDROID.md`, Release), then package and sign it with the release key:
+
+```
+cmake --build build-android/engine --target v-gears
+android/build-apk.sh --release
+```
+
+The script asks for the keystore password (or reads `VGEARS_KEYSTORE_PASS`); **never put the password in a command
+line, a file or the commit**. If the user prefers, they can run the script themselves and tell you when it is done. It
+writes `build-android/apk/release/v-gears-X.Y.Z-android-arm64.apk` and its `.sha256`. Verify that both exist, that
+`sha256sum -c` passes inside `build-android/apk/release`, that `aapt dump badging` shows the package
+`com.inigovalentin.vgears` and `versionName='X.Y.Z'`, and that the certificate SHA-256 the script prints is the same as in
+previous releases. If the user declines the APK, skip it here and in step 9.
+
 ## 6. Commit on the release branch
 
 ```
@@ -189,7 +210,7 @@ Ask the user to confirm, then:
 
 1. Extract the new `## X.Y.Z` section of `doc/CHANGELOG.md` (without the heading
    line) into a file in the scratchpad directory.
-2. Create the release from the tag and attach the four package files, run from
+2. Create the release from the tag and attach the four package files and the two of the APK (leave those two out if the APK was skipped), run from
    the repo root:
 
 ```
@@ -201,13 +222,15 @@ gh release create vX.Y.Z \
   build-release/v-gears_X.Y.Z_amd64.deb \
   build-release/v-gears_X.Y.Z_amd64.deb.sha256 \
   build-release/v-gears-X.Y.Z-Linux-x86_64.tar.gz \
-  build-release/v-gears-X.Y.Z-Linux-x86_64.tar.gz.sha256
+  build-release/v-gears-X.Y.Z-Linux-x86_64.tar.gz.sha256 \
+  build-android/apk/release/v-gears-X.Y.Z-android-arm64.apk \
+  build-android/apk/release/v-gears-X.Y.Z-android-arm64.apk.sha256
 ```
 
 `--verify-tag` makes it fail instead of creating the tag if it isn't on the
 remote. Pass exact file names, never a glob like `build-release/*`, so old
 versions' packages are not uploaded. Afterwards run
-`gh release view vX.Y.Z --repo InigoValentin/V-Gears` and confirm the four
+`gh release view vX.Y.Z --repo InigoValentin/V-Gears` and confirm all the
 assets are listed. Print the release URL.
 
 If the user declines, say the release can be created later with the same

@@ -26,6 +26,13 @@
 #include "engine/ApplicationInterface.h"
 
 namespace VGears{
+    class Application;
+}
+
+// Declared before the class uses it: Clang refuses a specialization (defined in Application.cpp) that comes after its use.
+template<> VGears::Application* Ogre::Singleton<VGears::Application>::msSingleton;
+
+namespace VGears{
 
     /**
      * The V-Gears main applicacion

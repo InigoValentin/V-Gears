@@ -34,6 +34,7 @@
 #include "engine/ui/TextHandler.h"
 #include "engine/ApplicationInterface.h"
 #include "engine/graphics/WindowSize.h"
+#include "Version.h"
 
 /**
  * Prints to the game console.
@@ -586,6 +587,8 @@ void ScriptManager::InitBinds(){
     lua["ui_manager"] = UiManager::getSingletonPtr();
     lua["timer"] = Timer::getSingletonPtr();
     lua["script"] = this;
+    // The version of V-Gears, as in "0.7.0".
+    lua["VGEARS_VERSION"] = std::string(VGEARS_VERSION);
     // The game window. The sizes are asked to the window system, which answers later.
     lua.create_named(
       "display",
@@ -594,6 +597,14 @@ void ScriptManager::InitBinds(){
       },
       "set_full_screen", [](const bool full_screen){
           SetWindowFullScreen(VGears::ApplicationInterface::Get()->getRenderWindow(), full_screen);
+      },
+      // True when the game runs on Android, where the game always fills the screen.
+      "is_android", [](){
+#ifdef __ANDROID__
+          return true;
+#else
+          return false;
+#endif
       }
     );
 }

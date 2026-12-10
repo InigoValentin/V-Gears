@@ -1,4 +1,4 @@
-# <img src="../v-gears.png" alt="V-Gears" width="50"/> V-Gears C++ Style Guide
+# <picture><source media="(prefers-color-scheme: dark)" srcset="../logo/doc/v-gears-alt.png"/><img src="../logo/doc/v-gears.png" alt="V-Gears" width="50"/></picture> V-Gears C++ Style Guide
 - *For the LUA Style Guide, see the [V-Gears LUA Style Guide](STYLE-LUA.md "LUA Style Guide")*
 
 -----------------------

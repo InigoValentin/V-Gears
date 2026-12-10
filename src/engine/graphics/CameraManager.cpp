@@ -28,6 +28,13 @@
 #include "engine/Timer.h"
 #include "common/Logger.h"
 
+namespace{
+    /// Near plane of the field and world map cameras.
+    const float FIELD_NEAR_CLIP = 0.001f;
+    /// Near plane of the battle camera.
+    const float BATTLE_NEAR_CLIP = 0.05f;
+}
+
 ConfigVar cv_cam_speed("camera_speed", "Camera speed", "0.02");
 
 namespace{
@@ -59,7 +66,7 @@ CameraManager::CameraManager():
       camera_->getOrientation().w, camera_->getOrientation().x,
       camera_->getOrientation().z, camera_->getOrientation().z
     );
-    camera_->setNearClipDistance(0.001f);
+    camera_->setNearClipDistance(FIELD_NEAR_CLIP);
     camera_->setFarClipDistance(1000.0f);
     //camera_->setFixedYawAxis(true, Ogre::Vector3::UNIT_Y);
     //camera_->setPosition(Ogre::Vector3(0, 0, 0));
@@ -176,7 +183,11 @@ void CameraManager::ClearField(){}
 
 void CameraManager::ClearBattle(){}
 
-void CameraManager::ClearWorld(){}
+void CameraManager::ClearWorld(){
+    // Called when a field is loaded. The free camera stops the 2D scroll from moving the models, so a field with it on
+    // shows them apart from the background.
+    if (camera_free_) SetCameraFree(false);
+}
 
 void CameraManager::SetCameraFree(const bool enable){
     camera_free_ = enable;
@@ -288,6 +299,9 @@ void CameraManager::SetBattleCameraUpright(
     right.normalise();
     const Ogre::Vector3 up = right.crossProduct(direction);
     camera_->resetFrustumExtents();
+    // The battle scenes are big: with a plane this close there is too little depth precision for the far end, and the
+    // models lose their far parts (phones show it most).
+    camera_->setNearClipDistance(BATTLE_NEAR_CLIP);
     camera_->setFOVy(Ogre::Radian(Ogre::Math::PI / 4.0f));
     camera_->setPosition(position);
     camera_->setOrientation(Ogre::Quaternion(right, up, -direction));
@@ -311,6 +325,7 @@ void CameraManager::EndBattleCamera(){
     ));
     // Back to the field of view and 2D scroll of the field.
     camera_->setFOVy(fov_backup_);
+    camera_->setNearClipDistance(FIELD_NEAR_CLIP);
     Set2DScroll(d2_scroll_);
     /*std::cout << "CAMERA BATTLE END FINISH: " << camera_->getPosition().x << ", "
       << camera_->getPosition().y << ", " << camera_->getPosition().z << ", "

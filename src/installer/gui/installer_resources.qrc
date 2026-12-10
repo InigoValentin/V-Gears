@@ -1,5 +1,13 @@
 <RCC>
     <qresource prefix="/icons">
-        <file alias="v-gears-installer.png">../../../v-gears-installer.png</file>
+        <file alias="16x16/v-gears-installer.png">../../../logo/icons/16x16/v-gears-installer.png</file>
+        <file alias="22x22/v-gears-installer.png">../../../logo/icons/22x22/v-gears-installer.png</file>
+        <file alias="24x24/v-gears-installer.png">../../../logo/icons/24x24/v-gears-installer.png</file>
+        <file alias="32x32/v-gears-installer.png">../../../logo/icons/32x32/v-gears-installer.png</file>
+        <file alias="48x48/v-gears-installer.png">../../../logo/icons/48x48/v-gears-installer.png</file>
+        <file alias="64x64/v-gears-installer.png">../../../logo/icons/64x64/v-gears-installer.png</file>
+        <file alias="128x128/v-gears-installer.png">../../../logo/icons/128x128/v-gears-installer.png</file>
+        <file alias="256x256/v-gears-installer.png">../../../logo/icons/256x256/v-gears-installer.png</file>
+        <file alias="512x512/v-gears-installer.png">../../../logo/icons/512x512/v-gears-installer.png</file>
     </qresource>
 </RCC>

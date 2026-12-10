@@ -1,4 +1,4 @@
-# <img src="../v-gears.png" alt="V-Gears" width="50"/> V-Gears Debug Keys
+# <picture><source media="(prefers-color-scheme: dark)" srcset="../logo/doc/v-gears-alt.png"/><img src="../logo/doc/v-gears.png" alt="V-Gears" width="50"/></picture> V-Gears Debug Keys
 
 The engine has a set of debug keys to inspect what is going on while playing: overlays that draw the walkmesh, the triggers or the scripts, a console, game speed controls and some cheats for testing. They are meant for developers and testers.
 
@@ -145,10 +145,14 @@ Most of them depend on the current module. An empty cell means that the key does
 - **All terrains:** on foot and in vehicles (variable `debug_all_terrain`). Getting off a vehicle still needs ground that can be walked on. Switching it off while standing on a terrain that isn't allowed may leave the player stuck.
 - **Level up:** the party members get the experience they are missing for the next level, so the stats grow as in a normal level up.
 
+## On Android
+
+The "DBG" button next to L1 shows buttons named by what they do, in three rows: the F keys, the Shift + F keys, and the Ctrl + Shift + F keys (only the ones that apply to the field, the battle or the world map). Each one sends its key combination. The list of keys (the HELP button) names them by the name of those buttons, like `MSG: Message`, instead of the key combination, with a line for each button (END, SAVE and TERR are three lines) and for all the modules, not only the one that is running. The console is typed with an on-screen keyboard.
+
 ## Other debug tools
 
 - The console (F1 or `` ` ``) runs any command (`map`, `set`, `toggle`, `resolution`...). `config_cmd_list` and `config_var_list` list them. `Up` and `Down` browse the history, `Tab` completes.
-- The free camera is enabled by `camera_free true`, in `config.cfg` or in the console. **Shift + the movement controls** (the ones set in the game for walking) move it: left and right sideways, up and down forwards and backwards. **Shift + L1 / R1** turn it around the player (around the center of the scene in battles), as L1 and R1 do in the world map. While Shift is held those keys do nothing else, menus included. Holding the right mouse button and moving the mouse turns it. `camera_speed` sets the speed. The models, the grid and the debug overlays follow the camera; the pre-rendered backgrounds of the fields are flat pictures and stay still. `camera_free false` puts the view back; entering the world map turns the free camera on, and entering a field from it turns it off.
+- The free camera is enabled by `camera_free true`, in `config.cfg` or in the console. **Shift + the movement controls** (the ones set in the game for walking) move it: left and right sideways, up and down forwards and backwards. **Shift + L1 / R1** turn it around the player (around the center of the scene in battles), as L1 and R1 do in the world map. While Shift is held those keys do nothing else, menus included. Holding the right mouse button and moving the mouse turns it. `camera_speed` sets the speed. The models, the grid and the debug overlays follow the camera; the pre-rendered backgrounds of the fields are flat pictures and stay still. `camera_free false` puts the view back; entering the world map turns the free camera on, and loading a field turns it off (a `camera_free true` in `config.cfg` does not survive a field load).
 
 ## Where to test
 

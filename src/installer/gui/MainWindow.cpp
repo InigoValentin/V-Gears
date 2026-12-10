@@ -47,6 +47,7 @@
 #include "installer/steps/InstallOptions.h"
 #include "installer/steps/InstallSteps.h"
 #include "installer/steps/InstallVerifier.h"
+#include "AndroidCopyDialog.h"
 #include "MainWindow.h"
 #include "installer/extractors/MovieCamera.h"
 #include <ui_MainWindow.h>
@@ -267,6 +268,12 @@ void MainWindow::on_btn_verify_clicked(){
     }
     launch_available_ = can_launch;
     main_window_->btn_launch->setEnabled(launch_available_);
+}
+
+void MainWindow::on_btn_android_clicked(){
+    const QString dir = QDir::fromNativeSeparators(main_window_->line_data_dst->text());
+    AndroidCopyDialog dialog(dir, InstallSteps::FindGameDataDir(), this);
+    dialog.exec();
 }
 
 void MainWindow::on_btn_launch_clicked(){
@@ -672,6 +679,7 @@ void MainWindow::EnableUi(bool enable){
     main_window_->actionExit->setEnabled(enable);
     main_window_->label_tools->setEnabled(enable);
     main_window_->btn_verify->setEnabled(enable);
+    main_window_->btn_android->setEnabled(enable);
     main_window_->btn_launch->setEnabled(enable && launch_available_);
     main_window_->line_data_src->setEnabled(enable);
     main_window_->btn_data_src->setEnabled(enable);

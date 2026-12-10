@@ -219,6 +219,16 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
         void MusicStop();
 
         /**
+         * Stops all the sound output, or starts it again where it was (the music and the effects don't advance). For
+         * when the app goes to the background.
+         *
+         * Does nothing if the sound library can't pause the device (it needs the extension ALC_SOFT_pause_device).
+         *
+         * @param paused True to stop the output, false to continue.
+         */
+        void SetOutputPaused(bool paused);
+
+        /**
          * Adds a music track to the audio manager.
          *
          * @param[in] music The track to add.

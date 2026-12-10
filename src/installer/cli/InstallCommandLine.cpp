@@ -111,6 +111,7 @@ namespace InstallCommandLine{
         Arguments arguments;
         bool cli = false;
         bool verify = false;
+        bool android = false;
         bool list_parts = false;
         bool help = false;
         bool version = false;
@@ -144,6 +145,16 @@ namespace InstallCommandLine{
 
             if (arg == "--cli") cli = true;
             else if (arg == "--verify") verify = cli = true;
+            else if (arg == "--copy-to-android") android = cli = true;
+            else if (arg == "--no-user") arguments.copy_user = false;
+            else if (arg == "--package"){
+                if (!take_value()) return Invalid(needs_value(arg));
+                arguments.package = value;
+            }
+            else if (arg == "--device"){
+                if (!take_value()) return Invalid(needs_value(arg));
+                arguments.device = value;
+            }
             else if (arg == "--list-parts") list_parts = true;
             else if (arg == "-h" || arg == "--help") help = true;
             else if (arg == "-v" || arg == "--version") version = true;
@@ -246,6 +257,17 @@ namespace InstallCommandLine{
         }
         InstallRules::ApplyDependencies(arguments.options);
 
+        if (android){
+            if (verify) return Invalid("--copy-to-android and --verify can't be used together.");
+            if (!arguments.iso.empty()) return Invalid("--copy-to-android copies an installation, it doesn't take an ISO.");
+            if (preset_given || !added.empty() || !removed.empty())
+                return Invalid("--copy-to-android copies everything; it doesn't take a preset or parts.");
+            if (arguments.clean) return Invalid("--copy-to-android doesn't delete anything from the installation.");
+            arguments.mode = Mode::COPY_TO_ANDROID;
+            return arguments;
+        }
+        if (!arguments.device.empty() || !arguments.copy_user || !arguments.package.empty())
+            return Invalid("--device, --package and --no-user are options of --copy-to-android.");
         if (verify){
             if (!arguments.iso.empty()) return Invalid("--verify checks an installation, it doesn't take an ISO.");
             if (preset_given || !added.empty() || !removed.empty())
@@ -268,6 +290,9 @@ namespace InstallCommandLine{
           << "                                         Install from the command line.\n"
           << "  " << program << " --verify [--output <dir>]\n"
           << "                                         Check that an installation has everything the game needs.\n"
+          << "  " << program << " --copy-to-android [--output <dir>] [--device <serial>] [--package <name>] [--no-user]\n"
+          << "                                         Copy an installation to an Android phone connected with USB\n"
+          << "                                         (needs adb and the V-Gears app installed on the phone).\n"
           << "\n"
           << "Installation options:\n"
           << "  -i, --iso <file>         The disk image. The install disk installs the game; game disks 1, 2\n"
@@ -290,6 +315,13 @@ namespace InstallCommandLine{
           << "      --timidity <file>    Path to TiMidity. Looked for like FFmpeg.\n"
           << "  -y, --yes                Continue when there are warnings or the audio tools are missing.\n"
           << "      --strict             End with status 3 if the installation finished with errors in its log.\n"
+          << "\n"
+          << "Copy to Android options:\n"
+          << "      --device <serial>    The phone to copy to, when there is more than one (see 'adb devices').\n"
+          << "      --package <name>     The app to copy to: com.inigovalentin.vgears (release) or\n"
+          << "                           com.inigovalentin.vgears.debug. Default: the one that is installed.\n"
+          << "      --no-user            Don't copy the settings and the saved games, which replace the ones\n"
+          << "                           on the phone.\n"
           << "\n"
           << "Other options:\n"
           << "      --cli                Use the command line, not the window. Implied by any option above.\n"

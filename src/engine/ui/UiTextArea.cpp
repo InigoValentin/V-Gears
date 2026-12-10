@@ -23,6 +23,7 @@
 #include <OgreHardwareBufferManager.h>
 #include <OgreMaterial.h>
 #include <OgreMaterialManager.h>
+#include "engine/graphics/QuadShaders.h"
 #include "common/Logger.h"
 #include "engine/script/ScriptManager.h"
 #include "engine/ui/UiManager.h"
@@ -166,6 +167,9 @@ void UiTextArea::Render(){
     if (update_transformation_ == true && visible_ == true) UpdateTransformation();
     if (update_transformation_ == false && visible_ == true){
         if (render_operation_.vertexData->vertexCount != 0){
+#ifdef __ANDROID__
+            QuadShaders::Use(*scene_manager_, *render_system_, material_->getTechnique(0)->getPass(0));
+#else
             auto render_parameters = render_system_->getFixedFunctionParams(
               Ogre::TVC_NONE, Ogre::FOG_NONE
             );
@@ -180,6 +184,7 @@ void UiTextArea::Render(){
             );
             render_system_->applyFixedFunctionParams(render_parameters, Ogre::GPV_GLOBAL);
             scene_manager_->_setPass(material_->getTechnique(0)->getPass(0), true, false);
+#endif
             render_system_->setScissorTest(true, GetWindowScissor());
             render_system_->_render(render_operation_);
             render_system_->setScissorTest(false);
@@ -382,6 +387,9 @@ void UiTextArea::SetFont(const Ogre::String& font){
         );
     }
     Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Apply(pass);
+#endif
     pass->setVertexColourTracking(Ogre::TVC_AMBIENT);
     pass->setCullingMode(Ogre::CULL_NONE);
     pass->setDepthCheckEnabled(false);

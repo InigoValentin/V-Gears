@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include "engine/graphics/QuadShaders.h"
 #include <OgreHardwareBufferManager.h>
 #include <OgreMaterialManager.h>
 #include <OgreRoot.h>
@@ -41,6 +42,9 @@ namespace{
           name, MATERIAL_GROUP
         );
         Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+        QuadShaders::Apply(pass, false);
+#endif
         pass->setVertexColourTracking(Ogre::TVC_AMBIENT);
         pass->setCullingMode(Ogre::CULL_NONE);
         pass->setDepthCheckEnabled(false);
@@ -182,6 +186,9 @@ void ScreenFade::renderQueueStarted(
         );
     }
 
+#ifdef __ANDROID__
+    QuadShaders::Use(*scene_manager_, *render_system_, material->getTechnique(0)->getPass(0));
+#else
     // Same setup the background uses: the quad is given in screen coordinates.
     Ogre::GpuProgramParametersPtr rs_params = render_system_->getFixedFunctionParams(
       Ogre::TVC_NONE, Ogre::FOG_NONE
@@ -195,5 +202,6 @@ void ScreenFade::renderQueueStarted(
     rs_params->setConstant(Ogre::GpuProgramParameters::ACT_VIEW_MATRIX, Ogre::Matrix4::IDENTITY);
     render_system_->applyFixedFunctionParams(rs_params, Ogre::GPV_GLOBAL);
     scene_manager_->_setPass(material->getTechnique(0)->getPass(0), true, false);
+#endif
     render_system_->_render(render_op_);
 }
