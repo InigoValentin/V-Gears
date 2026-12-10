@@ -788,15 +788,17 @@ void Background2D::renderQueueEnded(
     // The movie takes the place of the background, and the models are drawn over it.
     if (EntityManager::getSingleton().GetMoviePlayer()->IsDrawnBehind()) return;
     if (queue_group_id == Ogre::RENDER_QUEUE_MAIN){
-        Ogre::GpuProgramParametersPtr rs_params = render_system_->getFixedFunctionParams(
-          Ogre::TVC_NONE, Ogre::FOG_NONE
-        );
+        // Where there is no fixed pipeline (OpenGL ES) there are no parameters for it: the tiles have shaders.
+        Ogre::GpuProgramParametersPtr rs_params;
+#ifndef __ANDROID__
+        rs_params = render_system_->getFixedFunctionParams(Ogre::TVC_NONE, Ogre::FOG_NONE);
         rs_params->setConstant(
           Ogre::GpuProgramParameters::ACT_WORLD_MATRIX, Ogre::Matrix4::IDENTITY
         );
         rs_params->setConstant(
           Ogre::GpuProgramParameters::ACT_PROJECTION_MATRIX, Ogre::Matrix4::IDENTITY
         );
+#endif
         Ogre::Viewport *viewport(CameraManager::getSingleton().getViewport());
         float width = static_cast<float>(viewport->getActualWidth());
         float height = static_cast<float>(viewport->getActualHeight());
@@ -877,12 +879,20 @@ void Background2D::SetView(
   const Ogre::Vector2& position, Ogre::GpuProgramParametersPtr& rs_params, const float width,
   const float height
 ){
+#ifdef __ANDROID__
+    // The coordinates of the screen go from -1 to 1, so a scroll of a number of pixels is twice as long as a part of the width.
+    const Ogre::Vector2 offset(2.0f * position.x / width, -2.0f * position.y / height);
+    alpha_tiles_.SetViewOffset(offset);
+    add_tiles_.SetViewOffset(offset);
+    subtract_tiles_.SetViewOffset(offset);
+#else
     Ogre::Matrix4 view;
     view.makeTrans(Ogre::Vector3(position.x / width, -position.y / height, 0));
     // TODO This is deprecated, but if not done , the background image disappears.
     render_system_->_setViewMatrix(view);
     rs_params->setConstant(Ogre::GpuProgramParameters::ACT_VIEW_MATRIX, view);
     render_system_->applyFixedFunctionParams(rs_params, Ogre::GPV_GLOBAL);
+#endif
 }
 
 void Background2D::load(const VGears::Background2DFilePtr& background){

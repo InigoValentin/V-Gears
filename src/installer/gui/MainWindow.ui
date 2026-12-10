@@ -1076,6 +1076,16 @@
        </widget>
       </item>
       <item>
+       <widget class="QPushButton" name="btn_android">
+        <property name="toolTip">
+         <string>Copies the installed game to an Android phone connected with a USB cable.</string>
+        </property>
+        <property name="text">
+         <string>Copy to Android</string>
+        </property>
+       </widget>
+      </item>
+      <item>
        <widget class="QPushButton" name="btn_launch">
         <property name="enabled">
          <bool>false</bool>

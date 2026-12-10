@@ -23,6 +23,9 @@
 #include "engine/graphics/DebugDraw.h"
 #include "common/Logger.h"
 #include "engine/ui/UiTextArea.h"
+#ifdef __ANDROID__
+#include "engine/graphics/QuadShaders.h"
+#endif
 
 /**
  * Debug drawer singleton.
@@ -77,6 +80,13 @@ DebugDraw::DebugDraw():
     pass->setDepthWriteEnabled(true);
     pass->setLightingEnabled(false);
     pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+#ifdef __ANDROID__
+    // OpenGL ES has no fixed pipeline: the lines, quads and letters of the screen, and the lines and triangles of the
+    // scene, have shaders.
+    QuadShaders::Apply(material_->getTechnique(0)->getPass(0), false);
+    QuadShaders::Apply3d(material_3d_->getTechnique(0)->getPass(0));
+    QuadShaders::Apply(pass, true);
+#endif
     //Ogre::MaterialSerializer mat;
     //mat.exportMaterial(font_->getMaterial(), "font.material");
     scene_manager_->addRenderQueueListener(this);
@@ -418,6 +428,25 @@ void DebugDraw::SetOverlayDrawnByUi(const bool drawn_by_ui){overlay_drawn_by_ui_
 
 void DebugDraw::RenderOverlay(){
     render_system_->clearFrameBuffer(Ogre::FBT_DEPTH);
+#ifdef __ANDROID__
+    // The vertices are in the coordinates of the screen, and the shaders take them as they are.
+    if (line_render_operation_.vertexData->vertexCount != 0){
+        QuadShaders::Use(*scene_manager_, *render_system_, material_->getTechnique(0)->getPass(0));
+        render_system_->_render(line_render_operation_);
+        line_render_operation_.vertexData->vertexCount = 0;
+    }
+    if (quad_render_operation_.vertexData->vertexCount != 0){
+        QuadShaders::Use(*scene_manager_, *render_system_, material_->getTechnique(0)->getPass(0));
+        render_system_->_render(quad_render_operation_);
+        quad_render_operation_.vertexData->vertexCount = 0;
+    }
+    if (text_render_operation_.vertexData->vertexCount != 0){
+        QuadShaders::Use(*scene_manager_, *render_system_, font_->getMaterial()->getTechnique(0)->getPass(0));
+        render_system_->_render(text_render_operation_);
+        text_render_operation_.vertexData->vertexCount = 0;
+    }
+    return;
+#endif
     // The text and the quads are given in screen coordinates. The background leaves its scroll
     // in the view matrix, so without this they would move with it, but not at the same speed.
     render_system_->_setWorldMatrix(Ogre::Matrix4::IDENTITY);
@@ -461,6 +490,21 @@ void DebugDraw::renderQueueEnded(
         if (!overlay_drawn_by_ui_) RenderOverlay();
     }
     else if (queueGroupId == Ogre::RENDER_QUEUE_MAIN){
+#ifdef __ANDROID__
+        const Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        const Ogre::Matrix4 matrix = camera->getProjectionMatrix() * camera->getViewMatrix() * SceneTransform();
+        if (line_3d_render_operation_.vertexData->vertexCount != 0){
+            QuadShaders::Use3d(*scene_manager_, *render_system_, material_3d_->getTechnique(0)->getPass(0), matrix);
+            render_system_->_render(line_3d_render_operation_);
+            line_3d_render_operation_.vertexData->vertexCount = 0;
+        }
+        if (triangle_3d_render_operation_.vertexData->vertexCount != 0){
+            QuadShaders::Use3d(*scene_manager_, *render_system_, material_3d_->getTechnique(0)->getPass(0), matrix);
+            render_system_->_render(triangle_3d_render_operation_);
+            triangle_3d_render_operation_.vertexData->vertexCount = 0;
+        }
+        return;
+#endif
         // The lines and triangles are given in the coordinates of the scene, which the free camera
         // moves and turns.
         render_system_->_setWorldMatrix(SceneTransform());

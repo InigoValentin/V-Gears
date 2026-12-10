@@ -86,6 +86,29 @@ local ROWS = {
     { name = "Display", kind = KIND.CHOICE, key = "display", count = 2 },
 }
 
+--- Rows that are not shown on Android: the keys can't be chosen there (the touch controls are fixed),
+-- and the game always fills the screen.
+local ANDROID_HIDDEN_ROWS = { Controller = true, Display = true }
+
+--- Number of the help text (H1, H2...) of every row, and of the one shown while a key is asked for.
+-- The help texts follow the rows of ROWS as written, before the hidden ones are taken out.
+for index, row in ipairs(ROWS) do row.help = index end
+local KEY_HELP = #ROWS + 1
+
+--- Position and distance in pixels of the rows inside the body of the menu.
+local ROW_Y = 18
+local ROW_STEP = 19
+
+--- Rows taken out of ROWS on Android. Their widgets are hidden when the menu opens.
+local HIDDEN_ROWS = {}
+if display.is_android() then
+    for index = #ROWS, 1, -1 do
+        if ANDROID_HIDDEN_ROWS[ROWS[index].name] then
+            table.insert(HIDDEN_ROWS, table.remove(ROWS, index))
+        end
+    end
+end
+
 --- Values of the options. Choices and orders start at 1, sliders at 0.
 --
 -- The settings are saved with the game (save_settings) and loaded with it (load_settings). The keys of
@@ -204,7 +227,7 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         widget = ROOT .. "Cursor",
         total = #ROWS,
         on_move = function(position)
-            UiContainer.ConfigMenu:update_help(position)
+            UiContainer.ConfigMenu:update_help(ROWS[position].help)
         end,
     },
 
@@ -291,7 +314,7 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
                 self.assigning = index
                 input_manager:capture_next_key()
                 self:set_cursor_blinking(true)
-                self:update_help(#ROWS + 1)
+                self:update_help(KEY_HELP)
                 self:set_state("assign")
             end,
             cancel = function(self)
@@ -319,7 +342,7 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
                     self:refresh_controller_window()
                 end
                 self:set_cursor_blinking(false)
-                self:update_help(self.cursor:index())
+                self:update_help(ROWS[self.cursor:index()].help)
                 self:set_state("controller")
             end,
         },
@@ -535,9 +558,11 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         local ranges = {
             music_volume = { 0, VOLUME_MAX }, sound_volume = { 0, VOLUME_MAX },
         }
-        for _, row in ipairs(ROWS) do
-            if row.kind == KIND.SLIDER then ranges[row.key] = { 0, SLIDER_MAX }
-            elseif row.key ~= nil then ranges[row.key] = { 1, row.count } end
+        for _, rows in ipairs({ ROWS, HIDDEN_ROWS }) do
+            for _, row in ipairs(rows) do
+                if row.kind == KIND.SLIDER then ranges[row.key] = { 0, SLIDER_MAX }
+                elseif row.key ~= nil then ranges[row.key] = { 1, row.count } end
+            end
         end
         for _, key in ipairs(SAVED_SETTINGS) do
             if savemap_manager:is_slot_setting_set(slot, key) then
@@ -635,11 +660,12 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
             v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12])
     end,
 
-    --- Shows only the help text of a row.
-    update_help = function(self, position)
-        -- There is one more help text than rows: the one shown while a key is asked for.
-        for index = 1, #ROWS + 1 do
-            ui_manager:get_widget(ROOT .. "Help.H" .. tostring(index)):set_visible(index == position)
+    --- Shows only one help text.
+    --
+    -- @param help Number of the help text: the help field of a row, or KEY_HELP.
+    update_help = function(self, help)
+        for index = 1, KEY_HELP do
+            ui_manager:get_widget(ROOT .. "Help.H" .. tostring(index)):set_visible(index == help)
         end
     end,
 
@@ -695,6 +721,13 @@ UiContainer.ConfigMenu = UiContainer.Menu.new{
         MenuSettings.config.display = display.is_full_screen() and 2 or 1
         for _, row in ipairs(ROWS) do
             if row.kind ~= KIND.ACTION then self:refresh_row(row) end
+        end
+        -- The rows that are shown go one after another, without the gaps of the hidden ones.
+        for _, row in ipairs(HIDDEN_ROWS) do
+            ui_manager:get_widget(ROOT .. "Body." .. row.name):set_visible(false)
+        end
+        for index, row in ipairs(ROWS) do
+            ui_manager:get_widget(ROOT .. "Body." .. row.name):set_y(0, ROW_Y + ROW_STEP * (index - 1))
         end
         self.cursor:set(1)
         ui_manager:get_widget(ROOT .. "CornerCursor"):set_visible(false)

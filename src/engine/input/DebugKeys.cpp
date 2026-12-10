@@ -332,6 +332,48 @@ namespace DebugKeys{
         return IsFunctionKey(button);
     }
 
+    /**
+     * The lines of the help overlay, one per debug key. On a keyboard each one has the combination of keys. On Android
+     * there are no such keys, and each line is the name of the button of the panel of debug keys that does it; the keys
+     * that do different things in the field, the battle and the world map have a line for each, even if they don't
+     * apply to the module that is running.
+     */
+    std::vector<std::string> HelpLines(){
+        std::vector<std::string> lines;
+#ifdef __ANDROID__
+        static const char* const PLAIN[] = {"CONS", "HELP", "SPD+", "SPD-", "PAUS", "ENC", "SHOT", "MENU", "HIDE"};
+        static const char* const SHIFT[] = {"FPS", "SCRP", "UI", "BG", "GRID", "WALK", "TRIG", "MSG", "ENT"};
+        // With Ctrl and Shift: one button per function (F1 and F2 do one thing in each module).
+        static const char* const CONTROL[][2] = {
+          {"END", "Battle: end it"}, {"SAVE", "Field: lock / unlock Save"}, {"TERR", "World: all terrains on / off"},
+          {"WIN", "Battle: win it"}, {"PHS", "Field: lock / unlock PHS"},
+          {"HEAL", "Battle: restore the party"}, {"INVL", "Battle: invulnerable party on / off"},
+          {"9999", "Battle: 9999 mode on / off"}, {"CAM", "Battle: next formation camera"},
+          {"LMT", "Battle: fill the limit of who is choosing"}, {"LVUP", "Party: one level up"},
+          {"GIL", "Add 1000 gil"}
+        };
+        // The first entry of the table of buttons of each F key with Ctrl and Shift, and how many it has.
+        static const int FIRST[] = {0, 3, 5, 6, 7, 8, 9, 10, 11};
+        static const int COUNT[] = {3, 2, 1, 1, 1, 1, 1, 1, 1};
+        for (const DebugKey& debug_key : GetKeys()){
+            const int index = debug_key.key - OIS::KC_F1;
+            if (index < 0 || index >= 9){
+                lines.push_back(debug_key.name + ": " + debug_key.description);
+                continue;
+            }
+            if (!debug_key.control){
+                lines.push_back(std::string(debug_key.shift ? SHIFT[index] : PLAIN[index]) + ": " + debug_key.description);
+                continue;
+            }
+            for (int i = 0; i < COUNT[index]; ++ i)
+                lines.push_back(std::string(CONTROL[FIRST[index] + i][0]) + ": " + CONTROL[FIRST[index] + i][1]);
+        }
+#else
+        for (const DebugKey& debug_key : GetKeys()) lines.push_back(debug_key.name + ": " + debug_key.description);
+#endif
+        return lines;
+    }
+
     void Draw(const float delta_time){
         if (notice_time > 0) notice_time -= delta_time;
         if (!help_visible && notice_time <= 0) return;
@@ -346,12 +388,9 @@ namespace DebugKeys{
         if (help_visible){
             const float top = 34;
             const float line_height = 16;
-            std::vector<std::string> lines;
+            const std::vector<std::string> lines = HelpLines();
             float width = 0;
-            for (const DebugKey& debug_key : GetKeys()){
-                lines.push_back(debug_key.name + ": " + debug_key.description);
-                width = std::max(width, DEBUG_DRAW.TextWidth(lines.back()));
-            }
+            for (const std::string& line : lines) width = std::max(width, DEBUG_DRAW.TextWidth(line));
             DEBUG_DRAW.SetColour(Ogre::ColourValue(0, 0, 0, 0.6f));
             const float left = (DEBUG_DRAW.ScreenWidth() - width) / 2;
             DEBUG_DRAW.Quad(

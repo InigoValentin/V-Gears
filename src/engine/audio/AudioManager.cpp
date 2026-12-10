@@ -90,6 +90,16 @@ AudioManager::~AudioManager(){
     }
 }
 
+void AudioManager::SetOutputPaused(const bool paused){
+    if (!initialized_ || al_device_ == nullptr) return;
+    if (alcIsExtensionPresent(al_device_, "ALC_SOFT_pause_device") != ALC_TRUE) return;
+    using PauseFunction = void (ALC_APIENTRY*)(ALCdevice*);
+    const auto function = reinterpret_cast<PauseFunction>(
+      alcGetProcAddress(al_device_, paused ? "alcDevicePauseSOFT" : "alcDeviceResumeSOFT")
+    );
+    if (function != nullptr) function(al_device_);
+}
+
 void AudioManager::operator()(){
     while(thread_continue_){
         Update();

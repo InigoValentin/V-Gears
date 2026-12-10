@@ -48,6 +48,11 @@ namespace InstallCommandLine{
         VERIFY,
 
         /**
+         * Copy an installation to an Android phone with adb.
+         */
+        COPY_TO_ANDROID,
+
+        /**
          * Print the list of installable parts.
          */
         LIST_PARTS,
@@ -143,6 +148,21 @@ namespace InstallCommandLine{
          * True to continue when there are warnings or the audio tools are missing, instead of stopping.
          */
         bool yes = false;
+
+        /**
+         * Serial number of the phone to copy to. Empty to use the only one connected.
+         */
+        std::string device;
+
+        /**
+         * False to leave the settings and the saved games out of the copy to the phone.
+         */
+        bool copy_user = true;
+
+        /**
+         * Package of the app to copy to: the release or the debug one. Empty to use the one that is installed.
+         */
+        std::string package;
     };
 
     /**

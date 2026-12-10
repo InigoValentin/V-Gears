@@ -237,6 +237,10 @@ This makes `v-gears-<version>-Windows-x86_64.zip` (and a `.sha256` file). It has
 
 If you distribute the package, you must also offer the source code (V-Gears is GPL v3): link the tag or the archive of the version you built. If you build with other versions of the libraries, update `THIRD_PARTY_LICENSES.md` and `licenses/windows/`.
 
+## Build for Android (optional)
+
+The engine can be cross-compiled for Android phones (arm64) with the NDK, and packaged into an APK (`android/build-apk.sh`, or `--release` for the signed release one). The installer is not built for Android: the data is installed on the computer and copied to the phone. The libraries have to be cross-built first (`android/build-deps.sh`). The commands, the packages needed, how the debug and release apps differ and how they are signed are in the [Android notes](ANDROID.md "Android port"); the data is copied with the [installer](INSTALL_DATA.md#copy-to-android "Copy to Android").
+
 ## Advanced build options
 
 ### Deterministic fallbacks
@@ -259,4 +263,5 @@ installation with `-DOGRE_ROOT=...` and `-DBoost_DIR=...`/`-DBoost_LIBRARY_DIRS`
 ## Next steps
 
 - [Install data](INSTALL_DATA.md "Install Data")
+- [Android port](ANDROID.md "Android port")
 - [Run V-Gears](RUN.md "Run V-Gears")

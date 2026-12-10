@@ -18,6 +18,7 @@
 #include <iterator>
 #include <vector>
 #include <tinyxml.h>
+#include "engine/graphics/QuadShaders.h"
 #include <OgreHardwareBufferManager.h>
 #include <OgreHardwarePixelBuffer.h>
 #include <OgreImage.h>
@@ -70,6 +71,9 @@ MoviePlayer::MoviePlayer(){
     );
     material_ = Ogre::MaterialManager::getSingleton().create("MovieFrame", RESOURCE_GROUP);
     Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Apply(pass);
+#endif
     pass->setCullingMode(Ogre::CULL_NONE);
     pass->setDepthCheckEnabled(false);
     pass->setDepthWriteEnabled(false);
@@ -290,6 +294,9 @@ void MoviePlayer::DrawQuad(){
     const int frame = state_.GetFrame();
     if (frame != loaded_frame_) LoadFrame(frame);
 
+#ifdef __ANDROID__
+    QuadShaders::Use(*scene_manager_, *render_system_, material_->getTechnique(0)->getPass(0));
+#else
     // Same setup the background and the fades use: the quad is given in screen coordinates.
     Ogre::GpuProgramParametersPtr rs_params = render_system_->getFixedFunctionParams(
       Ogre::TVC_NONE, Ogre::FOG_NONE
@@ -302,6 +309,7 @@ void MoviePlayer::DrawQuad(){
     rs_params->setConstant(Ogre::GpuProgramParameters::ACT_VIEW_MATRIX, Ogre::Matrix4::IDENTITY);
     render_system_->applyFixedFunctionParams(rs_params, Ogre::GPV_GLOBAL);
     scene_manager_->_setPass(material_->getTechnique(0)->getPass(0), true, false);
+#endif
     render_system_->_render(render_op_);
 }
 

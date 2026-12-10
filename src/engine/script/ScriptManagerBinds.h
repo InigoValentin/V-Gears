@@ -594,6 +594,14 @@ void ScriptManager::InitBinds(){
       },
       "set_full_screen", [](const bool full_screen){
           SetWindowFullScreen(VGears::ApplicationInterface::Get()->getRenderWindow(), full_screen);
+      },
+      // True when the game runs on Android, where the game always fills the screen.
+      "is_android", [](){
+#ifdef __ANDROID__
+          return true;
+#else
+          return false;
+#endif
       }
     );
 }

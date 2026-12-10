@@ -50,6 +50,9 @@
 #include "modules/worldmap/WorldmapModule.h"
 #include "modules/minigame/HighwayModule.h"
 #include "modules/minigame/MinigameBinds.h"
+#ifdef __ANDROID__
+#include "app/AndroidApp.h"
+#endif
 
 /**
  * Main application function
@@ -58,7 +61,12 @@
  * @param[in] argv List of command line arguments.
  * @return 0 on sucess, an error code on error.
  */
+#ifdef __ANDROID__
+// The activity (AndroidApp.cpp) calls this, in a thread of its own.
+int VGearsMain(int argc, char *argv[]){
+#else
 int main(int argc, char *argv[]){
+#endif
     try{
         VGears::Application app(argc, argv);
         // Re-finalize singleton registration after object construction is complete
@@ -77,6 +85,10 @@ int main(int argc, char *argv[]){
         // scene to create themselves.
         scene_manager = root->createSceneManager(Ogre::ST_GENERIC, "Scene");
         // TODO: Why is this used twice?
+#ifdef __ANDROID__
+        // OpenGL ES has no fixed pipeline: the shaders of the models are made from their materials.
+        VGears::AndroidApp::InitialiseShaderGenerator(scene_manager);
+#endif
         scene_manager->setAmbientLight(Ogre::ColourValue(1, 1, 1));
         scene_manager->setAmbientLight(Ogre::ColourValue(0.5, 0.5, 0.5));
         Ogre::Light *directionalLight(scene_manager->createLight("directionalLight"));
@@ -161,6 +173,9 @@ int main(int argc, char *argv[]){
         // Create this earlier than DisplayFrameListener cause it can fire
         // events there
         auto camera_manager = std::make_unique<CameraManager>();
+#ifdef __ANDROID__
+        VGears::AndroidApp::UseShaderGenerator(camera_manager->getViewport());
+#endif
         auto text_manager = std::make_unique<TextHandler>();
         auto ui_manager = std::make_unique<UiManager>();
         auto dialogs_manager = std::make_unique<DialogsManager>();
@@ -204,7 +219,11 @@ int main(int argc, char *argv[]){
 
         // Run application loop
         VGears::g_ApplicationState = VGears::G_GAME;
+#ifdef __ANDROID__
+        VGears::AndroidApp::RunLoop(root);
+#else
         root->startRendering();
+#endif
 
         // System modules
         // Thes must be removed first cause this can fire events to console.
