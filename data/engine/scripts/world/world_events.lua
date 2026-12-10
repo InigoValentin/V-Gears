@@ -47,8 +47,9 @@ end
 WorldEvents.loop_types = {[0] = {[3] = true}, [1] = {[13] = true}}
 
 --- Types of entity whose function 2 runs all the time, by map: the weapons, which move or wait for the
--- player. They start when all the inits have run.
-WorldEvents.entity_loops = {[0] = {[10] = true, [11] = true, [29] = true}, [1] = {[30] = true}}
+-- player, and in WM2 the Gelnika and the other submarine, which let the player in when the submarine is near.
+-- They start when all the inits have run.
+WorldEvents.entity_loops = {[0] = {[10] = true, [11] = true, [29] = true}, [1] = {[17] = true, [28] = true, [30] = true}}
 
 --- Types of entity that run their function 3 when the player walks into them, the Diamond Weapon and the
 -- rock, which are the only ones whose scripts have it, with the shape that they collide with: for each of

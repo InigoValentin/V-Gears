@@ -71,11 +71,13 @@ WorldMapModels = {
         cid = {name = "highwind02", scale = 0x300},
         dyb = {name = "ultima", scale = 0x200, animation = 0},
         cqc = {name = "ruby", scale = 0x280, animation = 1},
-        cec = {name = "gernika", scale = 0x1000},
+        -- The Gelnika and the other submarine don't stop the submarine (solid = false): their scripts let it in
+        -- when it is 960 units of the game away, counting the height (ff7.exe 0x749de3), less than their size.
+        cec = {name = "gernika", scale = 0x1000, solid = false},
         eje = {name = "underseemk", scale = 0x1000},
         ble = {name = "coralkey", scale = 0x300},
         dic = {name = "seeobject", scale = 0x800},
-        dga = {name = "sbmrn2", scale = 0x200},
+        dga = {name = "sbmrn2", scale = 0x200, solid = false},
         bud = {name = "emerald", scale = 0x280, animation = 0, altitude = -0.9},
         djc = {name = "snowpole", scale = 0x300},
         bbe = {name = "cloud", scale = 0x200},

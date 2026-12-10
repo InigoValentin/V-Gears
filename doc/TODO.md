@@ -243,6 +243,8 @@ chosen by eye.
   the formula of ff7.exe for them (0x75914a, at 0x759858), which takes them at the height of the player and without
   the cross term of the ground: with it they floated over the ground (its units were not clear either). The particles (0x75238e) are not lowered. How many blocks of the map ff7.exe draws is not known (V-Gears draws up to the fog of `world_settings.lua`). Not tried
   with a render system without shaders: the terrain is drawn flat if they can't be compiled.
+- WM2 reads the bit 6787 (the blue submarine) as set when neither submarine bit is (`world_vm.lua`), because the
+  module gives a submarine that the story may not have. It can go when the vehicles depend on the story.
 - The sky of the world map (`WorldmapSky`) is drawn on the screen as ff7.exe does (0x74a2c0, 0x74a958), but the turn
   of the screen (0xdd8158) is not applied, and the clouds are half transparent where ff7.exe draws them at half
   brightness (0x74a5e8) with a blending that is not decoded.
