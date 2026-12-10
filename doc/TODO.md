@@ -72,9 +72,9 @@ is left out). Without an effect:
   their textures from the graphics driver, 143, 150 and 151 draw a sky that needs the sky loader of ff7.exe, and 157
   has no function.) The effects 42, 66, 83 and 147 are recorded, but 147 leaves out what is fixed to the camera.
 
-The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's
-Box leaves out most of its shapes for the same reason. The places given from the camera assume that it sees as the
-one of the original does, which is not checked.
+The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. The places
+given from the camera need it to see as the one of the original does: it does since 2026-12-10 (a projection
+distance of 512, read from ff7.exe), and Pandora's Box and Ultima look right with it (checked by the user).
 
 Many effects that are recorded also add parts to the third list of callbacks of ff7.exe (the one of the
 impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
@@ -90,11 +90,10 @@ Not working (2026-12-09), found playing:
   scripts write now (160 scripts use them). "Appear" and "Banish" are the attacks of the Waterpolos, its bubbles.
 - Magic Counter linked with Master Summon: it works when the character has the MP (checked 2026-12-09 in a run): it
   casts Knights of the Round, the last summon, which costs 250 MP, and with less it shows "No MP" and does nothing.
-- Pandora's Box: the white-out is the view-attached model `mesh = 1` of enemy_skill/23 (offset -170,-130,512, scale
-  up to 3260); only one copy is drawn and it covers the right and bottom of the screen only. The original probably
-  draws more copies or mirrors; look in ff7.exe. Ultima's screen flash now draws under the battle UI (own screen
-  BattleFlash, 2026-12-09, user to check). Ultima's gradient bands are screen-space quads that the recorder turns into
-  full-screen flashes; drawing them as view polygons gave a white block, so it was dropped.
+- The projection distance of the battle (the word 0xbf762c of ff7.exe: 0x429acb sets 512 at the start of the battle
+  and 0x42d8a1 uses it) is recorded when an effect changes it (2026-12-10, battle-effects version 28): Bahamut,
+  Neo Bahamut, Bahamut ZERO, Knights of the Round and summon effect 17 do, all with distances of 96 to 256 (wider).
+  Not checked in game against the original. The interpolation of 0x4a4ea9 never showed up in a recording.
 - Slow showed a white orb (changed 2026-12-09, waiting for the user to check it): its model was added to the scene
   (white), subtracting it gave a black disc, and now it is mixed with the scene at 35% of its colours (a translucent
   grey disc). All guesses: the blending of the models is not read from ff7.exe (the page of a model only chooses its

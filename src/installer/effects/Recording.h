@@ -257,4 +257,15 @@ struct Recording{
     std::vector<Knight> knights;
     /** The ticks a summon moves the camera. */
     std::vector<Camera> camera;
+
+    /**
+     * A change of the projection distance of the battle (the H of the PlayStation, 512 when the battle starts).
+     */
+    struct Projection{
+        unsigned int tick;
+        int distance;
+    };
+
+    /** The ticks the effect changes the projection distance (summons zoom with it). */
+    std::vector<Projection> projection;
 };

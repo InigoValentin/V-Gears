@@ -449,12 +449,40 @@ local function by_tick(list)
     return ticks
 end
 
+--- Projection distance of the battle camera when no effect changes it (the H of the original, for a screen 240
+-- high).
+EffectPlayer.DEFAULT_PROJECTION = 512
+
+--- Sets the projection distance of the battle camera, if the engine can (older ones can't, and keep 512).
+local function set_projection(distance)
+    local ok, setter = pcall(function() return camera_manager.set_battle_projection end)
+    if ok and setter ~= nil then setter(camera_manager, distance) end
+end
+
+--- Changes the projection distance of the camera as the effect does, up to a tick (summons zoom with it).
+local function update_projection(effect, tick)
+    local changes = effect.recording.projection
+    if changes == nil then return end
+    while changes[effect.next_projection] ~= nil and changes[effect.next_projection].tick <= tick do
+        set_projection(changes[effect.next_projection].distance)
+        effect.next_projection = effect.next_projection + 1
+        effect.projection_changed = true
+    end
+end
+
+--- Gives the camera back the projection distance of the battle, if the effect changed it.
+local function restore_projection(effect)
+    if not effect.projection_changed then return end
+    effect.projection_changed = nil
+    set_projection(EffectPlayer.DEFAULT_PROJECTION)
+end
+
 --- Adds an effect to the ones being played.
 function EffectPlayer:start(recording, effect)
     effect.recording = recording
     effect.sprites, effect.models = by_tick(recording.sprites), by_tick(recording.models)
     effect.flashes, effect.polygons = by_tick(recording.flashes), by_tick(recording.polygons)
-    effect.age, effect.next_sound, effect.anchors = 0, 1, {}
+    effect.age, effect.next_sound, effect.anchors, effect.next_projection = 0, 1, {}, 1
     if recording.creature_def ~= nil and effect.scene ~= nil and recording.creature ~= nil then
         effect.creature_ticks = {}
         for _, state in ipairs(recording.creature) do effect.creature_ticks[state.tick] = state end
@@ -918,6 +946,7 @@ function EffectPlayer:update(dt)
         -- The caster moves until the hit, then what comes from it stays where it was.
         if effect.body ~= nil and (effect.lift == nil or tick < hit_tick) then effect.lift = self:get_lift(effect) end
         if tick < recording.ticks then
+            update_projection(effect, tick)
             effect.turned = effect.turns == "all"
             for _, sprite in ipairs(effect.sprites[tick] or {}) do self:draw_sprite(effect, sprite, view) end
             effect.turned = effect.turns ~= nil
@@ -935,6 +964,7 @@ function EffectPlayer:update(dt)
             alive[#alive + 1] = effect
         else
             self:remove_creature(effect)
+            restore_projection(effect)
             if effect.roulette ~= nil then self:hide_pointer() end
             finished[#finished + 1] = effect
         end
@@ -960,7 +990,10 @@ end
 --- Removes every effect, without calling their functions, and forgets the recordings loaded: it's
 -- done when a battle starts and ends.
 function EffectPlayer:clear()
-    for _, effect in ipairs(self.active) do pcall(self.remove_creature, self, effect) end
+    for _, effect in ipairs(self.active) do
+        pcall(self.remove_creature, self, effect)
+        restore_projection(effect)
+    end
     self.active, self.sounds, self.recordings = {}, {}, {}
     self:show_flash(nil)
     self:hide_pointer()

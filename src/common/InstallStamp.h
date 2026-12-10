@@ -86,8 +86,9 @@ namespace VGears{
          *   characters of the same width, and keep the spaces between two of them.
          * - 26: The effects of Death Sentence and Roulette are recorded (their sounds and hits).
          * - 27: The enemy attack effects 42, 66, 83 and 147 are recorded, and limit 38.
+         * - 28: The effects say when they change the projection distance of the battle (summons zoom with it).
          */
-        const int DATA_VERSION = 27;
+        const int DATA_VERSION = 28;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

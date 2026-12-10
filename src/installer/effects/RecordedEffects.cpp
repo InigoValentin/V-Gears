@@ -226,7 +226,9 @@ void RecordedEffects::WriteHeader(std::ostream& out){
         << "-- in the scene, with the target at the origin and the caster that far along z. caster_point (or\n"
         << "-- caster_model_point) is the point of the model of the caster where what is there comes from.\n"
         << "-- knights says when each of the knights of Knights of the Round appears.\n"
-        << "-- flashes are colours put over the screen. blend: 0 average, 1 add, 2 subtract, 3 add a quarter.\n";
+        << "-- flashes are colours put over the screen. blend: 0 average, 1 add, 2 subtract, 3 add a quarter.\n"
+        << "-- projection says when the effect changes the projection distance of the battle (512 when it\n"
+        << "-- starts, for a screen 240 high): the camera zooms with it.\n";
 }
 
 void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording, EffectAssets& assets){
@@ -498,6 +500,12 @@ void RecordedEffects::WriteEffect(std::ostream& out, const Recording& recording,
             if (c.look_follows) out << ", look_follows = true";
             out << "},\n";
         }
+        out << "    },\n";
+    }
+    if (!recording.projection.empty()){
+        out << "    projection = {\n";
+        for (const Recording::Projection& p : recording.projection)
+            out << "        {tick = " << p.tick << ", distance = " << p.distance << "},\n";
         out << "    },\n";
     }
     out << "}\n";
