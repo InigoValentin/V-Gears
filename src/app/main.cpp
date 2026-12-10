@@ -50,6 +50,9 @@
 #include "modules/worldmap/WorldmapModule.h"
 #include "modules/minigame/HighwayModule.h"
 #include "modules/minigame/MinigameBinds.h"
+#ifdef __ANDROID__
+#include "app/AndroidApp.h"
+#endif
 
 /**
  * Main application function
@@ -58,7 +61,12 @@
  * @param[in] argv List of command line arguments.
  * @return 0 on sucess, an error code on error.
  */
+#ifdef __ANDROID__
+// The activity (AndroidApp.cpp) calls this, in a thread of its own.
+int VGearsMain(int argc, char *argv[]){
+#else
 int main(int argc, char *argv[]){
+#endif
     try{
         VGears::Application app(argc, argv);
         // Re-finalize singleton registration after object construction is complete
@@ -204,7 +212,11 @@ int main(int argc, char *argv[]){
 
         // Run application loop
         VGears::g_ApplicationState = VGears::G_GAME;
+#ifdef __ANDROID__
+        VGears::AndroidApp::RunLoop(root);
+#else
         root->startRendering();
+#endif
 
         // System modules
         // Thes must be removed first cause this can fire events to console.

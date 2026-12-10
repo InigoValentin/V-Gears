@@ -203,7 +203,12 @@ if(ANDROID)
     # The libraries are built into one prefix, outside of the toolchain's sysroot, so its headers are listed.
     list(GET CMAKE_PREFIX_PATH 0 VGEARS_ANDROID_PREFIX)
     include_directories(SYSTEM ${VGEARS_ANDROID_PREFIX}/include)
-    link_directories(${VGEARS_ANDROID_PREFIX}/lib)
+    link_directories(${VGEARS_ANDROID_PREFIX}/lib ${VGEARS_ANDROID_PREFIX}/lib/OGRE)
+    # Ogre's plugins are static libraries linked in: the engine installs them itself.
+    include_directories(
+        SYSTEM ${VGEARS_ANDROID_PREFIX}/include/OGRE/RenderSystems/GLES2
+        ${VGEARS_ANDROID_PREFIX}/include/OGRE/Plugins/STBICodec
+    )
     find_package(ZLIB REQUIRED)
     find_package(Freetype REQUIRED)
     find_package(OGRE CONFIG REQUIRED COMPONENTS Bites Overlay RTShaderSystem)
@@ -823,7 +828,21 @@ foreach(_f IN LISTS VGEARS_SOURCE_FILES)
     endif()
 endforeach()
 
-add_executable(v-gears ${VGEARS_SOURCE_FILES})
+if(ANDROID)
+    # The activity loads the engine as a library (the NativeActivity of the manifest names it) and calls android_main,
+    # which is in the glue of the NDK together with the thread that reads the messages of the system.
+    set(_glue ${ANDROID_NDK}/sources/android/native_app_glue)
+    add_library(v-gears SHARED ${VGEARS_SOURCE_FILES} ${_glue}/android_native_app_glue.c)
+    target_include_directories(v-gears PRIVATE ${_glue})
+    # Ogre's Android window, which the activity tells when its surface is lost or created again.
+    foreach(_d IN ITEMS "" /EGL /EGL/Android)
+        target_include_directories(v-gears PRIVATE ${VGEARS_ANDROID_PREFIX}/include/OGRE/RenderSystems/GLSupport${_d})
+    endforeach()
+    # android_main is only referenced by the glue.
+    set_target_properties(v-gears PROPERTIES LINK_FLAGS "-Wl,-u,ANativeActivity_onCreate")
+else()
+    add_executable(v-gears ${VGEARS_SOURCE_FILES})
+endif()
 SET_PROPERTY(TARGET v-gears PROPERTY FOLDER "build/v-gears")
 if(APPLE)
     target_link_libraries(v-gears "-framework CoreFoundation -framework Cocoa -framework IOKit" ${ois_lib})
@@ -895,6 +914,8 @@ if(ANDROID)
     # Ogre uses the CPU features of the NDK (a source file of it), the log, and the system's EGL and GLES.
     add_library(cpufeatures STATIC ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
     target_include_directories(cpufeatures PUBLIC ${ANDROID_NDK}/sources/android/cpufeatures)
+    # The plugins come first: they use Ogre's main library.
+    set(VGEARS_LIBRARIES RenderSystem_GLES2Static OgreGLSupportStatic Codec_STBIStatic ${VGEARS_LIBRARIES})
     list(APPEND VGEARS_LIBRARIES cpufeatures log android EGL GLESv3 z)
 endif()
 if(VGEARS_X11_LIBRARY)

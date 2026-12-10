@@ -1,7 +1,14 @@
 # Android port
 
-Status (branch `feature/android`): the engine cross-compiles and links for `arm64-v8a`. Nothing has been run on a device or an
-emulator yet, and there is no activity (the executable is not usable on its own).
+Status (branch `feature/android`): the engine cross-compiles for `arm64-v8a` as `libv-gears.so`, a NativeActivity (no Java
+code) that is packaged into an APK. **It has not been run yet**: there is no device or emulator on the development machine,
+so the activity, the GLES 3 window and the data directory are untested.
+
+What is there: `src/app/AndroidApp.cpp` (`android_main`, lifecycle, the loop, key and gamepad mapping, touch as the mouse),
+the Android branch of `Application::initOgre` (static GLES2 and STBI plugins, no configuration dialog, window from the
+activity), `android/AndroidManifest.xml` and `android/build-apk.sh`. The game data is read from the app's files directory,
+`Android/data/org.vgears.engine/files/`: copy the folders of an installed `~/.v-gears` (`engine`, `game`, `user`, `data`)
+there. Not done: touch controls on the screen (touch only moves the mouse), checking the shaders for GLES, performance.
 
 Build:
 
@@ -12,7 +19,14 @@ cmake -S . -B build-android/engine -G Ninja -DCMAKE_TOOLCHAIN_FILE=/usr/lib/andr
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DBUILD_INSTALLER=OFF -DUSE_COTIRE=OFF \
   -DUSE_DETERMINISTIC_FALLBACKS=OFF -DCMAKE_PREFIX_PATH=$P -DCMAKE_FIND_ROOT_PATH=$P -DOGRE_ROOT=$P
 cmake --build build-android/engine --target v-gears
+android/build-apk.sh             # build-android/apk/v-gears.apk, signed with the debug key
+adb install -r build-android/apk/v-gears.apk
+adb logcat -s V-Gears            # the log of the activity; the engine's own log is logs/ in the files directory
 ```
+
+`build-apk.sh` needs the Debian packages `aapt`/`android-sdk-build-tools`, `apksigner`, `zipalign` and a JDK, and an `android.jar`
+of a platform: Debian's `aapt2` can't read the one of API 35, so the script uses `build-android/platform-30` (extract
+`android-11/android.jar` from `https://dl.google.com/android/repository/platform-30_r03.zip`).
 
 Input: OIS has no Android backend, so `android/ois` has its headers and a keyboard, mouse and input manager (`OISAndroid.h`) that
 the activity feeds with `VGears::AndroidInput::Inject...`. The engine code is unchanged.

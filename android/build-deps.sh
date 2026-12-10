@@ -159,6 +159,10 @@ build_ogre() {
         -DOGRE_BUILD_COMPONENT_PYTHON=OFF -DOGRE_BUILD_COMPONENT_JAVA=OFF -DOGRE_BUILD_COMPONENT_CSHARP=OFF \
         -DOGRE_BUILD_SAMPLES=OFF -DOGRE_BUILD_TOOLS=OFF -DOGRE_BUILD_TESTS=OFF -DOGRE_INSTALL_SAMPLES=OFF \
         -DOGRE_INSTALL_DOCS=OFF -DOGRE_BUILD_ANDROID_JNI_SAMPLE=OFF
+    # The engine tells the Android window when its surface is lost or created again (AndroidEGLWindow), and Ogre
+    # doesn't install the headers of it.
+    mkdir -p "$PREFIX/include/OGRE/RenderSystems/GLSupport"
+    cp -r "$SRC/ogre-$OGRE_VERSION/RenderSystems/GLSupport/include/." "$PREFIX/include/OGRE/RenderSystems/GLSupport/"
 }
 
 all="ogg vorbis tinyxml openal luajit boost freetype ogre"
