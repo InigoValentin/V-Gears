@@ -202,7 +202,7 @@ if(ANDROID)
     # The targets of the Ogre package link to these.
     # The libraries are built into one prefix, outside of the toolchain's sysroot, so its headers are listed.
     list(GET CMAKE_PREFIX_PATH 0 VGEARS_ANDROID_PREFIX)
-    include_directories(SYSTEM ${VGEARS_ANDROID_PREFIX}/include)
+    include_directories(SYSTEM ${VGEARS_ANDROID_PREFIX}/include ${VGEARS_ANDROID_PREFIX}/include/freetype2)
     link_directories(${VGEARS_ANDROID_PREFIX}/lib ${VGEARS_ANDROID_PREFIX}/lib/OGRE)
     # Ogre's plugins are static libraries linked in: the engine installs them itself.
     include_directories(

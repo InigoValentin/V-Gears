@@ -12,6 +12,7 @@ vgears_sources(
     MoviePlayer.cpp
     WindowSize.cpp
     MovieState.cpp
+    QuadShaders.cpp
     QuadWriter.cpp
     ScreenFade.cpp
     ScreenFadeState.cpp

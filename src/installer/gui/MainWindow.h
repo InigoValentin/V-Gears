@@ -106,6 +106,13 @@ class MainWindow : public QMainWindow{
         void on_btn_verify_clicked();
 
         /**
+         * Triggered when the Copy to Android button is clicked.
+         *
+         * Opens the window that copies the installed game to a phone.
+         */
+        void on_btn_android_clicked();
+
+        /**
          * Triggered when the launch game button is clicked.
          */
         void on_btn_launch_clicked();

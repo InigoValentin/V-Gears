@@ -21,6 +21,8 @@
 #include <string>
 #include <OgreRoot.h>
 #include <OgreRenderWindow.h>
+#include <OgreSceneManager.h>
+#include <OgreViewport.h>
 
 /**
  * The engine inside an Android activity.
@@ -41,6 +43,22 @@ namespace VGears{
          * @return The render window, or null if the activity has no window.
          */
         Ogre::RenderWindow* CreateRenderWindow(Ogre::Root* root, const std::string& title);
+
+        /**
+         * Starts the Run-Time Shader System, which makes the shaders that the materials of the models need: they are
+         * written for the fixed pipeline, which OpenGL ES doesn't have. Needs the shader library in
+         * engine/rtshaderlib of the data directory.
+         *
+         * @param scene_manager The scene manager of the game.
+         */
+        void InitialiseShaderGenerator(Ogre::SceneManager* scene_manager);
+
+        /**
+         * Makes a viewport draw its scene with the shaders of the Run-Time Shader System.
+         *
+         * @param viewport The viewport that draws the scene of the game.
+         */
+        void UseShaderGenerator(Ogre::Viewport* viewport);
 
         /**
          * Runs the frames until the activity is closed. Replaces Ogre::Root::startRendering.

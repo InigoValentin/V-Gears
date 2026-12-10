@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The app is a NativeActivity that loads libv-gears.so (the engine) and runs android_main, so it has no Java code. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.vgears.engine">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.inigovalentin.vgears">
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application
         android:label="V-Gears"
+        android:icon="@mipmap/ic_launcher"
         android:hasCode="false"
         android:extractNativeLibs="true"
         android:allowBackup="false"

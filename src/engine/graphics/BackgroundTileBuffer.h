@@ -177,6 +177,16 @@ class BackgroundTileBuffer{
         bool IsEmpty() const;
 
         /**
+         * Sets the offset that moves the tiles when they are drawn, in the coordinates of the screen.
+         *
+         * Where there is no fixed pipeline (OpenGL ES) the offset is an input of the shader. Elsewhere the view
+         * matrix of the render system is used, and this does nothing.
+         *
+         * @param offset The offset.
+         */
+        void SetViewOffset(const Ogre::Vector2& offset){view_offset_ = offset;}
+
+        /**
          * Retrieves where the tiles of each layer are.
          */
         const BackgroundLayerRanges& Layers() const{return layers_;}
@@ -229,4 +239,6 @@ class BackgroundTileBuffer{
 
         /** Where the tiles of each layer are. */
         BackgroundLayerRanges layers_;
+
+        Ogre::Vector2 view_offset_ = Ogre::Vector2::ZERO;
 };

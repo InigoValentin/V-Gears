@@ -26,6 +26,7 @@ Either way, everything is installed to the directory the game reads (`~/.v-gears
 - [Options](#options)
 - [Extract the videos](#extract-the-videos)
 - [Verify an installation](#verify-an-installation)
+- [Copy to Android](#copy-to-android)
 - [Troubleshooting](#troubleshooting)
 
 ## What you need
@@ -130,6 +131,7 @@ The progress bar and the log show how the installation goes. Problems are shown 
 When it finishes:
 
 - **Verify install** checks that the directory has everything the game needs (see [Verify an installation](#verify-an-installation)).
+- **Copy to Android** copies the installation to a phone (see [Copy to Android](#copy-to-android)).
 - **Launch game** starts V-Gears from the installation directory.
 
 You can install again, or extract the videos of another disk, without closing the window.
@@ -192,6 +194,10 @@ v-gears-installer --verify --output ~/games/v-gears
 | `-y`, `--yes` | Continue when there are warnings or the audio tools are missing. Without it, the installer stops where the window would ask. |
 | `--strict` | End with exit status 3 if the installation finished with errors in its log. Useful in scripts that must not accept a partial installation. |
 | `--verify` | Check an installation instead of installing. See [Verify an installation](#verify-an-installation). |
+| `--copy-to-android` | Copy the installation to an Android phone connected with USB, with adb (the same as the "Copy to Android" button). The V-Gears app must be installed on the phone. See [Android port](ANDROID.md). |
+| `--device <serial>` | With `--copy-to-android`: the phone to copy to, when more than one is connected (see `adb devices`). |
+| `--package <name>` | With `--copy-to-android`: the app to copy to, `com.inigovalentin.vgears` (release) or `com.inigovalentin.vgears.debug`. Default: the one that is installed; with both installed it must be given. |
+| `--no-user` | With `--copy-to-android`: don't copy the settings and the saved games, which replace the ones on the phone. |
 | `--list-parts` | List the parts that can be installed. |
 | `--cli` | Use the command line, not the window. Any of the options above already implies it. |
 | `-h`, `--help` | Show the usage. |
@@ -318,12 +324,28 @@ It also reads `install.info`, the record that the installer keeps of the install
 
 The game checks the same record when it starts, and writes a warning if the data has to be installed again.
 
+## Copy to Android
+
+The Android app has no installer: the data is installed on the computer as usual and then copied to the phone, which takes about 2 GB per app. **Copy to Android** (next to **Verify install**), or `v-gears-installer --copy-to-android` (see [the arguments](#arguments)), does it with `adb`.
+
+Before copying:
+
+1. Install the V-Gears APK on the phone (`com.inigovalentin.vgears` for the release app, `com.inigovalentin.vgears.debug` for the debug one; both can be installed). The installer doesn't install it.
+2. Open the app once, so Android creates its folder. Without data it shows a message that says to install it from a computer.
+3. Install `adb` on the computer (on Debian, `sudo apt install adb`), enable the developer options of the phone, turn on **USB debugging** in them, connect the phone with a USB cable and accept the question about trusting the computer.
+
+The window looks for `adb` and for the phone, and explains what is missing. With more than one phone connected it asks for one, and with both apps installed it asks which one to copy to (in the command line, `--device` and `--package`). Then press **Copy to the phone** and wait for it to end. The settings and the saved games of the computer are copied too and replace the ones on the phone, unless you untick **Copy the settings and the saved games** (`--no-user`). Copying again updates the data after installing parts again.
+
+The files are copied as the `shell` user of adb, and some phones (seen on Android 16) don't let the app use them. The installer opens their permissions when the copy ends, so nothing else has to be done.
+
 ## Troubleshooting
 
 - **The installation can't start.** The installer lists what is wrong. The most common problems are an ISO that isn't the PC install disk, a directory without enough free space, and missing Ogre plugins.
 - **The sounds or the music are missing.** FFmpeg or TiMidity were not found or didn't work. Install them and run the installer again with only the sound effects and the music.
 - **The battles have no effects.** The *battle effects* part wasn't installed, or the log says that they can't be recorded: the installer needs the `ff7.exe` of the install disk, and only knows the one of the supported PC version. `--verify` reports missing effects.
 - **Warnings and errors in the log.** Some fields and models are skipped by known limitations of the converter, and some original files are dummies. A few dozen warnings and errors are normal. The full log is in `logs/installer.log`, and the log of Ogre in `logs/ogre.log`.
+- **Copy to Android doesn't find the phone.** `adb devices` has to list it as `device`: not `unauthorized` (accept the question on the phone) or empty (USB debugging is off, or the cable only charges).
+- **The Android app says it has no game data, or stops with "Permission denied".** The app has to be installed and opened once before copying, and the copy has to finish (it opens the permissions at the end). Copy again.
 - **Old or wrong files after reinstalling.** Install again with **Clean install** (`--clean`).
 - **The game says the data must be installed again.** The last installation didn't finish, or some parts were installed by an older installer. Run `v-gears-installer --verify` to see which, and install them again.
 

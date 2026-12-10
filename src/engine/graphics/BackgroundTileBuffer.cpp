@@ -19,6 +19,7 @@
 #include <OgreTextureUnitState.h>
 #include <OgreVertexIndexData.h>
 #include "BackgroundTileBuffer.h"
+#include "QuadShaders.h"
 
 void BackgroundLayerRanges::Clear(){
     for (Range& range : ranges_) range = Range();
@@ -46,6 +47,10 @@ BackgroundTileBuffer::BackgroundTileBuffer(
     CreateBuffer();
     material_ = Ogre::MaterialManager::getSingleton().create(material_name, "FIELDS");
     Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    // The programs do the colour of the vertices, the texture and the rejection of the transparent pixels.
+    QuadShaders::Apply(pass);
+#endif
     pass->setVertexColourTracking(Ogre::TVC_AMBIENT);
     pass->setCullingMode(Ogre::CULL_NONE);
     pass->setDepthCheckEnabled(true);
@@ -118,7 +123,12 @@ bool BackgroundTileBuffer::IsEmpty() const{return operation_.vertexData->vertexC
 void BackgroundTileBuffer::Draw(
   Ogre::SceneManager& scene_manager, Ogre::RenderSystem& render_system
 ){
-    scene_manager._setPass(material_->getTechnique(0)->getPass(0), true, false);
+    Ogre::Pass* pass = material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Use(scene_manager, render_system, pass, view_offset_);
+#else
+    scene_manager._setPass(pass, true, false);
+#endif
     render_system._render(operation_);
 }
 

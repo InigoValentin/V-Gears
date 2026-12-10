@@ -35,6 +35,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include "CliInstaller.h"
+#include "installer/steps/AndroidCopy.h"
 #include "installer/steps/DataInstaller.h"
 #include "installer/formats/DiskImage.h"
 #include "installer/steps/ExternalTools.h"
@@ -655,6 +656,107 @@ namespace{
         return CliInstaller::EXIT_FAILED;
     }
 
+    /**
+     * Copies an installation to an Android phone.
+     *
+     * @return The exit status.
+     */
+    int CopyToAndroid(const InstallCommandLine::Arguments& arguments){
+        const QString output = OutputDir(arguments);
+        if (output.isEmpty() || !QDir(output).exists()){
+            PrintError("The installation directory does not exist: " + output.toStdString());
+            return CliInstaller::EXIT_FAILED;
+        }
+        const ExternalTools::Tool adb = AndroidCopy::FindAdb();
+        if (!adb.usable){
+            PrintError("adb was not found. Install it (Debian and Ubuntu: 'sudo apt install adb'; macOS: 'brew install "
+                       "android-platform-tools'; Windows: the SDK Platform-Tools from "
+                       "https://developer.android.com/tools/releases/platform-tools) and run this again.");
+            return CliInstaller::EXIT_FAILED;
+        }
+        Print("Using " + adb.version + " (" + adb.path + ")");
+        const auto devices = AndroidCopy::ParseDevices(ExternalTools::Run(adb.path, {"devices", "-l"}, 30000).output);
+        std::vector<AndroidCopy::Device> ready;
+        for (const AndroidCopy::Device& device : devices){
+            if (device.Ready()){
+                if (arguments.device.empty() || arguments.device == device.serial) ready.push_back(device);
+            }
+            else Print(device.Label() + " is " + device.state + (device.state == "unauthorized"
+              ? ": accept 'Allow USB debugging?' on the screen of the phone." : "."));
+        }
+        if (ready.empty()){
+            PrintError(arguments.device.empty() ? "No phone was found." : "The phone " + arguments.device + " was not found.");
+            PrintError("Enable USB debugging on the phone (Settings > About phone: tap 'Build number' seven times; "
+                       "then Settings > System > Developer options > USB debugging), connect it with a USB cable that "
+                       "carries data, and allow the computer when the phone asks.");
+            return CliInstaller::EXIT_FAILED;
+        }
+        if (ready.size() > 1){
+            PrintError("There is more than one phone: choose one with --device <serial>.");
+            for (const AndroidCopy::Device& device : ready) PrintError("  " + device.Label());
+            return CliInstaller::EXIT_USAGE;
+        }
+        const AndroidCopy::Device& device = ready.front();
+        Print("Phone: " + device.Label());
+        const std::vector<std::string> installed = AndroidCopy::ParseInstalledPackages(ExternalTools::Run(
+          adb.path, {"-s", device.serial, "shell", "pm", "list", "packages", AndroidCopy::PACKAGE}, 20000
+        ).output);
+        std::string package = arguments.package;
+        if (package.empty()){
+            if (installed.size() > 1){
+                PrintError("The release and the debug apps are installed: choose one with --package "
+                           + std::string(AndroidCopy::PACKAGE) + " or --package " + AndroidCopy::DEBUG_PACKAGE + ".");
+                return CliInstaller::EXIT_USAGE;
+            }
+            if (!installed.empty()) package = installed.front();
+        }
+        if (package.empty() || std::find(installed.begin(), installed.end(), package) == installed.end()){
+            PrintError(
+              "The V-Gears app is not installed on the phone. Install the APK, open the app once and run this again."
+            );
+            return CliInstaller::EXIT_FAILED;
+        }
+        Print("App: " + package);
+        const std::string game_data = arguments.data_dir.empty()
+          ? InstallSteps::FindGameDataDir().toStdString() : arguments.data_dir;
+        const auto items = AndroidCopy::ListItems(output.toStdString(), game_data, arguments.copy_user);
+        if (items.empty()){
+            PrintError("There is nothing to copy: " + output.toStdString() + " has no game data.");
+            return CliInstaller::EXIT_FAILED;
+        }
+        Print(
+          "Copying " + std::to_string(AndroidCopy::TotalBytes(items) / (1024 * 1024)) + " MB from "
+          + QDir::toNativeSeparators(output).toStdString() + " to " + AndroidCopy::RemoteDirectory(package)
+        );
+        for (size_t i = 0; i < items.size(); ++ i){
+            Print("[" + std::to_string(i + 1) + "/" + std::to_string(items.size()) + "] " + items[i].target);
+            const ExternalTools::RunResult prepare = ExternalTools::Run(
+              adb.path, AndroidCopy::PrepareArguments(device.serial, items[i], package), 60000
+            );
+            if (!prepare.finished || prepare.exit_code != 0){
+                PrintError("adb could not prepare the folder in the phone: " + prepare.output);
+                return CliInstaller::EXIT_FAILED;
+            }
+            const ExternalTools::RunResult push = ExternalTools::Run(
+              adb.path, AndroidCopy::PushArguments(device.serial, items[i], package), -1
+            );
+            if (!push.finished || push.exit_code != 0){
+                PrintError("adb failed copying " + items[i].target + ": " + push.output);
+                return CliInstaller::EXIT_FAILED;
+            }
+        }
+        Print("Setting the permissions of the files");
+        const ExternalTools::RunResult permissions = ExternalTools::Run(
+          adb.path, AndroidCopy::PermissionArguments(device.serial, items, package), 600000
+        );
+        if (!permissions.finished || permissions.exit_code != 0){
+            PrintError("adb could not set the permissions of the files: " + permissions.output);
+            return CliInstaller::EXIT_FAILED;
+        }
+        Print("The game is on the phone. Open V-Gears there.");
+        return CliInstaller::EXIT_OK;
+    }
+
 }
 
 namespace{
@@ -701,6 +803,8 @@ namespace CliInstaller{
                 return EXIT_USAGE;
             case InstallCommandLine::Mode::VERIFY:
                 return Verify(arguments);
+            case InstallCommandLine::Mode::COPY_TO_ANDROID:
+                return CopyToAndroid(arguments);
             case InstallCommandLine::Mode::INSTALL:
                 std::signal(SIGINT, OnInterrupt);
                 std::signal(SIGTERM, OnInterrupt);
