@@ -159,6 +159,12 @@ namespace{
     constexpr uint32_t SUMMON_CAMERA_LOOK = 0xBEC850;
     /** A value those never have, to know if the effect moves the camera. */
     constexpr uint16_t NO_CAMERA = 0x7FFF;
+    /**
+     * The projection distance of the battle (the H of the PlayStation), and the one it has when the battle starts
+     * (0x429ACB). The battle gives it to the renderer every frame (0x42D8A1); some effects change it.
+     */
+    constexpr uint32_t PROJECTION_DISTANCE = 0xBF762C;
+    constexpr uint16_t DEFAULT_PROJECTION_DISTANCE = 0x200;
     /** The heights of what follows the creature are marked this much higher. */
     constexpr int FOLLOW_MARK = 20000;
     /**
@@ -958,6 +964,7 @@ namespace{
         }
         machine.WriteDword(RUNNING_FLAG, 1);
         machine.WriteDword(GAME_OBJECT, X86Machine::SCRATCH);
+        machine.WriteWord(PROJECTION_DISTANCE, DEFAULT_PROJECTION_DISTANCE);
         // The hits of Tifa's limits are numbered by themselves, and belong to the same effect.
         const unsigned int number = kind == Kind::LIMIT_HIT ? TIFA_LIMIT_EFFECT : effect;
         // Some effects share a function that picks them by the action (0x5C13F4).
@@ -1019,6 +1026,11 @@ namespace{
             machine.Call(RUN_MAIN);
             machine.Call(RUN_SECOND);
             if (impact_list) machine.Call(RUN_IMPACTS);
+            // The projection distance of this tick, when it changes.
+            const int projection = Signed(machine.ReadWord(PROJECTION_DISTANCE));
+            const int last_projection = recording.projection.empty()
+              ? DEFAULT_PROJECTION_DISTANCE : recording.projection.back().distance;
+            if (projection != last_projection) recording.projection.push_back({tick, projection});
             if (!has_creature) continue;
             const uint32_t actor = ACTORS + CREATURE * ACTOR_SIZE;
             const auto vector = [&](uint32_t address){

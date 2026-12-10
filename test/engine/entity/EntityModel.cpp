@@ -14,6 +14,10 @@
  */
 
 #include <boost/test/unit_test.hpp>
+#include <OgreManualObject.h>
+#include <OgreMaterialManager.h>
+#include <OgreTechnique.h>
+#include <OgrePass.h>
 #include "EngineHost.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/entity/EntityModel.h"
@@ -129,6 +133,33 @@ BOOST_AUTO_TEST_CASE(ResourcesAreReleased){
     model->ScriptSetAlpha(0.5f);
     model->ScriptSetTint(1, 0, 0);
     model->ReleaseResources();
+}
+
+BOOST_AUTO_TEST_CASE(TheLightsShadeTheColoursOfTheVertices){
+    // A model whose material takes the ambient colour from the vertices, like the ones of the installer.
+    Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().create("VertexColoured", "FIELD_MODELS");
+    material->getTechnique(0)->getPass(0)->setVertexColourTracking(Ogre::TVC_AMBIENT);
+    Ogre::ManualObject object("maker_vertex_coloured");
+    object.begin("VertexColoured", Ogre::RenderOperation::OT_LINE_LIST, "FIELD_MODELS");
+    object.position(0, 0, 0);
+    object.colour(0, 0, 1);
+    object.position(1, 0, 0);
+    object.colour(0, 0, 1);
+    object.end();
+    object.convertToMesh("vertex_coloured.mesh", "FIELD_MODELS");
+    host.entities->AddEntity("Coloured", "vertex_coloured.mesh", Ogre::Vector3(0, 0, 0), Ogre::Degree(0), 2);
+    EntityModel* coloured = dynamic_cast<EntityModel*>(host.entities->GetEntity("Coloured"));
+    BOOST_REQUIRE(coloured != nullptr);
+    // The diffuse colour comes from the vertices too: the lights don't make it whiter.
+    const Ogre::TrackVertexColourType tracking
+      = coloured->GetModel()->getSubEntity(0)->getMaterial()->getTechnique(0)->getPass(0)->getVertexColourTracking();
+    BOOST_CHECK((tracking & Ogre::TVC_AMBIENT) != 0);
+    BOOST_CHECK((tracking & Ogre::TVC_DIFFUSE) != 0);
+    // A material that doesn't take colours from the vertices stays as it is.
+    BOOST_CHECK_EQUAL(
+      model->GetModel()->getSubEntity(0)->getMaterial()->getTechnique(0)->getPass(0)->getVertexColourTracking(),
+      Ogre::TVC_NONE
+    );
 }
 
 BOOST_AUTO_TEST_SUITE_END()

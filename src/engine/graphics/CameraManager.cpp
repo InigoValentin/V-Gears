@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <iostream>
 #include <OgreRenderWindow.h>
 #include <OgreRoot.h>
@@ -33,7 +34,13 @@ namespace{
     const float FIELD_NEAR_CLIP = 0.001f;
     /// Near plane of the battle camera.
     const float BATTLE_NEAR_CLIP = 0.05f;
+    /// Height of the screen that the projection distance of the battle refers to.
+    const float BATTLE_SCREEN_HEIGHT = 240.0f;
 }
+
+// Distance of the projection plane of the battle, in pixels of a screen 240 high (set at 0x429ACB in ff7.exe and used
+// at 0x42D8A1).
+const float CameraManager::DEFAULT_BATTLE_PROJECTION = 512.0f;
 
 ConfigVar cv_cam_speed("camera_speed", "Camera speed", "0.02");
 
@@ -263,6 +270,7 @@ void CameraManager::StartBattleCamera(
     // camera needs the default ones, and a known orientation: lookAt depends on the current
     // orientation, so the camera would look different depending on where the battle started.
     fov_backup_ = camera_->getFOVy();
+    battle_projection_ = DEFAULT_BATTLE_PROJECTION;
     SetBattleCamera(position, orientation);
 
     /*Ogre::SceneNode* rootScene =
@@ -302,14 +310,17 @@ void CameraManager::SetBattleCameraUpright(
     // The battle scenes are big: with a plane this close there is too little depth precision for the far end, and the
     // models lose their far parts (phones show it most).
     camera_->setNearClipDistance(BATTLE_NEAR_CLIP);
-    camera_->setFOVy(Ogre::Radian(Ogre::Math::PI / 4.0f));
+    // ff7.exe turns the projection distance into a vertical field of view (0x6614ae): 2 * atan(240 / (2 * H)), about
+    // 26 degrees. The view is centred on the whole screen, and the battle UI covers its bottom.
+    camera_->setFOVy(Ogre::Radian(2.0f * Ogre::Math::ATan(BATTLE_SCREEN_HEIGHT / (2.0f * battle_projection_))));
     camera_->setPosition(position);
     camera_->setOrientation(Ogre::Quaternion(right, up, -direction));
-    // Compensation of the section of the screen that the battle UI covers: the camera moves down. It's
-    // proportional to the distance (4 units at about 60 from the scene), because the cameras of the
-    // effects go from very far to very close.
-    const float distance = (look_at - position).length();
-    camera_->move(Ogre::Vector3(0, 0, -0.066f * distance));
+}
+
+void CameraManager::SetBattleProjection(const float distance){
+    battle_projection_ = std::max(1.0f, distance);
+    if (module_ != Module::BATTLE) return;
+    camera_->setFOVy(Ogre::Radian(2.0f * Ogre::Math::ATan(BATTLE_SCREEN_HEIGHT / (2.0f * battle_projection_))));
 }
 
 void CameraManager::EndBattleCamera(){

@@ -193,10 +193,8 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
         void SetBattleCamera(const Ogre::Vector3 position, const Ogre::Vector3 orientation);
 
         /**
-         * Sets the battle camera, always with the Z axis of the scene pointing up.
-         *
-         * It also moves the camera down to compensate for the part of the screen that the battle
-         * interface covers.
+         * Sets the battle camera, always with the Z axis of the scene pointing up, and the field of view of the
+         * projection distance of the battle (see {@see SetBattleProjection}).
          *
          * @param[in] position Camera position.
          * @param[in] look_at Point the camera looks at.
@@ -212,6 +210,21 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
          * the top of it. All zeros if there is no camera.
          */
         std::tuple<float, float, float, float, float, float, float, float, float> ScriptGetView();
+
+        /**
+         * Sets the projection distance of the battle camera: the H of the PlayStation, for a screen 240 high. The
+         * battle starts with 512, and some effects change it (the summons zoom with it).
+         *
+         * Called from scripts.
+         *
+         * @param[in] distance The projection distance. Values below 1 are taken as 1.
+         */
+        void SetBattleProjection(const float distance);
+
+        /**
+         * The projection distance that the battles start with, 0x200 in ff7.exe (0x429ACB).
+         */
+        static const float DEFAULT_BATTLE_PROJECTION;
 
         /**
          * Projects a point of the scene into the coordinates of the UI.
@@ -324,6 +337,11 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
          * Field of view of the camera before a battle, restored when the battle ends.
          */
         Ogre::Radian fov_backup_;
+
+        /**
+         * The projection distance of the battle camera, see {@see SetBattleProjection}.
+         */
+        float battle_projection_ = DEFAULT_BATTLE_PROJECTION;
 
         /**
          * A backup of the field or world camera orientation for when the battle camera is active.

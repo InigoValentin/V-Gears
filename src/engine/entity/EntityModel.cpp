@@ -39,6 +39,35 @@
 #include "engine/entity/Glint.h"
 #include "engine/script/ScriptManager.h"
 
+namespace{
+
+    /**
+     * Makes the lights of the scene shade the colours of the vertices of a model, instead of adding white to them.
+     *
+     * The materials of the models take the ambient colour from the vertices, and leave the diffuse one white: the
+     * faces that look toward a light became whiter, whatever their colour was. With the diffuse colour from the
+     * vertices too, a face shows its colour fully lit at most.
+     *
+     * @param[in] entity The model.
+     */
+    void ShadeVertexColours(Ogre::Entity* entity){
+        if (entity == nullptr) return;
+        for (unsigned int s = 0; s < entity->getNumSubEntities(); ++ s){
+            const Ogre::MaterialPtr& material = entity->getSubEntity(s)->getMaterial();
+            if (material == nullptr) continue;
+            for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+                Ogre::Technique* technique = material->getTechnique(t);
+                for (unsigned short p = 0; p < technique->getNumPasses(); ++ p){
+                    Ogre::Pass* pass = technique->getPass(p);
+                    const Ogre::TrackVertexColourType tracking = pass->getVertexColourTracking();
+                    if (pass->getLightingEnabled() && (tracking & Ogre::TVC_AMBIENT) != 0)
+                        pass->setVertexColourTracking(tracking | Ogre::TVC_DIFFUSE);
+                }
+            }
+        }
+    }
+}
+
 EntityModel::EntityModel(
   const Ogre::String& name, const Ogre::String file_name, Ogre::SceneNode* node,
   const Ogre::String& resource_group
@@ -62,6 +91,7 @@ EntityModel::EntityModel(
     scene_manager = Ogre::Root::getSingleton().getSceneManager("Scene");
     resource_group_ = res_group;
     model_ = scene_manager->createEntity(name_, file_name, res_group);
+    ShadeVertexColours(model_);
     model_->setVisible(false);
     PlayAnimation(animation_default_, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
     model_node_->attachObject(model_);
@@ -201,6 +231,7 @@ bool EntityModel::ScriptAttachModel(
         return false;
     }
     attached_model_ = scene_manager->createEntity(name_ + "/" + bone_name + "/" + file, file, resource_group_);
+    ShadeVertexColours(attached_model_);
     // The vertices of an exported model already include the orientation of the root of its skeleton, the
     // same one the bone of this skeleton has. Undo it, or it would be applied twice.
     Ogre::Quaternion offset = Ogre::Quaternion::IDENTITY;

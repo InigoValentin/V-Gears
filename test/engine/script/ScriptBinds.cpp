@@ -239,6 +239,7 @@ BOOST_AUTO_TEST_CASE(CameraTimerTextInputAndScript){
     BOOST_CHECK_EQUAL(Try(R"(
         camera_manager:project_to_ui(0, 0, 0)
         camera_manager:get_view()
+        camera_manager:set_battle_projection(512)
         timer:set_timer(5) assert(timer:get_timer() == 5)
         timer:set_play_time(7) assert(timer:get_play_time() == 7)
         timer:get_game_time_total()

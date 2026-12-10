@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Battle
+
+- Omnislash, Tifa's limits and the other limits whose data picks a random target hit only enemies again. Only Roulette picks anyone, from both sides.
+- The battle camera sees as the one of the original does: ff7.exe uses a projection distance of 512 for a screen 240 high, a field of view of about 26 degrees, centred on the whole screen. It was a guess of 45 degrees, moved down for the battle menus, and everything looked about half as big. The shapes of the effects that are placed from the camera are in their place with it (Pandora's Box and Ultima).
+- The summons that zoom in the original (Bahamut, Neo Bahamut, Bahamut ZERO, Knights of the Round) change the field of view as they play. The data installer records when an effect changes the projection distance (battle effects, data version 28).
+- The lights of the scene shade the colours of the models instead of adding white to them: the faces that looked at the light were too white (the uniforms of the soldiers). Fields too.
+- The cursor of the battle commands is in the same place for the commands of the second and third columns as for the first.
+
+### Windows
+
+- The GCC and linker options are no longer passed to the resource compiler, which rejected them and stopped the build since the icons were added.
+
 ## 1.0.0
 
 Changes since 0.7.0. V-Gears runs on Android phones, and it has a new logo.

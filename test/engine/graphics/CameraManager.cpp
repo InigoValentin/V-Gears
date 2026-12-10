@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cmath>
 #include <boost/test/unit_test.hpp>
 #include "EngineHost.h"
 #include "engine/config/ConfigCmdHandler.h"
@@ -199,7 +200,18 @@ BOOST_AUTO_TEST_CASE(TheBattleCameraLooksAtThePointAndTheFieldOneComesBack){
     // It looks at the point, and the field of view is the one of the battle.
     const Ogre::Vector3 look = camera.GetCurrentCamera()->getOrientation() * Ogre::Vector3::NEGATIVE_UNIT_Z;
     BOOST_CHECK(look.y > 0.9f);
-    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), Ogre::Math::PI / 4.0f, 0.01f);
+    // The one of ff7.exe: a projection distance of 512 for a screen 240 high.
+    const float battle_fov = 2.0f * std::atan(240.0f / 1024.0f);
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), battle_fov, 0.01f);
+    // The effects change the projection distance: a longer one zooms in, and the cameras keep it.
+    camera.SetBattleProjection(1024);
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), 2.0f * std::atan(240.0f / 2048.0f), 0.01f);
+    camera.SetBattleCamera(Ogre::Vector3(0, -50, 10), Ogre::Vector3(0, 0, 0));
+    BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), 2.0f * std::atan(240.0f / 2048.0f), 0.01f);
+    // A distance of 0 doesn't break the camera.
+    camera.SetBattleProjection(0);
+    BOOST_CHECK(camera.GetCurrentCamera()->getFOVy().valueRadians() < Ogre::Math::PI);
+    camera.SetBattleProjection(CameraManager::DEFAULT_BATTLE_PROJECTION);
     // A camera on its target, or straight above it, does not fail.
     camera.SetBattleCamera(Ogre::Vector3(1, 1, 1), Ogre::Vector3(1, 1, 1));
     camera.SetBattleCamera(Ogre::Vector3(0, 0, 50), Ogre::Vector3(0, 0, 0));

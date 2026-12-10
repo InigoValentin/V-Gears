@@ -94,19 +94,20 @@
                 <text_area name="Cmd10" x="130" y="22%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
                 <text_area name="Cmd11" x="130" y="44%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
                 <text_area name="Cmd12" x="130" y="66%+5" width="100%-5" height="25%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
+                <!-- The cursor is 25 left of the text of its command, in every column (they are 60 apart). -->
                 <sprite name="Cursor" image="icons/cursor.png" x="132" y="99" width="24" height="16" visible="true">
                     <animation name="Position1" length="0" x="0:-15" y="0:0%+7" />
                     <animation name="Position2" length="0" x="0:-15" y="0:22%+7" />
                     <animation name="Position3" length="0" x="0:-15" y="0:44%+7" />
                     <animation name="Position4" length="0" x="0:-15" y="0:66%+7" />
-                    <animation name="Position5" length="0" x="0:35" y="0:0%+7" />
-                    <animation name="Position6" length="0" x="0:35" y="0:22%+7" />
-                    <animation name="Position7" length="0" x="0:35" y="0:44%+7" />
-                    <animation name="Position8" length="0" x="0:35" y="0:66%+7" />
-                    <animation name="Position9" length="0" x="0:80" y="0:0%+7" />
-                    <animation name="Position10" length="0" x="0:80" y="0:22%+7" />
-                    <animation name="Position11" length="0" x="0:80" y="0:44%+7" />
-                    <animation name="Position12" length="0" x="0:80" y="0:66%+7" />
+                    <animation name="Position5" length="0" x="0:45" y="0:0%+7" />
+                    <animation name="Position6" length="0" x="0:45" y="0:22%+7" />
+                    <animation name="Position7" length="0" x="0:45" y="0:44%+7" />
+                    <animation name="Position8" length="0" x="0:45" y="0:66%+7" />
+                    <animation name="Position9" length="0" x="0:105" y="0:0%+7" />
+                    <animation name="Position10" length="0" x="0:105" y="0:22%+7" />
+                    <animation name="Position11" length="0" x="0:105" y="0:44%+7" />
+                    <animation name="Position12" length="0" x="0:105" y="0:66%+7" />
                 </sprite>
             </widget>
             <!-- Change (left of the commands) and Defend (right of them) have a window with one option each. -->

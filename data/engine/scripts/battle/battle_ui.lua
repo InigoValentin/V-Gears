@@ -5707,8 +5707,9 @@ UiContainer.BattleUi = {
             self:update_action(timer:get_game_time_total())
             return
         end
-        -- The attacks that pick one target at random (Roulette) hit any of the living combatants, from both sides.
-        if attack.target ~= nil and attack.target.random == 1 and not revives then
+        -- The attacks that pick one target at random in all the rows (Roulette) hit any of the living combatants, from
+        -- both sides. Only the random flag (Omnislash, Tifa's limits, Comet2...) stays among the enemies.
+        if attack.target ~= nil and attack.target.random == 1 and attack.target.all_rows == 1 and not revives then
             local candidates = {}
             for _, side in ipairs({Battle.TargetGroup.PARTY, Battle.TargetGroup.ENEMIES}) do
                 local group = side == Battle.TargetGroup.PARTY and self.party or self.enemies

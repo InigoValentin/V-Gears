@@ -312,7 +312,8 @@ void ScriptManager::InitBinds(){
       "CameraManager",
       "set_camera", &CameraManager::ScriptSetCamera,
       "project_to_ui", &CameraManager::ScriptProjectToUi,
-      "get_view", &CameraManager::ScriptGetView
+      "get_view", &CameraManager::ScriptGetView,
+      "set_battle_projection", &CameraManager::SetBattleProjection
     );
 
     // Commands for the savemap handler.
