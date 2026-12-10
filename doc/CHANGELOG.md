@@ -27,6 +27,10 @@
 
 - A new game starts with the real data of the game: the test items, money, materia, equipment and stats (`debug_data.lua`) are only given by the test entries of the begin menu (Quick map, World map test and Test Battle), as are the debug options of the world map. The HP and MP of the test data are filled up to the maximums (they were 99999).
 
+### Android
+
+- The window has a depth buffer of 24 bits, as on the desktop: Ogre took one of 16 bits, because the ones of 24 bits have 8 bits of stencil and it allowed none, and the tiles of the fields far away were drawn over the models. The log says the bits of the buffers of the window.
+
 ### Windows
 
 - The GCC and linker options are no longer passed to the resource compiler, which rejected them and stopped the build since the icons were added.

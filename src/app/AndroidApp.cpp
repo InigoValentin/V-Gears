@@ -29,6 +29,8 @@
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
+#include <EGL/egl.h>
+#include <OgreLogManager.h>
 #include <OgreMaterialManager.h>
 #include <OgreResourceGroupManager.h>
 #include <OgreStringConverter.h>
@@ -329,6 +331,25 @@ namespace VGears{
             viewport->setMaterialScheme(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
         }
 
+        /// Writes in the log how many bits the depth and stencil buffers of the window have, which the device chooses.
+        void LogDepthBits(){
+            const EGLDisplay display = eglGetCurrentDisplay();
+            const EGLContext context = eglGetCurrentContext();
+            EGLint config_id = 0;
+            if (display == EGL_NO_DISPLAY || context == EGL_NO_CONTEXT
+              || !eglQueryContext(display, context, EGL_CONFIG_ID, &config_id)) return;
+            const EGLint attributes[] = {EGL_CONFIG_ID, config_id, EGL_NONE};
+            EGLConfig config;
+            EGLint count = 0;
+            if (!eglChooseConfig(display, attributes, &config, 1, &count) || count < 1) return;
+            EGLint depth = 0, stencil = 0;
+            eglGetConfigAttrib(display, config, EGL_DEPTH_SIZE, &depth);
+            eglGetConfigAttrib(display, config, EGL_STENCIL_SIZE, &stencil);
+            Ogre::LogManager::getSingleton().logMessage(
+              "Window depth buffer: " + std::to_string(depth) + " bits, stencil: " + std::to_string(stencil) + " bits"
+            );
+        }
+
         Ogre::RenderWindow* CreateRenderWindow(Ogre::Root* root, const std::string& title){
             if (g_app == nullptr || g_app->window == nullptr) return nullptr;
             if (g_config == nullptr){
@@ -340,12 +361,16 @@ namespace VGears{
               reinterpret_cast<size_t>(g_app->window)
             );
             parameters["androidConfig"] = Ogre::StringConverter::toString(reinterpret_cast<size_t>(g_config));
-            // The default is a 16 bit depth buffer, too coarse for the near and far planes of the game.
+            // The default is a 16 bit depth buffer, too coarse for the near and far planes of the game: the tiles of the
+            // fields far away were drawn over the models. The 24 bit ones come with 8 bits of stencil (Adreno), and Ogre
+            // leaves out the configurations with more stencil than the maximum, which is 0 if it is not given.
             parameters["maxDepthBufferSize"] = "24";
+            parameters["maxStencilBufferSize"] = "8";
             // Keeps the GL context when the surface is lost, so the resources don't have to be loaded again.
             parameters["preserveContext"] = "true";
             g_window = root->createRenderWindow(title, 0, 0, false, &parameters);
             g_has_surface = true;
+            LogDepthBits();
             if (g_window != nullptr) g_controls = std::make_unique<AndroidTouchControls>(g_window);
             return g_window;
         }
