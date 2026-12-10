@@ -194,12 +194,16 @@ namespace VGears{
         add(CROSS, "CONFIRM", OIS::KC_RETURN, gray, 1, Ogre::Vector2(-column, 0.80f), button_radius, "A");
         add(CIRCLE, "CANCEL", OIS::KC_ESCAPE, gray, 1, Ogre::Vector2(column, 0.80f), button_radius, "C");
         add(RUN, "run", OIS::KC_Z, gray, 1, Ogre::Vector2(0, 0.46f), 0.055f);
-        add(RIGHT_SHOULDER, "R1", OIS::KC_PGDOWN, gray, 1, Ogre::Vector2(0, 0.10f), 0.09f);
-        add(SELECT, "SELECT", OIS::KC_V, gray, 1, Ogre::Vector2(0, 0.22f), 0.045f);
-        add(START, "START", OIS::KC_P, gray, 1, Ogre::Vector2(0, 0.32f), 0.045f);
-        add(LEFT_SHOULDER, "L1", OIS::KC_PGUP, gray, -1, Ogre::Vector2(-0.075f, 0.10f), 0.09f);
+        // L2 and R2 are on top of L1 and R1, as big, with << and >> in place of the arrow (the world map changes its view
+        // with them).
+        add(RIGHT_SHOULDER, "R2", OIS::KC_END, gray, 1, Ogre::Vector2(0, 0.07f), 0.09f, ">>");
+        add(RIGHT_SHOULDER, "R1", OIS::KC_PGDOWN, gray, 1, Ogre::Vector2(0, 0.175f), 0.09f);
+        add(SELECT, "SELECT", OIS::KC_V, gray, 1, Ogre::Vector2(0, 0.27f), 0.045f);
+        add(START, "START", OIS::KC_P, gray, 1, Ogre::Vector2(0, 0.35f), 0.045f);
+        add(LEFT_SHOULDER, "L2", OIS::KC_HOME, gray, -1, Ogre::Vector2(-0.075f, 0.07f), 0.09f, "<<");
+        add(LEFT_SHOULDER, "L1", OIS::KC_PGUP, gray, -1, Ogre::Vector2(-0.075f, 0.175f), 0.09f);
         // Shows or hides the panel of debug keys, next to L1. It has no key.
-        add(DEBUG, nullptr, OIS::KC_UNASSIGNED, Ogre::ColourValue(1.0f, 0.75f, 0.3f), -1, Ogre::Vector2(0.13f, 0.10f), 0.045f);
+        add(DEBUG, nullptr, OIS::KC_UNASSIGNED, Ogre::ColourValue(1.0f, 0.75f, 0.3f), -1, Ogre::Vector2(0.13f, 0.07f), 0.045f);
 
         buffer_ = QuadWriter::CreateBuffer(operation_, MAX_VERTICES);
         operation_.vertexData->vertexCount = 0;
@@ -531,6 +535,10 @@ namespace VGears{
                   centre + Ogre::Vector2(-half_width, -half_height), centre + Ogre::Vector2(half_width, -half_height),
                   centre + Ogre::Vector2(half_width, half_height), centre + Ogre::Vector2(-half_width, half_height), fill
                 );
+                if (control.letter != nullptr){
+                    Text(control.letter, centre, std::max(1.0f, std::floor(half_height * 1.2f / 7.0f)), strong);
+                    break;
+                }
                 const float sign = control.symbol == LEFT_SHOULDER ? -1.0f : 1.0f;
                 const Ogre::Vector2 tip = centre + Ogre::Vector2(sign * half_height * 0.8f, 0);
                 const Ogre::Vector2 base = centre - Ogre::Vector2(sign * half_height * 0.5f, 0);

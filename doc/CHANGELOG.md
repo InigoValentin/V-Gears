@@ -10,6 +10,19 @@
 - The lights of the scene shade the colours of the models instead of adding white to them: the faces that looked at the light were too white (the uniforms of the soldiers). Fields too.
 - The cursor of the battle commands is in the same place for the commands of the second and third columns as for the first.
 
+### World map
+
+- The camera sees as the one of the original does, with the views of ff7.exe: the default one is high (2.44 units away, 48 degrees over the ground) and looks north, and the other one is low (1.71 units, 22 degrees) and turns. L1 and R1 change to the low one and turn it, and L2 and R2 change between both. The lens is the one of the game (a field of view of 33 degrees, it was 45), and in the low view the player is drawn below the middle of the screen. The Highwind has its own camera: closer, with a wider lens, and lower the higher it flies. The camera looks at the feet of the player, not at the middle. The view is saved with the game.
+- The ground bends down further from the camera, as ff7.exe does (0x75525d): the world looks round and the far land goes under the horizon. It is done by shaders of the terrain, which draw its texture and fog too. The models go down with it, as the ground under them.
+- When the player can't go straight on, they go 60 degrees to a side if they can, so it is easy to follow coasts and rivers (not in the original). On foot, in the Chocobo, the Buggy, the Tiny Bronco and the submarine, on the surface and under the water; not in the Highwind.
+- Under the water the Gelnika can be entered: its script runs all the time, as the one of the other submarine, and neither of them stops the submarine any more, which never got near enough. The Gelnika and the Key to the Ancients also work when the story has not given a submarine (V-Gears gives one anyway): the scripts of WM2 take it as the blue one.
+- The sky is drawn on the screen as ff7.exe does: its horizon is below the far land, which bends down, and not at the horizon of a flat world, so the sky and the clouds are seen with the low camera. On Android the sky was white: it has the colours of the game now.
+- The scripts that move the camera use the angle as ff7.exe does (it was 6 degrees too high in the default view, and much more in the others).
+
+### Controls
+
+- L2 and R2 have keys (Home and End by default, and the triggers of a gamepad), a row in the controller settings and buttons on Android, on top of L1 and R1 (with << and >>). Running with a gamepad is a click of a stick now (it was L2 and R2).
+
 ### Windows
 
 - The GCC and linker options are no longer passed to the resource compiler, which rejected them and stopped the build since the icons were added.

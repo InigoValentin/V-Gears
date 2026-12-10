@@ -345,7 +345,6 @@ namespace VGears {
             return;
         }
         sky_.Show(sky_meteor_);
-        sky_.Update(camera->getDerivedPosition());
 
         InputManager& input = InputManager::getSingleton();
         const bool select_pressed = input.IsGameEventPressed("SELECT");

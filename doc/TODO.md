@@ -226,9 +226,28 @@ chosen by eye.
   so are the place and size of the Meteor and how much the clouds let be seen through them.
 - The map over the screen: its sizes and transparency are not the original ones, it only marks the player and where
   the camera looks, and the second image of the game (`midlmap2`) is not used.
-- The camera of the scripts: the tilt is read as an angle over the ground, and the sense of the turns and angles
-  has not been compared with the original. The scenes that only show the view travelling (view 10) hide the
-  Highwind, which is not known to be how ff7.exe does it.
+- The camera of the scripts: the sense of the turns and angles has not been compared with the original. The scenes
+  that only show the view travelling (view 10) hide the Highwind, which is not known to be how ff7.exe does it.
+- The camera (since 2026-12-10 the views, lens and rows of ff7.exe, `WorldmapConstants.h`): the camera of the
+  Highwind looks lower when it flies higher, which takes the heights of the game to grow up as in the scripts (if
+  they grow down it should look higher). The Highwind can't fly as high as in the original yet
+  (`HIGHWIND_MAX_HEIGHT` is a guess), so its angle can't be the same at the top. ff7.exe also takes another vehicle
+  (type 5 at +0x50 of the entity, with the bit 0x80 of +0x51, 0x75c724) to the camera of the Highwind, which is not
+  known and doesn't have it here. The submarine of WM2 has the low view, not the one of the Highwind, and the
+  camera of both stays behind them as before (how ff7.exe turns it in flight, 0x745b20, is not worked out). How
+  fast the view turns back to the north is a guess (as the rest of the camera moves). The view at the start of a
+  new game (0) and the Warship scenes (the `scene` camera of `world_settings.lua`, set by eye) are not from the
+  exe.
+- The bend of the ground (`WorldmapBend`): the part to the sides takes the pixels of the 640 x 480 screen of ff7.exe
+  (mode 2 at 0x741d0b; in the 320 x 240 modes it would be half). The models are lowered as the ground under them, not with
+  the formula of ff7.exe for them (0x75914a, at 0x759858), which takes them at the height of the player and without
+  the cross term of the ground: with it they floated over the ground (its units were not clear either). The particles (0x75238e) are not lowered. How many blocks of the map ff7.exe draws is not known (V-Gears draws up to the fog of `world_settings.lua`). Not tried
+  with a render system without shaders: the terrain is drawn flat if they can't be compiled.
+- WM2 reads the bit 6787 (the blue submarine) as set when neither submarine bit is (`world_vm.lua`), because the
+  module gives a submarine that the story may not have. It can go when the vehicles depend on the story.
+- The sky of the world map (`WorldmapSky`) is drawn on the screen as ff7.exe does (0x74a2c0, 0x74a958), but the turn
+  of the screen (0xdd8158) is not applied, and the clouds are half transparent where ff7.exe draws them at half
+  brightness (0x74a5e8) with a blending that is not decoded.
 - The distance to wait after a battle (`WorldEvents.rearm_distance`).
 - Walking into the Diamond Weapon and the rock: the shapes are the ones of ff7.exe, but their models don't stop
   the player on foot here, so the player walks into them.

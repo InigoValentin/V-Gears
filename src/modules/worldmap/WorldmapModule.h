@@ -134,9 +134,10 @@ namespace VGears {
             /// Sets a movement speed (world units per second) by name: walk, chocobo, buggy, tiny_bronco,
             /// highwind or submarine (WorldMapSettings.speed in world_settings.lua).
             void SetSpeed(const char* name, const float speed);
-            /// Sets the camera of a vehicle by name (the ones of the speeds, and submarine_underwater for the
-            /// submarine of WM2): distance to the vehicle in world units and angle over the ground in degrees
-            /// (WorldMapSettings.camera in world_settings.lua).
+            /// Sets the camera of a vehicle by name (the ones of the speeds, submarine_underwater for the submarine
+            /// of WM2 and scene for the entities of the scenes): distance to the vehicle in world units and angle
+            /// over the ground in degrees (WorldMapSettings.camera in world_settings.lua). It replaces the views of
+            /// ff7.exe for that vehicle.
             void SetCamera(const char* name, const float distance, const float pitch_degrees);
 
             /**
@@ -213,6 +214,18 @@ namespace VGears {
             float GetCameraYaw() const;
             /// Sets the rotation of the camera around the active entity, in radians.
             void SetCameraYaw(const float yaw);
+
+            /// View of the camera (see CAMERA_VIEW_TILTS): 0 high and to the north, 1 low and to the north, 2 low
+            /// and turned with L1 and R1, 3 the one of the Highwind.
+            int GetCameraView() const;
+
+            /**
+             * Changes the view of the camera, which moves to it. Views 0 and 1 turn back to the north, but not in
+             * the snow map (WM3).
+             *
+             * @param[in] view 0 to 3, the higher bits are ignored.
+             */
+            void SetCameraView(const int view);
             /**
              * Sets the height of an entity that the scripts move up and down.
              *
@@ -514,6 +527,15 @@ namespace VGears {
              */
             bool UpdateWalking(::Entity* active_entity, EntityModel* active_model, const Ogre::Real delta_time);
 
+            /**
+             * Tells if an entity that the player controls goes a bit to a side when it can't go straight (SLIDE_ANGLE): on
+             * foot and in every vehicle but the Highwind.
+             *
+             * @param[in] entity The entity that the player controls.
+             * @return True if it can go to a side.
+             */
+            bool CanSlide(const ::Entity* entity) const;
+
             /// Snow map (WM3): puts a pole where the player is (only 4 poles exist, the oldest goes away).
             void PlaceSnowPole();
             bool FindWalkableSurface(
@@ -676,6 +698,25 @@ namespace VGears {
             int map_id_;
             /// Rotation of the camera around the active entity, in radians. Positive is to the right.
             float camera_yaw_;
+            /// View of the camera (see CAMERA_VIEW_TILTS). It is kept between maps, and saved.
+            int camera_view_ = 0;
+            /// True while the camera turns back to the north (after a change to view 0 or 1).
+            bool camera_to_north_ = false;
+            /// True while L2 or R2 were pressed in the last frame.
+            bool camera_toggle_was_pressed_ = false;
+            /// Distance of the camera to the entity, in world units, and angle over the ground, in radians, as they
+            /// move to the ones of the view.
+            float camera_distance_ = 0.0f;
+            float camera_pitch_ = 0.0f;
+            /// Row of the screen (of 240) where the entity is, as it moves to the one of the view.
+            float camera_row_ = 120.0f;
+            /// Height of the entity that the camera looks at, which follows the real one slowly.
+            float camera_height_ = 0.0f;
+            /// From 0 to 1 while the camera changes to the one of the Highwind, and back.
+            float camera_flight_progress_ = 0.0f;
+
+            /// Side (1 or -1) that the player went to the last time that it couldn't go straight.
+            float slide_side_ = 1.0f;
             /// True while the active entity is a flying vehicle.
             bool flight_active_;
             /// Flying vehicle that the flight state belongs to.
@@ -759,6 +800,19 @@ namespace VGears {
              * @param[in] visible True if the map is seen.
              */
             void ApplyFog(const bool visible);
+
+            /**
+             * Lowers the models with the ground, which bends down further away.
+             *
+             * @param[in] camera The camera, placed for the frame.
+             * @param[in] active_entity The entity of the player, which is not lowered.
+             * @param[in] bend_start Where the ground starts to bend, as in {@see WorldmapBend::Set}.
+             * @param[in] pixels_per_unit Pixels of the screen for a unit of x / depth, as in {@see WorldmapBend::Set}.
+             */
+            void LowerModels(
+              const Ogre::Camera* camera, const ::Entity* active_entity, const float bend_start,
+              const float pixels_per_unit
+            );
 
             /**
              * Keeps a map that wraps around as if it had no edges: puts the active entity back inside of

@@ -198,6 +198,8 @@ void CameraManager::ClearWorld(){
 
 void CameraManager::SetCameraFree(const bool enable){
     camera_free_ = enable;
+    // The world map moves the projection (it sets it in every frame): nothing else does.
+    camera_->setFrustumOffset(Ogre::Vector2::ZERO);
     // Undo what the free camera moved and rotated.
     if (!camera_free_){
         Ogre::SceneNode* root
@@ -270,6 +272,9 @@ void CameraManager::StartBattleCamera(
     // camera needs the default ones, and a known orientation: lookAt depends on the current
     // orientation, so the camera would look different depending on where the battle started.
     fov_backup_ = camera_->getFOVy();
+    // The world map moves the projection to put the player under the middle of the screen. The world map sets it
+    // again in every frame, so it is not restored after the battle.
+    camera_->setFrustumOffset(Ogre::Vector2::ZERO);
     battle_projection_ = DEFAULT_BATTLE_PROJECTION;
     SetBattleCamera(position, orientation);
 
@@ -351,7 +356,8 @@ void CameraManager::SetMovieCamera(
     camera_->setPosition(position);
     camera_->setOrientation(orientation);
     camera_->setFOVy(fov);
-    // The movie fills the screen: it doesn't scroll.
+    // The movie fills the screen: it doesn't scroll, nor has the projection of the world map moved.
+    camera_->setFrustumOffset(Ogre::Vector2::ZERO);
     camera_->resetFrustumExtents();
 }
 
