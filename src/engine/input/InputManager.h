@@ -245,7 +245,7 @@ class InputManager : public Manager, public Ogre::Singleton<InputManager>{
 
         /**
          * Binds the directions of the menus (game events "Up", "Down", "Left" and "Right") to the
-         * arrow keys, if the configuration doesn't bind them.
+         * arrow keys, run to Z, and L2 and R2 to Home and End, if the configuration doesn't bind them.
          */
         void EnsureDefaultGameEvents();
 

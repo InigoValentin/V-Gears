@@ -298,7 +298,9 @@ std::string InputManager::ScriptGetDefaultGameEventKeys(const char* event) const
 void InputManager::EnsureDefaultGameEvents(){
     const struct{const char* event; OIS::KeyCode key;} defaults[] = {
       {"Up", OIS::KC_UP}, {"Down", OIS::KC_DOWN}, {"Left", OIS::KC_LEFT}, {"Right", OIS::KC_RIGHT},
-      {"run", OIS::KC_Z}
+      {"run", OIS::KC_Z},
+      // L2 and R2 came later than the config.cfg of older installs (the world map changes its view with them).
+      {"L2", OIS::KC_HOME}, {"R2", OIS::KC_END}
     };
     for (const auto& entry : defaults){
         if (ScriptGetGameEventKeys(entry.event).empty()){

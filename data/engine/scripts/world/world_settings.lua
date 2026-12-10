@@ -17,12 +17,6 @@ local speed = {
     zolom = BASE * 1.25,
 }
 
--- The camera that the module had: 2.7 units from the vehicle, 33.7 degrees over the ground (the offset
--- 1.5 up and 2.25 back). It is the distance that was good for the fastest vehicle.
-local DISTANCE = 2.0
-local PITCH = 33.7
--- A bit more parallel to the ground, for the vehicles that fly.
-local FLIGHT_PITCH = 20
 WorldMapSettings = {
     speed = speed,
 
@@ -44,16 +38,13 @@ WorldMapSettings = {
     -- is repeated up to 24 units away at least, so a longer one shows its far end. finish 0 for no fog.
     fog = {start = 8, finish = 24},
 
-    --- Camera: distance to the vehicle (world units) and angle over the ground (degrees), by vehicle.
-    -- submarine_underwater is the submarine in WM2 and submarine the one that floats in WM0.
+    --- Camera: distance to the vehicle (world units) and angle over the ground (degrees), by vehicle. The ones
+    -- that are not here use the views of ff7.exe, with its lens (WorldmapConstants.h): the high view, 2.44 units
+    -- away and 48.2 degrees over the ground, the low one, 1.71 units and 21.8 degrees (L2 and R2 change between
+    -- them), and the one of the Highwind, 0.98 units with a wider lens and an angle that depends on its height.
+    -- The names are walk, chocobo, buggy, tiny_bronco, highwind, submarine (the one that floats in WM0),
+    -- submarine_underwater (the submarine in WM2) and scene.
     camera = {
-        walk = {distance = 1.35, pitch = PITCH},
-        chocobo = {distance = DISTANCE, pitch = PITCH},
-        buggy = {distance = DISTANCE, pitch = PITCH},
-        tiny_bronco = {distance = DISTANCE, pitch = PITCH},
-        highwind = {distance = DISTANCE, pitch = FLIGHT_PITCH},
-        submarine = {distance = DISTANCE, pitch = PITCH},
-        submarine_underwater = {distance = DISTANCE, pitch = FLIGHT_PITCH},
         -- The entity of a scripted scene (the Warship).
         scene = {distance = 1.25, pitch = 25},
     },

@@ -146,8 +146,10 @@ namespace VGears{
                     case AKEYCODE_BUTTON_SELECT: return OIS::KC_V;
                     case AKEYCODE_BUTTON_L1: case AKEYCODE_PAGE_UP: return OIS::KC_PGUP;
                     case AKEYCODE_BUTTON_R1: case AKEYCODE_PAGE_DOWN: return OIS::KC_PGDOWN;
-                    // Run.
-                    case AKEYCODE_BUTTON_R2: case AKEYCODE_BUTTON_L2: case AKEYCODE_Z: return OIS::KC_Z;
+                    case AKEYCODE_BUTTON_L2: case AKEYCODE_MOVE_HOME: return OIS::KC_HOME;
+                    case AKEYCODE_BUTTON_R2: case AKEYCODE_MOVE_END: return OIS::KC_END;
+                    // Run: a click of a stick.
+                    case AKEYCODE_BUTTON_THUMBL: case AKEYCODE_BUTTON_THUMBR: case AKEYCODE_Z: return OIS::KC_Z;
                     default: return OIS::KC_UNASSIGNED;
                 }
             }

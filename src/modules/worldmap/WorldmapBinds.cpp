@@ -45,6 +45,8 @@ namespace VGears{
           "move_entity", &WorldmapModule::MoveEntity,
           "get_camera_yaw", &WorldmapModule::GetCameraYaw,
           "set_camera_yaw", &WorldmapModule::SetCameraYaw,
+          "get_camera_view", &WorldmapModule::GetCameraView,
+          "set_camera_view", &WorldmapModule::SetCameraView,
           "get_snow_pole_name", &WorldmapModule::GetSnowPoleName,
           "place_snow_pole", &WorldmapModule::PlaceSnowPoleAt,
           "set_terrain_progress", &WorldmapModule::SetTerrainProgress,

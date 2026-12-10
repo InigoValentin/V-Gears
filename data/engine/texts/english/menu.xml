@@ -257,6 +257,8 @@
     <text name="ConfigMenuControlStart"><colour value="0 0.8 1">Start</colour></text>
     <text name="ConfigMenuControlL1"><colour value="0 0.8 1">L1</colour></text>
     <text name="ConfigMenuControlR1"><colour value="0 0.8 1">R1</colour></text>
+    <text name="ConfigMenuControlL2"><colour value="0 0.8 1">L2</colour></text>
+    <text name="ConfigMenuControlR2"><colour value="0 0.8 1">R2</colour></text>
     <text name="ConfigMenuControlRun"><colour value="0 0.8 1">Run</colour></text>
     <text name="ConfigMenuHelp12">Choose whether the game runs in a window or in full screen</text>
     <text name="ConfigMenuHelp13">Press the new key for this action. Esc cancels</text>

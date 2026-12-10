@@ -22,6 +22,70 @@ namespace VGears {
     /// Rotation speed of the camera with L1 and R1, in radians per second.
     static const float CAMERA_ROTATION_SPEED = 1.5f;
 
+    /*
+     * The camera of ff7.exe. Its units: a distance of 4096 is a world unit (a mesh is 8192), and an angle of 4096 is a
+     * whole turn. The camera looks at the active entity (its height is smoothed) from `distance`, turned around X by
+     * `tilt` (0x744a8e): 2048 looks parallel to the ground, and each unit less looks more down, so the angle over the
+     * ground is (2048 - tilt) * 360 / 4096 degrees.
+     *
+     * There are 4 views (0xdeda9c). 0 is the default one, high and far, and always looks north. 1 is low and close, and
+     * also looks north. 2 is low and close, and turns with L1 and R1. 3 is the one of the Highwind. L1 and R1 change
+     * view 0 or 1 to 2, and L2 or R2 change between 0 and 2 (0x744c08), but not in WM2 (always 2), in WM3 nor in the
+     * Highwind.
+     */
+
+    /// Tilt of each view (0x95b118).
+    static const float CAMERA_VIEW_TILTS[4] = {1500.0f, 1800.0f, 1800.0f, 1800.0f};
+
+    /// Distance of each view (0x95b128).
+    static const float CAMERA_VIEW_DISTANCES[4] = {10000.0f, 7000.0f, 7000.0f, 4000.0f};
+
+    /// The view of the Highwind.
+    static const int CAMERA_FLIGHT_VIEW = 3;
+
+    /**
+     * Tilt of the camera of the Highwind, before the height of the Highwind is added to it (in the units of the game,
+     * divided by 32), at 0x745d58.
+     */
+    static const float CAMERA_FLIGHT_TILT = 1750.0f;
+
+    /**
+     * Projection distance H (0x95b0a0), in pixels of a screen 240 high: the vertical field of view is
+     * 2 * atan(120 / H), 33.4 degrees.
+     */
+    static const float CAMERA_PROJECTION = 400.0f;
+
+    /// Projection distance H of the Highwind (0x745a3d), a field of view of 61.9 degrees.
+    static const float CAMERA_FLIGHT_PROJECTION = 200.0f;
+
+    /**
+     * Row of the screen (of 240) where the active entity is in view 0 (the centre), the other views (0x7435cc) and the
+     * Highwind (0x745a3d).
+     */
+    static const float CAMERA_VIEW_0_ROW = 120.0f;
+    static const float CAMERA_VIEW_ROW = 160.0f;
+    static const float CAMERA_FLIGHT_ROW = 90.0f;
+
+    /**
+     * What ff7.exe keeps of the old value each frame (at 30 frames per second) when it moves the camera to a new one:
+     * the tilt, the distance and the row move a quarter of the way (0x745c6e), the height of the entity an eighth.
+     */
+    static const float CAMERA_KEEP = 0.75f;
+    static const float CAMERA_HEIGHT_KEEP = 0.875f;
+
+    /**
+     * Seconds that the camera takes to change to the one of the Highwind and back (0x745b48: it speeds up to the
+     * middle and slows down, 16 frames).
+     */
+    static const float CAMERA_FLIGHT_BLEND_TIME = 16.0f / 30.0f;
+
+    /**
+     * Where the ground starts to go down (WorldmapBend): a quarter of the depth in front of the camera, in units of the
+     * game (0xdf5bc0, set at 0x745a3d: 5000, and 2500 with the Highwind).
+     */
+    static const float CAMERA_BEND_START = 5000.0f;
+    static const float CAMERA_FLIGHT_BEND_START = 2500.0f;
+
     /// Closest distance of the flying vehicles to the ground.
     static const float FLIGHT_MIN_CLEARANCE = 0.1f;
 
@@ -41,4 +105,11 @@ namespace VGears {
      * ceiling.
      */
     static const bool UNDERWATER_HEIGHT_LIMIT_ENABLED = true;
+
+    /**
+     * Degrees to a side that the player tries to go when it can't go straight, so it follows coasts and rivers. Not in
+     * the original game.
+     */
+    static const float SLIDE_ANGLE = 60.0f;
+
 }

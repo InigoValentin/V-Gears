@@ -1,5 +1,6 @@
 # Sources of this folder (see vgears_sources in src/CMakeLists.txt).
 vgears_sources(
+    WorldmapBend.cpp
     WorldmapBinds.cpp
     WorldmapData.cpp
     WorldmapEncounters.cpp

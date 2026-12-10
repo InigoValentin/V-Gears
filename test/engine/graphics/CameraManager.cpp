@@ -220,6 +220,25 @@ BOOST_AUTO_TEST_CASE(TheBattleCameraLooksAtThePointAndTheFieldOneComesBack){
     BOOST_CHECK_CLOSE(camera.GetCurrentCamera()->getFOVy().valueRadians(), 0.5f, 0.01f);
 }
 
+BOOST_AUTO_TEST_CASE(TheProjectionMovedByTheWorldMapIsNotKept){
+    // The world map moves the projection to draw the player under the middle of the screen. The battles, the movies
+    // and the fields don't have it.
+    Ogre::Camera* ogre_camera = camera.GetCurrentCamera();
+    ogre_camera->setFrustumOffset(Ogre::Vector2(0, 0.1f));
+    camera.SetBattleModule();
+    camera.StartBattleCamera(Ogre::Vector3(0, -50, 10), Ogre::Vector3(0, 0, 0));
+    BOOST_CHECK_EQUAL(ogre_camera->getFrustumOffset(), Ogre::Vector2::ZERO);
+    camera.EndBattleCamera();
+    ogre_camera->setFrustumOffset(Ogre::Vector2(0, 0.1f));
+    camera.SetMovieCamera(Ogre::Vector3(9, 9, 9), Ogre::Quaternion::IDENTITY, Ogre::Radian(1.0f));
+    BOOST_CHECK_EQUAL(ogre_camera->getFrustumOffset(), Ogre::Vector2::ZERO);
+    camera.EndMovieCamera();
+    ogre_camera->setFrustumOffset(Ogre::Vector2(0, 0.1f));
+    camera.SetCameraFree(true);
+    camera.SetCameraFree(false);
+    BOOST_CHECK_EQUAL(ogre_camera->getFrustumOffset(), Ogre::Vector2::ZERO);
+}
+
 BOOST_AUTO_TEST_CASE(TheMovieCameraIsReplacedByTheFieldOne){
     camera.Set2DCamera(Ogre::Vector3(1, 2, 3), Ogre::Quaternion::IDENTITY, Ogre::Radian(0.5f));
     // Nothing to end if no movie camera was set.

@@ -3,4 +3,5 @@ vgears_tests(
     HighwayCamera.cpp
     HighwayGame.cpp
     HighwayRoad.cpp
+    WorldmapBend.cpp
 )

@@ -36,7 +36,8 @@ The default bindings are in `user/config.cfg` of the installation directory, in 
 |Backspace|EXTRA|Extra action in some menus|
 |P|START|Start|
 |V|SELECT|Select|
-|Page Up / Page Down|L1 / R1|Switch tab or character in menus|
+|Page Up / Page Down|L1 / R1|Switch tab or character in menus, turn the camera of the world map|
+|Home / End|L2 / R2|Change the view of the world map (high or low)|
 |Z|run|Run in the field|
 
 The control settings changes made in the in-game config menu are saved with the game settings and loaded on start.

@@ -196,6 +196,9 @@ BOOST_AUTO_TEST_CASE(DefaultKeysCanBeRememberedAndRestored){
     input.EnsureDefaultGameEvents();
     BOOST_CHECK(!input.ScriptGetGameEventKeys("Up").empty());
     BOOST_CHECK(!input.ScriptGetGameEventKeys("Left").empty());
+    // The configurations of older installs have no L2 and R2.
+    BOOST_CHECK(!input.ScriptGetGameEventKeys("L2").empty());
+    BOOST_CHECK(!input.ScriptGetGameEventKeys("R2").empty());
     input.ScriptSetGameEventKeys("Left", "J");
     input.EnsureDefaultGameEvents();
     BOOST_CHECK_EQUAL(input.ScriptGetGameEventKeys("Left"), "J");
