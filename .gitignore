@@ -24,7 +24,6 @@ doc/FFVII/RAW/
 .project
 .cproject
 .directory
-v-gears-new*.png
 .vscode
 src/installer/gui/MainWindow.ui.autosave
 

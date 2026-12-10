@@ -21,6 +21,13 @@ Changes since 0.7.0. V-Gears runs on Android phones.
 - `--copy-to-android` does the same from the command line, with `--device`, `--package` and `--no-user`.
 - The copied files get open permissions, as on Android 16 the app can't use the ones adb copies as its own user.
 
+### Logo
+
+- New logo, for V-Gears and for the installer, in every size: the menu icons on Linux, the icons of the Windows executables, the windows of the game and the installer, the Android launcher (an adaptive icon), and the documentation, with a version for dark backgrounds.
+- The begin menu shows the logo and the version in the bottom left corner.
+- The game window tells the desktop that it is V-Gears, so it can show it on the V-Gears entry of the task bar.
+- `logo/generate.sh` makes all the sizes from the originals in `logo/`.
+
 ### Fields and camera
 
 - Loading a field turns the free camera off (it stopped the 2D scroll from moving the models), and the default configuration no longer turns it on.

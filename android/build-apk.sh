@@ -67,7 +67,7 @@ if [ "$RELEASE" = 0 ]; then
     grep -q 'com.inigovalentin.vgears.debug' "$MANIFEST" && grep -q 'V-Gears (debug)' "$MANIFEST" \
         || { echo "The debug manifest was not made" >&2; exit 1; }
 fi
-# The launcher icon is the logo of the application (res/mipmap-*/ic_launcher.png, made from v-gears.png).
+# The launcher icon is the logo of the application: an adaptive icon (res/mipmap-anydpi-v26), made by logo/generate.sh.
 aapt2 compile --dir "$ROOT/android/res" -o "$OUT/res.zip"
 aapt2 link -o "$OUT/base.apk" -I "$JAR" "$OUT/res.zip" --manifest "$MANIFEST" \
     --min-sdk-version 26 --target-sdk-version 30 --version-code "$VERSION_CODE" --version-name "$VERSION"

@@ -22,4 +22,7 @@
         <text_area name="Text8" x="158" y="170" text_name="BeginMenu5" font="FFVIIFont" visible="true" />
         <text_area name="Text9" x="158" y="182" text_name="BeginMenu6" font="FFVIIFont" visible="true" />
     </widget>
+    <!-- The logo (made by logo/generate.sh) and the version, in the bottom left corner. Units are of a 720 high screen. -->
+    <sprite name="Logo" image="logo/v-gears.png" x="24" y="-175" width="180" height="111" valign="bottom" visible="true" />
+    <text_area name="Version" x="24" y="-56" font="FFVIIFont" scale="1.74 2" valign="bottom" visible="true" />
 </screen>

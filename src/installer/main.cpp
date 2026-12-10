@@ -79,7 +79,10 @@ int main(int argc, char *argv[]){
     QApplication::setApplicationDisplayName(QStringLiteral("V-Gears Installer"));
     QApplication application(argc, argv);
     QApplication::setDesktopFileName(QStringLiteral("v-gears-installer"));
-    const QIcon installerIcon(QStringLiteral(":/icons/v-gears-installer.png"));
+    // Every size of the logo (logo/icons), so the window system doesn't scale a big one down.
+    QIcon installerIcon;
+    for (const int size : {16, 22, 24, 32, 48, 64, 128, 256, 512})
+        installerIcon.addFile(QStringLiteral(":/icons/%1x%1/v-gears-installer.png").arg(size), QSize(size, size));
     if (!installerIcon.isNull()) application.setWindowIcon(installerIcon);
     MainWindow window;
     if (!installerIcon.isNull()) window.setWindowIcon(installerIcon);
