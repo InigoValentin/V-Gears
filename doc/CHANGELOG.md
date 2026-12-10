@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
-Changes since 0.7.0. V-Gears runs on Android phones.
+Changes since 0.7.0. V-Gears runs on Android phones, and it has a new logo.
 
 ### Android
 
@@ -24,7 +24,7 @@ Changes since 0.7.0. V-Gears runs on Android phones.
 ### Logo
 
 - New logo, for V-Gears and for the installer, in every size: the menu icons on Linux, the icons of the Windows executables, the windows of the game and the installer, the Android launcher (an adaptive icon), and the documentation, with a version for dark backgrounds.
-- The begin menu shows the logo and the version in the bottom left corner.
+- The begin menu shows the logo and the version in the bottom left corner. Existing installations get it when the data installer runs again, which copies the engine files.
 - The game window tells the desktop that it is V-Gears, so it can show it on the V-Gears entry of the task bar.
 - `logo/generate.sh` makes all the sizes from the originals in `logo/`.
 
@@ -32,6 +32,10 @@ Changes since 0.7.0. V-Gears runs on Android phones.
 
 - Loading a field turns the free camera off (it stopped the 2D scroll from moving the models), and the default configuration no longer turns it on.
 - The near plane of the camera is 0.05 in battles only; fields and the world map keep 0.001.
+
+### Building
+
+- Fixed the Linux build failing to find Boost and OgreBites with `USE_DETERMINISTIC_FALLBACKS` off: the MinGW block of `src/CMakeLists.txt` skipped the library detection on the other platforms.
 
 ## 0.7.0
 
