@@ -25,6 +25,7 @@
 #include "common/DataDirectory.h"
 #include "common/OgrePlugins.h"
 #include "engine/GameState.h"
+#include "engine/graphics/WindowIcon.h"
 #include "formats/model/AFileManager.h"
 #include "formats/field/BackgroundFileManager.h"
 #include "formats/field/CameraMatrixFileManager.h"
@@ -157,6 +158,7 @@ namespace VGears{
             _render_window = _root->initialise(false, getWindowTitle());
             // TODO: Get actual resolution from config
             _render_window = _root->createRenderWindow(getWindowTitle(), 1024, 768, false);
+            SetWindowIcon(_render_window);
         }
         registerArchiveFactories();
         loadResourcesConfig();

@@ -34,6 +34,7 @@
 #include "engine/ui/TextHandler.h"
 #include "engine/ApplicationInterface.h"
 #include "engine/graphics/WindowSize.h"
+#include "Version.h"
 
 /**
  * Prints to the game console.
@@ -586,6 +587,8 @@ void ScriptManager::InitBinds(){
     lua["ui_manager"] = UiManager::getSingletonPtr();
     lua["timer"] = Timer::getSingletonPtr();
     lua["script"] = this;
+    // The version of V-Gears, as in "0.7.0".
+    lua["VGEARS_VERSION"] = std::string(VGEARS_VERSION);
     // The game window. The sizes are asked to the window system, which answers later.
     lua.create_named(
       "display",

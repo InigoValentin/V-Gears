@@ -15,6 +15,8 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
     --
     -- Sets this menu as the one being displayed.
     on_start = function(self)
+        -- Engines older than the data have no version.
+        ui_manager:get_widget("BeginMenu.Version"):set_text(VGEARS_VERSION and ("V-GEARS v" .. VGEARS_VERSION) or "V-GEARS")
         self:activate()
         self.cursor:refresh()
         return 0

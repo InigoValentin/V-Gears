@@ -37,7 +37,7 @@ if(USE_COTIRE)
         message(WARNING "cotire requested but cotire.cmake not found in CMake modules; skipping")
     endif()
 endif()
-set(CMAKE_PACKAGE_ICON v-gears.png)
+set(CMAKE_PACKAGE_ICON logo/icons/256x256/v-gears.png)
 
 # Generate version header into the build tree so source tree is not modified.
 set(VGEARS_VERSION ${PROJECT_VERSION})

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The background of logo/v-gears-bg.png. -->
+    <color name="ic_launcher_background">#F7F6FF</color>
+</resources>

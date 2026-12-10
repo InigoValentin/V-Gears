@@ -6,6 +6,7 @@ GenericName=V-Gears
 Comment=Free Final Fantasy VII engine
 Exec=v-gears
 Icon=v-gears
+StartupWMClass=v-gears
 Terminal=false
 StartupNotify=true
 Categories=Game;RolePlaying;

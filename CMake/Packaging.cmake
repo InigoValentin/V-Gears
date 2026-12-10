@@ -63,15 +63,22 @@ endif()
 # name must match QApplication::setDesktopFileName so the shell shows the right icon for its window.
 if(UNIX AND NOT APPLE)
     set(_vgears_desktop_files ${CMAKE_SOURCE_DIR}/v-gears.desktop)
-    set(_vgears_icons ${CMAKE_SOURCE_DIR}/v-gears.png)
+    set(_vgears_icon_names v-gears)
     if(BUILD_INSTALLER)
         list(APPEND _vgears_desktop_files ${CMAKE_SOURCE_DIR}/v-gears-installer.desktop)
-        list(APPEND _vgears_icons ${CMAKE_SOURCE_DIR}/v-gears-installer.png)
+        list(APPEND _vgears_icon_names v-gears-installer)
     endif()
     install(FILES ${_vgears_desktop_files} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
-    # TODO: The icons are 300x300. Add 256x256 versions so they match their hicolor folder.
-    install(FILES ${_vgears_icons} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/256x256/apps)
-    install(FILES ${_vgears_icons} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pixmaps)
+    # Every size made by logo/generate.sh, in the hicolor theme. pixmaps is for the older desktops: 48 pixels.
+    foreach(_name IN LISTS _vgears_icon_names)
+        foreach(_size 16 22 24 32 48 64 128 256 512)
+            install(
+                FILES ${CMAKE_SOURCE_DIR}/logo/icons/${_size}x${_size}/${_name}.png
+                DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${_size}x${_size}/apps
+            )
+        endforeach()
+        install(FILES ${CMAKE_SOURCE_DIR}/logo/icons/48x48/${_name}.png DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pixmaps)
+    endforeach()
 endif()
 
 # Packages.

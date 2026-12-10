@@ -1,4 +1,4 @@
-# <img src="../v-gears.png" alt="V-Gears" width="50"/> V-Gears Debug Keys
+# <picture><source media="(prefers-color-scheme: dark)" srcset="../logo/doc/v-gears-alt.png"/><img src="../logo/doc/v-gears.png" alt="V-Gears" width="50"/></picture> V-Gears Debug Keys
 
 The engine has a set of debug keys to inspect what is going on while playing: overlays that draw the walkmesh, the triggers or the scripts, a console, game speed controls and some cheats for testing. They are meant for developers and testers.
 

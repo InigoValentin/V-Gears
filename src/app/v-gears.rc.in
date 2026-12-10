@@ -1,0 +1,3 @@
+// Windows resources of the game: its icon, also used for its window (engine/graphics/WindowIcon.cpp). CMake writes the
+// path of the source folder, which windres doesn't resolve from the folder of this file.
+1 ICON "@PROJECT_SOURCE_DIR@/logo/v-gears.ico"
