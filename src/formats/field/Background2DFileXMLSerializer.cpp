@@ -107,6 +107,14 @@ namespace VGears{
         Ogre::Real depth_scale;
         ReadAttribute(node, "depth_scale", depth_scale, Ogre::Real(1));
         dest->SetDepthScale(depth_scale);
+        // How the layers 2 and 3 move: X and Y of the layer 2, then of the layer 3.
+        Ogre::Vector4 layer_values;
+        ReadAttribute(node, "layer_size", layer_values, Ogre::Vector4::ZERO);
+        dest->SetLayerSize(layer_values);
+        ReadAttribute(node, "layer_scroll", layer_values, Ogre::Vector4::ZERO);
+        dest->SetLayerScroll(layer_values);
+        ReadAttribute(node, "layer_parallax", layer_values, Ogre::Vector4(1, 1, 1, 1));
+        dest->SetLayerParallax(layer_values);
         ReadVector(node, "tile", dest->GetTiles());
     }
 
@@ -120,6 +128,7 @@ namespace VGears{
         ReadAttribute(node, "blending", dest.blending, B_ALPHA);
         ReadAttribute(node, "area", dest.area, 0);
         ReadAttribute(node, "state", dest.state, 0);
+        ReadAttribute(node, "layer", dest.layer, 0);
         ReadMap(node, "animation", "name", dest.animations);
     }
 

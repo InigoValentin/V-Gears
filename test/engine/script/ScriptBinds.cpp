@@ -220,7 +220,7 @@ BOOST_AUTO_TEST_CASE(BackgroundScreenAndWalkmesh){
         background2d:palette_copy_colors(0, 0, 1, 0, 1)
         background2d:palette_rotate(0, 0, 1, 1)
         background2d:shake(1, 1, 1, 1, 1)
-        background2d:set_layer_parallax(1, 1) background2d:set_layer_scroll(1, 1, 1)
+        background2d:set_layer_depth(2, 1) background2d:set_layer_scroll(1, 1, 1)
         background2d:play_animation_looped("a") background2d:play_animation_once("a")
         screen_fade:fade(0, 0, 0, 0, 1, 1, 1)
         screen_fade:nfade(0, 0, 0, 0, 1, 1, 1)

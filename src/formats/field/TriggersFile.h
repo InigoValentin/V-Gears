@@ -348,9 +348,23 @@ namespace VGears{
                 s16 bg_layer4_height;
 
                 /**
+                 * Scroll the background layers 3 and 4 start with (2 and 3, counted from 0), X and Y
+                 * of each one, in sixteenths of a pixel. ff7.exe adds the scroll of BGSCR to it on
+                 * each frame.
+                 */
+                std::array<s16, 4> bg_layer_scroll;
+
+                /**
+                 * How much the background layers 3 and 4 move with the camera, X and Y of each one:
+                 * 256 is as much as the camera, 0 not at all. ff7.exe places these layers at the
+                 * position of the camera times this, divided by 256, plus their scroll.
+                 */
+                std::array<s16, 4> bg_layer_parallax;
+
+                /**
                  * Unknown data.
                  */
-                std::array<u8, 24> unknown;
+                std::array<u8, 8> unknown;
 
                 /**
                  * Doors (gateways).
@@ -388,6 +402,39 @@ namespace VGears{
              * @return The camera range.
              */
             const Range& GetCameraRange() const{return trigger_data_->camera_range;}
+
+            /**
+             * Retrieves the size of the background layers 2 and 3 (counted from 0), in pixels:
+             * width and height of the layer 2, then of the layer 3. They repeat with this size.
+             *
+             * @return The sizes.
+             */
+            std::array<s16, 4> GetBackgroundLayerSizes() const{
+                return {
+                  trigger_data_->bg_layer3_width, trigger_data_->bg_layer3_height,
+                  trigger_data_->bg_layer4_width, trigger_data_->bg_layer4_height
+                };
+            }
+
+            /**
+             * Retrieves the scroll the background layers 2 and 3 (counted from 0) start with, X and
+             * Y of each one, in sixteenths of a pixel.
+             *
+             * @return The scrolls.
+             */
+            const std::array<s16, 4>& GetBackgroundLayerScroll() const{
+                return trigger_data_->bg_layer_scroll;
+            }
+
+            /**
+             * Retrieves how much the background layers 2 and 3 (counted from 0) move with the
+             * camera, X and Y of each one: 256 is as much as the camera.
+             *
+             * @return The parallax factors.
+             */
+            const std::array<s16, 4>& GetBackgroundLayerParallax() const{
+                return trigger_data_->bg_layer_parallax;
+            }
 
             /**
              * Retrieves the movement rotation.

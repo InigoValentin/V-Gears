@@ -10,6 +10,11 @@
 - The lights of the scene shade the colours of the models instead of adding white to them: the faces that looked at the light were too white (the uniforms of the soldiers). Fields too.
 - The cursor of the battle commands is in the same place for the commands of the second and third columns as for the first.
 
+### Fields
+
+- The far background layers (2 and 3) move as in ff7.exe: each one by its own parallax, from the triggers section of the field (0 in crater_1 and hill, where they stay still, 256 in junonl2, where they move with the camera), plus the scroll of BGSCR, which was 16 times too slow, and they repeat with their size. The layer of each tile was written by the installer but not read, so every layer moved with the rest.
+- BGPDH sets the depth of the layer 2 or 3, not a parallax. The layer 2 starts behind everything and the layer 3 in front of everything, as in ff7.exe, until a script moves them: in crater_1 the far layer was drawn over the background and the models. The data installer writes how the layers move and the scripts call `set_layer_depth` (fields, data version 29).
+
 ### World map
 
 - The camera sees as the one of the original does, with the views of ff7.exe: the default one is high (2.44 units away, 48 degrees over the ground) and looks north, and the other one is low (1.71 units, 22 degrees) and turns. L1 and R1 change to the low one and turn it, and L2 and R2 change between both. The lens is the one of the game (a field of view of 33 degrees, it was 45), and in the low view the player is drawn below the middle of the screen. The Highwind has its own camera: closer, with a wider lens, and lower the higher it flies. The camera looks at the feet of the player, not at the middle. The view is saved with the game.

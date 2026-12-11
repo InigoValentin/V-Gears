@@ -86,6 +86,13 @@ namespace QuadWriter{
         }
     }
 
+    void SetDepth(float* vertices, const float depth){
+        for (int vertex = 0; vertex < VERTEX_COUNT; ++ vertex){
+            vertices[2] = depth;
+            vertices += VERTEX_SIZE;
+        }
+    }
+
     void SetTexture(float* vertices, const Rectangle& texture){
         const Corners coordinates = TextureCorners(texture);
         for (const int corner : CORNERS){

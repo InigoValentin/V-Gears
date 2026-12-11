@@ -425,7 +425,7 @@ void ScriptManager::InitBinds(){
       "palette_rotate", &Background2D::ScriptPaletteRotate,
       "area_roll", &Background2D::ScriptAreaRoll,
       "shake", &Background2D::ScriptShake,
-      "set_layer_parallax", &Background2D::ScriptSetLayerParallax,
+      "set_layer_depth", &Background2D::ScriptSetLayerDepth,
       "set_layer_scroll", &Background2D::ScriptSetLayerScroll,
       "play_animation_looped", &Background2D::ScriptPlayAnimationLooped,
       "play_animation_once", &Background2D::ScriptPlayAnimationOnce

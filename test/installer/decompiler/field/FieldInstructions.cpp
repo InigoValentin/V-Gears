@@ -353,7 +353,7 @@ BOOST_AUTO_TEST_CASE(TestFieldBackgroundAreas){
 
 BOOST_AUTO_TEST_CASE(TestFieldBackgroundLayers){
     BOOST_CHECK_EQUAL(Out(OPCODES::BGSCR, "NBss"), "background2d:set_layer_scroll(1, 2, 3)");
-    BOOST_CHECK_EQUAL(Out(OPCODES::BGPDH, "NBs"), "background2d:set_layer_parallax(1, 2)");
+    BOOST_CHECK_EQUAL(Out(OPCODES::BGPDH, "NBs"), "background2d:set_layer_depth(1, 2)");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldBackgroundPalettes){

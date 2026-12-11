@@ -164,6 +164,14 @@ class BackgroundTileBuffer{
         void SetPositions(const unsigned int first_vertex, const QuadWriter::Corners& corners);
 
         /**
+         * Changes the depth of a tile.
+         *
+         * @param[in] first_vertex First vertex of the tile.
+         * @param[in] depth The new depth.
+         */
+        void SetDepth(const unsigned int first_vertex, const float depth);
+
+        /**
          * Changes the part of the image of a tile.
          *
          * @param[in] first_vertex First vertex of the tile.

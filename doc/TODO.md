@@ -2,25 +2,6 @@
 
 Notes of things found while playing through the fields that still have to be reviewed.
 
-## Long pauses between messages in chrin_1b
-
-Probable cause found and fixed, not tried in the game: the scripts have `ANIME1` followed by `ANIMW`, which become two
-`animation_sync()` in a row. The first one ends with the animation, the model goes back to its looping idle, and the
-second waited for the end of a whole cycle of the idle. `Entity::ScriptAnimationSync` now returns at once when no
-requested animation is playing, as `ANIMW` does. If the pauses remain, the other suspects are the priority of the
-talk script (`INTERACT_SCRIPT_PRIORITY` in `EntityTriggers.cpp`) and the durations of `WAIT`; look at the time between
-the `dialog_open` and `Start script` lines with log level 3.
-
-## Background parallax
-
-`BGPDH` and `BGSCR` are converted, but the meaning of their values (ratio = distance / 4096, speed in
-1/256 of a pixel per frame, sign of the speed) has not been checked against the original game. The far
-layer of mds5_4 has no such opcodes and still scrolls with the rest, and it is not known why it should
-not.
-
-Played (2026-12-09): the parallax check of the field opcodes fails, both backgrounds move at the same speed and
-there is no parallax.
-
 ## Field: game over opcode
 
 Tested by hand (2026-12-09): running the command from the test list takes the player to the map, an FMV plays and
