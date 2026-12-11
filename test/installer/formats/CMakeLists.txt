@@ -6,4 +6,5 @@ vgears_tests(
     HighwayData.cpp
     HighwayExe.cpp
     Lzs.cpp
+    TmdFile.cpp
 )

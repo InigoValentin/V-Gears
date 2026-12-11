@@ -20,6 +20,7 @@
 #include "InstallLayout.h"
 #include "InstallLog.h"
 #include "installer/extractors/HighwayModelInstaller.h"
+#include "installer/extractors/SnowboardInstaller.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
 #include "formats/model/AFileManager.h"
@@ -505,6 +506,7 @@ void DataInstaller::FieldModelStep(){
         field_installer_->ConvertModels(field_model_names_[cur_substep_]);
     if (NextSubstep()){
         ConvertMinigameModels();
+        ConvertSnowboard();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
     }
@@ -542,6 +544,34 @@ void DataInstaller::ConvertMinigameModels(){
     UseModelParts("temp/minigame_models/");
     WorldArchive archive(*archive_path);
     HighwayModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe, hud.get());
+}
+
+void DataInstaller::ConvertSnowboard(){
+    const auto archive_path = disk_image_.filePath("data/minigame/snowboard-us.lgp");
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (!archive_path || !exe_path){
+        Say("data/minigame/snowboard-us.lgp or ff7.exe not found: the snowboard minigame will be skipped in the game.");
+        return;
+    }
+    SnowboardExe::Tables exe;
+    std::vector<SnowboardRider::Rider> riders;
+    try{
+        const ExeImage image(*exe_path);
+        exe = SnowboardExe::Read(image);
+        try{
+            riders = SnowboardRider::Read(image);
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the snowboard riders won't be drawn in the game.");
+        }
+    }
+    catch (const std::exception& ex){
+        Say(std::string("WARNING: ") + ex.what() + ": the snowboard minigame will be skipped in the game.");
+        return;
+    }
+    Say("Converting the snowboard minigame...");
+    WorldArchive archive(*archive_path);
+    SnowboardInstaller(data_dir_).Install(archive, exe, riders);
 }
 
 void DataInstaller::WorldStep(){

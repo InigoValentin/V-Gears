@@ -97,8 +97,10 @@ namespace VGears{
          *   of the reels of Tifa are as tall as the cells that ff7.exe draws.
          * - 32: The motorbike chase has the portraits, the health bars and the scores that ff7.exe draws over it,
          *   with their textures.
+         * - 33: The models and the textures of the snowboard minigame are converted, and its courses and sky are read
+         *   from ff7.exe.
          */
-        const int DATA_VERSION = 32;
+        const int DATA_VERSION = 33;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

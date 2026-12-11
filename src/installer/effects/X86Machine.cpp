@@ -37,6 +37,12 @@ namespace{
     constexpr uint32_t STOP = 0x30000000;
 
     /**
+     * Block of the thread, which FS points to: Windows keeps the list of exception handlers at its start, which
+     * functions with exception handling change.
+     */
+    constexpr uint32_t THREAD = 0x30010000;
+
+    /**
      * Instructions a call can run, so wrong code can't run forever.
      */
     constexpr uint64_t MAX_INSTRUCTIONS = 10000000;
@@ -93,11 +99,12 @@ X86Machine::X86Machine(const ExeImage& exe){
     AddRegion(first, std::move(image));
     AddRegion(STACK, std::vector<uint8_t>(STACK_SIZE, 0));
     AddRegion(SCRATCH, std::vector<uint8_t>(SCRATCH_SIZE, 0));
+    AddRegion(THREAD, std::vector<uint8_t>(PAGE, 0));
 
     emulator->x86.R_CR0 |= 1;
     for (int i = R_ES_INDEX; i <= R_GS_INDEX; i ++){
-        emulator->x86.seg[i].base = 0;
-        emulator->x86.seg[i].limit = UINT32_MAX;
+        emulator->x86.seg[i].base = i == R_FS_INDEX ? THREAD : 0;
+        emulator->x86.seg[i].limit = i == R_FS_INDEX ? PAGE - 1 : UINT32_MAX;
         emulator->x86.seg[i].acc = i == R_CS_INDEX ? CODE_SEGMENT : DATA_SEGMENT;
     }
 }
