@@ -12,7 +12,7 @@ local function new_screen()
             set_colour = function(self, r, g, b) self.colour = {r, g, b} end,
             set_image = function(self, image) self.image = image end,
             set_width = function(self, width) self.width = width end,
-            set_x = function(self, x) self.x = x end,
+            set_x = function(self, percent, x) self.x = x end,
             play_animation_stop = function() end,
             animation_sync = function() end,
         }

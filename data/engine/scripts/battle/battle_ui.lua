@@ -3311,8 +3311,11 @@ UiContainer.BattleUi = {
     SLOTS_EFFECT = 15,
     TOY_BOX_EFFECT = 8,
 
-    --- Names shown for the symbols of the reels, by their number in the data. The original draws pictures.
-    SLOT_SYMBOLS = {[0] = "Cait", [1] = "Star", [2] = "Bar", [3] = "Heart", [4] = "Mog", [5] = "Crown"},
+    --- The symbols of the reels of the Slots, by their number in the data (ff7.exe, table at 0x910128): 0 is
+    -- Cait Sith (a third of his face in each reel), then the bar, the crown, the heart, the star and the moogle.
+    -- Each one is 32x48, and the window of a reel shows one (50 high).
+    SLOT_CELL_HEIGHT = 48,
+    SLOT_WINDOW_HEIGHT = 50,
 
     --- The reels move a position at this rate, and a symbol takes 8 positions. TODO: Estimated.
     SLOT_STEPS_PER_SECOND = 30,
@@ -3450,7 +3453,11 @@ UiContainer.BattleUi = {
         [8] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
         [9] = {1, 1, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 1, 1, 1, 1},
     },
-    TIFA_SYMBOLS = {[0] = "-", [1] = "H", [2] = "Y"},
+    --- Pictures of the symbols of the reels of Tifa: a miss, a hit and a "Yeah!". Each one is 32x16, and the
+    -- window of the reels shows three (50 high).
+    TIFA_SYMBOLS = {[0] = "reels/miss.png", [1] = "reels/hit.png", [2] = "reels/yeah.png"},
+    TIFA_CELL_HEIGHT = 16,
+    TIFA_REEL_WIDTH = 32,
 
     --- Gets the techniques that Tifa has learned in the levels up to her limit level, in the order of their bits
     -- (ff7.exe, 0x6d91ce): each level has three, and the third one is not used.
@@ -3530,14 +3537,20 @@ UiContainer.BattleUi = {
         end
         self.tifa_reels = reels
         self.window_state = "tifa_reels"
-        local window = ui_manager:get_widget("BattleUi.Container.TifaReels")
-        window:set_visible(true)
-        ui_manager:get_widget("BattleUi.Container.TifaReels.Legend"):set_text("- Miss    H Hit    Y Yeah!")
+        -- As in ff7.exe, the reels are centred.
+        local path = "BattleUi.Container.TifaReels"
+        local window = ui_manager:get_widget(path)
+        local left = (window:get_width() - #techniques * self.TIFA_REEL_WIDTH) / 2
         for reel = 1, 10 do
-            for row = 0, 2 do
-                ui_manager:get_widget("BattleUi.Container.TifaReels.Reel" .. reel .. "Row" .. row):set_visible(reel <= #techniques)
-            end
+            local widget = ui_manager:get_widget(path .. ".Reel" .. reel)
+            widget:set_visible(reel <= #techniques)
+            widget:set_x(0, left + (reel - 1) * self.TIFA_REEL_WIDTH)
         end
+        ui_manager:get_widget(path .. ".Shade"):set_x(0, left)
+        ui_manager:get_widget(path .. ".Shade"):set_width(#techniques * self.TIFA_REEL_WIDTH)
+        ui_manager:get_widget(path .. ".Frame"):set_x(0, left - 8)
+        ui_manager:get_widget(path .. ".Frame"):set_width(#techniques * self.TIFA_REEL_WIDTH + 16)
+        window:set_visible(true)
         self:draw_tifa_reels()
     end,
 
@@ -3547,18 +3560,47 @@ UiContainer.BattleUi = {
         return strip[(row + 1 - math.floor(reels.positions[reel] / 4)) % 16 + 1]
     end,
 
+    --- Draws the reels of Tifa (ff7.exe, 0x6d92f5): five rows of each one, moved down 4 for each position, in
+    -- a window that shows three. The middle one is the one that counts (row 1 of get_tifa_symbol).
     draw_tifa_reels = function(self)
         local reels = self.tifa_reels
+        local cell = self.TIFA_CELL_HEIGHT
         for reel = 1, #reels.techniques do
-            for row = 0, 2 do
-                local widget = ui_manager:get_widget("BattleUi.Container.TifaReels.Reel" .. reel .. "Row" .. row)
-                widget:set_text(self.TIFA_SYMBOLS[self:get_tifa_symbol(reels, reel, row)])
-                -- The one that is going to be stopped is yellow.
-                if row == 1 then
-                    if reel == reels.pressed + 1 then widget:set_colour(1, 1, 0) else widget:set_colour(1, 1, 1) end
-                end
+            local position = reels.positions[reel]
+            local offset = (position % 4) * cell / 4
+            for row = 0, 4 do
+                self:place_reel_cell(
+                  "BattleUi.Container.TifaReels.Reel" .. reel .. ".Row" .. row, offset + (row - 1) * cell + 1, cell,
+                  self.SLOT_WINDOW_HEIGHT, self.TIFA_SYMBOLS[self:get_tifa_symbol(reels, reel, row - 1)]
+                )
             end
         end
+    end,
+
+    --- Places a symbol of a reel in the window of the reel, cut where the window ends.
+    --
+    -- @param path Path of the sprite of the symbol.
+    -- @param top Position of the top of the symbol in the window, outside of it if it is negative.
+    -- @param height Height of the symbol.
+    -- @param window Height of the window.
+    -- @param image Picture of the symbol.
+    place_reel_cell = function(self, path, top, height, window, image)
+        local widget = ui_manager:get_widget(path)
+        local from, to = math.max(top, 0), math.min(top + height, window)
+        if to <= from then
+            widget:set_visible(false)
+            return
+        end
+        -- The pictures only change when the symbol does.
+        self.reel_images = self.reel_images or {}
+        if self.reel_images[path] ~= image then
+            widget:set_image(image)
+            self.reel_images[path] = image
+        end
+        widget:set_y(0, from)
+        widget:set_height(to - from)
+        widget:set_image_region(0, (from - top) / height, 1, (to - top) / height)
+        widget:set_visible(true)
     end,
 
     close_tifa_reels = function(self)
@@ -3641,11 +3683,22 @@ UiContainer.BattleUi = {
     end,
 
     --- Writes the symbols of the reels.
+    --- Draws the reels of the Slots (ff7.exe, 0x6d833e): three symbols of each one, moved down 6 for each
+    -- position, in a window that shows one, the one that counts (row 1 of get_reel_symbol).
     draw_reels = function(self)
+        local cell = self.SLOT_CELL_HEIGHT
         for reel = 1, 3 do
+            local position = self.reels.positions[reel]
+            local strip = Game.CaitSithSlots.strips[reel]
+            local step = math.floor(position / self.SLOT_POSITIONS)
+            local offset = (position % self.SLOT_POSITIONS) * cell / self.SLOT_POSITIONS
             for row = 0, 2 do
-                local widget = ui_manager:get_widget("BattleUi.Container.Slots.Reel" .. reel .. "Row" .. row)
-                widget:set_text(self.SLOT_SYMBOLS[self:get_reel_symbol(self.reels, reel, row)] or "?")
+                local symbol = strip[(row - step) % #strip + 1]
+                local image = symbol == 0 and ("reels/cait_" .. reel .. ".png") or ("reels/slot_" .. symbol .. ".png")
+                self:place_reel_cell(
+                  "BattleUi.Container.Slots.Reel" .. reel .. ".Row" .. row, offset + (row - 1) * cell + 1, cell,
+                  self.SLOT_WINDOW_HEIGHT, image
+                )
             end
         end
     end,

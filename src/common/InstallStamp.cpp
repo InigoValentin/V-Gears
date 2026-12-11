@@ -74,7 +74,7 @@ namespace VGears{
               {"battle-models", 9},
               {"battle-effects", 28},
               // 4 and not 3, which had fixes to the images and sounds without a new number.
-              {"images", 4},
+              {"images", 31},
               {"sounds", 30},
               {"music", 10},
               {"videos", 3}

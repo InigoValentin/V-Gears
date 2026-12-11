@@ -173,7 +173,7 @@ UiContainer.BattleResults = {
                 local materia = popup.type ~= nil
                 ui_manager:get_widget(path .. ".Icon"):set_visible(materia)
                 ui_manager:get_widget(path .. ".Stars"):set_visible(materia)
-                ui_manager:get_widget(path .. ".Text"):set_x(materia and 28 or 10)
+                ui_manager:get_widget(path .. ".Text"):set_x(0, materia and 28 or 10)
                 ui_manager:get_widget(path .. ".Text"):set_text(popup.text)
                 if materia then
                     ui_manager:get_widget(path .. ".Icon"):set_image("icons/materia_" .. tostring(popup.type) .. ".png")
