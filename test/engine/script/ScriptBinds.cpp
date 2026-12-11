@@ -251,6 +251,7 @@ BOOST_AUTO_TEST_CASE(CameraTimerTextInputAndScript){
         assert(input_manager:get_game_event_keys("ScriptEvent") == "A")
         input_manager:get_default_game_event_keys("ScriptEvent")
         input_manager:capture_next_key()
+        assert(input_manager:is_game_event_pressed("ScriptEvent") == false)
         ui_manager:set_window_colours(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
         assert(ui_manager:get_widget("nothing_here") == nil)
         script:block_input(false)

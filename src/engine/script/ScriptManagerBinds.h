@@ -307,7 +307,8 @@ void ScriptManager::InitBinds(){
       "set_game_event_keys", &InputManager::ScriptSetGameEventKeys,
       "get_game_event_keys", &InputManager::ScriptGetGameEventKeys,
       "get_default_game_event_keys", &InputManager::ScriptGetDefaultGameEventKeys,
-      "capture_next_key", &InputManager::ScriptCaptureNextKey
+      "capture_next_key", &InputManager::ScriptCaptureNextKey,
+      "is_game_event_pressed", &InputManager::IsGameEventPressed
     );
 
     // Commands for the camera manager.

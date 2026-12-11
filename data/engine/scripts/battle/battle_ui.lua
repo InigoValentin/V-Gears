@@ -280,14 +280,34 @@ UiContainer.BattleUi = {
         end
     end,
 
-    --- Result pages shown after a victory (EXP, gil, items), as strings.
-    result_pages = {},
+    --- Results of a victory, for the results screen (see apply_rewards), until it is shown.
+    results = nil,
 
-    --- Index of the result page being shown.
-    result_page = 0,
+    --- Victory poses still playing: the results are shown when they end.
+    victory_poses = 0,
+
+    --- Game time after which the results are shown, even if the victory poses haven't ended.
+    victory_deadline = 0,
 
     --- Battle to start after the results, if any.
     pending_next_battle = -1,
+
+    --- Windows that holding EXTRA hides: the ones with cursors, and the pointer of the target. The help bar,
+    -- the windows of the party, the messages and the countdown stay.
+    HIDEABLE_MENUS = {
+        "BattleUi.Container.Bottom.Commands", "BattleUi.Container.Bottom.Change", "BattleUi.Container.Bottom.Defend",
+        "BattleUi.Container.Bottom.Coin", "BattleUi.Container.Bottom.List", "BattleUi.Container.Bottom.Target",
+        "BattleFx.Pointer",
+    },
+
+    --- Indicates that the menus are hidden because EXTRA is held.
+    menus_hidden = false,
+
+    --- Visibility of each of HIDEABLE_MENUS when they were hidden, to show them as they were.
+    hidden_menus = {},
+
+    --- Most seconds that the results wait for the victory poses to end.
+    VICTORY_POSE_MAX_TIME = 8,
 
     --- Animation scripts being played, by combatant.
     animation_queues = {},
@@ -428,6 +448,8 @@ UiContainer.BattleUi = {
     on_button = function(self, button, event)
         if self.active == false then do return 0 end end
         if self.window_state == "gameover" then do return 0 end end
+        -- While the menus are hidden (EXTRA held) they can't be used, but the party can still run away.
+        if self.menus_hidden and button ~= Config.ACTIONS.L1 and button ~= Config.ACTIONS.R1 then return 0 end
         -- SELECT shows and hides the help bar, and it stays that way in the next battles.
         if button == Config.ACTIONS.SELECT then
             if event == "Press" then
@@ -436,13 +458,8 @@ UiContainer.BattleUi = {
             end
             do return 0 end
         end
-        if self.window_state == "result" then
-            if button == Config.ACTIONS.CONFIRM then
-                audio_manager:play_sound("Cursor")
-                self:show_next_result()
-            end
-            return 0
-        end
+        -- The results screen handles its own buttons.
+        if self.window_state == "victory" or self.window_state == "results" then return 0 end
         -- Escape: L1 and R1 must be held together. Release events are not received, so
         -- the key repeat events are used to know if they are still held.
         if button == Config.ACTIONS.L1 or button == Config.ACTIONS.R1 then
@@ -1447,17 +1464,46 @@ UiContainer.BattleUi = {
         end
     end,
 
+    --- Hides the windows with cursors while EXTRA is held, and shows them again as they were when it is
+    -- released.
+    --
+    -- The key is polled every frame: the scripts don't get the events of released keys. Once the battle
+    -- is over they are not hidden.
+    update_hidden_menus = function(self)
+        local hide = self.active == true and self.ending ~= true and input_manager ~= nil
+          and input_manager:is_game_event_pressed(Config.ACTIONS.EXTRA)
+        if not hide and not self.menus_hidden then return end
+        local starting = hide and not self.menus_hidden
+        for _, name in ipairs(self.HIDEABLE_MENUS) do
+            local widget = ui_manager:get_widget(name)
+            if hide then
+                -- A window that the battle opens meanwhile (the reels) is hidden too, and shown later.
+                if starting then self.hidden_menus[name] = false end
+                if widget:is_visible() then
+                    self.hidden_menus[name] = true
+                    widget:set_visible(false)
+                end
+            else
+                widget:set_visible(self.hidden_menus[name] == true)
+            end
+        end
+        self.menus_hidden = hide
+    end,
+
     --- Handles a time tick.
     --
     -- Increases the ATBs of party and enemies. If one of them gets filled, it shows tha command
     -- window
     tick = function(self)
         if System:is_paused() == true then do return end end
+        self:update_hidden_menus()
         self:update_countdown()
         local now = timer:get_game_time_total()
         if self.ending == true then
             -- Nothing else advances once the battle is over, but animations (victory poses) go on.
             self:update_animations(now)
+            if self.window_state == "victory" and now >= self.victory_deadline then self:show_results() end
+            UiContainer.BattleResults:update(now)
             UiContainer.BattleFx:update(now)
             self:update_deaths()
             self:update_hides(now)
@@ -4521,7 +4567,7 @@ UiContainer.BattleUi = {
         for i = #self.command_queue, 1, -1 do
             if self.command_queue[i] == index then table.remove(self.command_queue, i) end
         end
-        if self.current_character_window == index and self.window_state ~= "wait" and self.window_state ~= "result" and self.window_state ~= "gameover" then
+        if self.current_character_window == index and self.window_state ~= "wait" and self.window_state ~= "victory" and self.window_state ~= "results" and self.window_state ~= "gameover" then
             ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
             ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
             ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
@@ -4814,7 +4860,7 @@ UiContainer.BattleUi = {
         if attack == nil then return end
         self.limit_learned = self.limit_learned or {}
         local name = string.gsub(attack.name or "", "^[^%w]+", "")
-        table.insert(self.limit_learned, Characters[char_id].name .. " learned " .. name .. "!")
+        table.insert(self.limit_learned, {char_id = char_id, name = name})
     end,
 
     --- Gives the first limit technique of the next levels to the characters that have enough kills.
@@ -4866,7 +4912,9 @@ UiContainer.BattleUi = {
     -- As in ff7.exe, each party member that isn't dead or petrified gets all the EXP and AP, and the
     -- available characters that aren't in the party get half of the EXP.
     -- Only the defeated enemies (dead or petrified) give gil, EXP, AP and items, one item at most each.
-    -- @return A list of strings with the results, one per result page.
+    -- @return The results, as UiContainer.BattleResults wants them (without on_done): the EXP and AP, a row
+    -- for each party member with its experience before and after and its limit techniques and materia
+    -- levels gained, the gil won and the one the party has now, and the items won ({name, count}).
     apply_rewards = function(self)
         local gil, exp, ap = 0, 0, 0
         local items = {}
@@ -4889,12 +4937,20 @@ UiContainer.BattleUi = {
                 table.insert(alive, i)
             end
         end
-        local level_ups = {}
         local function give_exp(char_id, amount)
             if Characters.add_exp(char_id, amount) > 0 then
-                local text = Characters[char_id].name .. " Lv " .. tostring(Characters[char_id].level)
-                table.insert(level_ups, text)
-                print(text)
+                print(Characters[char_id].name .. " Lv " .. tostring(Characters[char_id].level))
+            end
+        end
+        -- A row of the results screen for each party member, with the experience before.
+        local rows = {}
+        for i = 1, #self.party do
+            local char = Characters[self.party[i].character]
+            if char ~= nil then
+                rows[i] = {
+                    char_id = self.party[i].character, exp_before = char.exp or 0, level_before = char.level,
+                    popups = {}, materia = {},
+                }
             end
         end
         -- Gil Plus (the best one of the party) gives more gil.
@@ -4913,11 +4969,22 @@ UiContainer.BattleUi = {
                     for m = 0, 7 do
                         local materia = equip.materia[m]
                         if materia ~= nil and Game.Materia[materia.id] ~= nil then
-                            local levels = Game.Materia[materia.id].levels_ap
+                            local data = Game.Materia[materia.id]
+                            local levels = data.levels_ap
                             local max_ap = levels ~= nil and levels[#levels] or nil
+                            local level_before = self:materia_level(levels, materia.ap or 0)
                             materia.ap = (materia.ap or 0) + ap
                             -- Mastered materia stops gaining AP.
                             if max_ap ~= nil and materia.ap > max_ap then materia.ap = max_ap end
+                            local level = self:materia_level(levels, materia.ap)
+                            if level > level_before and rows[i] ~= nil then
+                                local max_level = #(levels or {})
+                                table.insert(rows[i].materia, {
+                                    text = self:escape_text(data.name) .. (level >= max_level
+                                      and "<include name=\"BattleResultsMastered\"/>" or "<include name=\"BattleResultsLevelUp\"/>"),
+                                    type = data.type, level = level, max_level = max_level,
+                                })
+                            end
                         end
                     end
                 end
@@ -4942,33 +5009,71 @@ UiContainer.BattleUi = {
         end
         Inventory.add_money(gil)
 
-        local pages = {}
-        table.insert(pages, "EXP " .. tostring(exp) .. "  AP " .. tostring(ap))
-        for _, text in ipairs(level_ups) do table.insert(pages, text) end
-        table.insert(pages, tostring(gil) .. " Gil")
+        -- The items won, each one once with how many.
+        local won = {}
         for _, id in ipairs(items) do
             if Game.Items[id] ~= nil then
                 Inventory.add_item(id, 1)
-                table.insert(pages, "Got " .. Game.Items[id].name)
+                local found = false
+                for _, entry in ipairs(won) do
+                    if entry.id == id then entry.count, found = entry.count + 1, true end
+                end
+                if not found then table.insert(won, {id = id, name = Game.Items[id].name, count = 1}) end
             end
         end
-        -- The limit techniques learned (kills and uses).
+        -- The limit techniques learned (kills and uses), in the row of their character, before the materia.
         self:update_limit_levels()
-        for _, text in ipairs(self.limit_learned or {}) do table.insert(pages, text) end
+        for _, learned in ipairs(self.limit_learned or {}) do
+            for i = 1, #self.party do
+                if rows[i] ~= nil and rows[i].char_id == learned.char_id then
+                    table.insert(rows[i].popups, {text = self:escape_text(learned.name) .. "<include name=\"BattleResultsGained\"/>"})
+                end
+            end
+        end
         self.limit_learned = nil
+        for i = 1, #self.party do
+            if rows[i] ~= nil then
+                rows[i].exp_after = Characters[rows[i].char_id].exp or 0
+                for _, popup in ipairs(rows[i].materia) do table.insert(rows[i].popups, popup) end
+                rows[i].materia = nil
+            end
+        end
         print("Battle rewards: " .. tostring(exp) .. " EXP, " .. tostring(ap) .. " AP, " .. tostring(gil) .. " gil, " .. tostring(#items) .. " items.")
-        return pages
+        return {exp = exp, ap = ap, rows = rows, gil = gil, total = Inventory.money, items = won}
     end,
 
-    --- Shows the next result page, or leaves the battle after the last one.
-    show_next_result = function(self)
-        self.result_page = self.result_page + 1
-        if self.result_pages[self.result_page] == nil then
+    --- Gets the level of a materia: how many of its levels it has the AP for.
+    --
+    -- @param levels AP needed for each level (Game.Materia[].levels_ap).
+    -- @param ap AP of the materia.
+    materia_level = function(self, levels, ap)
+        local level = 0
+        for _, level_ap in ipairs(levels or {}) do
+            if level_ap > ap then break end
+            level = level + 1
+        end
+        return level
+    end,
+
+    --- Escapes the characters that the text parser would take as markup (some names, like HP<->MP).
+    escape_text = function(self, text)
+        return (string.gsub(tostring(text or ""), "[&<>]", {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;"}))
+    end,
+
+    --- Shows the results screen (UiContainer.BattleResults), which leaves the battle when it is closed.
+    --
+    -- It is shown once, when the victory poses end.
+    show_results = function(self)
+        if self.window_state ~= "victory" then return end
+        self.window_state = "results"
+        local results = self.results
+        self.results = nil
+        results.on_done = function()
             self.window_state = "wait"
             self:finish_battle()
-            return
         end
-        self:show_message(self.result_pages[self.result_page], false, true)
+        UiContainer.BattleResults:set_results(results)
+        script:request(Script.UI, "BattleResults", "show", 0)
     end,
 
     --- Leaves the battle, and starts the next one if the formation has any.
@@ -5148,25 +5253,39 @@ UiContainer.BattleUi = {
             end
             -- Some battles are followed by another one instead of returning to the field.
             self.pending_next_battle = battle_manager:get_next_formation_id()
-            local pages = self:apply_rewards()
+            local results = self:apply_rewards()
+            local spoils = battle_manager:show_spoils() and not Battle.has_mode(Battle.Mode.NO_RESULTS)
+            if spoils then
+                self.results = results
+                self.window_state = "victory"
+                self.victory_poses = 0
+                self.victory_deadline = timer:get_game_time_total() + self.VICTORY_POSE_MAX_TIME
+                ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
+                ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
+                ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
+                self:show_message("")
+            end
             if battle_manager:show_victory_pose()
                     and not Battle.has_mode(Battle.Mode.NO_VICTORY_POSE) then
                 local ok, err = pcall(BattleCameraController.start_victory, BattleCameraController)
                 if not ok then print("Battle camera: " .. tostring(err)) BattleCameraController:reset() end
+                -- The results are shown when all the poses have ended.
+                local function on_pose_done()
+                    self.victory_poses = self.victory_poses - 1
+                    if self.victory_poses <= 0 then self:show_results() end
+                end
                 for i = 1, #self.party do
                     if self.party[i].dead == false then
-                        self:play_script(Battle.TargetGroup.PARTY, i, self:get_script_number(Battle.TargetGroup.PARTY, i, "victory"), true)
+                        self.victory_poses = self.victory_poses + 1
+                        if not self:play_script(Battle.TargetGroup.PARTY, i,
+                          self:get_script_number(Battle.TargetGroup.PARTY, i, "victory"), true, nil, on_pose_done) then
+                            self.victory_poses = self.victory_poses - 1
+                        end
                     end
                 end
             end
-            if battle_manager:show_spoils() and not Battle.has_mode(Battle.Mode.NO_RESULTS) then
-                self.result_pages = pages
-                self.result_page = 0
-                self.window_state = "result"
-                ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
-                self:show_next_result()
+            if spoils then
+                if self.victory_poses <= 0 then self:show_results() end
                 return true
             end
         else
@@ -7939,8 +8058,10 @@ UiContainer.BattleUi = {
         self.current_list = "none"
         self.ending = false
         self.timed_started = nil
-        self.result_pages = {}
-        self.result_page = 0
+        self.results = nil
+        self.victory_poses = 0
+        self.menus_hidden = false
+        self.hidden_menus = {}
         self.pending_next_battle = -1
         self.current_action = nil
         self.animation_queues = {}

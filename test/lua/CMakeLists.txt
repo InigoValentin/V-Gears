@@ -19,6 +19,7 @@ set(VGEARS_LUA_SPECS
     specs/battle_imprisoned.lua
     specs/battle_forms.lua
     specs/battle_slots.lua
+    specs/battle_results.lua
     specs/highway.lua
 )
 

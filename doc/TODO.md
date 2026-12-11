@@ -120,6 +120,12 @@ after the first one use the normal attack animation if their own is missing; the
 
 Not every attack should show its name in the bar above the windows. Which ones do has to be checked.
 
+## Battle: sounds and music of the results
+
+The results screens after a victory ("Gained EXP and AP." and "Gained gil and item(s).") have no sounds but the
+cursor one when confirming, and no music of their own: the victory fanfare goes on. The original has sounds (the
+experience counting up, the level ups, the windows of the limits and the materia) and its own music for them.
+
 ## Battle: not checked in the game
 
 - Enemy attacks: only Search Scope and Tail Laser were checked. Whirlsand, Snowstorm, Cold Breath, Rolling Fire,
