@@ -33,6 +33,7 @@ void XmlSoundsFile::LoadSounds(){
             AudioManager::Sound sound;
             sound.name = GetString(node, "name");
             sound.file = "./game/" + GetString(node, "file_name");
+            sound.loop = GetFloat(node, "loop", -1.0f);
             AudioManager::getSingleton().AddSound(sound);
         }
         node = node->NextSibling();

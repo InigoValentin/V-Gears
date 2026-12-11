@@ -2,30 +2,6 @@
 
 Notes of things found while playing through the fields that still have to be reviewed.
 
-## Long pauses between messages in chrin_1b
-
-Probable cause found and fixed, not tried in the game: the scripts have `ANIME1` followed by `ANIMW`, which become two
-`animation_sync()` in a row. The first one ends with the animation, the model goes back to its looping idle, and the
-second waited for the end of a whole cycle of the idle. `Entity::ScriptAnimationSync` now returns at once when no
-requested animation is playing, as `ANIMW` does. If the pauses remain, the other suspects are the priority of the
-talk script (`INTERACT_SCRIPT_PRIORITY` in `EntityTriggers.cpp`) and the durations of `WAIT`; look at the time between
-the `dialog_open` and `Start script` lines with log level 3.
-
-## Background parallax
-
-`BGPDH` and `BGSCR` are converted, but the meaning of their values (ratio = distance / 4096, speed in
-1/256 of a pixel per frame, sign of the speed) has not been checked against the original game. The far
-layer of mds5_4 has no such opcodes and still scrolls with the rest, and it is not known why it should
-not.
-
-Played (2026-12-09): the parallax check of the field opcodes fails, both backgrounds move at the same speed and
-there is no parallax.
-
-## Field: game over opcode
-
-Tested by hand (2026-12-09): running the command from the test list takes the player to the map, an FMV plays and
-the next map loads. The game over never triggers. To find out why (the command, or the opcode).
-
 ## Battle: recruits that remain untested
 
 Yuffie, Vincent and Cait Sith remain untested: the level they join with (`Characters.join` in `system.lua`)
@@ -305,8 +281,8 @@ and how ff7.exe blends it with what is behind has not been checked. In ff7.exe `
 ## Field: background movie and field display
 
 `BGMOVIE` makes the player walk 1.5 times faster, as ff7.exe does in the fields whose background is a movie
-(0x634904), and `MPDSP` hides and shows the picture of the field (0x63a4a0). ff7.exe also reads the flag of
-`BGMOVIE` in the code of the camera of the field (0x643e3c), which is not worked out. Not tried in the game.
+(0x634904), and keeps the scroll of the field going while a movie plays (0x643e3c); in the other fields the scroll
+stops while a movie plays. `MPDSP` hides and shows the picture of the field (0x63a4a0). Not tried in the game.
 
 ## Field: parts of the models
 
@@ -326,12 +302,6 @@ known.
 the closed eyes that the installer takes from `flevel.lgp` (the field models have to be installed again). Not tried
 in the game. The frames are taken as 30 in a second. The last operand of `EYETX` is not used.
 
-## Field: the glint of chests and materia
-
-`SHINE` is an approximation: ff7.exe draws a highlight that moves over the model (0x64dc80, with settings for some
-models chosen by their polygons), and here the model gets brighter for a moment every 100 frames (`Glint`). The
-period, the duration and the peak come from the values that ff7.exe starts with. Not tried in the game.
-
 ## Field: colour fades of the models
 
 `LIGHT` and `KAWIW` are converted: `LIGHT` fades the colour added to a model, as ff7.exe runs it (0x64eef0). Not tried
@@ -345,11 +315,12 @@ scripts give (0x73b320). None of it has been tried in the game.
 
 - The gain of the volumes is interpolated between a few values of the table of ff7.exe, and the side of a sound is
   only heard in mono sounds.
-- The sounds that repeat in the original are played once.
+- The sounds that repeat in the original (audio.fmt) loop from their loop start to the end of the file; the end of
+  the loop in audio.fmt is not used (it is always near the end). Not tried in the game.
 - The volume of the music is full again when a new track starts. That is how it is understood from ff7.exe, which has
   not been checked in every way a track can start.
 - The volumes and pitches of the channels are kept until a script changes them, also between fields.
-- The tempo operations (0xD0 to 0xD2) and the pause ones (0x98 to 0x9D) are not converted. `MUSVT` stops the music.
+- The tempo operations (0xD0 to 0xD2) and the pause ones (0x98 to 0x9D) are not converted, but no field uses them.
 
 ## Field: palette animations
 
@@ -363,21 +334,8 @@ every field (it is assumed that the id is the index of the page in the field pal
 
 ## Field: opcodes that are still not complete
 
-- `KAWAI`: only the operations 7, 8 and 9 are not converted (see below). `SHINE` is an approximation.
-- `CMUSC` changes the music at once. The original fades the current music out and the new one in (the fade parameters are in the call, see `change_map_music`). A change without fades is played once so the `CHMST` loops that wait for it end, which is what the inns need, but a change that should stay would be played once too.
-- `SLIP` is implemented for the player only, as "do not slide along the wall when the move is blocked".
-- Scripts that read the Cancel button (key 64) also see it pressed while the "run" key is held (see `EntityManager::IsKeyOn`).
-
-## Field: opcodes that are not converted
-
-They show as `UNIMPLMENTED INSTRUCTION` comments in the generated scripts.
-
-- Looks of the models: the operations 7, 8 and 9 of `KAWAI` (`Unknown07`, `Unknown08` and `Unknown09`, 57 uses in
-  a few fields: kuro_3, blackbg1, blue_2, trnad_4, ujunon2, del3, qa, ujunon3 and ujunon5). They are animated
-  changes of the colours of the vertices of the model (0x64ea90 and 0x644e00). `Unknown08` and `Unknown09` take a
-  light direction, project the model with the matrices of its bones and have special cases for six fields
-  (0x639af5), so they may be shadows or reflections, for example of the dolphin in ujunon2, ujunon3 and ujunon5. That
-  is a guess. `Unknown03` and `Unknown05` are not used by any field.
+- `SHINE` is an approximation, which is kept.
+- `CMUSC` runs an AKAO operation with the track (0x613b13). The fields use 0x14, which plays it (the jingle of the inns, played once so the `CHMST` loops that wait for it end), and 0x18, which changes the music with a fade (jtemplb, jtemplc and kuro_82). The fade is taken from ff7.exe but not tried in the game, and the time is taken as frames at 60 per second.
 
 ## Field: windows, background, music and script opcodes
 
@@ -407,21 +365,19 @@ as a victory.
 ## Field: game logic opcodes
 
 `2BYTE`, `SIN`, `COS`, `HPU`, `HPD`, `MPU`, `MPD`, `HMPMAX1` to `HMPMAX3`, `GETDIR`, `PGTDR`, `PXYZI`, `GETPC` and
-`GAMEOVER` are converted as the handlers of ff7.exe do, but they have not been tried in the game.
-
-After a `GAMEOVER` only the script that ran it stops: the rest of the field goes on behind the screens until
-another map is loaded, while ff7.exe leaves the field.
+`GAMEOVER` are converted as the handlers of ff7.exe do. Only `GAMEOVER` has been tried in the game (2026-12-11).
 
 ## Field: movement opcodes
 
 `PMOVA`, `PDIRA`, `PTURA`, `TURN`, `TURNW`, `ANIMB`, `CCANM` and `FCFIX` are converted, and `TURA` was fixed (its
 frames and its way to turn were swapped). None of this has been tried in the game.
 
-- `CCANM` changes the animation of the entity that runs it. ff7.exe changes the one of the controlled character,
-  whichever it is.
+- `CCANM` changes the animations of the entity the player controls, as ff7.exe does, but the animation is named from
+  the model of the entity that runs it (the same one in the fields that use it).
 - `FCFIX`: where ff7.exe reads the flag has not been found. That it keeps the direction until the next walk is taken
   from its name and from how `CMOVE` and `MOVE` set and clear it.
-- The speed of the animation of `CCANM` is not used.
+- `SLIP` is a flag of each line: near an enabled one with it on, the step of the player has 2 tries to slide along a
+  wall instead of 16 (0x637a2b, 0x636eaf). Not tried in the game.
 
 ## Field: instructions that are silently commented out
 
@@ -508,8 +464,9 @@ Found playing the story route (2026-12-09), to do:
 
 The codes for numbers in columns (`FE E1`), hexadecimal numbers (`FE DF`), texts kept in the variables (`FE E2`) and
 characters of the same width (`FE E9`) are converted as ff7.exe reads them, but they have not been tried in the game.
-`FE DA` (flash) and `FE DB` (rainbow) are still ignored. Some debug texts show `[MISSING CHAR ..]`, and the font has
-no glyph for the marks around "FIN" (`5E`).
+`FE DA` (flash) and `FE DB` (rainbow) follow the rules of ff7.exe (0x6dd82a), counted at 30 frames a second, which is
+not verified; only rainbow is used (games_1, fship_25, jetin1). The characters after 'z' are written with the glyphs
+of the font; `E6` in one debug text has none.
 
 ## Field: colne_3, the guards can trap the player
 
@@ -519,12 +476,6 @@ and then to SOTCH. Their speed was measured (about 0.22 units/s against 0.7 of t
 they should not catch a moving player, but the player has been trapped a couple of times in the game
 (probably surrounded by solid models). Left as is. If it is looked at again: check how the player
 collides with several solid NPCs that stop around it (`WalkmeshMovement::CheckSolidCollisions`).
-
-## Field: pillar_3, Ren not visible (to test)
-
-The model of Ren was invisible. The probable cause (an instant `OFST` did not cancel a running smooth
-offset, so Ren stayed 4 units away) was fixed in `Entity::ScriptOffsetToPosition`, but it has not been
-tested in the game. Check the helicopter intro of pillar_3 and that Ren appears and jumps down.
 
 ## Fonts: possible improvements
 
@@ -573,7 +524,9 @@ them. All formations were played with their real AI scripts in a simulation outs
 
 ## Field: ending credits
 
-The field menu 5 (`ending_credits` in `field.lua`) does nothing.
+The field menu 5 (`ending_credits` in `field.lua`) does nothing. las4_0 opens it after the last battle (925). The
+data of the credits is in data/cd/cr_us.lgp: the staff list (people.bin), its fonts (font*.tex), and the images of the
+opening credits (name*, ff7logo*, opback*). ff7.exe runs it as a module of its own, not reversed yet.
 
 ## Menus: not checked in the game
 

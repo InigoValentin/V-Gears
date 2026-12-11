@@ -59,6 +59,21 @@ Ogre::Degree EntityTriggers::GetDirectionToPoint(
     return (dir.x < 0) ? Ogre::Degree(360) - angle : angle;
 }
 
+bool EntityTriggers::NearSlipLine(
+  const Entity* entity, const std::vector<EntityTrigger*>& lines
+){
+    const float reach = Reach(entity->GetSolidRadius());
+    for (const EntityTrigger* line : lines){
+        if (!line->IsEnabled() || !line->GetSlip()) continue;
+        Ogre::Vector3 projection;
+        const float square_distance = SquareDistanceToLine(
+          entity->GetPosition(), line->GetPoint1(), line->GetPoint2(), projection
+        );
+        if (square_distance != -1 && square_distance <= reach * reach) return true;
+    }
+    return false;
+}
+
 float EntityTriggers::Reach(float solid_radius){
     // The radius an entity has when a script doesn't change it.
     const float default_radius = 0.21f;

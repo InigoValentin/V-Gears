@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <OgreImage.h>
@@ -55,6 +56,7 @@ void FieldBackgroundInstaller::Install(
             element->SetAttribute("palette", palette_name);
         }
     }
+    WriteLayers(field, *element);
     // TODO: Should only the tiles of the enabled layers be written?
     const int width = image->getWidth();
     const int height = image->getHeight();
@@ -98,6 +100,27 @@ void FieldBackgroundInstaller::WriteCamera(
       "clip",
       std::to_string(SCREEN_WIDTH * SCALE_UP_FACTOR) + " " + std::to_string(SCREEN_HEIGHT * SCALE_UP_FACTOR)
     );
+}
+
+void FieldBackgroundInstaller::WriteLayers(const VGears::FLevelFilePtr& field, TiXmlElement& background){
+    // In ff7.exe each of these layers is placed at the position of the camera times its parallax
+    // (256 is 1), plus its scroll (in sixteenths of a pixel), and repeats with its size.
+    const VGears::TriggersFilePtr& triggers = field->GetTriggers();
+    const auto list = [](const std::array<float, 4>& values){
+        std::string text;
+        for (const float value : values)
+            text += (text.empty() ? "" : " ") + Ogre::StringConverter::toString(value);
+        return text;
+    };
+    std::array<float, 4> size, scroll, parallax;
+    for (size_t i = 0; i < 4; ++ i){
+        size[i] = static_cast<float>(triggers->GetBackgroundLayerSizes()[i] * SCALE_UP_FACTOR);
+        scroll[i] = static_cast<float>(triggers->GetBackgroundLayerScroll()[i]) / 16.0f * SCALE_UP_FACTOR;
+        parallax[i] = static_cast<float>(triggers->GetBackgroundLayerParallax()[i]) / 256.0f;
+    }
+    background.SetAttribute("layer_size", list(size));
+    background.SetAttribute("layer_scroll", list(scroll));
+    background.SetAttribute("layer_parallax", list(parallax));
 }
 
 std::unique_ptr<TiXmlElement> FieldBackgroundInstaller::CreateTile(

@@ -87,8 +87,14 @@ namespace VGears{
          * - 26: The effects of Death Sentence and Roulette are recorded (their sounds and hits).
          * - 27: The enemy attack effects 42, 66, 83 and 147 are recorded, and limit 38.
          * - 28: The effects say when they change the projection distance of the battle (summons zoom with it).
+         * - 29: The backgrounds of the fields have how their layers 2 and 3 move (size, scroll and parallax, from
+         *   the triggers section), and the field scripts set the depth of those layers (BGPDH) instead of a
+         *   parallax.
+         * - 30: The dialogs of the fields have the codes for the characters that flash and the ones that change
+         *   colour, and the characters after 'z'. The list of the sounds says where the sounds that repeat loop
+         *   from.
          */
-        const int DATA_VERSION = 28;
+        const int DATA_VERSION = 30;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

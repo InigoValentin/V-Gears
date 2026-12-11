@@ -217,26 +217,28 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
          * @param[in] y_frames Frames between bounces in the Y axis.
          */
         /**
-         * Sets the parallax of a background layer, from the distance the scripts give it.
+         * Sets the depth of all the tiles of a background layer (BGPDH).
          *
-         * The layer scrolls at the speed of the background multiplied by the distance divided by
-         * 4096 (the distance of the layers that don't move with it is 4096), so a layer far away
-         * moves less than the foreground. That relation comes from the values the field scripts
-         * use and has not been verified against the original game.
+         * Only the layers 2 and 3 have a depth of their own, as in ff7.exe: 4095 for the layer 2
+         * and 1 for the layer 3 when a field is loaded, so the layer 2 is behind everything and
+         * the layer 3 in front of everything until a script moves them. The depth is in the units
+         * of the depths of the tiles of the original game. From 4095 on the layer is behind
+         * everything else.
          *
-         * @param[in] layer Layer of the background, from 0 to 3.
-         * @param[in] distance Parallax distance of the layer.
+         * @param[in] layer Layer of the background, 2 or 3.
+         * @param[in] depth Depth of the layer.
          */
-        void ScriptSetLayerParallax(const int layer, const int distance);
+        void ScriptSetLayerDepth(const int layer, const int depth);
 
         /**
-         * Sets the speed a background layer scrolls by itself, on top of the scroll of the
-         * background.
+         * Sets the speed a background layer scrolls by itself (BGSCR), on top of where its
+         * parallax places it.
          *
-         * The speeds are given in 1/256 of a pixel of the original screen for each frame of the
-         * original game (30 per second). That unit has not been verified against the original game.
+         * As in ff7.exe, the speeds are in sixteenths of a pixel of the original screen for each
+         * frame of the original game (30 per second), and only the layers 2 and 3 have them. A
+         * positive speed moves the layer left or up, as the camera moving right or down does.
          *
-         * @param[in] layer Layer of the background, from 0 to 3.
+         * @param[in] layer Layer of the background, 2 or 3.
          * @param[in] x Speed on the X axis.
          * @param[in] y Speed on the Y axis.
          */
@@ -463,6 +465,31 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         static float TileDepthToBuffer(const float depth, const Ogre::Matrix4& projection);
 
         /**
+         * Calculates the value for the depth buffer of a tile.
+         *
+         * @param[in] depth Depth of the tile, as the background file has it (divided by the scale
+         * of the field when it is not one of the farthest).
+         * @return The value for the depth buffer.
+         */
+        float TileDepth(const float depth) const;
+
+        /**
+         * Calculates the value for the depth buffer of the tiles of a layer with a depth of its
+         * own (the layers 2 and 3).
+         *
+         * @param[in] layer The layer.
+         * @return The value for the depth buffer.
+         */
+        float LayerDepth(const int layer) const;
+
+        /**
+         * Pixels of the virtual screen in a pixel of the screen of the original game.
+         *
+         * @return The ratio.
+         */
+        float VirtualPixelsPerPixel() const{return virtual_screen_size_.x / 320.0f;}
+
+        /**
          * Updates the UV vector of a tile
          *
          * @param[in] tile_id ID of the tile to update.
@@ -575,6 +602,11 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
              * Bit mask with the layers of the area in which the tile is drawn.
              */
             int state;
+
+            /**
+             * Background layer of the tile, from 0 to 3.
+             */
+            int layer = 0;
 
             /**
              * Whether the tile is drawn.
@@ -809,19 +841,35 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
          * Alpha blending render operation.
          */
         /**
-         * Scroll of each layer relative to the one of the background.
+         * How much each layer moves with the camera: 1 is as much as the background, 0 not at
+         * all. Only the layers 2 and 3 have one other than 1, from the triggers section.
          */
         float layer_parallax_[LAYER_COUNT][2];
 
         /**
          * Speed at which each layer scrolls by itself, in pixels of the virtual screen per second.
+         * Positive moves the layer as the camera moving right or down does.
          */
         float layer_scroll_speed_[LAYER_COUNT][2];
 
         /**
-         * Distance each layer has scrolled by itself, in pixels of the virtual screen.
+         * Distance each layer has scrolled by itself, in pixels of the virtual screen, added to
+         * the position of the camera the layer is placed at. It is kept below the size of the
+         * layer, when it has one.
          */
         float layer_scroll_offset_[LAYER_COUNT][2];
+
+        /**
+         * Size each layer repeats with, in pixels of the virtual screen, 0 when it doesn't. Only
+         * the layers 2 and 3 repeat.
+         */
+        float layer_size_[LAYER_COUNT][2];
+
+        /**
+         * Depth of the tiles of each layer, in the units of the original game. Only used by the
+         * layers 2 and 3, whose tiles all have the depth of their layer.
+         */
+        int layer_depth_[LAYER_COUNT];
 
         /**
          * A call of a script to the background, kept to show it in the debug overlay.

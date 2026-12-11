@@ -19,6 +19,7 @@
 #include <OgreTextureManager.h>
 #include <OgreHardwarePixelBuffer.h>
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include "engine/graphics/Background2D.h"
 #include "engine/graphics/CameraManager.h"
@@ -77,8 +78,13 @@ void Background2D::Update(){
     UpdateShake(delta);
     // The layers that scroll by themselves.
     for (int layer = 0; layer < LAYER_COUNT; ++ layer){
-        layer_scroll_offset_[layer][0] += layer_scroll_speed_[layer][0] * delta;
-        layer_scroll_offset_[layer][1] += layer_scroll_speed_[layer][1] * delta;
+        for (int axis = 0; axis < 2; ++ axis){
+            float& offset = layer_scroll_offset_[layer][axis];
+            offset += layer_scroll_speed_[layer][axis] * delta;
+            // The layer repeats with its size, as in ff7.exe, so the offset is kept below it.
+            const float size = layer_size_[layer][axis];
+            if (size > 0) offset = std::fmod(offset, size);
+        }
     }
     UpdateAnimations(delta);
 }
@@ -175,16 +181,20 @@ void Background2D::UpdateDebug(){
     else lines.push_back(Line(HasScrollControl() ? "placed by a script" : "not controlled", idle));
 
     // Layers.
-    lines.push_back(Line("LAYERS  parallax, speed (px/s), offset (px)", title));
+    lines.push_back(Line("LAYERS  parallax, speed (px/s), offset (px), depth", title));
     for (int layer = 0; layer < LAYER_COUNT; ++ layer){
         const bool is_default
           = layer_parallax_[layer][0] == 1.0f && layer_parallax_[layer][1] == 1.0f
-          && layer_scroll_speed_[layer][0] == 0.0f && layer_scroll_speed_[layer][1] == 0.0f;
+          && layer_scroll_speed_[layer][0] == 0.0f && layer_scroll_speed_[layer][1] == 0.0f
+          && layer_scroll_offset_[layer][0] == 0.0f && layer_scroll_offset_[layer][1] == 0.0f;
         lines.push_back(Line(
-          std::to_string(layer) + ": " + number(layer_parallax_[layer][0], 2) + ", ("
+          std::to_string(layer) + ": (" + number(layer_parallax_[layer][0], 2) + ", "
+          + number(layer_parallax_[layer][1], 2) + "), ("
           + number(layer_scroll_speed_[layer][0], 1) + ", " + number(layer_scroll_speed_[layer][1], 1)
           + "), (" + number(layer_scroll_offset_[layer][0], 0) + ", "
-          + number(layer_scroll_offset_[layer][1], 0) + ")", is_default ? idle : normal
+          + number(layer_scroll_offset_[layer][1], 0) + ")"
+          + (layer >= 2 ? ", " + std::to_string(layer_depth_[layer]) : Ogre::String()),
+          is_default ? idle : normal
         ));
     }
 
@@ -638,29 +648,37 @@ float Background2D::TileDepthToBuffer(const float depth, const Ogre::Matrix4& pr
     return result.z;
 }
 
-void Background2D::AddTile(const VGears::Tile& tile){
-    // TODO: move depth calculation to flevelBackgroundLoader maybe? and let
-    // Backgorund2D only handle 0 <= depth <= 1 or so?
-    // Maybe just move the < 4095 part to flevel background loader?
+float Background2D::TileDepth(const float tile_depth) const{
     // The tiles that are less than one unit away (the pieces of a model that a script puts in,
     // for example) are only a hair away from the camera, but they keep their order: all of them at
     // the same depth made the tile that is drawn last cover the others, wherever it was. The
     // unit is the one of the original depth (before it was divided by the scale of the field), so
     // the frame of the monitor of rootmap, at 0.8 with a scale of 10, is not one of them.
-    Ogre::Real depth(0.0001f + std::max(tile.depth, 0.0f) * 0.00005f);
-    if (tile.depth * depth_scale_ >= 1){
-        if (tile.depth < 4095){
-            depth = TileDepthToBuffer(
-              tile.depth,
-              CameraManager::getSingleton().GetCurrentCamera()->getProjectionMatrixWithRSDepth()
-            );
-        }
-        else depth = 0.9999f;
-    }
+    if (tile_depth * depth_scale_ < 1) return 0.0001f + std::max(tile_depth, 0.0f) * 0.00005f;
+    if (tile_depth >= 4095) return 0.9999f;
+    return TileDepthToBuffer(
+      tile_depth, CameraManager::getSingleton().GetCurrentCamera()->getProjectionMatrixWithRSDepth()
+    );
+}
+
+float Background2D::LayerDepth(const int layer) const{
+    // The depths of the tiles in the background file are the ones of the original game divided
+    // by 32, and by the scale of the field when they are not among the farthest (from 127 on).
+    // From 4095 on ff7.exe puts the layer behind everything: here behind the farthest tiles of the
+    // other layers too, which are at 4095.
+    const int depth = layer_depth_[layer];
+    if (depth >= 4095) return TileDepth(128.0f);
+    float tile_depth = static_cast<float>(depth) / 32.0f;
+    if (tile_depth < 127.0f) tile_depth /= depth_scale_;
+    return TileDepth(tile_depth);
+}
+
+void Background2D::AddTile(const VGears::Tile& tile){
+    const bool layer_depth = tile.layer >= 2 && tile.layer < LAYER_COUNT;
     AddTile(
       static_cast<int>(tile.destination.x), static_cast<int>(tile.destination.y),
-      tile.width, tile.height, depth, tile.uv.x, tile.uv.y, tile.uv.z, tile.uv.w, tile.blending,
-      tile.area, tile.state
+      tile.width, tile.height, layer_depth ? LayerDepth(tile.layer) : TileDepth(tile.depth),
+      tile.uv.x, tile.uv.y, tile.uv.z, tile.uv.w, tile.blending, tile.area, tile.state, tile.layer
     );
 }
 
@@ -706,6 +724,7 @@ void Background2D::AddTile(
     tile.blending = blending;
     tile.area = area;
     tile.state = state;
+    tile.layer = layer;
     tile.visible = (area == 0) || IsAreaStateOn(area, state);
     tile.start_vertex_index = buffer->Add(
       TileCorners(tile), {u1, v1, u2, v2}, depth, intensity, layer
@@ -814,7 +833,12 @@ void Background2D::ResetLayers(){
         layer_parallax_[layer][0] = layer_parallax_[layer][1] = 1.0f;
         layer_scroll_speed_[layer][0] = layer_scroll_speed_[layer][1] = 0.0f;
         layer_scroll_offset_[layer][0] = layer_scroll_offset_[layer][1] = 0.0f;
+        layer_size_[layer][0] = layer_size_[layer][1] = 0.0f;
+        layer_depth_[layer] = 0;
     }
+    // The depths ff7.exe gives the layers 2 and 3 when a field is loaded.
+    layer_depth_[2] = 4095;
+    layer_depth_[3] = 1;
 }
 
 bool Background2D::HasLayerScroll() const{
@@ -822,25 +846,32 @@ bool Background2D::HasLayerScroll() const{
         if (
           layer_parallax_[layer][0] != 1.0f || layer_parallax_[layer][1] != 1.0f
           || layer_scroll_speed_[layer][0] != 0.0f || layer_scroll_speed_[layer][1] != 0.0f
+          || layer_scroll_offset_[layer][0] != 0.0f || layer_scroll_offset_[layer][1] != 0.0f
         ) return true;
     }
     return false;
 }
 
-void Background2D::ScriptSetLayerParallax(const int layer, const int distance){
-    LogDebugEvent("set_layer_parallax(" + std::to_string(layer) + ", " + std::to_string(distance) + ")");
-    if (layer < 0 || layer >= LAYER_COUNT) return;
-    const float ratio = static_cast<float>(distance) / 4096.0f;
-    layer_parallax_[layer][0] = ratio;
-    layer_parallax_[layer][1] = ratio;
+void Background2D::ScriptSetLayerDepth(const int layer, const int depth){
+    LogDebugEvent("set_layer_depth(" + std::to_string(layer) + ", " + std::to_string(depth) + ")");
+    // ff7.exe only changes the layers 2 and 3.
+    if (layer < 2 || layer >= LAYER_COUNT) return;
+    layer_depth_[layer] = depth;
+    const float buffer_depth = LayerDepth(layer);
+    for (const Tile& tile : tiles_){
+        if (tile.layer != layer) continue;
+        BackgroundTileBuffer* buffer = BufferFor(tile.blending);
+        if (buffer != nullptr) buffer->SetDepth(static_cast<unsigned int>(tile.start_vertex_index), buffer_depth);
+    }
 }
 
 void Background2D::ScriptSetLayerScroll(const int layer, const int x, const int y){
     LogDebugEvent("set_layer_scroll(" + std::to_string(layer) + ", " + std::to_string(x) + ", " + std::to_string(y) + ")");
-    if (layer < 0 || layer >= LAYER_COUNT) return;
-    // 1/256 of a pixel of the original screen for each frame, at 30 frames per second. The
-    // virtual screen is 3 times as big as the one of the original game.
-    const float to_virtual_pixels_per_second = 30.0f * 3.0f / 256.0f;
+    // ff7.exe only scrolls the layers 2 and 3.
+    if (layer < 2 || layer >= LAYER_COUNT) return;
+    // 1/16 of a pixel of the original screen for each frame, at 30 frames per second, in pixels of
+    // the virtual screen.
+    const float to_virtual_pixels_per_second = 30.0f * VirtualPixelsPerPixel() / 16.0f;
     layer_scroll_speed_[layer][0] = static_cast<float>(x) * to_virtual_pixels_per_second;
     layer_scroll_speed_[layer][1] = static_cast<float>(y) * to_virtual_pixels_per_second;
 }
@@ -859,19 +890,37 @@ void Background2D::RenderBuffer(
     for (int layer = 0; layer < LAYER_COUNT; ++ layer){
         const BackgroundLayerRanges::Range& range = buffer.Layers().Of(layer);
         if (range.count == 0) continue;
-        // The scroll of the background, changed by the parallax of the layer, plus the one it has
-        // by itself. The scroll by itself is in pixels of the virtual screen.
-        const Ogre::Vector2 by_itself(
-          layer_scroll_offset_[layer][0] * screen_scale_,
-          layer_scroll_offset_[layer][1] * screen_scale_
+        // As in ff7.exe, the layer is placed at the position of the camera times its parallax,
+        // plus the scroll it has by itself. The scroll of the background is the opposite of the
+        // position of the camera, in pixels of the virtual screen.
+        Ogre::Vector2 scroll(
+          GetScroll().x * layer_parallax_[layer][0] - layer_scroll_offset_[layer][0],
+          GetScroll().y * layer_parallax_[layer][1] - layer_scroll_offset_[layer][1]
         );
-        SetView(
-          Ogre::Vector2(
-            position_real_.x * layer_parallax_[layer][0] + by_itself.x,
-            position_real_.y * layer_parallax_[layer][1] + by_itself.y
-          ), rs_params, width, height
-        );
-        buffer.Draw(*scene_manager_, *render_system_, range);
+        // A layer with a size repeats with it, so it is drawn again a size away to each side of
+        // the place closest to the center of the background. ff7.exe places each tile once,
+        // where it is closest to the screen, which is the same, as the layers are bigger than
+        // the screen.
+        int repeats[2] = {0, 0};
+        for (int axis = 0; axis < 2; ++ axis){
+            const float size = layer_size_[layer][axis];
+            if (size <= 0) continue;
+            scroll[axis] -= size * std::round(scroll[axis] / size);
+            repeats[axis] = 1;
+        }
+        for (int x = -repeats[0]; x <= repeats[0]; ++ x){
+            for (int y = -repeats[1]; y <= repeats[1]; ++ y){
+                const Ogre::Vector2 copy(
+                  scroll.x + x * layer_size_[layer][0], scroll.y + y * layer_size_[layer][1]
+                );
+                // From the view of the background, so what moves it (the shake, the offset, the
+                // manual scroll) moves the layer too.
+                SetView(
+                  position_real_ + (copy - GetScroll()) * screen_scale_, rs_params, width, height
+                );
+                buffer.Draw(*scene_manager_, *render_system_, range);
+            }
+        }
     }
 }
 
@@ -902,6 +951,18 @@ void Background2D::load(const VGears::Background2DFilePtr& background){
     if (!background->GetPaletteName().empty()) SetPalette(background->GetPaletteName());
     virtual_screen_size_ = background->GetClip();
     depth_scale_ = background->GetDepthScale();
+    // How the layers 2 and 3 move, before their tiles are added.
+    const Ogre::Vector4& size = background->GetLayerSize();
+    const Ogre::Vector4& scroll = background->GetLayerScroll();
+    const Ogre::Vector4& parallax = background->GetLayerParallax();
+    for (int layer = 2; layer < LAYER_COUNT; ++ layer){
+        for (int axis = 0; axis < 2; ++ axis){
+            const size_t i = static_cast<size_t>((layer - 2) * 2 + axis);
+            layer_size_[layer][axis] = size[i];
+            layer_scroll_offset_[layer][axis] = scroll[i];
+            layer_parallax_[layer][axis] = parallax[i];
+        }
+    }
     SetRange(background->GetRange());
     const Ogre::Vector3& position(background->GetPosition());
     const Ogre::Quaternion& orientation(background->GetOrientation());

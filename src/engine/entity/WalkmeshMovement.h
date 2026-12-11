@@ -45,13 +45,13 @@ class WalkmeshMovement{
          * @param[in] entities The entities of the field.
          * @param[in] player The player entity, nullptr if there is none.
          * @param[in] player_locked True if the player can't be controlled.
-         * @param[in] player_slip True if the player slides along the walls.
+         * @param[in] player_near_slip_line True if the player is near a line with the slip flag.
          * @param[in] player_move The direction the player is pressing.
          * @param[in] check_lines Function that checks the lines of the field.
          */
         WalkmeshMovement(
           const Manager& manager, const Walkmesh& walkmesh, const std::vector<Entity*>& entities,
-          Entity* const& player, const bool& player_locked, const bool& player_slip,
+          Entity* const& player, const bool& player_locked, const bool& player_near_slip_line,
           const Ogre::Vector3& player_move, const LineCheck& check_lines
         );
 
@@ -193,15 +193,22 @@ class WalkmeshMovement{
          * Changes the direction of a step that finds obstacles, to go around them.
          *
          * @param[in] is_player Whether the entity that moves is the player.
-         * @param[in] slip Whether the player slides along the walls.
          * @param[in] obstacles What the step finds. At least one of them is expected.
          * @param[in,out] direction The step.
          * @return True to try again with the new direction, false if the entity is blocked.
          */
         static bool Steer(
-          const bool is_player, const bool slip, const Obstacles& obstacles,
-          Ogre::Vector2& direction
+          const bool is_player, const Obstacles& obstacles, Ogre::Vector2& direction
         );
+
+        /**
+         * Gives the number of tries a step has to find a way, as ff7.exe (0x636eaf).
+         *
+         * @param[in] is_player Whether the entity that moves is the player.
+         * @param[in] near_slip_line Whether the player is near a line with the slip flag.
+         * @return The number of tries.
+         */
+        static int Attempts(const bool is_player, const bool near_slip_line);
 
     private:
 
@@ -316,9 +323,9 @@ class WalkmeshMovement{
         const bool& player_locked_;
 
         /**
-         * Indicates if the player slides along the walls.
+         * Indicates if the player is near a line with the slip flag.
          */
-        const bool& player_slip_;
+        const bool& player_near_slip_line_;
 
         /**
          * The direction the player is pressing.

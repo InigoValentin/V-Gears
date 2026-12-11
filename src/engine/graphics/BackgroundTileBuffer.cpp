@@ -111,6 +111,11 @@ void BackgroundTileBuffer::SetPositions(
     buffer_->unlock();
 }
 
+void BackgroundTileBuffer::SetDepth(const unsigned int first_vertex, const float depth){
+    QuadWriter::SetDepth(Lock(first_vertex), depth);
+    buffer_->unlock();
+}
+
 void BackgroundTileBuffer::SetTexture(
   const unsigned int first_vertex, const QuadWriter::Rectangle& texture
 ){

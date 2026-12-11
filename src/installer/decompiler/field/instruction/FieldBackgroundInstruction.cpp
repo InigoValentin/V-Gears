@@ -133,17 +133,17 @@ void FieldBackgroundInstruction::ProcessRTPAL(CodeGenerator* code_gen){
 }
 
 void FieldBackgroundInstruction::ProcessBGPDH(CodeGenerator* code_gen){
-    // Parallax distance of a background layer. The layer is a value, and the distance can be a
-    // value or a variable (the bank is the first nibble).
+    // Depth of all the tiles of a background layer (2 or 3). The layer is a value, and the depth
+    // can be a value or a variable (the bank is the first nibble).
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
-    const auto& distance = FieldCodeGenerator::FormatValueOrVariable(
+    const auto& depth = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[0]->GetUnsigned(), static_cast<int>(
         static_cast<int16_t>(params_[3]->GetUnsigned() & 0xFFFF)
       )
     );
     code_gen->AddOutputLine((
-      boost::format("background2d:set_layer_parallax(%1%, %2%)") % params_[2]->GetUnsigned()
-        % distance
+      boost::format("background2d:set_layer_depth(%1%, %2%)") % params_[2]->GetUnsigned()
+        % depth
     ).str());
 }
 

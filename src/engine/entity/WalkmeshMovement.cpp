@@ -25,7 +25,7 @@
 
 WalkmeshMovement::WalkmeshMovement(
   const Manager& manager, const Walkmesh& walkmesh, const std::vector<Entity*>& entities,
-  Entity* const& player, const bool& player_locked, const bool& player_slip,
+  Entity* const& player, const bool& player_locked, const bool& player_near_slip_line,
   const Ogre::Vector3& player_move, const LineCheck& check_lines
 ):
   manager_(manager),
@@ -33,7 +33,7 @@ WalkmeshMovement::WalkmeshMovement(
   entities_(entities),
   player_(player),
   player_locked_(player_locked),
-  player_slip_(player_slip),
+  player_near_slip_line_(player_near_slip_line),
   player_move_(player_move),
   check_lines_(check_lines)
 {}
@@ -269,7 +269,7 @@ Ogre::Vector3 WalkmeshMovement::FindWay(
     // Don't use the solid radius.
     if (!is_player) radius /= 10;
 
-    const int attempts = is_player ? 16 : 17;
+    const int attempts = Attempts(is_player, player_near_slip_line_);
     Ogre::Vector3 end_point;
     for (int i = 0; i < attempts; ++ i){
         end_point = Ogre::Vector3(
@@ -277,7 +277,7 @@ Ogre::Vector3 WalkmeshMovement::FindWay(
         );
         if (!check_probes) break;
         obstacles = ProbeAround(entity, triangle, end_point, direction, radius);
-        if (!obstacles.Any() || !Steer(is_player, player_slip_, obstacles, direction)) break;
+        if (!obstacles.Any() || !Steer(is_player, obstacles, direction)) break;
     }
     return end_point;
 }
@@ -310,16 +310,20 @@ WalkmeshMovement::Obstacles WalkmeshMovement::ProbeAround(
     return found;
 }
 
+int WalkmeshMovement::Attempts(const bool is_player, const bool near_slip_line){
+    if (!is_player) return 17;
+    return near_slip_line ? 2 : 16;
+}
+
 bool WalkmeshMovement::Steer(
-  const bool is_player, const bool slip, const Obstacles& obstacles, Ogre::Vector2& direction
+  const bool is_player, const Obstacles& obstacles, Ogre::Vector2& direction
 ){
     const bool sides_blocked = obstacles.left_wall && obstacles.right_wall;
     if (is_player){
         // The player only slides along walls, never around other entities.
         if (obstacles.left_entity || obstacles.right_entity || obstacles.ahead_entity)
             return false;
-        // With SLIP off the move is not turned along the wall: it stays blocked.
-        if (sides_blocked || !slip) return false;
+        if (sides_blocked) return false;
         if (obstacles.left_wall) Turn(direction, -11.25f);
         else if (obstacles.right_wall) Turn(direction, 11.25f);
         return true;

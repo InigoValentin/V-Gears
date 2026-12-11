@@ -70,49 +70,53 @@ BOOST_AUTO_TEST_CASE(TestWalkmeshMovementSideOfALine){
  *
  * @return The angle in degrees that the step has been turned, or 1000 if the entity is blocked.
  */
-static float SteerAngle(
-  const bool is_player, const bool slip, const WalkmeshMovement::Obstacles& obstacles
-){
+static float SteerAngle(const bool is_player, const WalkmeshMovement::Obstacles& obstacles){
     Ogre::Vector2 direction(1.0f, 0.0f);
-    if (!WalkmeshMovement::Steer(is_player, slip, obstacles, direction)) return 1000.0f;
+    if (!WalkmeshMovement::Steer(is_player, obstacles, direction)) return 1000.0f;
     return Ogre::Math::ATan2(direction.y, direction.x).valueDegrees();
 }
 
 BOOST_AUTO_TEST_CASE(TestWalkmeshMovementThePlayerSlidesAlongWalls){
     WalkmeshMovement::Obstacles left;
     left.left_wall = true;
-    BOOST_CHECK_CLOSE(SteerAngle(true, true, left), -11.25f, 0.01f);
+    BOOST_CHECK_CLOSE(SteerAngle(true, left), -11.25f, 0.01f);
     WalkmeshMovement::Obstacles right;
     right.right_wall = true;
-    BOOST_CHECK_CLOSE(SteerAngle(true, true, right), 11.25f, 0.01f);
-    // Not with SLIP off, nor in a corner.
-    BOOST_CHECK_EQUAL(SteerAngle(true, false, left), 1000.0f);
+    BOOST_CHECK_CLOSE(SteerAngle(true, right), 11.25f, 0.01f);
+    // Not in a corner.
     WalkmeshMovement::Obstacles corner = left;
     corner.right_wall = true;
-    BOOST_CHECK_EQUAL(SteerAngle(true, true, corner), 1000.0f);
+    BOOST_CHECK_EQUAL(SteerAngle(true, corner), 1000.0f);
     // The player doesn't go around other entities.
     WalkmeshMovement::Obstacles somebody = left;
     somebody.ahead_entity = true;
-    BOOST_CHECK_EQUAL(SteerAngle(true, true, somebody), 1000.0f);
+    BOOST_CHECK_EQUAL(SteerAngle(true, somebody), 1000.0f);
+}
+
+BOOST_AUTO_TEST_CASE(TestWalkmeshMovementNearASlipLineThePlayerHasTwoTries){
+    // ff7.exe 0x636eaf: 16 tries for the player, 2 near a line with SLIP on.
+    BOOST_CHECK_EQUAL(WalkmeshMovement::Attempts(true, false), 16);
+    BOOST_CHECK_EQUAL(WalkmeshMovement::Attempts(true, true), 2);
+    BOOST_CHECK_EQUAL(WalkmeshMovement::Attempts(false, true), 17);
 }
 
 BOOST_AUTO_TEST_CASE(TestWalkmeshMovementCharactersGoAroundObstacles){
     WalkmeshMovement::Obstacles wall_ahead;
     wall_ahead.ahead_wall = true;
-    BOOST_CHECK_CLOSE(SteerAngle(false, true, wall_ahead), -7.0f, 0.01f);
+    BOOST_CHECK_CLOSE(SteerAngle(false, wall_ahead), -7.0f, 0.01f);
     // Somebody ahead: it turns to one side. Somebody to the left or right too.
     WalkmeshMovement::Obstacles ahead;
     ahead.ahead_entity = true;
-    BOOST_CHECK_CLOSE(SteerAngle(false, true, ahead), -11.25f, 0.01f);
+    BOOST_CHECK_CLOSE(SteerAngle(false, ahead), -11.25f, 0.01f);
     WalkmeshMovement::Obstacles left;
     left.left_entity = true;
-    BOOST_CHECK_CLOSE(SteerAngle(false, true, left), -11.25f, 0.01f);
+    BOOST_CHECK_CLOSE(SteerAngle(false, left), -11.25f, 0.01f);
     WalkmeshMovement::Obstacles right;
     right.right_entity = true;
-    BOOST_CHECK_CLOSE(SteerAngle(false, true, right), 11.25f, 0.01f);
+    BOOST_CHECK_CLOSE(SteerAngle(false, right), 11.25f, 0.01f);
     // Walls on both sides block it.
     WalkmeshMovement::Obstacles corner;
     corner.left_wall = true;
     corner.right_wall = true;
-    BOOST_CHECK_EQUAL(SteerAngle(false, true, corner), 1000.0f);
+    BOOST_CHECK_EQUAL(SteerAngle(false, corner), 1000.0f);
 }
