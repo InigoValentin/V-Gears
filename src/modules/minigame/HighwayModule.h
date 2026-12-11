@@ -138,6 +138,8 @@ namespace VGears{
             bool IsFinished() const;
             int GetScore() const{return game_.GetScore();}
             int GetHealth(const int character) const{return game_.GetHealth(character);}
+            /** The frames of the chase gone by, at HighwayGame::FRAME_RATE. */
+            int GetFrame() const{return game_.GetFrame();}
 
             bool frameStarted(const Ogre::FrameEvent& event) override;
 
@@ -177,7 +179,8 @@ namespace VGears{
             void Pose(Model& model, const int data, const int animation, const int frame, const int length);
             /** Points the camera. @param[in] travelled Game units of road gone by. */
             void UpdateCamera(const float travelled);
-            void DrawHud() const;
+            /** Writes the keys that ride and slash. */
+            void DrawKeys() const;
             HighwayGame::Controls ReadControls() const;
 
             HighwayGame game_;

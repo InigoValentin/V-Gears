@@ -19,6 +19,7 @@
 #include <string>
 #include "WorldModelInstaller.h"
 #include "installer/formats/HighwayData.h"
+#include "installer/effects/HighwayHud.h"
 #include "installer/formats/HighwayExe.h"
 
 /**
@@ -38,8 +39,9 @@ class HighwayModelInstaller: public WorldModelInstaller{
          *
          * @param[in] archive The archive of the minigame.
          * @param[in] exe What the chase takes from ff7.exe.
+         * @param[in] hud The pictures that ff7.exe draws over the chase, null if they couldn't be recorded.
          */
-        void Install(WorldArchive& archive, const HighwayExe::Tables& exe);
+        void Install(WorldArchive& archive, const HighwayExe::Tables& exe, const HighwayHud::Hud* hud);
 
     protected:
 
@@ -58,6 +60,13 @@ class HighwayModelInstaller: public WorldModelInstaller{
 
         /** Converts the textures of the road, as highway_road_NAME.png. */
         void ConvertRoadTextures();
+
+        /**
+         * Converts the textures of the pictures drawn over the chase to game/ui/images/highway.
+         *
+         * @return The Lua table of the pictures.
+         */
+        std::string ConvertHud(const HighwayHud::Hud& hud);
 
         HighwayExe::Tables exe_;
         /** True while the scenery is being converted. */

@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <memory>
 #include <QtCore/QDir>
 #include <boost/filesystem.hpp>
 #include "DataInstaller.h"
@@ -522,8 +523,16 @@ void DataInstaller::ConvertMinigameModels(){
         return;
     }
     HighwayExe::Tables exe;
+    std::unique_ptr<HighwayHud::Hud> hud;
     try{
-        exe = HighwayExe::Read(ExeImage(*exe_path));
+        const ExeImage image(*exe_path);
+        exe = HighwayExe::Read(image);
+        try{
+            hud = std::make_unique<HighwayHud::Hud>(HighwayHud::Read(image));
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the health bars and the scores of the motorbike chase won't be drawn.");
+        }
     }
     catch (const std::exception& ex){
         Say(std::string("WARNING: ") + ex.what() + ": the motorbike chase will be skipped in the game.");
@@ -532,7 +541,7 @@ void DataInstaller::ConvertMinigameModels(){
     Say("Converting the motorbike chase...");
     UseModelParts("temp/minigame_models/");
     WorldArchive archive(*archive_path);
-    HighwayModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe);
+    HighwayModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe, hud.get());
 }
 
 void DataInstaller::WorldStep(){

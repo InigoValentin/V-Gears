@@ -95,8 +95,10 @@ namespace VGears{
          *   from.
          * - 31: The images of the interface have the symbols of the reels of the Slots of Cait Sith, and the ones
          *   of the reels of Tifa are as tall as the cells that ff7.exe draws.
+         * - 32: The motorbike chase has the portraits, the health bars and the scores that ff7.exe draws over it,
+         *   with their textures.
          */
-        const int DATA_VERSION = 31;
+        const int DATA_VERSION = 32;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

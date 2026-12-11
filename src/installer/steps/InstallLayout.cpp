@@ -92,7 +92,7 @@ namespace InstallLayout{
           "battle/effects", "battle/scripts", "battle/images", "battle/models/characters", "battle/models/scenes",
           "battle/models/enemies", "battle/models/attacks", "battle/models/effects", "world/maps", "world/textures",
           "world/scripts", "world/models", "minigame/highway", "ui/images/icons", "ui/images/other",
-          "ui/images/characters", "ui/images/fonts", "ui/images/reels", "ui/images/window", "ui/fonts",
+          "ui/images/characters", "ui/images/fonts", "ui/images/highway", "ui/images/reels", "ui/images/window", "ui/fonts",
           "audio/music", "audio/sounds"
         };
         return dirs;

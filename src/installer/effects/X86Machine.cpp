@@ -113,8 +113,8 @@ void X86Machine::AddRegion(uint32_t address, std::vector<uint8_t> data){
         x86emu_set_page(emulator_.get(), address + offset, region.data.data() + offset);
 }
 
-void X86Machine::Replace(uint32_t address, Replacement replacement){
-    replacements_[address] = std::move(replacement);
+void X86Machine::Replace(uint32_t address, Replacement replacement, uint32_t argument_bytes){
+    replacements_[address] = {std::move(replacement), argument_bytes};
 }
 
 int X86Machine::OnInstruction(x86emu_s* emulator){
@@ -130,10 +130,10 @@ int X86Machine::OnInstruction(x86emu_s* emulator){
             }
             const auto replacement = machine->replacements_.find(address);
             if (replacement != machine->replacements_.end()){
-                const uint32_t value = replacement->second();
-                // Return to the caller. It removes the arguments, as in the cdecl convention.
+                const uint32_t value = replacement->second.first();
+                // Return to the caller, removing the arguments if the function would.
                 emulator->x86.R_EIP = machine->ReadDword(emulator->x86.R_ESP);
-                emulator->x86.R_ESP += 4;
+                emulator->x86.R_ESP += 4 + replacement->second.second;
                 emulator->x86.R_EAX = value;
                 continue;
             }
@@ -198,6 +198,8 @@ uint32_t X86Machine::GetRegister(unsigned int index) const{return Register(emula
 uint32_t X86Machine::GetInstructionPointer() const{return emulator_->x86.R_EIP;}
 
 void X86Machine::SetInstructionPointer(uint32_t address){emulator_->x86.R_EIP = address;}
+
+void X86Machine::SetRegister(unsigned int index, uint32_t value){Register(emulator_.get(), index) = value;}
 
 void X86Machine::SetAx(uint16_t value){emulator_->x86.R_AX = value;}
 

@@ -47,7 +47,8 @@ namespace VGears{
           "stop", &HighwayModule::Stop,
           "is_finished", &HighwayModule::IsFinished,
           "get_score", &HighwayModule::GetScore,
-          "get_health", &HighwayModule::GetHealth
+          "get_health", &HighwayModule::GetHealth,
+          "get_frame", &HighwayModule::GetFrame
         );
         lua["highway_module"] = HighwayModule::getSingletonPtr();
     }
