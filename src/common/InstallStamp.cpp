@@ -65,7 +65,7 @@ namespace VGears{
             // See DATA_VERSION for what each version changed.
             static const std::map<std::string, int> versions = {
               {"kernel", 23},
-              {"fields", 29},
+              {"fields", 30},
               {"field-models", 24},
               // 14 has the changes of 12, which an installation with 13 doesn't have.
               {"world-map", 14},
@@ -75,7 +75,7 @@ namespace VGears{
               {"battle-effects", 28},
               // 4 and not 3, which had fixes to the images and sounds without a new number.
               {"images", 4},
-              {"sounds", 4},
+              {"sounds", 30},
               {"music", 10},
               {"videos", 3}
             };

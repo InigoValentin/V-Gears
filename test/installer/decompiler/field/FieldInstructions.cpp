@@ -306,15 +306,15 @@ BOOST_AUTO_TEST_CASE(TestFieldMediaInstructions){
 
 BOOST_AUTO_TEST_CASE(TestFieldMediaBackgroundMovieSpeedsUpThePlayer){
     // When the background is a movie the player walks 1.5 times faster (0x634904 of ff7.exe).
-    BOOST_CHECK_EQUAL(Out(OPCODES::BGMOVIE, "B"), "entity_manager:set_player_speed_scale(1.5)");
+    BOOST_CHECK_EQUAL(Out(OPCODES::BGMOVIE, "B"), "entity_manager:set_background_movie(true)");
     Code off = Make(OPCODES::BGMOVIE, "B");
     off.back() = 0;
-    BOOST_CHECK_EQUAL(Body(off), "entity_manager:set_player_speed_scale(1)");
+    BOOST_CHECK_EQUAL(Body(off), "entity_manager:set_background_movie(false)");
 }
 
-BOOST_AUTO_TEST_CASE(TestFieldMediaMusicVolumeTransitionStopsTheMusic){
-    // The fade is unknown: the only use of MUSVT is to take the music out.
-    BOOST_CHECK_EQUAL(Out(OPCODES::MUSVT, "B"), "audio_manager:stop_music()");
+BOOST_AUTO_TEST_CASE(TestFieldMediaMusvtPlaysTheTrackAsCmuscWithOperation14){
+    // ff7.exe 0x613a51: the track of the field with the AKAO operation 0x14.
+    BOOST_CHECK_EQUAL(Out(OPCODES::MUSVT, "B"), "change_map_music(1, 0x14, 0)");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldUnimplementedInstructionsAreMarked){
@@ -371,7 +371,7 @@ BOOST_AUTO_TEST_CASE(TestFieldBackgroundPalettes){
 
 BOOST_AUTO_TEST_CASE(TestFieldWalkmeshInstructions){
     BOOST_CHECK_EQUAL(Out(OPCODES::IDLCK, "wB"), "walkmesh:lock_walkmesh(1, true)");
-    BOOST_CHECK_EQUAL(Out(OPCODES::SLIP, "B"), "entity_manager:set_player_slip(true)");
+    BOOST_CHECK_EQUAL(Out(OPCODES::SLIP, "B"), "entity_manager:set_line_slip(\"Door\", true)");
     BOOST_CHECK_EQUAL(Out(OPCODES::UC, "B"), "entity_manager:player_lock(true)");
     BOOST_CHECK_EQUAL(Out(OPCODES::LINON, "B"), "self.on = true");
     BOOST_CHECK_EQUAL(

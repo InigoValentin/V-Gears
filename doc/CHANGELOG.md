@@ -13,6 +13,14 @@
 ### Fields
 
 - The far background layers (2 and 3) move as in ff7.exe: each one by its own parallax, from the triggers section of the field (0 in crater_1 and hill, where they stay still, 256 in junonl2, where they move with the camera), plus the scroll of BGSCR, which was 16 times too slow, and they repeat with their size. The layer of each tile was written by the installer but not read, so every layer moved with the rest.
+- CMUSC changes the music with a fade where the scripts ask for one (the Temple of the Ancients and the Black Materia): the music fades out to a low volume in half the time, and the new one starts there and fades in, as AKAO 0x18 does in ff7.exe. The two values of CMUSC that were taken as the fades are the AKAO operation and its time.
+- The texts of the dialogs that go through the colours (FE DB) do, and the ones that flash (FE DA) would, as ff7.exe draws them. The characters after 'z' (accents and signs, and the marks around "FIN" in the Moogle house) are shown with the glyphs of the font of the game, which were there but not used (fields, data version 30).
+- The sounds that repeat in the original loop, from where audio.fmt says, until the channel gets another sound (sounds, data version 30).
+- MUSVT plays a track of the field as ff7.exe does (as CMUSC with the AKAO operation 0x14): at the end of the parades of Junon the track the script asks for plays, instead of the music stopping.
+- CCANM changes the stand, walk and run animations of the character the player controls, as ff7.exe does, not of the entity that runs it.
+- SLIP is a flag of a line, as in ff7.exe: near it the player barely slides along the walls. It was taken as a switch of the sliding of the player, and a SLIP 0 stopped the player from sliding anywhere in the field.
+- While a movie plays the scroll of the field stops, unless the background of the field is the movie (BGMOVIE), as ff7.exe does.
+- A GAMEOVER of a field (when the time of the bombing mission runs out) unloads the field once the screen is black, and the begin menu no longer has a field behind it, also after a battle lost in a field.
 - BGPDH sets the depth of the layer 2 or 3, not a parallax. The layer 2 starts behind everything and the layer 3 in front of everything, as in ff7.exe, until a script moves them: in crater_1 the far layer was drawn over the background and the models. The data installer writes how the layers move and the scripts call `set_layer_depth` (fields, data version 29).
 
 ### World map

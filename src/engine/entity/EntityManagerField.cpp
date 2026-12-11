@@ -39,7 +39,10 @@ void EntityManager::UpdateField(){
     // Reset player move. It already must be handled in update
     player_move_ = Ogre::Vector3::ZERO;
     player_run_ = false;
-    if (background_2d_.GetScrollType() != Background2D::NONE) SetNextScrollStep();
+    if (
+      background_2d_.GetScrollType() != Background2D::NONE
+      && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
+    ) SetNextScrollStep();
     background_2d_.Update();
     // This can start a battle and change the module, so it's the last thing to do.
     encounters_.Update(player_entity_, player_lock_, walked);
@@ -83,8 +86,10 @@ void EntityManager::ApplyPlayerInput(){
 
 void EntityManager::UpdateFieldEntity(Entity* entity){
     // Update screen scroll.
-    if (background_2d_.GetAutoScrollEntity() == entity)
-        background_2d_.SetScroll(background_2d_.GetEntityScroll(entity));
+    if (
+      background_2d_.GetAutoScrollEntity() == entity
+      && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
+    ) background_2d_.SetScroll(background_2d_.GetEntityScroll(entity));
     // Update offset.
     if (entity->GetOffsetType() != AT_NONE) SetNextOffsetStep(entity);
     // Update turn.

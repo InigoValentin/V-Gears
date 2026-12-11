@@ -82,6 +82,12 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
              * Sound filename
              */
             Ogre::String file;
+
+            /**
+             * Time, in seconds, the sound loops from when it is played in a channel of the fields
+             * and ends, or a negative number if it doesn't loop.
+             */
+            float loop = -1.0f;
         };
 
         /**
@@ -301,6 +307,21 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
         void ScriptPlayMusicOnce(const char* name);
 
         /**
+         * Changes the music with a fade, as the AKAO operations 0x18 and 0x19 do in ff7.exe
+         * (0x738dae).
+         *
+         * The music that plays fades out to a volume of 15 in half the time, and then the new one
+         * starts at that volume and fades in to full in the other half (0x738b20). With no music,
+         * the new one fades in from 15 in the whole time, and if it is the one that plays, it only
+         * goes back to full volume. Other music played or stopped before the fade out ends cancels
+         * the change. The scripts go on while it happens.
+         *
+         * @param[in] name Name of the track, as in the music index.
+         * @param[in] seconds Duration of the whole change.
+         */
+        void ScriptChangeMusic(const char* name, const float seconds);
+
+        /**
          * Sets the music the field goes on with after the next battle, instead of the one it was
          * playing (FMUSC). Playing music in the field forgets it.
          *
@@ -427,6 +448,22 @@ class AudioManager : public Manager, public Ogre::Singleton<AudioManager>{
          * Music to play when the next battle ends, empty to go on with the one of the field.
          */
         Ogre::String resume_music_;
+
+        /**
+         * Music that starts when the music that plays has faded out (see ScriptChangeMusic), empty
+         * if there is none.
+         */
+        Ogre::String pending_music_;
+
+        /**
+         * Seconds the pending music takes to fade in.
+         */
+        float pending_music_seconds_ = 0.0f;
+
+        /**
+         * Volume the music fades from and to when it changes with a fade (ScriptChangeMusic).
+         */
+        static constexpr float CHANGE_MUSIC_LOW_VOLUME = 15.0f;
 
         /**
          * An audio player

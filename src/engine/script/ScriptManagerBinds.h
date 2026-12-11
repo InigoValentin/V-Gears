@@ -244,10 +244,11 @@ void ScriptManager::InitBinds(){
       "get_player_entity", &EntityManager::ScriptGetPlayerEntity,
       "unset_player_entity", &EntityManager::ScriptUnsetPlayerEntity,
       "player_lock", &EntityManager::ScriptPlayerLock,
-      "set_player_slip", &EntityManager::ScriptSetPlayerSlip,
+      "set_line_slip", &EntityManager::ScriptSetLineSlip,
       "is_player_locked", &EntityManager::IsPlayerLocked,
       "set_player_default_run", &EntityManager::SetPlayerDefaultRun,
       "set_player_speed_scale", &EntityManager::ScriptSetPlayerSpeedScale,
+      "set_background_movie", &EntityManager::ScriptSetBackgroundMovie,
       "set_field_display", &EntityManager::ScriptSetFieldDisplay,
       "random_encounters_on", &EntityManager::SetRandomEncounters,
       "set_encounter_table", &EntityManager::ScriptSetEncounterTable,
@@ -256,7 +257,8 @@ void ScriptManager::InitBinds(){
       "is_key_off", &EntityManager::IsKeyOff,
       "is_start_key_read", &EntityManager::IsStartKeyRead,
       "set_line", &EntityManager::ScriptSetLine,
-      "set_entity_to_character", &EntityManager::SetEntityToCharacter
+      "set_entity_to_character", &EntityManager::SetEntityToCharacter,
+      "clear_field", &EntityManager::ClearField
     );
 
     // Commands for the audio manager.
@@ -289,6 +291,7 @@ void ScriptManager::InitBinds(){
       "get_battle_track_id", &AudioManager::ScriptGetBattleTrack,
       "set_battle_track_id", &AudioManager::ScriptSetBattleTrack,
       "play_music_once", &AudioManager::ScriptPlayMusicOnce,
+      "change_music", &AudioManager::ScriptChangeMusic,
       "stop_music", &AudioManager::MusicStop,
       "is_music_playing", &AudioManager::ScriptIsMusicPlaying,
       "set_music_volume", &AudioManager::ScriptSetMusicVolume,

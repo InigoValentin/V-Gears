@@ -631,14 +631,17 @@ void FieldModelInstruction::ProcessANIMB(CodeGenerator* code_gen, const std::str
 void FieldModelInstruction::ProcessCCANM(
   CodeGenerator* code_gen, const std::string& entity, int char_id
 ){
-    // Operands: the animation, its speed and which one of the controlled character it replaces:
-    // the one to stand, to walk or to run.
+    // Operands: the animation, a speed that ff7.exe doesn't read, and which one of the controlled
+    // character it replaces: the one to stand, to walk or to run. ff7.exe (0x614495) keeps them for
+    // the field and gives them to the entity the player controls (0x6348da, 0x637606), whichever
+    // runs the opcode. The animation is named from the model of the entity that runs it, which is
+    // the one of the player in the fields that use it.
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     const unsigned int kind = params_[2]->GetUnsigned();
     if (kind > 2) return;
     const char* names[] = {"stand", "walk", "run"};
     code_gen->AddOutputLine((
-      boost::format("self.%1%:set_%2%_animation(\"%3%\")") % entity % names[kind]
+      boost::format("set_player_move_animation(\"%1%\", \"%2%\")") % names[kind]
       % cg->GetFormatter().GetFriendlyAnimationName(char_id, params_[0]->GetUnsigned())
     ).str());
 }

@@ -90,6 +90,20 @@ class EntityTrigger{
         bool IsEnabled() const;
 
         /**
+         * Sets the slip flag of the line (SLIP): near it, the player barely slides along walls.
+         *
+         * @param[in] slip True to turn it on.
+         */
+        void SetSlip(const bool slip){slip_ = slip;}
+
+        /**
+         * Checks the slip flag of the line.
+         *
+         * @return True if it is on.
+         */
+        bool GetSlip() const{return slip_;}
+
+        /**
          * Sets the vertices of the line that acts as the trigger.
          *
          * @param[in] point1 One of the vertices of the line.
@@ -217,6 +231,11 @@ class EntityTrigger{
          * Indicates if the trigger is enabled or disabled.
          */
         bool enabled_;
+
+        /**
+         * The slip flag of the line.
+         */
+        bool slip_ = false;
 
         /**
          * One of the vertices of the trigger line.

@@ -90,8 +90,11 @@ namespace VGears{
          * - 29: The backgrounds of the fields have how their layers 2 and 3 move (size, scroll and parallax, from
          *   the triggers section), and the field scripts set the depth of those layers (BGPDH) instead of a
          *   parallax.
+         * - 30: The dialogs of the fields have the codes for the characters that flash and the ones that change
+         *   colour, and the characters after 'z'. The list of the sounds says where the sounds that repeat loop
+         *   from.
          */
-        const int DATA_VERSION = 29;
+        const int DATA_VERSION = 30;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

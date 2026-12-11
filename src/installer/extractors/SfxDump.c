@@ -120,7 +120,9 @@ cleanup:
 	return result;
 }
 
-int SfxDumpConvert(const char* fmt_path, const char* data_path, const char* target_dir){
+int SfxDumpConvert(
+	const char* fmt_path, const char* data_path, const char* target_dir, double* loop_starts
+){
 	FILE* fmt_file;
 	FILE* data_file;
 	int result = 0;
@@ -142,6 +144,9 @@ int SfxDumpConvert(const char* fmt_path, const char* data_path, const char* targ
 		return 1;
 	}
 
+	if (loop_starts){
+		for (int i = 0; i < SFX_DUMP_SOUND_COUNT; ++i) loop_starts[i] = -1;
+	}
 	for (int sound_index = 0; sound_index < SFX_DUMP_SOUND_COUNT; ++sound_index){
 		FfWav_header header = {0};
 		size_t header_size = fread(&header, 1, sizeof header, fmt_file);
@@ -162,6 +167,17 @@ int SfxDumpConvert(const char* fmt_path, const char* data_path, const char* targ
 			continue;
 		}
 
+		// The start of the loop is in bytes of the sound decoded to 16 bit samples. The sounds play
+		// it until the end.
+		if (loop_starts && header.loop){
+			long position = ftell(fmt_file);
+			WAVEFORMATEX wave = {0};
+			if (read_exact(fmt_file, &wave, sizeof wave) && wave.nChannels && wave.nSamplesPerSec){
+				loop_starts[sound_index]
+				  = (double)header.start / (2.0 * wave.nChannels * wave.nSamplesPerSec);
+			}
+			fseek(fmt_file, position, SEEK_SET);
+		}
 		if (convert_sound(fmt_file, data_file, &header, target_dir, sound_index) != 0){
 			result = 1;
 			break;

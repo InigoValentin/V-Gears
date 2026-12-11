@@ -95,4 +95,9 @@ class SoundInstaller{
          * Sound data for each entry to write to the XML file
          */
         std::vector<std::string> sounds_;
+
+        /**
+         * For each sound, the time in seconds it loops from, or -1 if it doesn't loop.
+         */
+        std::vector<double> loop_starts_ = std::vector<double>(750, -1.0);
 };

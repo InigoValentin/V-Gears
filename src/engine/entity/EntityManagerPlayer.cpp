@@ -134,7 +134,14 @@ void EntityManager::ScriptUnsetPlayerEntity(){
     player_entity_ = nullptr;
 }
 
-void EntityManager::ScriptSetPlayerSlip(const bool slip){player_slip_ = slip;}
+void EntityManager::ScriptSetLineSlip(const char* name, const bool slip){
+    for (EntityTrigger* trigger : entity_triggers_){
+        if (trigger->GetName() == name){
+            trigger->SetSlip(slip);
+            return;
+        }
+    }
+}
 
 void EntityManager::ScriptPlayerLock(const bool lock){
     if (IsBattleModule()){

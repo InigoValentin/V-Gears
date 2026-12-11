@@ -42,6 +42,16 @@ class EntityTriggers{
         static float Reach(float solid_radius);
 
         /**
+         * Checks if an entity is near an enabled line with the slip flag (SLIP), as ff7.exe does
+         * (0x637a2b): within its reach of the line, between the ends of it.
+         *
+         * @param[in] entity The entity, the player.
+         * @param[in] lines The lines of the field.
+         * @return True if it is near one of them.
+         */
+        static bool NearSlipLine(const Entity* entity, const std::vector<EntityTrigger*>& lines);
+
+        /**
          * Decides whether an entity is a better target to interact with than the best one so far.
          *
          * The one the player faces more directly wins. If the angles are the same, the nearest

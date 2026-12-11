@@ -310,4 +310,22 @@ BOOST_AUTO_TEST_CASE(InteractionWithLinesOnlyRunsTheApproachedOnes){
     BOOST_CHECK((recorded == List{"approached.on_interact"}));
 }
 
+BOOST_AUTO_TEST_CASE(ThePlayerIsNearASlipLineWithinItsReachOfIt){
+    // ff7.exe 0x637a2b: only enabled lines with SLIP on, and between the ends of the line.
+    EntityTrigger line("slip");
+    line.SetPoints(Ogre::Vector3(-5, 0, 0), Ogre::Vector3(5, 0, 0));
+    line.SetEnabled(true);
+    std::vector<EntityTrigger*> lines{&line};
+    player.SetSolidRadius(2);
+    player.SetPosition(Ogre::Vector3(0, 1, 0));
+    BOOST_CHECK(!EntityTriggers::NearSlipLine(&player, lines));
+    line.SetSlip(true);
+    BOOST_CHECK(EntityTriggers::NearSlipLine(&player, lines));
+    player.SetPosition(Ogre::Vector3(0, 10, 0));
+    BOOST_CHECK(!EntityTriggers::NearSlipLine(&player, lines));
+    player.SetPosition(Ogre::Vector3(0, 1, 0));
+    line.SetEnabled(false);
+    BOOST_CHECK(!EntityTriggers::NearSlipLine(&player, lines));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

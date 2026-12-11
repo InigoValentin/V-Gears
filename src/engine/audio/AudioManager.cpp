@@ -135,6 +135,7 @@ void AudioManager::ScriptPlayMusic(const char* name){
 void AudioManager::MusicPlay(const Ogre::String& name){
     if (initialized_){
         boost::recursive_mutex::scoped_lock lock(update_mutex_);
+        pending_music_.clear();
         AudioManager::Music* music = GetMusic(name);
         if (music == nullptr){
             LOG_ERROR("No music found with name \"" + name + "\".");
@@ -162,6 +163,7 @@ void AudioManager::MusicPlay(const Ogre::String& name){
 void AudioManager::ScriptPlayMusicOnce(const char* name){
     if (!initialized_) return;
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    pending_music_.clear();
     AudioManager::Music* music = GetMusic(Ogre::String(name));
     if (music == nullptr){
         LOG_ERROR("No music found with name \"" + Ogre::String(name) + "\".");
@@ -303,7 +305,42 @@ void AudioManager::ScriptStopLoopSound(){
 
 void AudioManager::MusicStop(){
     boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    pending_music_.clear();
     music_.Stop();
+}
+
+void AudioManager::ScriptChangeMusic(const char* name, const float seconds){
+    if (!initialized_) return;
+    boost::recursive_mutex::scoped_lock lock(update_mutex_);
+    AudioManager::Music* music = GetMusic(Ogre::String(name));
+    if (music == nullptr){
+        LOG_ERROR("No music found with name \"" + Ogre::String(name) + "\".");
+        return;
+    }
+    if (module_ == Module::BATTLE){
+        MusicPlay(name);
+        return;
+    }
+    battle_music_.Stop();
+    resume_music_.clear();
+    pending_music_.clear();
+    if (music_.IsPlaying() && music_.IsFile(music->file)){
+        track_volume_.Set(127.0f, seconds);
+    }
+    else if (music_.IsPlaying()){
+        // The new music starts when this one has faded out (UpdateRamps).
+        track_volume_.Set(CHANGE_MUSIC_LOW_VOLUME, seconds / 2.0f);
+        pending_music_ = name;
+        pending_music_seconds_ = seconds / 2.0f;
+    }
+    else{
+        track_volume_.Set(CHANGE_MUSIC_LOW_VOLUME);
+        LOG_TRIVIAL("Music '" + Ogre::String(name) + "' fades in, '" + music->file + "'.");
+        music_.SetLoop(music->loop);
+        music_.Play(music->file);
+        track_volume_.Set(127.0f, seconds);
+    }
+    ApplyMusicVolume();
 }
 
 
@@ -409,7 +446,8 @@ void AudioManager::ScriptPlayChannelSound(const char* name, const int channel, c
     target.player.Stop();
     target.pan.Set(static_cast<float>(pan));
     ApplyChannel(target);
-    target.player.SetLoop(-1);
+    // Some sounds loop (audio.fmt) until the channel gets another sound or is stopped.
+    target.player.SetLoop(sound->loop);
     target.player.Play(sound->file);
 }
 
@@ -482,6 +520,19 @@ void AudioManager::UpdateRamps(){
         if (changed) ApplyChannel(*channel);
     }
     if (track_volume_.Update(delta)) ApplyMusicVolume();
+    // A change of music with a fade: the new music starts when the old one has faded out, at the
+    // same volume, and fades in. A battle that starts meanwhile leaves it for when it ends.
+    if (!pending_music_.empty() && !track_volume_.IsMoving() && module_ != Module::BATTLE){
+        AudioManager::Music* music = GetMusic(pending_music_);
+        pending_music_.clear();
+        if (music != nullptr){
+            LOG_TRIVIAL("Music '" + music->name + "' fades in, '" + music->file + "'.");
+            music_.SetLoop(music->loop);
+            music_.Play(music->file);
+            track_volume_.Set(127.0f, pending_music_seconds_);
+            ApplyMusicVolume();
+        }
+    }
 }
 
 void AudioManager::UpdateChannels(){
