@@ -291,4 +291,17 @@
     <text name="ShopMenuAP"><colour value="0 0.8 1">AP</colour></text>
     <text name="ShopMenuAtk"><colour value="0 0.8 1">A</colour></text>
     <text name="ShopMenuDef"><colour value="0 0.8 1">D</colour></text>
+    <text name="BattleResultsTitle">Gained EXP and AP.</text>
+    <text name="BattleResultsExp">EXP</text>
+    <text name="BattleResultsAp">AP</text>
+    <text name="BattleResultsP">p</text>
+    <text name="BattleResultsLevel">Level:</text>
+    <text name="BattleResultsExpLbl">EXP:</text>
+    <text name="BattleResultsNext">next level:</text>
+    <text name="BattleResultsGained"> gained!</text>
+    <text name="BattleResultsLevelUp"> level up!</text>
+    <text name="BattleResultsMastered"> mastered!</text>
+    <text name="BattleResultsSpoilsTitle">Gained gil and item(s).</text>
+    <text name="BattleResultsGainedGil">Gained gil:</text>
+    <text name="BattleResultsTotal">Total:</text>
 </texts>

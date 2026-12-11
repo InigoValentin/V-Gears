@@ -202,11 +202,13 @@ static const MenuImage MENU_IMAGES[] = {
     {"btl_win_b_h.tex", "icons/pointer_right.png", 4, 16, 10, 16, 7},
     {"btl_win_b_h.tex", "icons/battle_bar_barriers.png", 64, 32, 76, 24, 1},
     {"btl_win_b_h.tex", "icons/menu_bar.png", 16, 16, 126, 16, 1},
-    {"btl_win_b_h.tex", "reels/yeah.png", 64, 64, 64, 30, 11},
+    // The symbols of the reels of the limit of Tifa: the cells that ff7.exe draws (0x6d92f5), 32x16 in the
+    // low resolution texture.
+    {"btl_win_b_h.tex", "reels/yeah.png", 64, 64, 64, 32, 11},
     {"btl_win_b_h.tex", "reels/luck.png", 64, 98, 64, 30, 11},
-    {"btl_win_b_h.tex", "reels/hit.png", 128, 64, 64, 30, 11},
+    {"btl_win_b_h.tex", "reels/hit.png", 128, 64, 64, 32, 11},
     {"btl_win_b_h.tex", "reels/bar.png", 128, 97, 64, 30, 11},
-    {"btl_win_b_h.tex", "reels/miss.png", 192, 64, 64, 30, 11},
+    {"btl_win_b_h.tex", "reels/miss.png", 192, 64, 64, 32, 11},
     {"btl_win_b_h.tex", "reels/choso.png", 192, 98, 64, 30, 11},
     // btl_win_b_l.tex
     {"btl_win_b_l.tex", "icons/cursor.png", 192, 16, 48, 32, 1},
@@ -220,4 +222,50 @@ static const MenuImage MENU_IMAGES[] = {
 static const MenuImagePair MENU_IMAGE_PAIRS[] = {
     {"btl_win_c_l.tex", "icons/battle_recovery.png", 64, 64, 212, 232, 64, 36, 20, 4},
     {"btl_win_a_h.tex", "icons/battle_time.png", 224, 162, 0, 16, 32, 14, 10, 1},
+};
+
+/**
+ * An image cut out of two textures, the second one under the first: a picture of a texture that goes on in
+ * another one.
+ */
+struct MenuImageStack{
+
+    /**
+     * Names of the texture of the top and of the one under it.
+     */
+    const char* top;
+    const char* bottom;
+
+    /**
+     * Name of the image, in the folder of the interface images.
+     */
+    const char* image;
+
+    /**
+     * Position and size of the image, in both textures one under the other.
+     */
+    unsigned int x, y, width, height;
+
+    /**
+     * Palette of the textures to use.
+     */
+    unsigned int palette;
+};
+
+/**
+ * The images of the interface that go on from a texture to the one under it.
+ *
+ * The reels of the Slots of Cait Sith (ff7.exe, 0x6d833e draws them with the table at 0x910128): 64x96 cells
+ * of ketcy2a.tex, which goes on in ketcy2b.tex. The symbol 0 (Cait Sith) is a third of his face in each reel,
+ * with the palette 1; the symbols 1 to 5 (bar, crown, heart, star, moogle) use the palette 2.
+ */
+static const MenuImageStack MENU_IMAGE_STACKS[] = {
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/cait_1.png", 0, 0, 64, 96, 1},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/cait_2.png", 64, 0, 64, 96, 1},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/cait_3.png", 128, 0, 64, 96, 1},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/slot_1.png", 0, 96, 64, 96, 2},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/slot_2.png", 64, 96, 64, 96, 2},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/slot_3.png", 128, 96, 64, 96, 2},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/slot_4.png", 0, 192, 64, 96, 2},
+    {"ketcy2a.tex", "ketcy2b.tex", "reels/slot_5.png", 64, 192, 64, 96, 2},
 };

@@ -30,6 +30,7 @@
     <screen file_name="ui/battle/battle_flash.xml" />
     <screen file_name="ui/battle/battle.xml" />
     <screen file_name="ui/battle/battle_fx.xml" />
+    <screen file_name="ui/battle_results/battle_results.xml" />
 
     <!-- Game over screen -->
     <screen file_name="ui/game_over/game_over.xml" />

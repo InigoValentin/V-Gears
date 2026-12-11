@@ -93,8 +93,10 @@ namespace VGears{
          * - 30: The dialogs of the fields have the codes for the characters that flash and the ones that change
          *   colour, and the characters after 'z'. The list of the sounds says where the sounds that repeat loop
          *   from.
+         * - 31: The images of the interface have the symbols of the reels of the Slots of Cait Sith, and the ones
+         *   of the reels of Tifa are as tall as the cells that ff7.exe draws.
          */
-        const int DATA_VERSION = 30;
+        const int DATA_VERSION = 31;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

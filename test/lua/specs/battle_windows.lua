@@ -10,6 +10,7 @@ local function new_ui()
             set_text = function(self, text) self.text = text end,
             set_visible = function(self, visible) self.visible = visible end,
             set_default_animation = function(self, animation) self.animation = animation end,
+            is_visible = function(self) return self.visible == true end,
         }
         return widgets[path]
     end}
@@ -114,4 +115,32 @@ test("the help bar describes what the cursor is on", function()
     ui.window_state = "wait"
     ui:update_help()
     eq(widget("Help.Text").text, "")
+end)
+
+test("holding EXTRA hides the windows with cursors, and releasing it shows the ones that were shown", function()
+    local env, ui, widget = new_ui()
+    local held = {false}
+    env.input_manager = {is_game_event_pressed = function(_, event) return event == "EXTRA" and held[1] end}
+    ui.active, ui.ending, ui.window_state = true, false, "command"
+    widget("Bottom.Commands"):set_visible(true)
+    widget("Bottom.List"):set_visible(false)
+    widget("Bottom.Character1"):set_visible(true)
+    widget("Help"):set_visible(true)
+    held[1] = true
+    ui:update_hidden_menus()
+    eq(widget("Bottom.Commands").visible, false)
+    eq(widget("Bottom.Character1").visible, true)
+    eq(widget("Help").visible, true)
+    -- The menus can't be used meanwhile.
+    ui:on_button(env.Config.ACTIONS.SELECT, "Press")
+    eq(widget("Help").visible, true)
+    -- A window opened meanwhile is hidden too, and shown with the rest.
+    widget("Bottom.List"):set_visible(true)
+    ui:update_hidden_menus()
+    eq(widget("Bottom.List").visible, false)
+    held[1] = false
+    ui:update_hidden_menus()
+    eq(widget("Bottom.Commands").visible, true)
+    eq(widget("Bottom.List").visible, true)
+    eq(ui.menus_hidden, false)
 end)

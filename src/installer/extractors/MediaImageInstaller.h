@@ -75,6 +75,13 @@ class MediaImageInstaller{
         void SaveNumberFonts(TexFile& tex) const;
 
         /**
+         * Saves the images that go on from a texture to the one under it (MENU_IMAGE_STACKS).
+         *
+         * @param[in] img_dir Directory of the interface images, where the textures were saved.
+         */
+        void SaveStackedImages(const std::string& img_dir) const;
+
+        /**
          * The disk image to read the original data from.
          */
         DiskImage& disk_image_;

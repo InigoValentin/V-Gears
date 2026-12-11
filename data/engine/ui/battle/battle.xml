@@ -12,52 +12,6 @@
             <prototype name="Window" />
             <text_area name="Text" x="12" y="6" width="100%" height="100%" font="FFVIIFont" visible="true" />
         </widget>
-        <widget name="Slots" x="20%" y="75%-88" width="60%" height="60" visible="false">
-            <prototype name="Window" />
-            <text_area name="Reel1Row0" x="14" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
-            <text_area name="Reel1Row1" x="14" y="22" font="FFVIIFont" visible="true" />
-            <text_area name="Reel1Row2" x="14" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
-            <text_area name="Reel2Row0" x="37%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
-            <text_area name="Reel2Row1" x="37%" y="22" font="FFVIIFont" visible="true" />
-            <text_area name="Reel2Row2" x="37%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
-            <text_area name="Reel3Row0" x="70%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
-            <text_area name="Reel3Row1" x="70%" y="22" font="FFVIIFont" visible="true" />
-            <text_area name="Reel3Row2" x="70%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="true" />
-        </widget>
-        <widget name="TifaReels" x="15%" y="75%-100" width="70%" height="72" visible="false">
-            <prototype name="Window" />
-            <text_area name="Reel1Row0" x="3.0%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel1Row1" x="3.0%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel1Row2" x="3.0%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel2Row0" x="12.4%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel2Row1" x="12.4%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel2Row2" x="12.4%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel3Row0" x="21.8%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel3Row1" x="21.8%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel3Row2" x="21.8%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel4Row0" x="31.2%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel4Row1" x="31.2%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel4Row2" x="31.2%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel5Row0" x="40.6%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel5Row1" x="40.6%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel5Row2" x="40.6%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel6Row0" x="50.0%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel6Row1" x="50.0%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel6Row2" x="50.0%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel7Row0" x="59.4%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel7Row1" x="59.4%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel7Row2" x="59.4%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel8Row0" x="68.8%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel8Row1" x="68.8%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel8Row2" x="68.8%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel9Row0" x="78.2%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel9Row1" x="78.2%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel9Row2" x="78.2%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel10Row0" x="87.6%" y="6" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Reel10Row1" x="87.6%" y="22" font="FFVIIFont" visible="false" />
-            <text_area name="Reel10Row2" x="87.6%" y="38" colour="0.5 0.5 0.5" font="FFVIIFont" visible="false" />
-            <text_area name="Legend" x="3%" y="54" colour="0.7 0.7 0.7" font="FFVIIFont" visible="true" />
-        </widget>
         <widget name="Bottom" x="0%" y="75%" width="100%" height="25%" visible="true">
             <widget name="Left" x="0%" y="0%" width="40%" height="100%" visible="true">
                 <prototype name="Window" />
@@ -214,6 +168,109 @@
                     <sprite name="CursorAllRight4" image="icons/cursor.png" x="65" y="66%+7" width="24" height="16" visible="true"/>
                 </widget>
             </widget>
+        </widget>
+        <!-- The reels of the Slots of Cait Sith (ff7.exe, 0x6d833e), over the windows of the battle: three reels of 32x48 symbols, one of them
+             shown, darker at the top and at the bottom. The rows are placed and cut by the script. -->
+        <widget name="Slots" x="50%-52" y="74%" width="96" height="50" visible="false">
+            <!-- A window around the reels (not in the original). -->
+            <widget name="Frame" x="-8" y="-8" width="100%+16" height="100%+16" visible="true">
+                <prototype name="Window" />
+            </widget>
+            <widget name="Reel1" x="0" y="0" width="32" height="50" visible="true">
+                <sprite name="Row0" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+                <sprite name="Row1" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+                <sprite name="Row2" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+            </widget>
+            <widget name="Reel2" x="32" y="0" width="32" height="50" visible="true">
+                <sprite name="Row0" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+                <sprite name="Row1" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+                <sprite name="Row2" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+            </widget>
+            <widget name="Reel3" x="64" y="0" width="32" height="50" visible="true">
+                <sprite name="Row0" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+                <sprite name="Row1" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+                <sprite name="Row2" image="reels/slot_1.png" x="0" y="0" width="32" height="48" visible="false" />
+            </widget>
+            <sprite name="Shade" image="battle/reel_shade.png" x="0" y="0" width="100%" height="100%" visible="true" />
+        </widget>
+        <!-- The reels of the limit of Tifa (ff7.exe, 0x6d92f5): one for each technique, centred, with 32x16
+             symbols, three of them shown. -->
+        <widget name="TifaReels" x="50%-160" y="74%" width="320" height="50" visible="false">
+            <!-- A window around the reels (not in the original), as wide as they are. -->
+            <widget name="Frame" x="-8" y="-8" width="48" height="100%+16" visible="true">
+                <prototype name="Window" />
+            </widget>
+            <widget name="Reel1" x="0" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel2" x="32" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel3" x="64" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel4" x="96" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel5" x="128" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel6" x="160" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel7" x="192" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel8" x="224" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel9" x="256" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <widget name="Reel10" x="288" y="0" width="32" height="50" visible="false">
+                <sprite name="Row0" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row1" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row2" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row3" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+                <sprite name="Row4" image="reels/hit.png" x="0" y="0" width="32" height="16" visible="false" />
+            </widget>
+            <sprite name="Shade" image="battle/reel_shade.png" x="0" y="0" width="32" height="100%" visible="true" />
         </widget>
     </widget>
 </screen>
