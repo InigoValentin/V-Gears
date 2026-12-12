@@ -4,6 +4,7 @@
 
 ### Battle
 
+- The queue of actions in battle has priorities: the counters go first, then the limits, then the rest in the order they were chosen. A limit is executed as soon as the action in progress ends, and not after everyone who had chosen before. The rule is not read from ff7.exe, whose queue is a plain one.
 - The uses of All in battle belong to the materia it is linked to: all the spells of that materia share them (Fire, Fire2 and Fire3 of a Fire materia with All level 2 can be cast on all the targets twice in total). They were counted for each spell, so each spell had all the uses.
 - In the battles where the party surrounds the enemies (Air Buster), the party is on the axis of the walkway of the arena, as in the other battles, and inside the view of the camera: the members alternate, the first and the third at one end, one behind the other, and the second one alone at the other, and the enemy faces one of the groups. Before, they were across the walkway, two of them over the void, and out of the view.
 - Escaping from a battle fades the screen to black while the party runs away, and fades in on the field or the world map, instead of going back at once.

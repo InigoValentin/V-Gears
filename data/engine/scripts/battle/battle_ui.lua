@@ -1427,10 +1427,10 @@ UiContainer.BattleUi = {
                 copy.limit_yeah = hit.yeah
                 copy.limit_follow = i > 1 or nil
                 copy.no_atb = i < #chain or nil
-                table.insert(self.action_queue, copy)
+                self:insert_by_priority(copy)
             end
         else
-            table.insert(self.action_queue, action)
+            self:insert_by_priority(action)
         end
         -- The member has chosen: it doesn't choose again until the action is executed.
         self.party[action.actor].acting = true
@@ -2835,6 +2835,29 @@ UiContainer.BattleUi = {
     --- Checks if a combatant has Long Range materia: its attacks don't lose power from the rows.
     has_long_range = function(self, side, index)
         return side == Battle.TargetGroup.PARTY and self.party[index].independent ~= nil and self.party[index].independent.long_range
+    end,
+
+    --- Gets the priority of an action in the queue: the higher goes first. The counters come before the
+    -- limits, and the limits before everything else. This rule is not read from ff7.exe, whose
+    -- queue is a plain one: it is what the game feels like (a limit is executed as soon as the
+    -- action in progress ends).
+    get_action_priority = function(self, action)
+        if action.is_counter then return 2 end
+        if action.limit ~= nil then return 1 end
+        return 0
+    end,
+
+    --- Puts an action in the queue after the ones that have the same priority or a higher one.
+    insert_by_priority = function(self, action)
+        local priority = self:get_action_priority(action)
+        local position = #self.action_queue + 1
+        for i, other in ipairs(self.action_queue) do
+            if self:get_action_priority(other) < priority then
+                position = i
+                break
+            end
+        end
+        table.insert(self.action_queue, position, action)
     end,
 
     --- Takes the use of All or Mega All of an action that was widened to all the targets.
