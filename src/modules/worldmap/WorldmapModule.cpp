@@ -28,6 +28,7 @@
 #include "engine/script/ScriptManager.h"
 #include "engine/Timer.h"
 #include "engine/ui/DialogsManager.h"
+#include "modules/worldmap/WorldmapBend.h"
 #include "modules/worldmap/WorldmapConstants.h"
 #include "modules/worldmap/WorldmapData.h"
 #include "modules/worldmap/WorldmapTextures.h"
@@ -232,16 +233,35 @@ namespace VGears {
     }
 
     void WorldmapModule::UpdateCameraRotation(const Ogre::Real delta_time){
+        InputManager& input = InputManager::getSingleton();
+        const bool toggle = input.IsGameEventPressed("L2") || input.IsGameEventPressed("R2");
+        const bool toggle_pressed = toggle && !camera_toggle_was_pressed_;
+        camera_toggle_was_pressed_ = toggle;
         // The camera of the snow map (WM3) can't be moved by hand: it turns by itself.
         if (map_id_ == 2) camera_yaw_ += snow_.UpdateCamera(delta_time);
-        else{
-            // L1 and R1 rotate the camera around the active entity.
-            InputManager& input = InputManager::getSingleton();
-            if (input.IsGameEventPressed("L1")) camera_yaw_ -= CAMERA_ROTATION_SPEED * delta_time;
-            if (input.IsGameEventPressed("R1")) camera_yaw_ += CAMERA_ROTATION_SPEED * delta_time;
+        else if (!EntityManager::getSingleton().IsPlayerLocked()){
+            // L2 and R2 change between the high view and the low one, but not in WM2 nor while a script moves the
+            // camera (ff7.exe 0x744d49).
+            if (toggle_pressed && map_id_ == 0 && camera_override_distance_ <= 0.0f)
+                SetCameraView(camera_view_ != 0 ? 0 : 2);
+            // L1 and R1 rotate the camera around the active entity. The views that look north change to the low
+            // one that turns (0x744c5a).
+            const bool left = input.IsGameEventPressed("L1"), right = input.IsGameEventPressed("R1");
+            if ((left || right) && camera_view_ < 2) SetCameraView(2);
+            if (left || right) camera_to_north_ = false;
+            if (left) camera_yaw_ -= CAMERA_ROTATION_SPEED * delta_time;
+            if (right) camera_yaw_ += CAMERA_ROTATION_SPEED * delta_time;
         }
         if (camera_yaw_ > Ogre::Math::PI) camera_yaw_ -= Ogre::Math::TWO_PI;
         else if (camera_yaw_ < -Ogre::Math::PI) camera_yaw_ += Ogre::Math::TWO_PI;
+        // The views 0 and 1 turn back to the north, as the rest of the camera moves.
+        if (camera_to_north_){
+            camera_yaw_ *= std::pow(CAMERA_KEEP, delta_time * 30.0f);
+            if (std::abs(camera_yaw_) < 0.001f){
+                camera_yaw_ = 0.0f;
+                camera_to_north_ = false;
+            }
+        }
     }
 
     bool WorldmapModule::UpdateWalking(
@@ -266,18 +286,37 @@ namespace VGears {
         const Ogre::Real speed = GetSpeed(
           GetVehicleScriptName(current_vehicle_), From16BitFixedPoint(8182) * 0.45f * (vehicle_active ? 2.0f : 1.0f)
         );
-        const Ogre::Vector3 requested_position = current_position + movement * speed * delta_time;
         Ogre::Vector3 surface;
         size_t triangle_index = 0;
-        if (!FindWalkableSurface(requested_position, surface, false, true, nullptr, &triangle_index)) return false;
-        if (active_entity == highwind_entity_){
-            Ogre::Vector3 current_surface;
-            if (FindWalkableSurface(current_position, current_surface, false, false)){
-                surface.y += current_position.y - current_surface.y;
+        // Where the entity would be after moving in a direction, if it can go there.
+        const auto can_move = [&](const Ogre::Vector3& direction){
+            const Ogre::Vector3 requested_position = current_position + direction * speed * delta_time;
+            if (!FindWalkableSurface(requested_position, surface, false, true, nullptr, &triangle_index)) return false;
+            if (active_entity == highwind_entity_){
+                Ogre::Vector3 current_surface;
+                if (FindWalkableSurface(current_position, current_surface, false, false)){
+                    surface.y += current_position.y - current_surface.y;
+                }
             }
+            else if (active_entity == player_entity_) surface.y += player_height_offset_;
+            return !EntityManager::getSingleton().IsWorldPositionBlocked(active_entity, surface);
+        };
+        if (!can_move(movement)){
+            // Not in the original: on foot and in every vehicle but the Highwind, the entity goes a bit to a
+            // side when it can't go straight, so it follows coasts and rivers. The side that worked last is tried first.
+            if (!CanSlide(active_entity)) return false;
+            bool moved = false;
+            for (const float side : {slide_side_, -slide_side_}){
+                const Ogre::Vector3 direction
+                  = Ogre::Quaternion(Ogre::Degree(SLIDE_ANGLE * side), Ogre::Vector3::UNIT_Y) * movement;
+                if (can_move(direction)){
+                    slide_side_ = side;
+                    moved = true;
+                    break;
+                }
+            }
+            if (!moved) return false;
         }
-        else if (active_entity == player_entity_) surface.y += player_height_offset_;
-        if (EntityManager::getSingleton().IsWorldPositionBlocked(active_entity, surface)) return false;
         active_entity->SetPosition(surface);
         const TerrainTriangle& triangle = terrain_.GetTriangles()[triangle_index];
         EnterTriangle(triangle);
@@ -293,15 +332,57 @@ namespace VGears {
         return true;
     }
 
+    bool WorldmapModule::CanSlide(const ::Entity* entity) const{
+        // Not the Highwind, which lands.
+        if (entity == nullptr || entity == highwind_entity_) return false;
+        return current_vehicle_ != VehicleType::HIGHWIND;
+    }
+
+    namespace{
+
+        /**
+         * Moves a value of the camera to a new one as ff7.exe does: it keeps a part of the old value each frame.
+         *
+         * @param[in] value The current value.
+         * @param[in] target The new value.
+         * @param[in] keep What is kept each frame, at 30 frames per second.
+         * @param[in] delta_time Seconds since the last frame.
+         * @param[in] snap True to go to the new value at once.
+         * @return The value for this frame.
+         */
+        float Approach(const float value, const float target, const float keep, const float delta_time, const bool snap){
+            if (snap) return target;
+            return target + (value - target) * std::pow(keep, delta_time * 30.0f);
+        }
+
+        /// Angle over the ground, in radians, of a tilt of ff7.exe.
+        float TiltToPitch(const float tilt){return (2048.0f - tilt) * Ogre::Math::TWO_PI / 4096.0f;}
+    }
+
     void WorldmapModule::UpdateCamera(Ogre::Real delta_time, bool snap_to_player){
         ::Entity* active_entity = EntityManager::getSingleton().ScriptGetPlayerEntity();
         if (active_entity == nullptr) return;
         WrapWorld();
-        const Ogre::Vector3 target
-          = active_entity->GetPosition() + Ogre::Vector3(0, active_entity->GetHeight() * 0.5f, 0);
+        const Ogre::Vector3 position = active_entity->GetPosition();
         // The camera of a flying vehicle stays behind it. L1 and R1 rotate it from there.
         const float yaw = camera_yaw_ + (flight_active_ ? flight_heading_ + Ogre::Math::PI : 0.0f);
-        // The camera of the entity: distance and angle over the ground (the default one is the offset 1.5, 2.25).
+
+        // The Highwind has its own camera (view 3, a wider lens), which the camera changes to and from smoothly. The
+        // view that the camera had comes back when it lands.
+        const bool highwind = flight_active_ && active_entity == highwind_entity_;
+        if (snap_to_player) camera_flight_progress_ = highwind ? 1.0f : 0.0f;
+        else{
+            const float step = delta_time / CAMERA_FLIGHT_BLEND_TIME;
+            camera_flight_progress_ = highwind
+              ? std::min(1.0f, camera_flight_progress_ + step) : std::max(0.0f, camera_flight_progress_ - step);
+        }
+        // It speeds up to the middle and slows down.
+        const float flight = camera_flight_progress_ * camera_flight_progress_ * (3.0f - 2.0f * camera_flight_progress_);
+        const int view = highwind ? CAMERA_FLIGHT_VIEW : (camera_view_ & 3);
+
+        // Distance and angle: the ones of the view, of the settings of the vehicle, or of a script.
+        float distance = CAMERA_VIEW_DISTANCES[view] / 4096.0f;
+        float pitch = TiltToPitch(CAMERA_VIEW_TILTS[view]);
         const char* camera_name = "walk";
         if (map_id_ == 1) camera_name = "submarine_underwater";
         else if (active_entity == chocobo_entity_) camera_name = "chocobo";
@@ -310,8 +391,6 @@ namespace VGears {
         else if (active_entity == submarine_entity_) camera_name = "submarine";
         else if (active_entity == tiny_bronco_entity_) camera_name = "tiny_bronco";
         else if (active_entity != player_entity_) camera_name = "scene";
-        float distance = std::sqrt(1.5f * 1.5f + 2.25f * 2.25f);
-        float pitch = std::atan2(1.5f, 2.25f);
         const auto camera_settings = camera_settings_.find(camera_name);
         if (camera_settings != camera_settings_.end()){
             distance = camera_settings->second.distance;
@@ -321,23 +400,62 @@ namespace VGears {
             distance = camera_override_distance_;
             pitch = Ogre::Math::DegreesToRadians(camera_override_pitch_);
         }
+        camera_distance_ = Approach(camera_distance_, distance, CAMERA_KEEP, delta_time, snap_to_player);
+        camera_pitch_ = Approach(camera_pitch_, pitch, CAMERA_KEEP, delta_time, snap_to_player);
+        camera_height_ = Approach(camera_height_, position.y, CAMERA_HEIGHT_KEEP, delta_time, snap_to_player);
+        const float row_target = view == 0 ? CAMERA_VIEW_0_ROW : CAMERA_VIEW_ROW;
+        camera_row_ = Approach(camera_row_, row_target, CAMERA_KEEP, delta_time, snap_to_player);
+
+        // The angle of the Highwind depends on its height: lower when it flies higher (1/32 of the tilt for each unit
+        // of height of the game).
+        const float flight_pitch = TiltToPitch(CAMERA_FLIGHT_TILT + camera_height_ * 4096.0f / 32.0f);
+        const float final_pitch = camera_pitch_ + (flight_pitch - camera_pitch_) * flight;
+        const float row = camera_row_ + (CAMERA_FLIGHT_ROW - camera_row_) * flight;
+        const float projection = CAMERA_PROJECTION + (CAMERA_FLIGHT_PROJECTION - CAMERA_PROJECTION) * flight;
+
+        // It looks at the entity, at its height (not at its middle).
+        const Ogre::Vector3 target(position.x, camera_height_, position.z);
         const Ogre::Vector3 camera_offset
           = Ogre::Quaternion(Ogre::Radian(yaw), Ogre::Vector3::UNIT_Y)
-            * Ogre::Vector3(0.0f, distance * std::sin(pitch), distance * std::cos(pitch));
+            * Ogre::Vector3(0.0f, camera_distance_ * std::sin(final_pitch), camera_distance_ * std::cos(final_pitch));
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
-        const Ogre::Vector3 desired_position = target + camera_offset;
-        if (snap_to_player){
-            camera->setPosition(desired_position);
-        }
-        else{
-            const Ogre::Real follow_amount = std::min(1.0f, delta_time * 8.0f);
-            camera->setPosition(
-              camera->getPosition()
-              + (desired_position - camera->getPosition()) * follow_amount
-            );
-        }
+        camera->setPosition(target + camera_offset);
         camera->lookAt(target);
+        // The lens of ff7.exe: H is the distance of the screen, which is 240 high (0x6614ae). The extents of the frustum
+        // that the 2D scroll of a field may have left would replace both the lens and the offset.
+        camera->resetFrustumExtents();
+        camera->setFOVy(Ogre::Radian(2.0f * std::atan(120.0f / projection)));
+        // The entity is drawn at its row of the screen, not at the middle: the projection moves (0x744706), by the
+        // pixels of difference, which are 1 / H of the distance to the screen.
+        camera->setFrustumOffset(Ogre::Vector2(0.0f, (row - 120.0f) / projection));
+        // The ground goes down further away (it starts closer with the Highwind), with the pixels of the screen of the
+        // PC, which is 480 high.
+        const float bend_start = CAMERA_BEND_START + (CAMERA_FLIGHT_BEND_START - CAMERA_BEND_START) * flight;
+        WorldmapBend::Set(bend_start, 2.0f * projection);
         ApplyScreenShake(camera);
+        // The sky is placed on the screen by the camera of this frame.
+        if (map_id_ == 0) sky_.Update(camera, target, bend_start);
+        LowerModels(camera, active_entity, bend_start, 2.0f * projection);
+    }
+
+    void WorldmapModule::LowerModels(
+      const Ogre::Camera* camera, const ::Entity* active_entity, const float bend_start, const float pixels_per_unit
+    ){
+        // ff7.exe (0x759858) lowers every model but the one of the player. Its formula (0x75914a) is not the one of the
+        // ground, and takes the models at the height of the player, so they float when they are higher or lower, or to
+        // the sides: they go down here as the ground under them does.
+        EntityManager& entity_manager = EntityManager::getSingleton();
+        const Ogre::Matrix4& view = camera->getViewMatrix();
+        for (const std::string& name : world_entities_){
+            ::Entity* entity = entity_manager.GetEntity(name);
+            if (entity == nullptr) continue;
+            float drop = 0.0f;
+            if (entity != active_entity){
+                const Ogre::Vector3 seen = view * entity->GetPosition();
+                if (-seen.z > 0.0f) drop = WorldmapBend::Drop(-seen.z, seen.x, bend_start, pixels_per_unit);
+            }
+            if (entity->GetOffset().y != -drop) entity->SetOffset(Ogre::Vector3(0.0f, -drop, 0.0f));
+        }
     }
 
     void WorldmapModule::WrapWorld(){
@@ -497,6 +615,9 @@ namespace VGears {
         }
         map_id_ = map_id;
         camera_yaw_ = 0;
+        camera_to_north_ = false;
+        // Under the sea (WM2) the view is always the low one that turns (ff7.exe 0x743ecf).
+        if (map_id_ == 1) camera_view_ = 2;
         EntityManager::getSingleton().SetWorldModule();
         DialogsManager::getSingleton().SetWorldModule();
         ApplyFog(true);
@@ -553,6 +674,8 @@ namespace VGears {
         particles_.Clear();
         screen_shake_ = false;
         camera_override_distance_ = 0.0f;
+        // The lens of the world map is not for the modules that come next.
+        CameraManager::getSingleton().GetCurrentCamera()->setFrustumOffset(Ogre::Vector2::ZERO);
         absolute_height_entities_.clear();
         scripted_animations_.clear();
         cloud_animating_ = false;

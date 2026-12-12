@@ -22,6 +22,9 @@
 #include <OgreResourceGroupManager.h>
 #include <OgreTechnique.h>
 #include <OgreTextureManager.h>
+#include <OgreViewport.h>
+#include "engine/graphics/CameraManager.h"
+#include "modules/worldmap/WorldmapBend.h"
 #include "modules/worldmap/WorldmapData.h"
 #include "formats/texture/TexFile.h"
 
@@ -202,6 +205,11 @@ namespace VGears {
             pass->createTextureUnitState(texture->getName());
             pass->setTextureFiltering(TFO_NONE);
             pass->setLightingEnabled(false);
+            // The ground goes down with the distance, as in ff7.exe.
+            Ogre::Viewport* viewport = CameraManager::getSingleton().getViewport();
+            WorldmapBend::Apply(
+              pass, viewport != nullptr ? viewport->getMaterialScheme() : Ogre::MaterialManager::DEFAULT_SCHEME_NAME
+            );
         }
         return material;
     }

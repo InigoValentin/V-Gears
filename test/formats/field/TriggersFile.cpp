@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <array>
 #include <boost/test/unit_test.hpp>
 #include "BinaryData.h"
 #include "formats/field/TriggersFile.h"
@@ -50,7 +51,10 @@ namespace{
         Put16(data, 240);
         Put16(data, 640);
         Put16(data, 480);
-        data.insert(data.end(), 24, 0x55);
+        // Scroll and parallax of the layers 2 and 3, then 8 unknown bytes.
+        for (int scroll : {-384, 2, 3, 4}) Put16(data, static_cast<uint16_t>(scroll));
+        for (int parallax : {256, 128, 0, 32}) Put16(data, static_cast<uint16_t>(parallax));
+        data.insert(data.end(), 8, 0x55);
         for (size_t i = 0; i < GATEWAYS; ++ i){
             PutVertex(data, static_cast<int>(i), -static_cast<int>(i), 1);
             PutVertex(data, static_cast<int>(i) + 10, 2, 3);
@@ -95,6 +99,19 @@ BOOST_AUTO_TEST_CASE(TestTriggersCameraRange){
     BOOST_CHECK_EQUAL(file.GetCameraRange().top, 200);
     BOOST_CHECK_EQUAL(file.GetCameraRange().right, 300);
     BOOST_CHECK_EQUAL(file.GetCameraRange().bottom, 400);
+}
+
+BOOST_AUTO_TEST_CASE(TestTriggersBackgroundLayers){
+    VGears::TriggersFile file(nullptr, "triggers", 0, "test", true);
+    Import(Triggers(128), file);
+    const std::array<int16_t, 4> sizes = {320, 240, 640, 480};
+    const std::array<int16_t, 4> scrolls = {-384, 2, 3, 4};
+    const std::array<int16_t, 4> parallax = {256, 128, 0, 32};
+    for (size_t i = 0; i < 4; ++ i){
+        BOOST_CHECK_EQUAL(file.GetBackgroundLayerSizes()[i], sizes[i]);
+        BOOST_CHECK_EQUAL(file.GetBackgroundLayerScroll()[i], scrolls[i]);
+        BOOST_CHECK_EQUAL(file.GetBackgroundLayerParallax()[i], parallax[i]);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(TestTriggersGateways){

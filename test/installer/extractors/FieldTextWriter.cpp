@@ -128,6 +128,23 @@ BOOST_AUTO_TEST_CASE(TestFieldTextWriterKeepsTheSpacesBetweenTwoCodes){
     BOOST_CHECK_MESSAGE(Has(xml, "<fixed_width /><![CDATA[  ]]><fixed_width />"), xml);
 }
 
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterFlashAndRainbowStartAndEnd){
+    const Bytes a = Encode("a");
+    Bytes text = {0xFE, 0xDA};
+    text.insert(text.end(), a.begin(), a.end());
+    text.insert(text.end(), {0xFE, 0xDA, 0xFE, 0xDB});
+    text.insert(text.end(), a.begin(), a.end());
+    text.insert(text.end(), {0xFE, 0xDB});
+    const std::string xml = Convert(Section({text}));
+    BOOST_CHECK_MESSAGE(Has(xml, "<flash />a<flash /><rainbow />a<rainbow />"), xml);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterWritesTheCharactersAfterZAsUtf8){
+    // 0x5E marks "FIN" in mogu_1 and las2_3.
+    const std::string xml = Convert(Section({Bytes{0x5E, 0x60, 0x87, 0xD1}}));
+    BOOST_CHECK_MESSAGE(Has(xml, "~ÄßÒ</dialog>"), xml);
+}
+
 BOOST_AUTO_TEST_CASE(TestFieldTextWriterPauseHasItsTime){
     const std::string xml = Convert(Section({Bytes{0xFE, 0xDD, 0x2C, 0x01}}));
     BOOST_CHECK(Has(xml, "<pause time=\"300\" />"));
@@ -208,10 +225,9 @@ BOOST_AUTO_TEST_CASE(TestFieldTextWriterEveryColour){
     }
 }
 
-BOOST_AUTO_TEST_CASE(TestFieldTextWriterPauseForTheButtonAndEffectsThatAreNotWritten){
+BOOST_AUTO_TEST_CASE(TestFieldTextWriterPauseForTheButtonAndEffects){
     BOOST_CHECK_EQUAL(Dialog(Bytes{0xFE, 0xDC}), "<pause_ok />");
-    // The flashing and the rainbow are not implemented: nothing is written.
-    BOOST_CHECK_EQUAL(Dialog(Bytes{0xFE, 0xDA, 0xFE, 0xDB}), "");
+    BOOST_CHECK_EQUAL(Dialog(Bytes{0xFE, 0xDA, 0xFE, 0xDB}), "<flash /><rainbow />");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldTextWriterEnglishSpacesAndSignsOfTheEndOfSentences){

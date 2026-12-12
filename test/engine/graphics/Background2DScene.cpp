@@ -100,9 +100,11 @@ BOOST_AUTO_TEST_CASE(AreasAndLayersAcceptAnyValueWithoutFailing){
     background.ScriptAreaOff(2, 3);
     background.ScriptAreaClear(1);
     background.ScriptAreaRoll(7, 1);
-    background.ScriptSetLayerParallax(1, 2048);
-    background.ScriptSetLayerParallax(99, 2048);
+    background.ScriptSetLayerDepth(1, 2048);
+    background.ScriptSetLayerDepth(3, 2048);
+    background.ScriptSetLayerDepth(99, 2048);
     background.ScriptSetLayerScroll(1, 256, 0);
+    background.ScriptSetLayerScroll(3, 256, 0);
     background.ScriptSetLayerScroll(-1, 256, 0);
     Run(3);
 }
@@ -238,7 +240,7 @@ BOOST_AUTO_TEST_CASE(TheBackgroundIsDrawnInTheMainQueueUnlessAMovieIsBehind){
     // With layers that move by themselves or with parallax, the layers are drawn one by one.
     background.AddTile(0, 16, 16, 16, 1.0f, 0, 0, 1, 1, VGears::B_ALPHA, 0, 0, 1);
     background.AddTile(16, 16, 16, 16, 1.0f, 0, 0, 1, 1, VGears::B_ALPHA, 0, 0, 2);
-    background.ScriptSetLayerParallax(1, 2048);
+    background.ScriptSetLayerDepth(2, 2048);
     background.ScriptSetLayerScroll(2, 100, 50);
     Run(3);
     background.renderQueueEnded(Ogre::RENDER_QUEUE_MAIN, "", repeat);

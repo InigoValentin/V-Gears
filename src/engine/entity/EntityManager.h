@@ -351,14 +351,16 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         void ScriptPlayerLock(const bool lock);
 
         /**
-         * Sets if the player can slide along the walls (SLIP in the field scripts).
+         * Sets the slip flag of a line (SLIP in the field scripts, run by the entity of the line).
          *
-         * When it is off, a move of the player that is blocked by a wall is not turned into a
-         * move along the wall. It is on by default and when a field is loaded.
+         * Near an enabled line with it on, the player barely slides along the walls: ff7.exe
+         * (0x637a2b, 0x636eaf) gives the step 2 tries to find a way instead of 16. It is off when a
+         * field is loaded.
          *
-         * @param[in] slip True to let the player slide.
+         * @param[in] name Name of the line.
+         * @param[in] slip True to turn it on.
          */
-        void ScriptSetPlayerSlip(const bool slip);
+        void ScriptSetLineSlip(const char* name, const bool slip);
 
         /**
          * Retrieves the height of a point of a walkmesh triangle.
@@ -440,6 +442,29 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
          * @param[in] scale Factor of the speed.
          */
         void ScriptSetPlayerSpeedScale(const float scale);
+
+        /**
+         * Sets whether the background of the field is a movie (BGMOVIE).
+         *
+         * As ff7.exe does, the player walks and runs 1.5 times faster (0x634904), and the scroll of
+         * the field goes on while a movie plays (0x643e3c). In the other fields the scroll, also
+         * the one that follows the player, stops while a movie plays. A new field has it off.
+         *
+         * @param[in] movie True if the background is a movie.
+         */
+        void ScriptSetBackgroundMovie(const bool movie);
+
+        /**
+         * Checks whether the scroll of the field stops in this frame, because a movie is playing
+         * and it isn't the background (see ScriptSetBackgroundMovie).
+         *
+         * @param[in] movie_playing Whether a movie is playing.
+         * @param[in] background_movie Whether the background of the field is a movie.
+         * @return True if the scroll stops.
+         */
+        static bool IsScrollStopped(const bool movie_playing, const bool background_movie){
+            return movie_playing && !background_movie;
+        }
 
         /**
          * Shows or hides the picture of the field (MPDSP): its background and its entities, as when
@@ -776,14 +801,20 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         bool player_lock_;
 
         /**
-         * Indicates if the player slides along the walls (see ScriptSetPlayerSlip).
+         * Indicates if the player was near a line with the slip flag in the last check of the
+         * lines (see ScriptSetLineSlip).
          */
-        bool player_slip_ = true;
+        bool player_near_slip_line_ = false;
 
         /**
          * Factor of the speed of the player.
          */
         float player_speed_scale_ = 1.0f;
+
+        /**
+         * Whether the background of the field is a movie (see ScriptSetBackgroundMovie).
+         */
+        bool background_movie_ = false;
 
         /**
          * Indicates that a script has hidden the picture of the field (MPDSP).

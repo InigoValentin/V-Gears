@@ -140,6 +140,34 @@ BOOST_AUTO_TEST_CASE(MusicOnceAndTheMusicOfTheBattle){
     audio->MusicStop();
 }
 
+BOOST_AUTO_TEST_CASE(MusicChangesWithAFade){
+    TempFile other_ogg(BuildOgg(), ".ogg");
+    AudioManager::Music other;
+    other.name = "other";
+    other.file = other_ogg.Path();
+    other.loop = 0;
+    audio->AddMusic(other);
+    audio->ScriptChangeMusic("nothing", 1.0f);
+    BOOST_CHECK(!audio->ScriptIsMusicPlaying());
+    // With no music, the new one starts at once and fades in.
+    audio->ScriptChangeMusic("theme", 0.5f);
+    BOOST_CHECK(audio->ScriptIsMusicPlaying());
+    // The same music only goes back to full volume.
+    audio->ScriptChangeMusic("theme", 0.5f);
+    BOOST_CHECK(audio->ScriptIsMusicPlaying());
+    // Another one waits for the first to fade out, and there is music all the time.
+    audio->ScriptChangeMusic("other", 0.4f);
+    for (int frame = 0; frame < 6; ++ frame){
+        Frame();
+        BOOST_CHECK(audio->ScriptIsMusicPlaying());
+    }
+    // Stopping the music cancels a change that is waiting.
+    audio->ScriptChangeMusic("theme", 2.0f);
+    audio->MusicStop();
+    for (int frame = 0; frame < 12; ++ frame) Frame();
+    BOOST_CHECK(!audio->ScriptIsMusicPlaying());
+}
+
 BOOST_AUTO_TEST_CASE(SoundsPlayInTheirChannelsAndStop){
     audio->ScriptPlaySound("bang");
     audio->ScriptPlaySound("boom", 2);

@@ -505,7 +505,7 @@ BOOST_AUTO_TEST_CASE(TestFieldDecompilerMovementOpcodes){
       "move_to_party_member(self.Door, 1)", "face_party_member(self.Door, 2)",
       "turn_to_party_member(self.Door, 0, Entity.CLOSEST, 0.5)",
       ":turn_to_direction(-697.5, Entity.DIRECT, Entity.LINEAR, 1)", ":turn_sync()",
-      ":stop_animation()", ":set_run_animation(", ":set_direction_fixed(true)"
+      ":stop_animation()", "set_player_move_animation(\"run\", ", ":set_direction_fixed(true)"
     }){
         BOOST_CHECK_MESSAGE(output.find(line) != std::string::npos, line);
     }
@@ -649,8 +649,8 @@ BOOST_AUTO_TEST_CASE(TestFieldDecompilerBackgroundMovieAndFieldDisplay){
       0x69, 1,  // MPDSP
       0x69, 0
     });
-    BOOST_CHECK(output.find("entity_manager:set_player_speed_scale(1.5)") != std::string::npos);
-    BOOST_CHECK(output.find("entity_manager:set_player_speed_scale(1)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_background_movie(true)") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_background_movie(false)") != std::string::npos);
     BOOST_CHECK(output.find("entity_manager:set_field_display(false)") != std::string::npos);
     BOOST_CHECK(output.find("entity_manager:set_field_display(true)") != std::string::npos);
 }

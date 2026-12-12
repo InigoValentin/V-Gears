@@ -216,7 +216,28 @@ namespace VGears {
         // The terrain below. If the vehicle can't go there, it stays but can still go up or down.
         Ogre::Vector3 surface;
         size_t triangle_index = 0;
-        if (!FindWalkableSurface(requested_position, surface, false, true, nullptr, &triangle_index)){
+        bool can_go = FindWalkableSurface(requested_position, surface, false, true, nullptr, &triangle_index);
+        // Not in the original: under the water the submarine goes a bit to a side when it can't go straight, as on the
+        // land (UpdateWalking). The heading doesn't change.
+        if (!can_go && forward && !highwind){
+            for (const float side : {slide_side_, -slide_side_}){
+                const Ogre::Vector3 slide = current_position + Ogre::Quaternion(
+                  Ogre::Degree(SLIDE_ANGLE * side), Ogre::Vector3::UNIT_Y
+                ) * (requested_position - current_position);
+                Ogre::Vector3 slide_surface;
+                size_t slide_triangle = 0;
+                if (!FindWalkableSurface(slide, slide_surface, false, true, nullptr, &slide_triangle)) continue;
+                const Ogre::Vector3 slide_position(slide.x, flight_y_, slide.z);
+                if (EntityManager::getSingleton().IsWorldPositionBlocked(entity, slide_position)) continue;
+                requested_position = slide;
+                surface = slide_surface;
+                triangle_index = slide_triangle;
+                slide_side_ = side;
+                can_go = true;
+                break;
+            }
+        }
+        if (!can_go){
             requested_position = current_position;
             if (!FindWalkableSurface(
               requested_position, surface, false, false, nullptr, &triangle_index

@@ -1,0 +1,158 @@
+<screen name="BattleResults" script="engine/ui/battle_results/battle_results.lua" visible="false">
+    <!-- The results of a battle that was won, on black. The fades are done by the Fade screen. -->
+    <sprite name="Background" x="0" y="0" width="100%" height="100%" colour="0 0 0" alpha="1" visible="true" />
+    <widget name="Container" width="40%" height="40%" x="0" y="0" align="left" valign="top" scale="2.5 2.5" visible="true">
+        <widget name="Title" x="0" y="0" width="100%" height="24" visible="true">
+            <prototype name="Window" />
+            <text_area name="Text" x="12" y="6" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Exp" x="0" y="24" width="50%" height="22" visible="true">
+            <prototype name="Window" />
+            <text_area name="Lbl" text_name="BattleResultsExp" x="12" y="5" font="FFVIIFont" visible="true" />
+            <text_area name="Value" x="100%-84" y="7" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="P" text_name="BattleResultsP" x="100%-26" y="5" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Ap" x="50%" y="24" width="50%" height="22" visible="true">
+            <prototype name="Window" />
+            <text_area name="Lbl" text_name="BattleResultsAp" x="12" y="5" font="FFVIIFont" visible="true" />
+            <text_area name="Value" x="100%-84" y="7" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="P" text_name="BattleResultsP" x="100%-26" y="5" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Row1" x="0" y="46" width="100%" height="33%-15" visible="true">
+            <prototype name="Window" />
+            <widget name="Character" x="0" y="0" width="100%" height="100%" visible="false">
+                <sprite name="Portrait" image="other/choco.png" x="12" y="50%-24" width="42" height="48" visible="true" />
+                <text_area name="Name" x="66" y="50%-20" font="FFVIIFont" visible="true" />
+                <text_area name="LevelLbl" text_name="BattleResultsLevel" x="66" y="50%-4" font="FFVIIFont" visible="true" />
+                <text_area name="Level" x="106" y="50%-2" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="ExpLbl" text_name="BattleResultsExpLbl" x="100%-170" y="50%-24" font="FFVIIFont" visible="true" />
+                <text_area name="Exp" x="100%-84" y="50%-22" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="ExpP" text_name="BattleResultsP" x="100%-26" y="50%-24" font="FFVIIFont" visible="true" />
+                <sprite name="NextLevelBar" image="icons/menu_bar.png" x="100%-84" y="50%-10" width="56" height="8" visible="true" />
+                <sprite name="NextLevelLinePart1" x="100%-83" y="50%-9" width="54" height="3" colours="0.5 0.5 0.5, 0.5 0.5 0.5, 0.5 0.125 0.125, 0.5 0.125 0.125" alpha="0.8" visible="false" />
+                <sprite name="NextLevelLinePart2" x="100%-83" y="50%-6" width="54" height="3" colours="0.5 0.125 0.125, 0.5 0.125 0.125, 0 0 0, 0 0 0" alpha="0.8" visible="false" />
+                <text_area name="NextLbl" text_name="BattleResultsNext" x="100%-170" y="50%+2" font="FFVIIFont" visible="true" />
+                <text_area name="Next" x="100%-84" y="50%+4" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="NextP" text_name="BattleResultsP" x="100%-26" y="50%+2" font="FFVIIFont" visible="true" />
+            </widget>
+            <!-- A limit technique learned or a materia that gained a level. -->
+            <widget name="Popup" x="50%-110" y="100%-25" width="220" height="24" visible="false">
+                <prototype name="Window" />
+                <sprite name="Icon" image="icons/materia_1.png" x="8" y="4" width="16" height="16" visible="true" />
+                <text_area name="Text" x="28" y="5" font="FFVIIFont" visible="true" />
+                <widget name="Stars" x="100%-84" y="4" width="76" height="16" visible="true">
+                    <sprite name="Star1" image="icons/materia_star_1.png" x="0" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star2" image="icons/materia_star_1.png" x="15" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star3" image="icons/materia_star_1.png" x="30" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star4" image="icons/materia_star_1.png" x="45" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star5" image="icons/materia_star_1.png" x="60" y="0" width="15" height="15" visible="true" />
+                </widget>
+            </widget>
+        </widget>
+        <widget name="Row2" x="0" y="33%+31" width="100%" height="33%-15" visible="true">
+            <prototype name="Window" />
+            <widget name="Character" x="0" y="0" width="100%" height="100%" visible="false">
+                <sprite name="Portrait" image="other/choco.png" x="12" y="50%-24" width="42" height="48" visible="true" />
+                <text_area name="Name" x="66" y="50%-20" font="FFVIIFont" visible="true" />
+                <text_area name="LevelLbl" text_name="BattleResultsLevel" x="66" y="50%-4" font="FFVIIFont" visible="true" />
+                <text_area name="Level" x="106" y="50%-2" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="ExpLbl" text_name="BattleResultsExpLbl" x="100%-170" y="50%-24" font="FFVIIFont" visible="true" />
+                <text_area name="Exp" x="100%-84" y="50%-22" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="ExpP" text_name="BattleResultsP" x="100%-26" y="50%-24" font="FFVIIFont" visible="true" />
+                <sprite name="NextLevelBar" image="icons/menu_bar.png" x="100%-84" y="50%-10" width="56" height="8" visible="true" />
+                <sprite name="NextLevelLinePart1" x="100%-83" y="50%-9" width="54" height="3" colours="0.5 0.5 0.5, 0.5 0.5 0.5, 0.5 0.125 0.125, 0.5 0.125 0.125" alpha="0.8" visible="false" />
+                <sprite name="NextLevelLinePart2" x="100%-83" y="50%-6" width="54" height="3" colours="0.5 0.125 0.125, 0.5 0.125 0.125, 0 0 0, 0 0 0" alpha="0.8" visible="false" />
+                <text_area name="NextLbl" text_name="BattleResultsNext" x="100%-170" y="50%+2" font="FFVIIFont" visible="true" />
+                <text_area name="Next" x="100%-84" y="50%+4" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="NextP" text_name="BattleResultsP" x="100%-26" y="50%+2" font="FFVIIFont" visible="true" />
+            </widget>
+            <!-- A limit technique learned or a materia that gained a level. -->
+            <widget name="Popup" x="50%-110" y="100%-25" width="220" height="24" visible="false">
+                <prototype name="Window" />
+                <sprite name="Icon" image="icons/materia_1.png" x="8" y="4" width="16" height="16" visible="true" />
+                <text_area name="Text" x="28" y="5" font="FFVIIFont" visible="true" />
+                <widget name="Stars" x="100%-84" y="4" width="76" height="16" visible="true">
+                    <sprite name="Star1" image="icons/materia_star_1.png" x="0" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star2" image="icons/materia_star_1.png" x="15" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star3" image="icons/materia_star_1.png" x="30" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star4" image="icons/materia_star_1.png" x="45" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star5" image="icons/materia_star_1.png" x="60" y="0" width="15" height="15" visible="true" />
+                </widget>
+            </widget>
+        </widget>
+        <widget name="Row3" x="0" y="66%+16" width="100%" height="34%-16" visible="true">
+            <prototype name="Window" />
+            <widget name="Character" x="0" y="0" width="100%" height="100%" visible="false">
+                <sprite name="Portrait" image="other/choco.png" x="12" y="50%-24" width="42" height="48" visible="true" />
+                <text_area name="Name" x="66" y="50%-20" font="FFVIIFont" visible="true" />
+                <text_area name="LevelLbl" text_name="BattleResultsLevel" x="66" y="50%-4" font="FFVIIFont" visible="true" />
+                <text_area name="Level" x="106" y="50%-2" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="ExpLbl" text_name="BattleResultsExpLbl" x="100%-170" y="50%-24" font="FFVIIFont" visible="true" />
+                <text_area name="Exp" x="100%-84" y="50%-22" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="ExpP" text_name="BattleResultsP" x="100%-26" y="50%-24" font="FFVIIFont" visible="true" />
+                <sprite name="NextLevelBar" image="icons/menu_bar.png" x="100%-84" y="50%-10" width="56" height="8" visible="true" />
+                <sprite name="NextLevelLinePart1" x="100%-83" y="50%-9" width="54" height="3" colours="0.5 0.5 0.5, 0.5 0.5 0.5, 0.5 0.125 0.125, 0.5 0.125 0.125" alpha="0.8" visible="false" />
+                <sprite name="NextLevelLinePart2" x="100%-83" y="50%-6" width="54" height="3" colours="0.5 0.125 0.125, 0.5 0.125 0.125, 0 0 0, 0 0 0" alpha="0.8" visible="false" />
+                <text_area name="NextLbl" text_name="BattleResultsNext" x="100%-170" y="50%+2" font="FFVIIFont" visible="true" />
+                <text_area name="Next" x="100%-84" y="50%+4" font="FFVIIMenuDigits" visible="true" />
+                <text_area name="NextP" text_name="BattleResultsP" x="100%-26" y="50%+2" font="FFVIIFont" visible="true" />
+            </widget>
+            <!-- A limit technique learned or a materia that gained a level. -->
+            <widget name="Popup" x="50%-110" y="100%-25" width="220" height="24" visible="false">
+                <prototype name="Window" />
+                <sprite name="Icon" image="icons/materia_1.png" x="8" y="4" width="16" height="16" visible="true" />
+                <text_area name="Text" x="28" y="5" font="FFVIIFont" visible="true" />
+                <widget name="Stars" x="100%-84" y="4" width="76" height="16" visible="true">
+                    <sprite name="Star1" image="icons/materia_star_1.png" x="0" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star2" image="icons/materia_star_1.png" x="15" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star3" image="icons/materia_star_1.png" x="30" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star4" image="icons/materia_star_1.png" x="45" y="0" width="15" height="15" visible="true" />
+                    <sprite name="Star5" image="icons/materia_star_1.png" x="60" y="0" width="15" height="15" visible="true" />
+                </widget>
+            </widget>
+        </widget>
+        <!-- The second screen: the gil and the items won. -->
+        <widget name="Gil" x="0" y="24" width="100%" height="22" visible="false">
+            <prototype name="Window" />
+            <text_area name="GainedLbl" text_name="BattleResultsGainedGil" x="12" y="5" font="FFVIIFont" visible="true" />
+            <text_area name="Gained" x="50%-72" y="7" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="TotalLbl" text_name="BattleResultsTotal" x="50%+12" y="5" font="FFVIIFont" visible="true" />
+            <text_area name="Total" x="100%-72" y="7" font="FFVIIMenuDigits" visible="true" />
+        </widget>
+        <widget name="Items" x="0" y="46" width="100%" height="100%-46" visible="false">
+            <prototype name="Window" />
+            <text_area name="Name1" x="28" y="8" font="FFVIIFont" visible="true" />
+            <text_area name="Count1" x="100%-44" y="10" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name2" x="28" y="22" font="FFVIIFont" visible="true" />
+            <text_area name="Count2" x="100%-44" y="24" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name3" x="28" y="36" font="FFVIIFont" visible="true" />
+            <text_area name="Count3" x="100%-44" y="38" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name4" x="28" y="50" font="FFVIIFont" visible="true" />
+            <text_area name="Count4" x="100%-44" y="52" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name5" x="28" y="64" font="FFVIIFont" visible="true" />
+            <text_area name="Count5" x="100%-44" y="66" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name6" x="28" y="78" font="FFVIIFont" visible="true" />
+            <text_area name="Count6" x="100%-44" y="80" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name7" x="28" y="92" font="FFVIIFont" visible="true" />
+            <text_area name="Count7" x="100%-44" y="94" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name8" x="28" y="106" font="FFVIIFont" visible="true" />
+            <text_area name="Count8" x="100%-44" y="108" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name9" x="28" y="120" font="FFVIIFont" visible="true" />
+            <text_area name="Count9" x="100%-44" y="122" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name10" x="28" y="134" font="FFVIIFont" visible="true" />
+            <text_area name="Count10" x="100%-44" y="136" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name11" x="28" y="148" font="FFVIIFont" visible="true" />
+            <text_area name="Count11" x="100%-44" y="150" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name12" x="28" y="162" font="FFVIIFont" visible="true" />
+            <text_area name="Count12" x="100%-44" y="164" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name13" x="28" y="176" font="FFVIIFont" visible="true" />
+            <text_area name="Count13" x="100%-44" y="178" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name14" x="28" y="190" font="FFVIIFont" visible="true" />
+            <text_area name="Count14" x="100%-44" y="192" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name15" x="28" y="204" font="FFVIIFont" visible="true" />
+            <text_area name="Count15" x="100%-44" y="206" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Name16" x="28" y="218" font="FFVIIFont" visible="true" />
+            <text_area name="Count16" x="100%-44" y="220" font="FFVIIMenuDigits" visible="true" />
+        </widget>
+    </widget>
+</screen>

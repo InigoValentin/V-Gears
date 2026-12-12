@@ -22,14 +22,11 @@
 
     <text name="BeginMenuNewGame">NEW GAME</text>
     <text name="BeginMenuLoadGame">LOAD GAME</text>
-    <text name="BeginMenu1"><colour value="0.5 0.5 0.5">DEBUG: Battle map</colour></text>
-    <text name="BeginMenu2"><colour value="0.5 0.5 0.5">DEBUG: Quick map</colour></text>
-    <text name="BeginMenu3"><colour value="0.5 0.5 0.5">DEBUG: Entity testarea</colour></text>
-    <text name="BeginMenu4"><colour value="0.5 0.5 0.5">DEBUG: World map test</colour></text>
-    <text name="BeginMenuWorld1"><colour value="0.5 0.5 0.5">DEBUG: World map 1 (WM2)</colour></text>
-    <text name="BeginMenuWorld2"><colour value="0.5 0.5 0.5">DEBUG: World map 2 (WM3)</colour></text>
     <text name="BeginMenu5"><colour value="0.5 0.5 0.5">DEBUG: Debug Room</colour></text>
-    <text name="BeginMenu6"><colour value="0.5 0.5 0.5">DEBUG: Test Battle</colour></text>
+    <text name="BeginMenuFields"><colour value="0.5 0.5 0.5">DEBUG: Fields</colour></text>
+    <text name="BeginMenuWorldMap"><colour value="0.5 0.5 0.5">DEBUG: World Map</colour></text>
+    <text name="BeginMenuBattles"><colour value="0.5 0.5 0.5">DEBUG: Battles</colour></text>
+    <text name="BeginMenuMinigames"><colour value="0.5 0.5 0.5">DEBUG: Mini games</colour></text>
 
     <text name="PauseMenuHeader"><colour value="0.7 0.7 0.7">PAUSE</colour></text>
     <text name="PauseMenuResume">Resume</text>
@@ -257,6 +254,8 @@
     <text name="ConfigMenuControlStart"><colour value="0 0.8 1">Start</colour></text>
     <text name="ConfigMenuControlL1"><colour value="0 0.8 1">L1</colour></text>
     <text name="ConfigMenuControlR1"><colour value="0 0.8 1">R1</colour></text>
+    <text name="ConfigMenuControlL2"><colour value="0 0.8 1">L2</colour></text>
+    <text name="ConfigMenuControlR2"><colour value="0 0.8 1">R2</colour></text>
     <text name="ConfigMenuControlRun"><colour value="0 0.8 1">Run</colour></text>
     <text name="ConfigMenuHelp12">Choose whether the game runs in a window or in full screen</text>
     <text name="ConfigMenuHelp13">Press the new key for this action. Esc cancels</text>
@@ -289,4 +288,17 @@
     <text name="ShopMenuAP"><colour value="0 0.8 1">AP</colour></text>
     <text name="ShopMenuAtk"><colour value="0 0.8 1">A</colour></text>
     <text name="ShopMenuDef"><colour value="0 0.8 1">D</colour></text>
+    <text name="BattleResultsTitle">Gained EXP and AP.</text>
+    <text name="BattleResultsExp">EXP</text>
+    <text name="BattleResultsAp">AP</text>
+    <text name="BattleResultsP">p</text>
+    <text name="BattleResultsLevel">Level:</text>
+    <text name="BattleResultsExpLbl">EXP:</text>
+    <text name="BattleResultsNext">next level:</text>
+    <text name="BattleResultsGained"> gained!</text>
+    <text name="BattleResultsLevelUp"> level up!</text>
+    <text name="BattleResultsMastered"> mastered!</text>
+    <text name="BattleResultsSpoilsTitle">Gained gil and item(s).</text>
+    <text name="BattleResultsGainedGil">Gained gil:</text>
+    <text name="BattleResultsTotal">Total:</text>
 </texts>

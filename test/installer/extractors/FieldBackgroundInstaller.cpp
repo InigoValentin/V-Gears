@@ -116,6 +116,10 @@ namespace{
             Bytes range(12, 0);
             BinaryData::Put16(range, static_cast<uint16_t>(-100)); BinaryData::Put16(range, 50);
             BinaryData::Put16(range, 200); BinaryData::Put16(range, 300);
+            // The flags of the layers, then the size, scroll and parallax of the layers 2 and 3.
+            range.insert(range.end(), 4, 0);
+            for (int value : {1024, 512, 384, 256, -384, 0, 16, 0, 0, 256, 0, 32})
+                BinaryData::Put16(range, static_cast<uint16_t>(value));
             VGears::TriggerFileSerializer serializer;
             Ogre::DataStreamPtr stream = BinaryData::Stream(range);
             serializer.ImportTriggerFile(stream, triggers.getPointer());
@@ -158,6 +162,18 @@ BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerWritesTheImageAndTheCamera){
     BOOST_CHECK_EQUAL(Attr(root, "clip"), "960 720");
     // 2 * atan(240 / (2 * 240)) is 53.13 degrees.
     BOOST_CHECK(Attr(root, "fov").find("53.1") == 0);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerWritesHowTheLayersMove){
+    Field f(false);
+    f.Install();
+    std::unique_ptr<TiXmlDocument> doc = f.Load();
+    TiXmlElement* root = doc->RootElement();
+    // The sizes are in pixels of the virtual screen (3 times bigger), the scroll too (it was in
+    // sixteenths of a pixel) and the parallax is 1 for 256.
+    BOOST_CHECK_EQUAL(Attr(root, "layer_size"), "3072 1536 1152 768");
+    BOOST_CHECK_EQUAL(Attr(root, "layer_scroll"), "-72 0 3 0");
+    BOOST_CHECK_EQUAL(Attr(root, "layer_parallax"), "0 1 0 0.125");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerScalesThePositionOfTheCamera){

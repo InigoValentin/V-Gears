@@ -16,15 +16,21 @@ end
 
 --- Starts a minigame (the MINIGAME opcode), and goes on to a field when it ends.
 --
--- Only the motorbike chase (0) is implemented. The others are skipped: the game goes on as if they
--- had been played. The scripts of the field it goes on to decide from the state of the game what
+-- The motorbike chase (0) and the snowboard (2 in the story, 6 in the Gold Saucer) are implemented. The
+-- others are skipped: the game goes on as if they had been played. The scripts of the field it goes on to decide from the state of the game what
 -- comes next.
 --
 -- @param game Number of the minigame.
 -- @param map_name Field where the game goes on.
 -- @param point_name Point of that field where the player is placed.
 minigame = function(game, map_name, point_name)
-    if not (game == 0 and Highway.play()) then
+    local played = false
+    if game == 0 then
+        played = Highway.play()
+    elseif game == 2 or game == 6 then
+        played = Snowboard ~= nil and Snowboard.play(game == 2)
+    end
+    if not played then
         print("The minigame " .. tostring(game) .. " is not available: skipping it.")
     end
     load_field_map_request(map_name, point_name)
@@ -434,12 +440,12 @@ field_cos = function(angle, multiplier, addition)
     return field_trigonometry(math.cos, angle, multiplier, addition)
 end
 
---- Ends the game (GAMEOVER). The script that calls it doesn't go on.
+--- Ends the game (GAMEOVER). The script that calls it doesn't go on: the game over screen
+-- unloads the field once the screen is black, which ends it.
 game_over = function()
     player_lock(true)
     UiContainer.GameOver.from_field = true
     script:request(Script.UI, "GameOver", "show", 0)
-    -- Until another map is loaded.
     while true do script:wait(1) end
 end
 
@@ -544,15 +550,15 @@ end
 
 --- Changes the music of the field to one of its tracks (CMUSC).
 --
--- The original opcode can fade the current music out and the new one in. Here the change is at once:
--- a track that is changed without fades (the usual jingle of an inn) is played once, so the script
--- that waits for the music to end (CHMST) goes on; one with fades is played looped.
--- TODO: Implement the fades.
+-- ff7.exe passes the track to the AKAO operation the script gives (0x613b13), with a time. The
+-- fields use two: 0x14 plays the track at once (the jingle of the inns, which here is played once,
+-- so the script that waits for the music to end, CHMST, goes on), and 0x18 changes the music with a
+-- fade that lasts the time, in frames (see AudioManager::ScriptChangeMusic).
 --
 -- @param id ID of the track in the field.
--- @param fade_out Fade out parameter of the original opcode (20 means no fade).
--- @param fade_in Fade in parameter of the original opcode (0 means no fade).
-change_map_music = function(id, fade_out, fade_in)
+-- @param operation AKAO operation: 0x10 or 0x14 play, 0x18 or 0x19 change with a fade.
+-- @param time Frames the fade lasts, at 60 per second.
+change_map_music = function(id, operation, time)
     if music_locked then return end
     local track_id = audio_manager:get_track_id(id)
     -- A track with no music is silence (see play_map_music).
@@ -560,11 +566,25 @@ change_map_music = function(id, fade_out, fade_in)
         audio_manager:stop_music()
         return
     end
-    if fade_in == 0 then
-        audio_manager:play_music_once(tostring(track_id))
+    if operation == 0x18 or operation == 0x19 then
+        audio_manager:change_music(tostring(track_id), time / 60)
     else
-        audio_manager:play_music(tostring(track_id))
+        audio_manager:play_music_once(tostring(track_id))
     end
+end
+
+--- Changes the animation the player's entity stands, walks or runs with (CCANM).
+--
+-- ff7.exe gives it to the entity the player controls, whichever one runs the opcode.
+--
+-- @param kind "stand", "walk" or "run".
+-- @param animation Name of the animation.
+set_player_move_animation = function(kind, animation)
+    local player = entity_manager:get_player_entity()
+    if player == nil then return end
+    if kind == "stand" then player:set_stand_animation(animation)
+    elseif kind == "walk" then player:set_walk_animation(animation)
+    else player:set_run_animation(animation) end
 end
 
 --- Plays a sound of the field in a channel.
@@ -736,6 +756,8 @@ dialog_ask = function(window_id, message_id, first, last, bank, address)
     dialog:set_clickable(window_id, true)
     dialog:set_cursor(window_id, first, last)
     dialog:dialog_set_text(window_id, message_id)
+    -- A dialog with no text is not shown, and nothing is chosen.
+    if dialog:is_closed(window_id) then return end
     dialog:dialog_wait_for_close(window_id)
     Banks[bank][address] = dialog:get_cursor(window_id)
 end

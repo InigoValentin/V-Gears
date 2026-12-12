@@ -380,6 +380,12 @@ class UiTextArea : public UiWidget{
         void PlaceSprite(const TextChar& character, UiTextLayout& layout);
 
         /**
+         * Counts the frames for the flashing and the rainbow characters, and redraws the text
+         * when their colours change.
+         */
+        void UpdateEffects();
+
+        /**
          * Writes the vertices of a character.
          *
          * @param[in,out] vertices Where to write them. It is moved past them.
@@ -467,6 +473,16 @@ class UiTextArea : public UiWidget{
          * The text limit.
          */
         float text_limit_;
+
+        /**
+         * Time, in frames, the flashing and the rainbow characters have been shown.
+         */
+        float effect_time_ = 0.0f;
+
+        /**
+         * The frame the flashing and the rainbow characters were last drawn in.
+         */
+        unsigned int effect_frame_ = 0;
 
         /**
          * The text printing speed.

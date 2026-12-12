@@ -86,8 +86,32 @@ namespace VGears{
          *   characters of the same width, and keep the spaces between two of them.
          * - 26: The effects of Death Sentence and Roulette are recorded (their sounds and hits).
          * - 27: The enemy attack effects 42, 66, 83 and 147 are recorded, and limit 38.
+         * - 28: The effects say when they change the projection distance of the battle (summons zoom with it).
+         * - 29: The backgrounds of the fields have how their layers 2 and 3 move (size, scroll and parallax, from
+         *   the triggers section), and the field scripts set the depth of those layers (BGPDH) instead of a
+         *   parallax.
+         * - 30: The dialogs of the fields have the codes for the characters that flash and the ones that change
+         *   colour, and the characters after 'z'. The list of the sounds says where the sounds that repeat loop
+         *   from.
+         * - 31: The images of the interface have the symbols of the reels of the Slots of Cait Sith, and the ones
+         *   of the reels of Tifa are as tall as the cells that ff7.exe draws.
+         * - 32: The motorbike chase has the portraits, the health bars and the scores that ff7.exe draws over it,
+         *   with their textures.
+         * - 33: The models and the textures of the snowboard minigame are converted, and its courses and sky are read
+         *   from ff7.exe.
+         * - 34: The snowboard minigame has the font, the texts and the places of the time and the speed written over
+         *   the race, the objects of its courses (snowboard_objects.lua), textured balloons, the gates of the Gold
+         *   Saucer, what the goal does to the rider, the result of a race with its menu and pictures, and the
+         *   recorded motion of the objects that tip over, fly off or move by themselves.
+         * - 35: The enemies of the formations that hover (Blugu and the others that fly) are above the ground: their
+         *   height had the sign of the Y axis of the models of the battles, that points down.
+         * - 36: The fields clear the bank 6 of variables (the temporary variables read as words) when they start, as
+         *   the bank 5, so the counters of the scripts start at zero.
+         * - 37: The directions that the characters face after the SPLIT of the party were written as coordinates, and
+         *   they stopped facing a wrong direction: they are in 256ths of a turn as in DIR.
+         * - 38: The battles of the story and the bosses (escape counter of the scene 9 or more) can't be escaped from.
          */
-        const int DATA_VERSION = 27;
+        const int DATA_VERSION = 38;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

@@ -201,92 +201,105 @@
                 <animation name="Position2" length="0" y="0:33" />
             </sprite>
         </widget>
-        <widget name="ControllerWindow" x="60" y="36" width="290" height="250" visible="false">
+        <widget name="ControllerWindow" x="60" y="36" width="290" height="259" visible="false">
             <prototype name="Window" />
+            <!-- The rows are 15 apart, so the 16 of them fit in the screen. -->
             <widget name="RowDefault" x="0" y="10" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlDefault" x="26" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowUp" x="0" y="26" width="100%" height="14" visible="true">
+            <widget name="RowUp" x="0" y="25" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlUp" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowDown" x="0" y="42" width="100%" height="14" visible="true">
+            <widget name="RowDown" x="0" y="40" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlDown" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowLeft" x="0" y="58" width="100%" height="14" visible="true">
+            <widget name="RowLeft" x="0" y="55" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlLeft" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowRight" x="0" y="74" width="100%" height="14" visible="true">
+            <widget name="RowRight" x="0" y="70" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlRight" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowOk" x="0" y="90" width="100%" height="14" visible="true">
+            <widget name="RowOk" x="0" y="85" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlOk" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowCancel" x="0" y="106" width="100%" height="14" visible="true">
+            <widget name="RowCancel" x="0" y="100" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlCancel" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowMenu" x="0" y="122" width="100%" height="14" visible="true">
+            <widget name="RowMenu" x="0" y="115" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlMenu" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowExtra" x="0" y="138" width="100%" height="14" visible="true">
+            <widget name="RowExtra" x="0" y="130" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlExtra" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowSelect" x="0" y="154" width="100%" height="14" visible="true">
+            <widget name="RowSelect" x="0" y="145" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlSelect" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowStart" x="0" y="170" width="100%" height="14" visible="true">
+            <widget name="RowStart" x="0" y="160" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlStart" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowL1" x="0" y="186" width="100%" height="14" visible="true">
+            <widget name="RowL1" x="0" y="175" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlL1" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowR1" x="0" y="202" width="100%" height="14" visible="true">
+            <widget name="RowR1" x="0" y="190" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlR1" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
-            <widget name="RowRun" x="0" y="218" width="100%" height="14" visible="true">
+            <widget name="RowL2" x="0" y="205" width="100%" height="14" visible="true">
+                <text_area name="Label" text_name="ConfigMenuControlL2" x="26" y="0" font="FFVIIFont" visible="true" />
+                <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
+            </widget>
+            <widget name="RowR2" x="0" y="220" width="100%" height="14" visible="true">
+                <text_area name="Label" text_name="ConfigMenuControlR2" x="26" y="0" font="FFVIIFont" visible="true" />
+                <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
+            </widget>
+            <widget name="RowRun" x="0" y="235" width="100%" height="14" visible="true">
                 <text_area name="Label" text_name="ConfigMenuControlRun" x="26" y="0" font="FFVIIFont" visible="true" />
                 <text_area name="Keys" x="150" y="0" font="FFVIIFont" visible="true" />
             </widget>
             <sprite name="Cursor" image="icons/cursor.png" x="0" y="7" width="24" height="17" visible="true">
                 <animation name="Position1" length="0" y="0:7" />
-                <animation name="Position2" length="0" y="0:23" />
-                <animation name="Position3" length="0" y="0:39" />
-                <animation name="Position4" length="0" y="0:55" />
-                <animation name="Position5" length="0" y="0:71" />
-                <animation name="Position6" length="0" y="0:87" />
-                <animation name="Position7" length="0" y="0:103" />
-                <animation name="Position8" length="0" y="0:119" />
-                <animation name="Position9" length="0" y="0:135" />
-                <animation name="Position10" length="0" y="0:151" />
-                <animation name="Position11" length="0" y="0:167" />
-                <animation name="Position12" length="0" y="0:183" />
-                <animation name="Position13" length="0" y="0:199" />
-                <animation name="Position14" length="0" y="0:215" />
+                <animation name="Position2" length="0" y="0:22" />
+                <animation name="Position3" length="0" y="0:37" />
+                <animation name="Position4" length="0" y="0:52" />
+                <animation name="Position5" length="0" y="0:67" />
+                <animation name="Position6" length="0" y="0:82" />
+                <animation name="Position7" length="0" y="0:97" />
+                <animation name="Position8" length="0" y="0:112" />
+                <animation name="Position9" length="0" y="0:127" />
+                <animation name="Position10" length="0" y="0:142" />
+                <animation name="Position11" length="0" y="0:157" />
+                <animation name="Position12" length="0" y="0:172" />
+                <animation name="Position13" length="0" y="0:187" />
+                <animation name="Position14" length="0" y="0:202" />
+                <animation name="Position15" length="0" y="0:217" />
+                <animation name="Position16" length="0" y="0:232" />
                 <animation name="Blink1" length="0.1" y="0:7" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink2" length="0.1" y="0:23" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink3" length="0.1" y="0:39" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink4" length="0.1" y="0:55" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink5" length="0.1" y="0:71" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink6" length="0.1" y="0:87" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink7" length="0.1" y="0:103" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink8" length="0.1" y="0:119" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink9" length="0.1" y="0:135" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink10" length="0.1" y="0:151" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink11" length="0.1" y="0:167" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink12" length="0.1" y="0:183" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink13" length="0.1" y="0:199" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
-                <animation name="Blink14" length="0.1" y="0:215" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink2" length="0.1" y="0:22" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink3" length="0.1" y="0:37" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink4" length="0.1" y="0:52" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink5" length="0.1" y="0:67" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink6" length="0.1" y="0:82" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink7" length="0.1" y="0:97" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink8" length="0.1" y="0:112" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink9" length="0.1" y="0:127" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink10" length="0.1" y="0:142" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink11" length="0.1" y="0:157" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink12" length="0.1" y="0:172" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink13" length="0.1" y="0:187" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink14" length="0.1" y="0:202" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink15" length="0.1" y="0:217" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
+                <animation name="Blink16" length="0.1" y="0:232" alpha="0:1, 0.04:1, 0.05:0, 0.09:0, 0.1:1" />
             </sprite>
         </widget>
         <sprite name="Cursor" image="icons/cursor.png" x="-1" y="46" width="24" height="17" visible="true">

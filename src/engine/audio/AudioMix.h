@@ -82,6 +82,13 @@ namespace AudioMix{
              */
             float Get() const;
 
+            /**
+             * Tells if the value is still going towards its target.
+             *
+             * @return True while it moves.
+             */
+            bool IsMoving() const{return speed_ != 0.0f;}
+
         private:
 
             float value_;

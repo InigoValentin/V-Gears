@@ -190,3 +190,95 @@ test("the user of Transform grows, and goes back to its size", function()
     ui.delayed_calls[3].call()
     eq(present.scale, nil, "not after the battle")
 end)
+
+--- Gives the battle UI widgets that remember where they are put.
+local function with_widgets(env)
+    local widgets = {}
+    env.ui_manager = {get_widget = function(_, path)
+        widgets[path] = widgets[path] or {
+            set_visible = function(self, visible) self.visible = visible end,
+            set_image = function(self, image) self.image = image end,
+            set_y = function(self, percent, y) self.y = y end,
+            set_height = function(self, height) self.height = height end,
+            set_image_region = function(self, u1, v1, u2, v2) self.region = {u1, v1, u2, v2} end,
+        }
+        return widgets[path]
+    end}
+    return function(path) return env.ui_manager:get_widget("BattleUi.Container.Slots." .. path) end
+end
+
+test("a still reel shows the symbol of the line in its window, and Cait Sith is a part of his face", function()
+    local env, ui = new_ui()
+    local widget = with_widgets(env)
+    ui.reels = {positions = {0, 0, 8}}
+    ui:draw_reels()
+    -- Row 1 is the line: the second symbol of the strip, moved down one symbol for each 8 positions.
+    eq(widget("Reel1.Row1").image, "reels/slot_1.png")
+    eq(widget("Reel1.Row1").y, 1)
+    eq(widget("Reel1.Row1").height, 48)
+    -- The window is a bit taller than a symbol (as in ff7.exe): the ones above and under show a line.
+    eq(widget("Reel1.Row0").height, 1)
+    eq(widget("Reel1.Row2").height, 1)
+    eq(widget("Reel3.Row1").image, "reels/slot_1.png")
+    eq(widget("Reel2.Row1").image, "reels/slot_2.png")
+    ui.reels = {positions = {8, 0, 0}}
+    ui:draw_reels()
+    eq(widget("Reel1.Row1").image, "reels/cait_1.png")
+end)
+
+test("a spinning reel moves its symbols down, cut by its window", function()
+    local env, ui = new_ui()
+    local widget = with_widgets(env)
+    ui.reels = {positions = {4, 0, 0}}
+    ui:draw_reels()
+    -- Half a symbol down: the one above shows its bottom half, the line its top half.
+    eq(widget("Reel1.Row0").y, 0)
+    eq(widget("Reel1.Row0").height, 25)
+    eq(widget("Reel1.Row0").region[2], 23 / 48)
+    eq(widget("Reel1.Row1").y, 25)
+    eq(widget("Reel1.Row1").height, 25)
+    eq(widget("Reel1.Row1").region[4], 25 / 48)
+    eq(widget("Reel1.Row2").visible, false)
+end)
+
+test("the reels of Tifa are centred, one for each technique, and show three symbols", function()
+    local env, ui = new_ui()
+    local widgets = {}
+    env.ui_manager = {get_widget = function(_, path)
+        widgets[path] = widgets[path] or {
+            set_visible = function(self, visible) self.visible = visible end,
+            set_image = function(self, image) self.image = image end,
+            set_x = function(self, percent, x) self.percent, self.x = percent, x end,
+            set_y = function(self, percent, y) self.y = y end,
+            set_width = function(self, width) self.width = width end,
+            set_height = function(self, height) self.height = height end,
+            set_image_region = function() end,
+            get_width = function() return 320 end,
+        }
+        return widgets[path]
+    end}
+    local function widget(path) return env.ui_manager:get_widget("BattleUi.Container.TifaReels." .. path) end
+    ui.get_tifa_techniques = function()
+        return {{bit = 0, level = 1, index = 1}, {bit = 1, level = 1, index = 2}, {bit = 3, level = 2, index = 1}}
+    end
+    ui.party, ui.current_character_window = {{character = 2}}, 1
+    ui:open_tifa_reels()
+    eq(env.ui_manager:get_widget("BattleUi.Container.TifaReels").visible, true)
+    eq(widget("Reel1").x, 112)
+    eq(widget("Reel1").percent, 0)
+    eq(widget("Reel3").x, 176)
+    eq(widget("Reel3").visible, true)
+    eq(widget("Reel4").visible, false)
+    eq(widget("Shade").x, 112)
+    eq(widget("Shade").width, 96)
+    eq(widget("Frame").x, 104)
+    eq(widget("Frame").width, 112)
+    -- A still reel shows three whole symbols.
+    ui.tifa_reels.positions[1] = 0
+    ui:draw_tifa_reels()
+    local shown = 0
+    for row = 0, 4 do
+        if widget("Reel1.Row" .. row).visible and widget("Reel1.Row" .. row).height == 16 then shown = shown + 1 end
+    end
+    eq(shown, 3)
+end)

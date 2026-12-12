@@ -59,6 +59,21 @@ Ogre::Degree EntityTriggers::GetDirectionToPoint(
     return (dir.x < 0) ? Ogre::Degree(360) - angle : angle;
 }
 
+bool EntityTriggers::NearSlipLine(
+  const Entity* entity, const std::vector<EntityTrigger*>& lines
+){
+    const float reach = Reach(entity->GetSolidRadius());
+    for (const EntityTrigger* line : lines){
+        if (!line->IsEnabled() || !line->GetSlip()) continue;
+        Ogre::Vector3 projection;
+        const float square_distance = SquareDistanceToLine(
+          entity->GetPosition(), line->GetPoint1(), line->GetPoint2(), projection
+        );
+        if (square_distance != -1 && square_distance <= reach * reach) return true;
+    }
+    return false;
+}
+
 float EntityTriggers::Reach(float solid_radius){
     // The radius an entity has when a script doesn't change it.
     const float default_radius = 0.21f;
@@ -214,7 +229,7 @@ void EntityTriggers::CheckLines(
 void EntityTriggers::CheckContacts(
   Entity* player, const bool player_locked, const std::vector<Entity*>& entities
 ){
-    if (player == nullptr || player_locked || !player->IsSolid()){
+    if (player == nullptr || !player->IsSolid()){
         contacts_.clear();
         return;
     }
@@ -237,6 +252,11 @@ void EntityTriggers::CheckContacts(
             continue;
         }
         if (!contacts_.insert(entity).second) continue;
+        // A touch that starts while the player can't be controlled doesn't run the script. The
+        // contact is remembered, so when the player is released while still touching (the script
+        // of the contact locks the player, as the man of mrkt2 that asks to stay) it doesn't start
+        // again and again: the player has to move away and touch again.
+        if (player_locked) continue;
         ScriptEntity* script_entity = ScriptManager::getSingleton().GetScriptEntityByName(
           ScriptManager::ENTITY, entity->GetName()
         );

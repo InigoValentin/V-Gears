@@ -39,6 +39,8 @@ local CONTROLS = {
     { name = "Start", events = { "START" } },
     { name = "L1", events = { "L1" } },
     { name = "R1", events = { "R1" } },
+    { name = "L2", events = { "L2" } },
+    { name = "R2", events = { "R2" } },
     { name = "Run", events = { "run" } },
 }
 

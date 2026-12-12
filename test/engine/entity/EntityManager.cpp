@@ -697,3 +697,10 @@ BOOST_AUTO_TEST_CASE(WithoutAPlayerTheControlGoesToTheEntityThatLetsGoOfIt){
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_CASE(TestEntityManagerTheScrollStopsDuringAMovieUnlessItIsTheBackground){
+    // ff7.exe 0x643e3c.
+    BOOST_CHECK(!EntityManager::IsScrollStopped(false, false));
+    BOOST_CHECK(EntityManager::IsScrollStopped(true, false));
+    BOOST_CHECK(!EntityManager::IsScrollStopped(true, true));
+}

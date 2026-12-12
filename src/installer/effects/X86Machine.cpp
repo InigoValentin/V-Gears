@@ -37,6 +37,12 @@ namespace{
     constexpr uint32_t STOP = 0x30000000;
 
     /**
+     * Block of the thread, which FS points to: Windows keeps the list of exception handlers at its start, which
+     * functions with exception handling change.
+     */
+    constexpr uint32_t THREAD = 0x30010000;
+
+    /**
      * Instructions a call can run, so wrong code can't run forever.
      */
     constexpr uint64_t MAX_INSTRUCTIONS = 10000000;
@@ -93,11 +99,12 @@ X86Machine::X86Machine(const ExeImage& exe){
     AddRegion(first, std::move(image));
     AddRegion(STACK, std::vector<uint8_t>(STACK_SIZE, 0));
     AddRegion(SCRATCH, std::vector<uint8_t>(SCRATCH_SIZE, 0));
+    AddRegion(THREAD, std::vector<uint8_t>(PAGE, 0));
 
     emulator->x86.R_CR0 |= 1;
     for (int i = R_ES_INDEX; i <= R_GS_INDEX; i ++){
-        emulator->x86.seg[i].base = 0;
-        emulator->x86.seg[i].limit = UINT32_MAX;
+        emulator->x86.seg[i].base = i == R_FS_INDEX ? THREAD : 0;
+        emulator->x86.seg[i].limit = i == R_FS_INDEX ? PAGE - 1 : UINT32_MAX;
         emulator->x86.seg[i].acc = i == R_CS_INDEX ? CODE_SEGMENT : DATA_SEGMENT;
     }
 }
@@ -113,8 +120,8 @@ void X86Machine::AddRegion(uint32_t address, std::vector<uint8_t> data){
         x86emu_set_page(emulator_.get(), address + offset, region.data.data() + offset);
 }
 
-void X86Machine::Replace(uint32_t address, Replacement replacement){
-    replacements_[address] = std::move(replacement);
+void X86Machine::Replace(uint32_t address, Replacement replacement, uint32_t argument_bytes){
+    replacements_[address] = {std::move(replacement), argument_bytes};
 }
 
 int X86Machine::OnInstruction(x86emu_s* emulator){
@@ -130,10 +137,10 @@ int X86Machine::OnInstruction(x86emu_s* emulator){
             }
             const auto replacement = machine->replacements_.find(address);
             if (replacement != machine->replacements_.end()){
-                const uint32_t value = replacement->second();
-                // Return to the caller. It removes the arguments, as in the cdecl convention.
+                const uint32_t value = replacement->second.first();
+                // Return to the caller, removing the arguments if the function would.
                 emulator->x86.R_EIP = machine->ReadDword(emulator->x86.R_ESP);
-                emulator->x86.R_ESP += 4;
+                emulator->x86.R_ESP += 4 + replacement->second.second;
                 emulator->x86.R_EAX = value;
                 continue;
             }
@@ -198,6 +205,8 @@ uint32_t X86Machine::GetRegister(unsigned int index) const{return Register(emula
 uint32_t X86Machine::GetInstructionPointer() const{return emulator_->x86.R_EIP;}
 
 void X86Machine::SetInstructionPointer(uint32_t address){emulator_->x86.R_EIP = address;}
+
+void X86Machine::SetRegister(unsigned int index, uint32_t value){Register(emulator_.get(), index) = value;}
 
 void X86Machine::SetAx(uint16_t value){emulator_->x86.R_AX = value;}
 

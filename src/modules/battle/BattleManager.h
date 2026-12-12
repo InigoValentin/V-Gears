@@ -769,6 +769,11 @@ class BattleManager :
         static const float SIDE_DISTANCE;
 
         /**
+         * Distance between the party members that share a side in side attacks.
+         */
+        static const float SIDE_SPACING;
+
+        /**
          * Scale factor for battle enemy models: the one of the positions of the battle (the original units are
          * 255 times smaller than the ones of the scene).
          */

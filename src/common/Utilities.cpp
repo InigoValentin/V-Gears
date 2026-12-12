@@ -257,6 +257,8 @@ KeyName key_names[] = {
     {"F12", OIS::KC_F12},
     {"PGUP", OIS::KC_PGUP},
     {"PGDN", OIS::KC_PGDOWN},
+    {"HOME", OIS::KC_HOME},
+    {"END", OIS::KC_END},
     {"BackSpace", OIS::KC_BACK},
     {"UNASSIGNED", OIS::KC_UNASSIGNED},
 };

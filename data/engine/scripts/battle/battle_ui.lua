@@ -280,14 +280,34 @@ UiContainer.BattleUi = {
         end
     end,
 
-    --- Result pages shown after a victory (EXP, gil, items), as strings.
-    result_pages = {},
+    --- Results of a victory, for the results screen (see apply_rewards), until it is shown.
+    results = nil,
 
-    --- Index of the result page being shown.
-    result_page = 0,
+    --- Victory poses still playing: the results are shown when they end.
+    victory_poses = 0,
+
+    --- Game time after which the results are shown, even if the victory poses haven't ended.
+    victory_deadline = 0,
 
     --- Battle to start after the results, if any.
     pending_next_battle = -1,
+
+    --- Windows that holding EXTRA hides: the ones with cursors, and the pointer of the target. The help bar,
+    -- the windows of the party, the messages and the countdown stay.
+    HIDEABLE_MENUS = {
+        "BattleUi.Container.Bottom.Commands", "BattleUi.Container.Bottom.Change", "BattleUi.Container.Bottom.Defend",
+        "BattleUi.Container.Bottom.Coin", "BattleUi.Container.Bottom.List", "BattleUi.Container.Bottom.Target",
+        "BattleFx.Pointer",
+    },
+
+    --- Indicates that the menus are hidden because EXTRA is held.
+    menus_hidden = false,
+
+    --- Visibility of each of HIDEABLE_MENUS when they were hidden, to show them as they were.
+    hidden_menus = {},
+
+    --- Most seconds that the results wait for the victory poses to end.
+    VICTORY_POSE_MAX_TIME = 8,
 
     --- Animation scripts being played, by combatant.
     animation_queues = {},
@@ -428,6 +448,8 @@ UiContainer.BattleUi = {
     on_button = function(self, button, event)
         if self.active == false then do return 0 end end
         if self.window_state == "gameover" then do return 0 end end
+        -- While the menus are hidden (EXTRA held) they can't be used, but the party can still run away.
+        if self.menus_hidden and button ~= Config.ACTIONS.L1 and button ~= Config.ACTIONS.R1 then return 0 end
         -- SELECT shows and hides the help bar, and it stays that way in the next battles.
         if button == Config.ACTIONS.SELECT then
             if event == "Press" then
@@ -436,13 +458,8 @@ UiContainer.BattleUi = {
             end
             do return 0 end
         end
-        if self.window_state == "result" then
-            if button == Config.ACTIONS.CONFIRM then
-                audio_manager:play_sound("Cursor")
-                self:show_next_result()
-            end
-            return 0
-        end
+        -- The results screen handles its own buttons.
+        if self.window_state == "victory" or self.window_state == "results" then return 0 end
         -- Escape: L1 and R1 must be held together. Release events are not received, so
         -- the key repeat events are used to know if they are still held.
         if button == Config.ACTIONS.L1 or button == Config.ACTIONS.R1 then
@@ -662,7 +679,7 @@ UiContainer.BattleUi = {
                             if self.cursor_target_v == 1 then
                                 if self.first_target == 1 then
                                     -- Scroll to the bottom, set  cursor in last
-                                    self.first_target = #self.target_enemies - 4
+                                    self.first_target = #self.target_enemies - 3
                                     self.cursor_target_v = 4
                                     audio_manager:play_sound("Cursor")
                                     self:populate_target_list()
@@ -703,7 +720,7 @@ UiContainer.BattleUi = {
                         -- Enemies
                         if #self.target_enemies > 4 then
                             if self.cursor_target_v == 4 then
-                                if self.first_target + 4 == #self.target_enemies then
+                                if self.first_target + 3 >= #self.target_enemies then
                                     -- Scroll to the top, set  cursor in first
                                     self.first_target = 1
                                     self.cursor_target_v = 1
@@ -1410,10 +1427,10 @@ UiContainer.BattleUi = {
                 copy.limit_yeah = hit.yeah
                 copy.limit_follow = i > 1 or nil
                 copy.no_atb = i < #chain or nil
-                table.insert(self.action_queue, copy)
+                self:insert_by_priority(copy)
             end
         else
-            table.insert(self.action_queue, action)
+            self:insert_by_priority(action)
         end
         -- The member has chosen: it doesn't choose again until the action is executed.
         self.party[action.actor].acting = true
@@ -1447,17 +1464,48 @@ UiContainer.BattleUi = {
         end
     end,
 
+    --- Hides the windows with cursors while EXTRA is held, and shows them again as they were when it is
+    -- released.
+    --
+    -- The key is polled every frame: the scripts don't get the events of released keys. Once the battle
+    -- is over they are not hidden.
+    update_hidden_menus = function(self)
+        local hide = self.active == true and self.ending ~= true and input_manager ~= nil
+          and input_manager:is_game_event_pressed(Config.ACTIONS.EXTRA)
+        if not hide and not self.menus_hidden then return end
+        local starting = hide and not self.menus_hidden
+        for _, name in ipairs(self.HIDEABLE_MENUS) do
+            local widget = ui_manager:get_widget(name)
+            if hide then
+                -- A window that the battle opens meanwhile (the reels) is hidden too, and shown later.
+                if starting then self.hidden_menus[name] = false end
+                if widget:is_visible() then
+                    self.hidden_menus[name] = true
+                    widget:set_visible(false)
+                end
+            else
+                widget:set_visible(self.hidden_menus[name] == true)
+            end
+        end
+        self.menus_hidden = hide
+    end,
+
     --- Handles a time tick.
     --
     -- Increases the ATBs of party and enemies. If one of them gets filled, it shows tha command
     -- window
     tick = function(self)
         if System:is_paused() == true then do return end end
+        self:update_hidden_menus()
         self:update_countdown()
         local now = timer:get_game_time_total()
         if self.ending == true then
             -- Nothing else advances once the battle is over, but animations (victory poses) go on.
             self:update_animations(now)
+            if self.window_state == "victory" and now >= self.victory_deadline then self:show_results() end
+            UiContainer.BattleResults:update(now)
+            self:update_target_cursors()
+            self:update_active_marker(now)
             UiContainer.BattleFx:update(now)
             self:update_deaths()
             self:update_hides(now)
@@ -1495,6 +1543,8 @@ UiContainer.BattleUi = {
         if self:update_escape(now, delta) then return end
         self:update_animations(now)
         self:update_following()
+        self:update_target_cursors()
+        self:update_active_marker(now)
         UiContainer.BattleFx:update(now)
         self:update_deaths()
         self:update_hides(now)
@@ -2791,6 +2841,29 @@ UiContainer.BattleUi = {
         return side == Battle.TargetGroup.PARTY and self.party[index].independent ~= nil and self.party[index].independent.long_range
     end,
 
+    --- Gets the priority of an action in the queue: the higher goes first. The counters come before the
+    -- limits, and the limits before everything else. This rule is not read from ff7.exe, whose
+    -- queue is a plain one: it is what the game feels like (a limit is executed as soon as the
+    -- action in progress ends).
+    get_action_priority = function(self, action)
+        if action.is_counter then return 2 end
+        if action.limit ~= nil then return 1 end
+        return 0
+    end,
+
+    --- Puts an action in the queue after the ones that have the same priority or a higher one.
+    insert_by_priority = function(self, action)
+        local priority = self:get_action_priority(action)
+        local position = #self.action_queue + 1
+        for i, other in ipairs(self.action_queue) do
+            if self:get_action_priority(other) < priority then
+                position = i
+                break
+            end
+        end
+        table.insert(self.action_queue, position, action)
+    end,
+
     --- Takes the use of All or Mega All of an action that was widened to all the targets.
     --
     -- @return False if it can't be paid anymore.
@@ -2800,9 +2873,11 @@ UiContainer.BattleUi = {
         if attack.target.default_multiple == 1 or (action.attack_id == nil and (action.command == 24 or action.command == 26)) then return true end
         local member = self.party[action.actor]
         if action.links ~= nil and (action.links.all or 0) > 0 and attack.target.toggle_multiple == 1 then
-            local used = member.all_used[action.attack_id] or 0
+            -- The uses belong to the materia the All is linked to, so all its spells share them.
+            local group = action.links.all_group or action.attack_id
+            local used = member.all_used[group] or 0
             if used < action.links.all then
-                member.all_used[action.attack_id] = used + 1
+                member.all_used[group] = used + 1
                 return true
             end
         end
@@ -3265,8 +3340,11 @@ UiContainer.BattleUi = {
     SLOTS_EFFECT = 15,
     TOY_BOX_EFFECT = 8,
 
-    --- Names shown for the symbols of the reels, by their number in the data. The original draws pictures.
-    SLOT_SYMBOLS = {[0] = "Cait", [1] = "Star", [2] = "Bar", [3] = "Heart", [4] = "Mog", [5] = "Crown"},
+    --- The symbols of the reels of the Slots, by their number in the data (ff7.exe, table at 0x910128): 0 is
+    -- Cait Sith (a third of his face in each reel), then the bar, the crown, the heart, the star and the moogle.
+    -- Each one is 32x48, and the window of a reel shows one (50 high).
+    SLOT_CELL_HEIGHT = 48,
+    SLOT_WINDOW_HEIGHT = 50,
 
     --- The reels move a position at this rate, and a symbol takes 8 positions. TODO: Estimated.
     SLOT_STEPS_PER_SECOND = 30,
@@ -3404,7 +3482,11 @@ UiContainer.BattleUi = {
         [8] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
         [9] = {1, 1, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 1, 1, 1, 1},
     },
-    TIFA_SYMBOLS = {[0] = "-", [1] = "H", [2] = "Y"},
+    --- Pictures of the symbols of the reels of Tifa: a miss, a hit and a "Yeah!". Each one is 32x16, and the
+    -- window of the reels shows three (50 high).
+    TIFA_SYMBOLS = {[0] = "reels/miss.png", [1] = "reels/hit.png", [2] = "reels/yeah.png"},
+    TIFA_CELL_HEIGHT = 16,
+    TIFA_REEL_WIDTH = 32,
 
     --- Gets the techniques that Tifa has learned in the levels up to her limit level, in the order of their bits
     -- (ff7.exe, 0x6d91ce): each level has three, and the third one is not used.
@@ -3484,14 +3566,20 @@ UiContainer.BattleUi = {
         end
         self.tifa_reels = reels
         self.window_state = "tifa_reels"
-        local window = ui_manager:get_widget("BattleUi.Container.TifaReels")
-        window:set_visible(true)
-        ui_manager:get_widget("BattleUi.Container.TifaReels.Legend"):set_text("- Miss    H Hit    Y Yeah!")
+        -- As in ff7.exe, the reels are centred.
+        local path = "BattleUi.Container.TifaReels"
+        local window = ui_manager:get_widget(path)
+        local left = (window:get_width() - #techniques * self.TIFA_REEL_WIDTH) / 2
         for reel = 1, 10 do
-            for row = 0, 2 do
-                ui_manager:get_widget("BattleUi.Container.TifaReels.Reel" .. reel .. "Row" .. row):set_visible(reel <= #techniques)
-            end
+            local widget = ui_manager:get_widget(path .. ".Reel" .. reel)
+            widget:set_visible(reel <= #techniques)
+            widget:set_x(0, left + (reel - 1) * self.TIFA_REEL_WIDTH)
         end
+        ui_manager:get_widget(path .. ".Shade"):set_x(0, left)
+        ui_manager:get_widget(path .. ".Shade"):set_width(#techniques * self.TIFA_REEL_WIDTH)
+        ui_manager:get_widget(path .. ".Frame"):set_x(0, left - 8)
+        ui_manager:get_widget(path .. ".Frame"):set_width(#techniques * self.TIFA_REEL_WIDTH + 16)
+        window:set_visible(true)
         self:draw_tifa_reels()
     end,
 
@@ -3501,18 +3589,47 @@ UiContainer.BattleUi = {
         return strip[(row + 1 - math.floor(reels.positions[reel] / 4)) % 16 + 1]
     end,
 
+    --- Draws the reels of Tifa (ff7.exe, 0x6d92f5): five rows of each one, moved down 4 for each position, in
+    -- a window that shows three. The middle one is the one that counts (row 1 of get_tifa_symbol).
     draw_tifa_reels = function(self)
         local reels = self.tifa_reels
+        local cell = self.TIFA_CELL_HEIGHT
         for reel = 1, #reels.techniques do
-            for row = 0, 2 do
-                local widget = ui_manager:get_widget("BattleUi.Container.TifaReels.Reel" .. reel .. "Row" .. row)
-                widget:set_text(self.TIFA_SYMBOLS[self:get_tifa_symbol(reels, reel, row)])
-                -- The one that is going to be stopped is yellow.
-                if row == 1 then
-                    if reel == reels.pressed + 1 then widget:set_colour(1, 1, 0) else widget:set_colour(1, 1, 1) end
-                end
+            local position = reels.positions[reel]
+            local offset = (position % 4) * cell / 4
+            for row = 0, 4 do
+                self:place_reel_cell(
+                  "BattleUi.Container.TifaReels.Reel" .. reel .. ".Row" .. row, offset + (row - 1) * cell + 1, cell,
+                  self.SLOT_WINDOW_HEIGHT, self.TIFA_SYMBOLS[self:get_tifa_symbol(reels, reel, row - 1)]
+                )
             end
         end
+    end,
+
+    --- Places a symbol of a reel in the window of the reel, cut where the window ends.
+    --
+    -- @param path Path of the sprite of the symbol.
+    -- @param top Position of the top of the symbol in the window, outside of it if it is negative.
+    -- @param height Height of the symbol.
+    -- @param window Height of the window.
+    -- @param image Picture of the symbol.
+    place_reel_cell = function(self, path, top, height, window, image)
+        local widget = ui_manager:get_widget(path)
+        local from, to = math.max(top, 0), math.min(top + height, window)
+        if to <= from then
+            widget:set_visible(false)
+            return
+        end
+        -- The pictures only change when the symbol does.
+        self.reel_images = self.reel_images or {}
+        if self.reel_images[path] ~= image then
+            widget:set_image(image)
+            self.reel_images[path] = image
+        end
+        widget:set_y(0, from)
+        widget:set_height(to - from)
+        widget:set_image_region(0, (from - top) / height, 1, (to - top) / height)
+        widget:set_visible(true)
     end,
 
     close_tifa_reels = function(self)
@@ -3595,11 +3712,22 @@ UiContainer.BattleUi = {
     end,
 
     --- Writes the symbols of the reels.
+    --- Draws the reels of the Slots (ff7.exe, 0x6d833e): three symbols of each one, moved down 6 for each
+    -- position, in a window that shows one, the one that counts (row 1 of get_reel_symbol).
     draw_reels = function(self)
+        local cell = self.SLOT_CELL_HEIGHT
         for reel = 1, 3 do
+            local position = self.reels.positions[reel]
+            local strip = Game.CaitSithSlots.strips[reel]
+            local step = math.floor(position / self.SLOT_POSITIONS)
+            local offset = (position % self.SLOT_POSITIONS) * cell / self.SLOT_POSITIONS
             for row = 0, 2 do
-                local widget = ui_manager:get_widget("BattleUi.Container.Slots.Reel" .. reel .. "Row" .. row)
-                widget:set_text(self.SLOT_SYMBOLS[self:get_reel_symbol(self.reels, reel, row)] or "?")
+                local symbol = strip[(row - step) % #strip + 1]
+                local image = symbol == 0 and ("reels/cait_" .. reel .. ".png") or ("reels/slot_" .. symbol .. ".png")
+                self:place_reel_cell(
+                  "BattleUi.Container.Slots.Reel" .. reel .. ".Row" .. row, offset + (row - 1) * cell + 1, cell,
+                  self.SLOT_WINDOW_HEIGHT, image
+                )
             end
         end
     end,
@@ -4521,7 +4649,7 @@ UiContainer.BattleUi = {
         for i = #self.command_queue, 1, -1 do
             if self.command_queue[i] == index then table.remove(self.command_queue, i) end
         end
-        if self.current_character_window == index and self.window_state ~= "wait" and self.window_state ~= "result" and self.window_state ~= "gameover" then
+        if self.current_character_window == index and self.window_state ~= "wait" and self.window_state ~= "victory" and self.window_state ~= "results" and self.window_state ~= "gameover" then
             ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
             ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
             ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
@@ -4814,7 +4942,7 @@ UiContainer.BattleUi = {
         if attack == nil then return end
         self.limit_learned = self.limit_learned or {}
         local name = string.gsub(attack.name or "", "^[^%w]+", "")
-        table.insert(self.limit_learned, Characters[char_id].name .. " learned " .. name .. "!")
+        table.insert(self.limit_learned, {char_id = char_id, name = name})
     end,
 
     --- Gives the first limit technique of the next levels to the characters that have enough kills.
@@ -4866,7 +4994,9 @@ UiContainer.BattleUi = {
     -- As in ff7.exe, each party member that isn't dead or petrified gets all the EXP and AP, and the
     -- available characters that aren't in the party get half of the EXP.
     -- Only the defeated enemies (dead or petrified) give gil, EXP, AP and items, one item at most each.
-    -- @return A list of strings with the results, one per result page.
+    -- @return The results, as UiContainer.BattleResults wants them (without on_done): the EXP and AP, a row
+    -- for each party member with its experience before and after and its limit techniques and materia
+    -- levels gained, the gil won and the one the party has now, and the items won ({name, count}).
     apply_rewards = function(self)
         local gil, exp, ap = 0, 0, 0
         local items = {}
@@ -4889,12 +5019,20 @@ UiContainer.BattleUi = {
                 table.insert(alive, i)
             end
         end
-        local level_ups = {}
         local function give_exp(char_id, amount)
             if Characters.add_exp(char_id, amount) > 0 then
-                local text = Characters[char_id].name .. " Lv " .. tostring(Characters[char_id].level)
-                table.insert(level_ups, text)
-                print(text)
+                print(Characters[char_id].name .. " Lv " .. tostring(Characters[char_id].level))
+            end
+        end
+        -- A row of the results screen for each party member, with the experience before.
+        local rows = {}
+        for i = 1, #self.party do
+            local char = Characters[self.party[i].character]
+            if char ~= nil then
+                rows[i] = {
+                    char_id = self.party[i].character, exp_before = char.exp or 0, level_before = char.level,
+                    popups = {}, materia = {},
+                }
             end
         end
         -- Gil Plus (the best one of the party) gives more gil.
@@ -4913,11 +5051,22 @@ UiContainer.BattleUi = {
                     for m = 0, 7 do
                         local materia = equip.materia[m]
                         if materia ~= nil and Game.Materia[materia.id] ~= nil then
-                            local levels = Game.Materia[materia.id].levels_ap
+                            local data = Game.Materia[materia.id]
+                            local levels = data.levels_ap
                             local max_ap = levels ~= nil and levels[#levels] or nil
+                            local level_before = self:materia_level(levels, materia.ap or 0)
                             materia.ap = (materia.ap or 0) + ap
                             -- Mastered materia stops gaining AP.
                             if max_ap ~= nil and materia.ap > max_ap then materia.ap = max_ap end
+                            local level = self:materia_level(levels, materia.ap)
+                            if level > level_before and rows[i] ~= nil then
+                                local max_level = #(levels or {})
+                                table.insert(rows[i].materia, {
+                                    text = self:escape_text(data.name) .. (level >= max_level
+                                      and "<include name=\"BattleResultsMastered\"/>" or "<include name=\"BattleResultsLevelUp\"/>"),
+                                    type = data.type, level = level, max_level = max_level,
+                                })
+                            end
                         end
                     end
                 end
@@ -4942,33 +5091,71 @@ UiContainer.BattleUi = {
         end
         Inventory.add_money(gil)
 
-        local pages = {}
-        table.insert(pages, "EXP " .. tostring(exp) .. "  AP " .. tostring(ap))
-        for _, text in ipairs(level_ups) do table.insert(pages, text) end
-        table.insert(pages, tostring(gil) .. " Gil")
+        -- The items won, each one once with how many.
+        local won = {}
         for _, id in ipairs(items) do
             if Game.Items[id] ~= nil then
                 Inventory.add_item(id, 1)
-                table.insert(pages, "Got " .. Game.Items[id].name)
+                local found = false
+                for _, entry in ipairs(won) do
+                    if entry.id == id then entry.count, found = entry.count + 1, true end
+                end
+                if not found then table.insert(won, {id = id, name = Game.Items[id].name, count = 1}) end
             end
         end
-        -- The limit techniques learned (kills and uses).
+        -- The limit techniques learned (kills and uses), in the row of their character, before the materia.
         self:update_limit_levels()
-        for _, text in ipairs(self.limit_learned or {}) do table.insert(pages, text) end
+        for _, learned in ipairs(self.limit_learned or {}) do
+            for i = 1, #self.party do
+                if rows[i] ~= nil and rows[i].char_id == learned.char_id then
+                    table.insert(rows[i].popups, {text = self:escape_text(learned.name) .. "<include name=\"BattleResultsGained\"/>"})
+                end
+            end
+        end
         self.limit_learned = nil
+        for i = 1, #self.party do
+            if rows[i] ~= nil then
+                rows[i].exp_after = Characters[rows[i].char_id].exp or 0
+                for _, popup in ipairs(rows[i].materia) do table.insert(rows[i].popups, popup) end
+                rows[i].materia = nil
+            end
+        end
         print("Battle rewards: " .. tostring(exp) .. " EXP, " .. tostring(ap) .. " AP, " .. tostring(gil) .. " gil, " .. tostring(#items) .. " items.")
-        return pages
+        return {exp = exp, ap = ap, rows = rows, gil = gil, total = Inventory.money, items = won}
     end,
 
-    --- Shows the next result page, or leaves the battle after the last one.
-    show_next_result = function(self)
-        self.result_page = self.result_page + 1
-        if self.result_pages[self.result_page] == nil then
+    --- Gets the level of a materia: how many of its levels it has the AP for.
+    --
+    -- @param levels AP needed for each level (Game.Materia[].levels_ap).
+    -- @param ap AP of the materia.
+    materia_level = function(self, levels, ap)
+        local level = 0
+        for _, level_ap in ipairs(levels or {}) do
+            if level_ap > ap then break end
+            level = level + 1
+        end
+        return level
+    end,
+
+    --- Escapes the characters that the text parser would take as markup (some names, like HP<->MP).
+    escape_text = function(self, text)
+        return (string.gsub(tostring(text or ""), "[&<>]", {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;"}))
+    end,
+
+    --- Shows the results screen (UiContainer.BattleResults), which leaves the battle when it is closed.
+    --
+    -- It is shown once, when the victory poses end.
+    show_results = function(self)
+        if self.window_state ~= "victory" then return end
+        self.window_state = "results"
+        local results = self.results
+        self.results = nil
+        results.on_done = function()
             self.window_state = "wait"
             self:finish_battle()
-            return
         end
-        self:show_message(self.result_pages[self.result_page], false, true)
+        UiContainer.BattleResults:set_results(results)
+        script:request(Script.UI, "BattleResults", "show", 0)
     end,
 
     --- Leaves the battle, and starts the next one if the formation has any.
@@ -5148,25 +5335,39 @@ UiContainer.BattleUi = {
             end
             -- Some battles are followed by another one instead of returning to the field.
             self.pending_next_battle = battle_manager:get_next_formation_id()
-            local pages = self:apply_rewards()
+            local results = self:apply_rewards()
+            local spoils = battle_manager:show_spoils() and not Battle.has_mode(Battle.Mode.NO_RESULTS)
+            if spoils then
+                self.results = results
+                self.window_state = "victory"
+                self.victory_poses = 0
+                self.victory_deadline = timer:get_game_time_total() + self.VICTORY_POSE_MAX_TIME
+                ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
+                ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
+                ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
+                self:show_message("")
+            end
             if battle_manager:show_victory_pose()
                     and not Battle.has_mode(Battle.Mode.NO_VICTORY_POSE) then
                 local ok, err = pcall(BattleCameraController.start_victory, BattleCameraController)
                 if not ok then print("Battle camera: " .. tostring(err)) BattleCameraController:reset() end
+                -- The results are shown when all the poses have ended.
+                local function on_pose_done()
+                    self.victory_poses = self.victory_poses - 1
+                    if self.victory_poses <= 0 then self:show_results() end
+                end
                 for i = 1, #self.party do
                     if self.party[i].dead == false then
-                        self:play_script(Battle.TargetGroup.PARTY, i, self:get_script_number(Battle.TargetGroup.PARTY, i, "victory"), true)
+                        self.victory_poses = self.victory_poses + 1
+                        if not self:play_script(Battle.TargetGroup.PARTY, i,
+                          self:get_script_number(Battle.TargetGroup.PARTY, i, "victory"), true, nil, on_pose_done) then
+                            self.victory_poses = self.victory_poses - 1
+                        end
                     end
                 end
             end
-            if battle_manager:show_spoils() and not Battle.has_mode(Battle.Mode.NO_RESULTS) then
-                self.result_pages = pages
-                self.result_page = 0
-                self.window_state = "result"
-                ui_manager:get_widget("BattleUi.Container.Bottom.Commands"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.Target"):set_visible(false)
-                ui_manager:get_widget("BattleUi.Container.Bottom.List"):set_visible(false)
-                self:show_next_result()
+            if spoils then
+                if self.victory_poses <= 0 then self:show_results() end
                 return true
             end
         else
@@ -5546,13 +5747,20 @@ UiContainer.BattleUi = {
                     running = running + 1
                     self:play_script(Battle.TargetGroup.PARTY, i, steps, true, nil, function()
                         running = running - 1
-                        if running <= 0 then self:finish_battle() end
+                        if running <= 0 then self:leave_escaped() end
                     end)
                 end
             end
         end
         -- Nobody has an escape animation: leave right away.
-        if running == 0 then self:finish_battle() end
+        if running == 0 then self:leave_escaped() end
+    end,
+
+    --- Leaves the battle that was escaped from: the screen fades to black, the battle ends under it, and the
+    -- screen fades back in on the field or the world map. It can be called from the battle tick, which can't
+    -- yield, so the fade runs in the queue of the interface.
+    leave_escaped = function(self)
+        script:request(Script.UI, "Fade", "battle_escape", 0)
     end,
 
     --- Applies the animation playback speed to every combatant.
@@ -5707,8 +5915,9 @@ UiContainer.BattleUi = {
             self:update_action(timer:get_game_time_total())
             return
         end
-        -- The attacks that pick one target at random (Roulette) hit any of the living combatants, from both sides.
-        if attack.target ~= nil and attack.target.random == 1 and not revives then
+        -- The attacks that pick one target at random in all the rows (Roulette) hit any of the living combatants, from
+        -- both sides. Only the random flag (Omnislash, Tifa's limits, Comet2...) stays among the enemies.
+        if attack.target ~= nil and attack.target.random == 1 and attack.target.all_rows == 1 and not revives then
             local candidates = {}
             for _, side in ipairs({Battle.TargetGroup.PARTY, Battle.TargetGroup.ENEMIES}) do
                 local group = side == Battle.TargetGroup.PARTY and self.party or self.enemies
@@ -6833,7 +7042,7 @@ UiContainer.BattleUi = {
         if entry.item_id == nil and target_data.toggle_multiple == 1 then
             local member = self.party[self.current_character_window]
             local all = entry.links ~= nil and (entry.links.all or 0) > 0
-              and (member.all_used[entry.attack_id] or 0) < entry.links.all
+              and (member.all_used[entry.links.all_group or entry.attack_id] or 0) < entry.links.all
             local options = {}
             for key, value in pairs(target_data) do options[key] = value end
             options.default_multiple = 0
@@ -6903,6 +7112,127 @@ UiContainer.BattleUi = {
         for i = 1, 4 do
             ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft.CursorAllLeft" .. tostring(i)):set_visible(i <= left)
             ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight.CursorAllRight" .. tostring(i)):set_visible(i <= right)
+        end
+    end,
+
+    --- The marker over the character that is choosing an action: a yellow pyramid upside down that turns, made of
+    -- triangles every frame (the original draws it with polygons, not with a model). Sizes are in scene units: the tip
+    -- is MARKER_HEIGHT over the feet, the base is MARKER_DEPTH over the tip and MARKER_SIZE is half its side.
+    MARKER_HEIGHT = 3.5,
+    MARKER_DEPTH = 0.63,
+    MARKER_SIZE = 0.35,
+
+    --- Radians a second that the marker turns, and how much and how fast it floats.
+    MARKER_SPEED = 3.5,
+    MARKER_FLOAT = 0.06,
+
+    --- Opacity of the marker, from 0 to 1.
+    MARKER_ALPHA = 0.5,
+
+    --- States of the window in which a character is choosing.
+    MARKER_STATES = {command = true, list = true, target = true, coin = true},
+
+    --- Draws the marker over the character that is choosing, or hides it.
+    update_active_marker = function(self, now)
+        local entity = nil
+        if self.active == true and self.ending ~= true and self.MARKER_STATES[self.window_state] == true
+          and self.current_character_window ~= nil then
+            entity = self:get_entity(Battle.TargetGroup.PARTY, self.current_character_window)
+        end
+        if entity == nil and self.marker == nil then return end
+        if self.marker == nil then
+            -- No texture: the colours of the vertices make it.
+            self.marker = EffectSpriteBatch.new("", 1, 1, 2)
+            if self.marker == nil then return end
+        end
+        local marker = self.marker
+        if entity ~= nil then
+            local x, y, z = entity:get_position()
+            local tip = z + self.MARKER_HEIGHT + math.sin(now * 4) * self.MARKER_FLOAT
+            local top = tip + self.MARKER_DEPTH
+            local angle = now * self.MARKER_SPEED
+            local corners = {}
+            for i = 0, 3 do
+                local a = angle + i * math.pi / 2
+                corners[i + 1] = {x + math.cos(a) * self.MARKER_SIZE, y + math.sin(a) * self.MARKER_SIZE}
+            end
+            for i = 1, 4 do
+                -- The faces that look to one side are lighter, so the turn can be seen.
+                local shade = 0.5 + 0.5 * (0.5 + 0.5 * math.cos(angle + (i - 0.5) * math.pi / 2))
+                local c1, c2 = corners[i], corners[i % 4 + 1]
+                marker:add_vertex(x, y, tip, 0, 0, shade, shade * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c1[1], c1[2], top, 0, 0, shade, shade * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c2[1], c2[2], top, 0, 0, shade, shade * 0.85, 0, self.MARKER_ALPHA)
+            end
+            -- The base, looking up.
+            local light = 1
+            for _, i in ipairs({1, 2}) do
+                local c1, c2, c3 = corners[1], corners[i + 1], corners[i + 2]
+                marker:add_vertex(c1[1], c1[2], top, 0, 0, light, light * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c2[1], c2[2], top, 0, 0, light, light * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c3[1], c3[2], top, 0, 0, light, light * 0.85, 0, self.MARKER_ALPHA)
+            end
+        end
+        marker:flush()
+    end,
+
+    --- Height over the ground, in scene units, where the cursors of the targets point at, and how far to the left of the
+    -- combatant they are (the same as the pointer of Roulette).
+    TARGET_CURSOR_HEIGHT = 1.0,
+    TARGET_CURSOR_LEFT = 44,
+
+    --- Number of cursors of the BattleFx screen (Target1, Target2...).
+    TARGET_CURSORS = 8,
+
+    --- Gets the combatants that the target window has selected: a list of {side, index}.
+    get_selected_targets = function(self)
+        local options = self.target_options
+        local list = {}
+        if options == nil then return list end
+        local function add_enemies()
+            for _, index in ipairs(self.target_enemies or {}) do table.insert(list, {Battle.TargetGroup.ENEMIES, index}) end
+        end
+        local function add_party()
+            for index = 1, #self.party do table.insert(list, {Battle.TargetGroup.PARTY, index}) end
+        end
+        local fixed = options.fixed_row == 1
+        if not fixed and (options.all_rows == 1 or options.random == 1) then
+            add_enemies()
+            add_party()
+            return list
+        end
+        local on_enemies = self.cursor_target_h == 1
+        if fixed then on_enemies = options.default_enemy == 1 end
+        if self.target_type == Battle.TargetType.GROUP then
+            if on_enemies then add_enemies() else add_party() end
+        elseif on_enemies then
+            local index = (self.target_enemies or {})[self.cursor_target_v + self.first_target - 1]
+            if index ~= nil then table.insert(list, {Battle.TargetGroup.ENEMIES, index}) end
+        elseif self.party[self.cursor_target_v] ~= nil then
+            table.insert(list, {Battle.TargetGroup.PARTY, self.cursor_target_v})
+        end
+        return list
+    end,
+
+    --- Draws a cursor over each combatant that the target window has selected, and hides them if it isn't open.
+    update_target_cursors = function(self)
+        local selected = {}
+        if self.window_state == "target" and self.ending ~= true and not self.menus_hidden then
+            selected = self:get_selected_targets()
+        end
+        for i = 1, self.TARGET_CURSORS do
+            local widget = ui_manager:get_widget("BattleFx.Target" .. tostring(i))
+            local target = selected[i]
+            local entity = target ~= nil and self:get_entity(target[1], target[2]) or nil
+            if entity ~= nil then
+                local x, y, z = entity:get_position()
+                local ux, uy = camera_manager:project_to_ui(x, y, z + self.TARGET_CURSOR_HEIGHT)
+                widget:set_x(0, ux - self.TARGET_CURSOR_LEFT)
+                widget:set_y(0, uy - 12)
+                widget:set_visible(true)
+            elseif widget:is_visible() then
+                widget:set_visible(false)
+            end
         end
     end,
 
@@ -7693,6 +8023,8 @@ UiContainer.BattleUi = {
             if other.id == spell.id then
                 -- The summons also keep the most times of both materia.
                 if spell.times ~= nil then other.times = math.max(other.times or 0, spell.times) end
+                -- The uses of All are the ones of the materia that gives the most.
+                if (spell.all or 0) > (other.all or 0) then other.all_group = spell.all_group end
                 for _, key in ipairs({"all", "mp_turbo", "hp_absorb", "mp_absorb", "quadra", "added_cut", "steal_as_well"}) do
                     other[key] = math.max(other[key] or 0, spell[key] or 0)
                 end
@@ -7817,6 +8149,7 @@ UiContainer.BattleUi = {
                                         id = given.id,
                                         times = given.times,
                                         all = links.all,
+                                        all_group = e .. ":" .. m,
                                         quadra = links.quadra,
                                         mp_turbo = links.mp_turbo,
                                         mp_absorb = links.mp_absorb,
@@ -7833,6 +8166,7 @@ UiContainer.BattleUi = {
                                     local magic = {
                                         id = spell,
                                         all = links.all,
+                                        all_group = e .. ":" .. m,
                                         quadra = links.quadra,
                                         mp_turbo = links.mp_turbo,
                                         mp_absorb = links.mp_absorb,
@@ -7938,8 +8272,10 @@ UiContainer.BattleUi = {
         self.current_list = "none"
         self.ending = false
         self.timed_started = nil
-        self.result_pages = {}
-        self.result_page = 0
+        self.results = nil
+        self.victory_poses = 0
+        self.menus_hidden = false
+        self.hidden_menus = {}
         self.pending_next_battle = -1
         self.current_action = nil
         self.animation_queues = {}
@@ -7968,6 +8304,8 @@ UiContainer.BattleUi = {
         self:queue_sneak_attacks()
         self:apply_animation_speed()
         UiContainer.BattleFx:show()
+        -- The meshes of the battle that ended are gone.
+        self.marker = nil
         local ok, intro = pcall(BattleCameraController.start_intro, BattleCameraController)
         if not ok then print("Battle camera: " .. tostring(intro)) end
         self.intro = ok and intro

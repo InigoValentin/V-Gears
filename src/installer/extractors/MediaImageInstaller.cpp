@@ -17,6 +17,9 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <vector>
+#include <OgreColourValue.h>
+#include <OgreImage.h>
 #include "installer/extractors/MediaImageInstaller.h"
 #include "installer/extractors/WindowFonts.h"
 #include "installer/formats/TexFile.h"
@@ -38,12 +41,26 @@ void MediaImageInstaller::InstallSprites(){
     menu_.load();
 
     const std::string img_dir = data_dir_ + "ui/images/";
+    std::vector<std::string> stacked_textures;
     for (const VGears::LGPArchive::FileEntry& entry : menu_.GetFiles()){
         const std::string& name = entry.file_name;
         const bool used = std::any_of(
           std::begin(MENU_IMAGES), std::end(MENU_IMAGES),
           [&name](const MenuImage& image){return name == image.texture;}
         );
+        // The textures of the images that go on in another one are kept until both are saved.
+        const bool stacked = std::any_of(
+          std::begin(MENU_IMAGE_STACKS), std::end(MENU_IMAGE_STACKS),
+          [&name](const MenuImageStack& image){return name == image.top || name == image.bottom;}
+        );
+        if (stacked){
+            std::fstream out;
+            out.open(img_dir + name, std::ios::out | std::ios::binary);
+            menu.SetOffset(entry.data_offset);
+            for (int j = 0; j < entry.data_size; j ++) out << menu.readU8();
+            out.close();
+            stacked_textures.push_back(name);
+        }
         if (!used) continue;
 
         // Save the TEX File
@@ -60,7 +77,30 @@ void MediaImageInstaller::InstallSprites(){
         if (name == "btl_win_b_h.tex") SaveNumberFonts(tex);
 
         // Delete Tex file.
-        if (!keep_originals_) std::remove((img_dir + name).c_str());
+        if (!keep_originals_ && !stacked) std::remove((img_dir + name).c_str());
+    }
+    SaveStackedImages(img_dir);
+    if (!keep_originals_) for (const std::string& name : stacked_textures) std::remove((img_dir + name).c_str());
+}
+
+void MediaImageInstaller::SaveStackedImages(const std::string& img_dir) const{
+    for (const MenuImageStack& image : MENU_IMAGE_STACKS){
+        std::ifstream top_file(img_dir + image.top), bottom_file(img_dir + image.bottom);
+        if (!top_file.good() || !bottom_file.good()) continue;
+        TexFile top(img_dir + image.top);
+        TexFile bottom(img_dir + image.bottom);
+        Ogre::Image png(Ogre::PF_R8G8B8A8_UINT, image.width, image.height);
+        png.setTo(Ogre::ColourValue::ZERO);
+        for (unsigned int y = 0; y < image.height; y ++){
+            const unsigned int row = image.y + y;
+            for (unsigned int x = 0; x < image.width; x ++){
+                const Ogre::ColourValue colour = row < top.GetHeight()
+                  ? top.GetColour(image.x + x, row, image.palette)
+                  : bottom.GetColour(image.x + x, row - top.GetHeight(), image.palette);
+                png.setColourAt(colour, x, y, 0);
+            }
+        }
+        png.save(img_dir + image.image);
     }
 }
 

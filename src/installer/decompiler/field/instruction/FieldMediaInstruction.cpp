@@ -32,10 +32,10 @@ void FieldMediaInstruction::ProcessInst(
     switch (opcode_){
         case OPCODES::BGMOVIE:
             // The background of the field is a movie: the player walks 1.5 times faster
-            // (0x634904).
+            // (0x634904), and the scroll goes on while the movie plays (0x643e3c).
             code_gen->AddOutputLine((
-              boost::format("entity_manager:set_player_speed_scale(%1%)")
-              % (params_[0]->GetUnsigned() != 0 ? "1.5" : "1")
+              boost::format("entity_manager:set_background_movie(%1%)")
+              % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())
             ).str());
             break;
         case OPCODES::AKAO2: ProcessAKAO(code_gen); break;
@@ -43,10 +43,12 @@ void FieldMediaInstruction::ProcessInst(
         case OPCODES::SOUND: ProcessSOUND(code_gen); break;
         case OPCODES::AKAO: ProcessAKAO(code_gen); break;
         case OPCODES::MUSVT:
-            // Music volume transition. Its use (the end of the parades of junin1a and jundoc1a)
-            // is to take the music out: the script waits (CHMST) for it to end. The fade is not
-            // known, so the music stops.
-            code_gen->AddOutputLine("audio_manager:stop_music()");
+            // ff7.exe (0x613a51) plays the track of the field with the AKAO operation 0x14, as
+            // CMUSC does with it. junin1a and jundoc1a use it at the end of the parades, and
+            // wait (CHMST) for the track to end.
+            code_gen->AddOutputLine((
+              boost::format("change_map_music(%1%, 0x14, 0)") % params_[0]->GetUnsigned()
+            ).str());
             break;
         case OPCODES::MUSVM: code_gen->WriteTodo(md.GetEntityName(), "MUSVM"); break;
         case OPCODES::MULCK: ProcessMULCK(code_gen); break;
@@ -75,8 +77,9 @@ void FieldMediaInstruction::ProcessBMUSC(CodeGenerator* code_gen){
 }
 
 void FieldMediaInstruction::ProcessCMUSC(CodeGenerator* code_gen){
-    // Changes the music to one of the tracks of the field. The parameters are the track, one that
-    // is always 0, the fade out, the fade in and three that are always 0.
+    // Changes the music to one of the tracks of the field. The parameters are the track, the banks
+    // (always 0), the AKAO operation that ff7.exe runs with the track (0x613b13: 0x14 plays it,
+    // 0x18 changes to it with a fade), the time of the fade and three that are always 0.
     code_gen->AddOutputLine((
       boost::format("change_map_music(%1%, %2%, %3%)")
       % params_[0]->GetUnsigned() % params_[2]->GetUnsigned() % params_[3]->GetUnsigned()

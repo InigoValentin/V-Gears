@@ -31,9 +31,10 @@ void FieldWalkmeshInstruction::ProcessInst(
     //std::cout << "WMesh opcode: " << opcode_ << "\n";
     switch (opcode_){
         case OPCODES::SLIP:
-            // Lets the player slide along the walls or not.
+            // The slip flag of the line of the entity (ff7.exe 0x6115b7): near it, the player
+            // barely slides along the walls.
             code_gen->AddOutputLine(
-              (boost::format("entity_manager:set_player_slip(%1%)")
+              (boost::format("entity_manager:set_line_slip(\"%1%\", %2%)") % md.GetEntityName()
                 % FieldCodeGenerator::FormatBool(params_[0]->GetUnsigned())).str()
             );
             break;

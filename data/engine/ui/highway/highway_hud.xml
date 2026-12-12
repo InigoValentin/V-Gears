@@ -1,0 +1,49 @@
+<screen name="HighwayHud" script="engine/ui/highway/highway_hud.lua" visible="false">
+    <!--
+    The pictures drawn over the motorbike chase. The script places them as ff7.exe does, in a screen of 320 x 240 in
+    the middle: the gauges of the characters in the story, and the best score and the score in the arcade version.
+    -->
+    <widget name="Container" x="50%-480" y="0" width="320" height="240" scale="3 3" visible="true">
+        <widget name="Gauge0" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Portrait" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Frame" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Bar" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+        <widget name="Gauge1" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Portrait" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Frame" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Bar" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+        <widget name="Gauge2" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Portrait" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Frame" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Bar" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+        <widget name="Gauge3" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Portrait" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Frame" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Bar" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+        <widget name="Gauge4" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Portrait" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Frame" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Bar" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+        <widget name="Best" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Banner" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit1" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit2" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit3" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit4" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit5" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+        <widget name="Score" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Banner" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit1" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit2" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit3" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit4" x="0" y="0" width="1" height="1" visible="true" />
+            <sprite name="Digit5" x="0" y="0" width="1" height="1" visible="true" />
+        </widget>
+    </widget>
+</screen>

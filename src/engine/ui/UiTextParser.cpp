@@ -21,7 +21,8 @@
 const char* const UiTextParser::TIMER_VARIABLE = "UITextAreaTimer";
 
 UiTextParser::UiTextParser(const Sources& sources, std::vector<TextChar>& text):
-  sources_(sources), text_(text), uses_timer_(false), fixed_width_(false)
+  sources_(sources), text_(text), uses_timer_(false), fixed_width_(false), flash_(false),
+  rainbow_(false)
 {}
 
 void UiTextParser::Parse(TiXmlNode* node, const Ogre::ColourValue& colour){
@@ -86,6 +87,8 @@ Ogre::ColourValue UiTextParser::ParseElement(
         ) AddName(sources_.stored_text(offset, length), colour);
     }
     else if (name == "fixed_width") fixed_width_ = !fixed_width_;
+    else if (name == "flash") flash_ = !flash_;
+    else if (name == "rainbow") rainbow_ = !rainbow_;
     else if (name == "character"){
         int id = 0;
         if (element.QueryIntAttribute("id", &id) == TIXML_SUCCESS)
@@ -107,6 +110,28 @@ Ogre::ColourValue UiTextParser::ParseElement(
             text_.push_back(character);
     }
     return colour;
+}
+
+const Ogre::ColourValue UiTextParser::TEXT_COLOURS[8] = {
+  Ogre::ColourValue(0.6f, 0.6f, 0.6f), Ogre::ColourValue(0.0f, 0.0f, 1.0f),
+  Ogre::ColourValue(1.0f, 0.0f, 0.0f), Ogre::ColourValue(1.0f, 0.2f, 0.8f),
+  Ogre::ColourValue(0.0f, 1.0f, 0.0f), Ogre::ColourValue(0.0f, 1.0f, 0.8f),
+  Ogre::ColourValue(1.0f, 1.0f, 0.4f), Ogre::ColourValue::White
+};
+
+bool UiTextParser::EffectColour(
+  const TextChar& character, const unsigned int index, const unsigned int frame,
+  Ogre::ColourValue& colour
+){
+    // ff7.exe 0x6dd82a: the counter is the number of times the window was drawn.
+    colour = character.colour;
+    const unsigned int step = frame >> 2;
+    if (character.rainbow) colour = TEXT_COLOURS[(step - index) & 7];
+    else if (character.flash && (step & 1) == 0){
+        if (colour == TEXT_COLOURS[0]) return false;
+        colour = TEXT_COLOURS[0];
+    }
+    return true;
 }
 
 Ogre::UTFString UiTextParser::FormatVariable(const Ogre::UTFString& value, const TextChar& mark){
@@ -155,5 +180,7 @@ void UiTextParser::AddString(const Ogre::UTFString& string, const Ogre::ColourVa
 
 void UiTextParser::Add(TextChar character){
     character.fixed_width = fixed_width_;
+    character.flash = flash_;
+    character.rainbow = rainbow_;
     text_.push_back(character);
 }

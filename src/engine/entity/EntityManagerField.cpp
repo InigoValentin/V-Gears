@@ -24,8 +24,10 @@
 void EntityManager::UpdateField(){
     // Update all entity scripts
     ScriptManager::getSingleton().Update(ScriptManager::ENTITY);
-    // The player is walking if there is a move set by the input.
-    const bool walked = player_entity_ != nullptr && player_move_ != Ogre::Vector3::ZERO;
+    // The player is walking if there is a move set by the input and the player is on the walkmesh: the
+    // directional keys also climb the ladders and can be held in a jump, and that is not walking.
+    bool walked = player_entity_ != nullptr && player_move_ != Ogre::Vector3::ZERO
+      && (player_entity_->GetState() == Entity::WALKMESH || player_entity_->GetState() == Entity::NONE);
     if (walked) ApplyPlayerInput();
 
     for (unsigned int i = 0; i < entity_.size(); ++ i){
@@ -39,8 +41,17 @@ void EntityManager::UpdateField(){
     // Reset player move. It already must be handled in update
     player_move_ = Ogre::Vector3::ZERO;
     player_run_ = false;
-    if (background_2d_.GetScrollType() != Background2D::NONE) SetNextScrollStep();
+    if (
+      background_2d_.GetScrollType() != Background2D::NONE
+      && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
+    ) SetNextScrollStep();
     background_2d_.Update();
+    // A walk that ended in a ladder or a jump is not one. The state of a step that reached its place
+    // is NONE (the move is unset), as it is when the player stands, so that one is still a walk.
+    if (
+      walked && player_entity_->GetState() != Entity::WALKMESH
+      && player_entity_->GetState() != Entity::NONE
+    ) walked = false;
     // This can start a battle and change the module, so it's the last thing to do.
     encounters_.Update(player_entity_, player_lock_, walked);
     // The movie follows the speed of the game, so the scenes that are timed with it stay in sync.
@@ -83,8 +94,10 @@ void EntityManager::ApplyPlayerInput(){
 
 void EntityManager::UpdateFieldEntity(Entity* entity){
     // Update screen scroll.
-    if (background_2d_.GetAutoScrollEntity() == entity)
-        background_2d_.SetScroll(background_2d_.GetEntityScroll(entity));
+    if (
+      background_2d_.GetAutoScrollEntity() == entity
+      && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
+    ) background_2d_.SetScroll(background_2d_.GetEntityScroll(entity));
     // Update offset.
     if (entity->GetOffsetType() != AT_NONE) SetNextOffsetStep(entity);
     // Update turn.
@@ -126,9 +139,12 @@ void EntityManager::UpdateWalkingEntity(Entity* entity){
     // The scripts set the animation of a scene as the default one (DFANM) and don't set it back,
     // but the player stands normally again as soon as they walk in the original game (blin67_3,
     // where Cloud ends the scene crouched).
+    // A model without the stand animation (the dressed Cloud of Wall Market has no Idle) keeps the
+    // default one of its script, as it is the one it stands with.
     if (
       moved && !player_lock_ && player_entity_ == entity
       && entity->GetDefaultAnimationName() != entity->GetStandAnimationName()
+      && entity->HasAnimation(entity->GetStandAnimationName())
     ){
         entity->ScriptSetDefaultAnimation(entity->GetStandAnimationName().c_str());
     }

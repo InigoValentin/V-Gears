@@ -16,11 +16,14 @@
 #include <boost/test/unit_test.hpp>
 #include <sstream>
 #include "EngineHost.h"
+#include "engine/config/ConfigVar.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/input/InputManager.h"
 #include "engine/ui/DialogsManager.h"
 #include "engine/ui/TextHandler.h"
 #include "engine/script/ScriptManager.h"
+
+extern ConfigVar cv_timer_scale_game;
 
 namespace{
 
@@ -189,9 +192,10 @@ BOOST_AUTO_TEST_CASE(EntityManagerFromScripts){
         entity_manager:player_lock(true)
         assert(entity_manager:is_player_locked())
         entity_manager:player_lock(false)
-        entity_manager:set_player_slip(false)
+        entity_manager:set_line_slip("none", true)
         entity_manager:set_player_default_run(true)
         entity_manager:set_player_speed_scale(1)
+        entity_manager:set_background_movie(false)
         entity_manager:set_field_display(true)
         entity_manager:random_encounters_on(false)
         entity_manager:set_encounter_table(0)
@@ -220,7 +224,7 @@ BOOST_AUTO_TEST_CASE(BackgroundScreenAndWalkmesh){
         background2d:palette_copy_colors(0, 0, 1, 0, 1)
         background2d:palette_rotate(0, 0, 1, 1)
         background2d:shake(1, 1, 1, 1, 1)
-        background2d:set_layer_parallax(1, 1) background2d:set_layer_scroll(1, 1, 1)
+        background2d:set_layer_depth(2, 1) background2d:set_layer_scroll(1, 1, 1)
         background2d:play_animation_looped("a") background2d:play_animation_once("a")
         screen_fade:fade(0, 0, 0, 0, 1, 1, 1)
         screen_fade:nfade(0, 0, 0, 0, 1, 1, 1)
@@ -239,6 +243,7 @@ BOOST_AUTO_TEST_CASE(CameraTimerTextInputAndScript){
     BOOST_CHECK_EQUAL(Try(R"(
         camera_manager:project_to_ui(0, 0, 0)
         camera_manager:get_view()
+        camera_manager:set_battle_projection(512)
         timer:set_timer(5) assert(timer:get_timer() == 5)
         timer:set_play_time(7) assert(timer:get_play_time() == 7)
         timer:get_game_time_total()
@@ -249,10 +254,31 @@ BOOST_AUTO_TEST_CASE(CameraTimerTextInputAndScript){
         assert(input_manager:get_game_event_keys("ScriptEvent") == "A")
         input_manager:get_default_game_event_keys("ScriptEvent")
         input_manager:capture_next_key()
+        assert(input_manager:is_game_event_pressed("ScriptEvent") == false)
         ui_manager:set_window_colours(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
         assert(ui_manager:get_widget("nothing_here") == nil)
         script:block_input(false)
     )"), "");
+}
+
+BOOST_AUTO_TEST_CASE(TimersFollowTheGameSpeed){
+    EngineHost::Host& host = EngineHost::Get();
+    ConfigVar* speed = &::cv_timer_scale_game;
+    const float previous = speed->GetF();
+    host.timer->SetPlayTime(0);
+    host.timer->SetGameTimer(100);
+    // At double speed one second of the real time is two of the game.
+    speed->SetF(2.0f);
+    host.timer->AddTime(1.0f);
+    BOOST_CHECK_EQUAL(host.timer->GetPlayTime(), 2.0);
+    BOOST_CHECK_EQUAL(host.timer->GetGameTimer(), 98);
+    // Paused, none of them moves.
+    speed->SetF(0.0f);
+    host.timer->AddTime(1.0f);
+    BOOST_CHECK_EQUAL(host.timer->GetPlayTime(), 2.0);
+    BOOST_CHECK_EQUAL(host.timer->GetGameTimer(), 98);
+    speed->SetF(previous);
+    host.timer->SetGameTimer(0);
 }
 
 BOOST_AUTO_TEST_CASE(DialogFromScripts){

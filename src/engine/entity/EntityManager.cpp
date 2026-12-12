@@ -57,7 +57,7 @@ EntityManager::EntityManager():
   player_lock_(false),
   player_run_(false),
   movement_(
-    *this, walkmesh_, entity_, player_entity_, player_lock_, player_slip_, player_move_,
+    *this, walkmesh_, entity_, player_entity_, player_lock_, player_near_slip_line_, player_move_,
     [this](Entity* entity, const Ogre::Vector3& position){CheckTriggers(entity, position);}
   )
 {
@@ -418,6 +418,7 @@ void EntityManager::OnResize(){background_2d_.OnResize();}
 void EntityManager::ClearField(){
     encounters_.Clear();
     player_speed_scale_ = 1.0f;
+    background_movie_ = false;
     // The background is drawn again in the next field.
     if (field_display_hidden_) background_2d_.Show();
     field_display_hidden_ = false;
@@ -427,7 +428,7 @@ void EntityManager::ClearField(){
     walkmesh_.Clear();
     background_2d_.Clear();
     screen_fade_.Clear();
-    player_slip_ = true;
+    player_near_slip_line_ = false;
     DialogsManager::getSingleton().Clear();
     for (unsigned int i = 0; i < entity_.size(); ++ i){
         ScriptManager::getSingleton().RemoveEntity(ScriptManager::ENTITY, entity_[i]->GetName());
@@ -662,6 +663,11 @@ void EntityManager::HideFieldEntities(){
 
 void EntityManager::ScriptSetPlayerSpeedScale(const float scale){player_speed_scale_ = scale;}
 
+void EntityManager::ScriptSetBackgroundMovie(const bool movie){
+    background_movie_ = movie;
+    player_speed_scale_ = movie ? 1.5f : 1.0f;
+}
+
 void EntityManager::ScriptSetFieldDisplay(const bool show){
     if (!IsFieldModule() || show == !field_display_hidden_) return;
     field_display_hidden_ = !show;
@@ -745,6 +751,7 @@ void EntityManager::CheckTriggers(Entity* entity, const Ogre::Vector3& position)
     // Only the player triggers the lines.
     if (entity != player_entity_ || !entity->IsSolid() || player_lock_) return;
     triggers_.CheckLines(entity, position, entity_triggers_);
+    player_near_slip_line_ = EntityTriggers::NearSlipLine(entity, entity_triggers_);
 }
 
 void EntityManager::CheckEntityInteract(){

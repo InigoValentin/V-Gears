@@ -209,9 +209,12 @@ void FieldModelInstruction::ProcessSPLIT(CodeGenerator* code_gen){
       cg->GetFormatter(), params_[1]->GetUnsigned(), params_[7]->GetSigned(),
       FieldCodeGenerator::ValueType::Float, scale
     );
+    // The directions are in 256ths of a turn, as in DIR, not coordinates: the characters stopped
+    // facing a point that is not the one of the script (Aerith in the Honey Bee Inn's restaurant).
+    const float direction_scale = 256.0f / 360.0f;
     const auto& ar = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[2]->GetUnsigned(), params_[8]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, direction_scale
     );
     const auto& bx = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[3]->GetUnsigned(), params_[9]->GetSigned(),
@@ -223,7 +226,7 @@ void FieldModelInstruction::ProcessSPLIT(CodeGenerator* code_gen){
     );
     const auto& br = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[5]->GetUnsigned(), params_[11]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, direction_scale
     );
     const auto& speed = params_[12]->GetUnsigned();
     code_gen->AddOutputLine((
@@ -631,14 +634,17 @@ void FieldModelInstruction::ProcessANIMB(CodeGenerator* code_gen, const std::str
 void FieldModelInstruction::ProcessCCANM(
   CodeGenerator* code_gen, const std::string& entity, int char_id
 ){
-    // Operands: the animation, its speed and which one of the controlled character it replaces:
-    // the one to stand, to walk or to run.
+    // Operands: the animation, a speed that ff7.exe doesn't read, and which one of the controlled
+    // character it replaces: the one to stand, to walk or to run. ff7.exe (0x614495) keeps them for
+    // the field and gives them to the entity the player controls (0x6348da, 0x637606), whichever
+    // runs the opcode. The animation is named from the model of the entity that runs it, which is
+    // the one of the player in the fields that use it.
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     const unsigned int kind = params_[2]->GetUnsigned();
     if (kind > 2) return;
     const char* names[] = {"stand", "walk", "run"};
     code_gen->AddOutputLine((
-      boost::format("self.%1%:set_%2%_animation(\"%3%\")") % entity % names[kind]
+      boost::format("set_player_move_animation(\"%1%\", \"%2%\")") % names[kind]
       % cg->GetFormatter().GetFriendlyAnimationName(char_id, params_[0]->GetUnsigned())
     ).str());
 }

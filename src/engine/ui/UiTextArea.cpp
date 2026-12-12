@@ -87,9 +87,26 @@ void UiTextArea::Update(){
             case TS_DONE: break;
         }
     }
+    if (visible_ == true) UpdateEffects();
     next_pressed_ = false;
     next_repeated_ = false;
     UiWidget::Update();
+}
+
+void UiTextArea::UpdateEffects(){
+    bool effects = false;
+    for (const TextChar& character : text_){
+        if (character.flash || character.rainbow){
+            effects = true;
+            break;
+        }
+    }
+    if (!effects) return;
+    effect_time_ += Timer::getSingleton().GetGameTimeDelta() * 30;
+    const unsigned int frame = static_cast<unsigned int>(effect_time_);
+    // The colours change every 4 frames.
+    if ((frame >> 2) != (effect_frame_ >> 2)) update_transformation_ = true;
+    effect_frame_ = frame;
 }
 
 void UiTextArea::UpdateTimer(){
@@ -447,6 +464,8 @@ void UiTextArea::SetVariable(const Ogre::String& name, const Ogre::UTFString& va
                 text_char.char_code = shown[j];
                 text_char.colour = text_[i].colour;
                 text_char.fixed_width = text_[i].fixed_width;
+                text_char.flash = text_[i].flash;
+                text_char.rainbow = text_[i].rainbow;
                 text_.insert(text_.begin() + i + 1 + j, text_char);
             }
             i += j;
@@ -509,7 +528,13 @@ void UiTextArea::UpdateGeometry(){
             if (text_state_ != TS_SCROLL_TEXT) text_state_ = TS_OVERFLOW;
             break;
         }
-        WriteCharacter(vertices, box, data, character.colour);
+        if (!character.flash && !character.rainbow){
+            WriteCharacter(vertices, box, data, character.colour);
+            continue;
+        }
+        Ogre::ColourValue colour;
+        if (UiTextParser::EffectColour(character, i, effect_frame_, colour))
+            WriteCharacter(vertices, box, data, colour);
     }
     vertex_buffer_->unlock();
     if (i == text_.size()) text_state_ = TS_DONE;

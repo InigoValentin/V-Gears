@@ -180,6 +180,52 @@ namespace VGears{
             virtual Ogre::Real GetDepthScale() const;
 
             /**
+             * Sets the size of the background layers 2 and 3, which repeat with it: width and
+             * height of the layer 2, then of the layer 3, in pixels of the virtual screen. 0 when
+             * they don't repeat.
+             *
+             * @param[in] size The sizes.
+             */
+            virtual void SetLayerSize(const Ogre::Vector4& size){layer_size_ = size;}
+
+            /**
+             * Retrieves the size of the background layers 2 and 3.
+             *
+             * @return The sizes (X and Y of the layer 2, then of the layer 3).
+             */
+            virtual const Ogre::Vector4& GetLayerSize() const{return layer_size_;}
+
+            /**
+             * Sets the scroll the background layers 2 and 3 start with, in pixels of the virtual
+             * screen.
+             *
+             * @param[in] scroll The scrolls (X and Y of the layer 2, then of the layer 3).
+             */
+            virtual void SetLayerScroll(const Ogre::Vector4& scroll){layer_scroll_ = scroll;}
+
+            /**
+             * Retrieves the scroll the background layers 2 and 3 start with.
+             *
+             * @return The scrolls (X and Y of the layer 2, then of the layer 3).
+             */
+            virtual const Ogre::Vector4& GetLayerScroll() const{return layer_scroll_;}
+
+            /**
+             * Sets how much the background layers 2 and 3 move with the camera: 1 is as much as
+             * the camera, 0 not at all.
+             *
+             * @param[in] parallax The factors (X and Y of the layer 2, then of the layer 3).
+             */
+            virtual void SetLayerParallax(const Ogre::Vector4& parallax){layer_parallax_ = parallax;}
+
+            /**
+             * Retrieves how much the background layers 2 and 3 move with the camera.
+             *
+             * @return The factors (X and Y of the layer 2, then of the layer 3).
+             */
+            virtual const Ogre::Vector4& GetLayerParallax() const{return layer_parallax_;}
+
+            /**
              * Retrieves the list of tiles.
              */
             virtual TileList& GetTiles();
@@ -243,6 +289,15 @@ namespace VGears{
 
             /// The field scale the depths of the tiles were divided by.
             Ogre::Real depth_scale_ = 1;
+
+            /// The size of the background layers 2 and 3, 0 when they don't repeat.
+            Ogre::Vector4 layer_size_ = Ogre::Vector4::ZERO;
+
+            /// The scroll the background layers 2 and 3 start with.
+            Ogre::Vector4 layer_scroll_ = Ogre::Vector4::ZERO;
+
+            /// How much the background layers 2 and 3 move with the camera.
+            Ogre::Vector4 layer_parallax_ = Ogre::Vector4(1, 1, 1, 1);
 
             /**
              * The list of tiles.

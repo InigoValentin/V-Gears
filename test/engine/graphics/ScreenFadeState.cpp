@@ -94,6 +94,23 @@ BOOST_AUTO_TEST_CASE(TestScreenFadeStateSubtractiveTypes){
     BOOST_CHECK(!fade.IsVisible());
 }
 
+BOOST_AUTO_TEST_CASE(TestScreenFadeStateSubtractsAMiddleGreyWithoutTheFactorOfFour){
+    // A grey that is not near black or white (the keyholes of the Honey Bee Inn) subtracts the
+    // inverse of the colour as it is, and not four times it, that left the screen black.
+    ScreenFadeState fade;
+    BOOST_REQUIRE(fade.StartFade(2, 150, 150, 150, 8));
+    BOOST_CHECK(fade.Advance(1.0f));
+    BOOST_CHECK_CLOSE(fade.GetColour().r, (255 - 150) / 255.0f, 0.01f);
+    BOOST_CHECK_CLOSE(fade.GetColour().b, (255 - 150) / 255.0f, 0.01f);
+    BOOST_CHECK(fade.IsVisible());
+
+    // Type 1 starts from the same amount and ends with the field.
+    BOOST_REQUIRE(fade.StartFade(1, 160, 160, 160, 8));
+    BOOST_CHECK_CLOSE(fade.GetColour().g, (255 - 160) / 255.0f, 0.01f);
+    BOOST_CHECK(fade.Advance(1.0f));
+    BOOST_CHECK(!fade.IsVisible());
+}
+
 BOOST_AUTO_TEST_CASE(TestScreenFadeStateInstantBlackAndNormalFade){
     // Type 4 makes the screen black at once, and nobody has to wait for it.
     ScreenFadeState fade;

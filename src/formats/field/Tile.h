@@ -122,6 +122,12 @@ namespace VGears{
         int state = 0;
 
         /**
+         * Background layer of the tile, from 0 to 3. The layers 2 and 3 have a depth and a scroll
+         * of their own.
+         */
+        int layer = 0;
+
+        /**
          * List of animations associated to the tile.
          */
         AnimationMap animations;

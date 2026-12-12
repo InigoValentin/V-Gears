@@ -47,8 +47,9 @@ end
 WorldEvents.loop_types = {[0] = {[3] = true}, [1] = {[13] = true}}
 
 --- Types of entity whose function 2 runs all the time, by map: the weapons, which move or wait for the
--- player. They start when all the inits have run.
-WorldEvents.entity_loops = {[0] = {[10] = true, [11] = true, [29] = true}, [1] = {[30] = true}}
+-- player, and in WM2 the Gelnika and the other submarine, which let the player in when the submarine is near.
+-- They start when all the inits have run.
+WorldEvents.entity_loops = {[0] = {[10] = true, [11] = true, [29] = true}, [1] = {[17] = true, [28] = true, [30] = true}}
 
 --- Types of entity that run their function 3 when the player walks into them, the Diamond Weapon and the
 -- rock, which are the only ones whose scripts have it, with the shape that they collide with: for each of
@@ -463,6 +464,13 @@ local function move_vertically(thread)
     apply_height(thread)
 end
 
+--- True if the engine has a function of the world map module (older engines lack the newer ones, and asking an
+-- engine object for what it doesn't have may fail).
+local function module_has(name)
+    local ok, value = pcall(function() return world_map_module[name] end)
+    return ok and value ~= nil
+end
+
 local function clamp(value, limits)
     return math.max(limits[1], math.min(value, limits[2]))
 end
@@ -477,8 +485,9 @@ local function update_camera()
     if camera.zoom == 0 and camera.tilt_speed == 0 and camera.applied then return end
     camera.distance = clamp(camera.distance + camera.zoom, CAMERA_DISTANCE_LIMITS)
     camera.tilt = clamp(camera.tilt + camera.tilt_speed, CAMERA_TILT_LIMITS)
-    -- The tilt as an angle over the ground: how ff7.exe uses it has not been checked.
-    world_map_module:set_camera_override(camera.distance / 4096, camera.tilt * 360 / 4096 - 90)
+    -- The tilt as an angle over the ground: ff7.exe turns the camera around X by it (0x744a8e), and 2048 looks
+    -- parallel to the ground.
+    world_map_module:set_camera_override(camera.distance / 4096, (2048 - camera.tilt) * 360 / 4096)
     camera.applied = true
 end
 
@@ -1070,7 +1079,10 @@ define("SetCameraView", function(view)
     local camera = WorldEvents.camera
     camera.view, camera.mode, camera.turn, camera.tilt_speed, camera.zoom = view % 4, 0, 0, 0, 0
     world_map_module:set_camera_override(0, 0)
-    if camera.view < 2 then world_map_module:set_camera_yaw(0) end
+    -- The camera moves to the view, and the ones that look north (0 and 1) turn back to it.
+    -- Older engines have no views: they only turn the camera to the north.
+    if module_has("set_camera_view") then world_map_module:set_camera_view(camera.view)
+    elseif camera.view < 2 then world_map_module:set_camera_yaw(0) end
     return 0
 end)
 

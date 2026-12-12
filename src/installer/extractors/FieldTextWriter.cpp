@@ -299,11 +299,15 @@ void FieldTextWriter::Write(const std::vector<u8>& script_section_buffer, std::s
                         colour_opened --;
                     }
                 }
-                else if (temp2 == 0xDA){ // Flash (blink), global for a window.
-                    // TODO: Implement
+                else if (temp2 == 0xDA){
+                    // Starts or ends the characters that flash (ff7.exe, 0x6dd447).
+                    AddText(dialog);
+                    logger_->Log("<flash />");
                 }
-                else if (temp2 == 0xDB){ // Rainbow, global for a window.
-                    // TODO: Implement
+                else if (temp2 == 0xDB){
+                    // Starts or ends the characters that change colour (ff7.exe, 0x6dd447).
+                    AddText(dialog);
+                    logger_->Log("<rainbow />");
                 }
                 else if (temp2 == 0xDC){
                     AddText(dialog);
@@ -361,6 +365,10 @@ void FieldTextWriter::Write(const std::vector<u8>& script_section_buffer, std::s
                 }
                 else if (ENGLISH_CHARS[temp] != 0x0000 && english == true){
                     dialog.push_back(ENGLISH_CHARS[temp]);
+                }
+                else if (english == true && ENGLISH_EXTRA_CHARS.count(temp) != 0){
+                    for (const char* c = ENGLISH_EXTRA_CHARS.at(temp); *c != 0; ++ c)
+                        dialog.push_back(static_cast<unsigned char>(*c));
                 }
                 else{
                     // 0xE3 and 0xE4 end the sentences of many dialogs. Their exact meaning is not

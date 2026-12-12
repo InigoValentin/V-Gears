@@ -144,6 +144,11 @@ Ogre::ColourValue TexFile::ColourAt(const int index, const unsigned int palette)
     return colours[pixel_ref_[index]];
 }
 
+Ogre::ColourValue TexFile::GetColour(const unsigned int x, const unsigned int y, const unsigned int palette) const{
+    if (x >= width_ || y >= height_) return Ogre::ColourValue::ZERO;
+    return ColourAt(static_cast<int>(width_ * y + x), palette);
+}
+
 void TexFile::SavePng(
   std::string file_name, unsigned int x, unsigned int y, unsigned int w, unsigned int h,
   unsigned int palette

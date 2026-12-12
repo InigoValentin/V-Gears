@@ -86,7 +86,7 @@ You can choose which parts to install, start again from a clean directory, and c
 
 ## Android
 
-V-Gears also runs on Android phones (arm64): the installer installs the data on your computer and copies it to the phone over USB, with a **Copy to Android** button or `--copy-to-android`. The game is shown in 4:3, and the controls are drawn on the black bars at the sides of the screen (a stick, four buttons with the letters A, C, M and E, run, L1, R1, start and select), or a gamepad can be used. The console has its own on-screen keyboard. It is a work in progress: the heavier summons are slow, and the battery use has not been measured. See the [Android notes](doc/ANDROID.md "Android port") to build the app, and the [data installation guide](doc/INSTALL_DATA.md#copy-to-android "Copy to Android") to copy the data.
+V-Gears also runs on Android phones (arm64): the installer installs the data on your computer and copies it to the phone over USB, with a **Copy to Android** button or `--copy-to-android`. The game is shown in 4:3, and the controls are drawn on the black bars at the sides of the screen (a stick, four buttons with the letters A, C, M and E, run, L1, R1, L2, R2, start and select), or a gamepad can be used. The console has its own on-screen keyboard. It is a work in progress: the heavier summons are slow, and the battery use has not been measured. See the [Android notes](doc/ANDROID.md "Android port") to build the app, and the [data installation guide](doc/INSTALL_DATA.md#copy-to-android "Copy to Android") to copy the data.
 
 ## Under the hood
 

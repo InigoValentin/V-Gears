@@ -213,9 +213,25 @@ BOOST_AUTO_TEST_CASE(ContactsRunScript2OncePerTouch){
     triggers.CheckContacts(&player, false, entities);
     RunScripts();
     BOOST_CHECK((recorded == List{"wall.script_2"}));
-    // A locked player touches nothing, and the contacts are forgotten.
+    // The script locks the player. When it ends and the player is still touching, it doesn't run
+    // again (the man of mrkt2 asked to stay again and again).
     recorded.clear();
     triggers.CheckContacts(&player, true, entities);
+    triggers.CheckContacts(&player, false, entities);
+    RunScripts();
+    BOOST_CHECK(recorded.empty());
+    // A touch that starts while the player is locked doesn't run the script either, but after
+    // going away it is a new touch.
+    wall->SetPosition(Ogre::Vector3(10, 0, 0));
+    triggers.CheckContacts(&player, false, entities);
+    wall->SetPosition(Ogre::Vector3(1.5f, 0, 0));
+    triggers.CheckContacts(&player, true, entities);
+    triggers.CheckContacts(&player, false, entities);
+    RunScripts();
+    BOOST_CHECK(recorded.empty());
+    wall->SetPosition(Ogre::Vector3(10, 0, 0));
+    triggers.CheckContacts(&player, false, entities);
+    wall->SetPosition(Ogre::Vector3(1.5f, 0, 0));
     triggers.CheckContacts(&player, false, entities);
     RunScripts();
     BOOST_CHECK((recorded == List{"wall.script_2"}));
@@ -308,6 +324,24 @@ BOOST_AUTO_TEST_CASE(InteractionWithLinesOnlyRunsTheApproachedOnes){
     triggers.InteractWithLines({&approached, &away});
     RunScripts();
     BOOST_CHECK((recorded == List{"approached.on_interact"}));
+}
+
+BOOST_AUTO_TEST_CASE(ThePlayerIsNearASlipLineWithinItsReachOfIt){
+    // ff7.exe 0x637a2b: only enabled lines with SLIP on, and between the ends of the line.
+    EntityTrigger line("slip");
+    line.SetPoints(Ogre::Vector3(-5, 0, 0), Ogre::Vector3(5, 0, 0));
+    line.SetEnabled(true);
+    std::vector<EntityTrigger*> lines{&line};
+    player.SetSolidRadius(2);
+    player.SetPosition(Ogre::Vector3(0, 1, 0));
+    BOOST_CHECK(!EntityTriggers::NearSlipLine(&player, lines));
+    line.SetSlip(true);
+    BOOST_CHECK(EntityTriggers::NearSlipLine(&player, lines));
+    player.SetPosition(Ogre::Vector3(0, 10, 0));
+    BOOST_CHECK(!EntityTriggers::NearSlipLine(&player, lines));
+    player.SetPosition(Ogre::Vector3(0, 1, 0));
+    line.SetEnabled(false);
+    BOOST_CHECK(!EntityTriggers::NearSlipLine(&player, lines));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

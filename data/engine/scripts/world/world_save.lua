@@ -142,12 +142,24 @@ WorldSave.read_kept = function(slot)
     end
 end
 
+--- True if the engine has a function of the world map module (older engines lack the newer ones, and asking an
+-- engine object for what it doesn't have may fail).
+local function module_has(name)
+    local ok, value = pcall(function() return world_map_module[name] end)
+    return ok and value ~= nil
+end
+
 --- Number of poles that can be in the snow map.
 local SNOW_POLES = 4
 
 --- Writes the view of the camera and the snow poles.
 local function save_view(map_id)
     savemap_manager:set_setting("world_camera", math.floor(world_map_module:get_camera_yaw() * SCALE + 0.5))
+    -- ff7.exe saves the view too (bits 12 and 13 of the word 0xdb22bc, read at 0x75cebe).
+    -- Older engines have no views.
+    if module_has("get_camera_view") then
+        savemap_manager:set_setting("world_camera_view", world_map_module:get_camera_view())
+    end
     if map_id ~= 2 then return end
     for index = 0, SNOW_POLES - 1 do
         local pole = world_map_module:get_snow_pole_name(index)
@@ -163,6 +175,9 @@ end
 
 --- Puts the view of the camera and the snow poles of a saved game.
 local function load_view(slot, map_id)
+    if module_has("set_camera_view") and savemap_manager:is_slot_setting_set(slot, "world_camera_view") then
+        world_map_module:set_camera_view(savemap_manager:get_slot_setting(slot, "world_camera_view"))
+    end
     if savemap_manager:is_slot_setting_set(slot, "world_camera") then
         world_map_module:set_camera_yaw(savemap_manager:get_slot_setting(slot, "world_camera") / SCALE)
     end

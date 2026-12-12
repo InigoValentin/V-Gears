@@ -128,6 +128,9 @@ BOOST_AUTO_TEST_CASE(TestUtilitiesKeyNamesAndKeysMatch){
     BOOST_CHECK_EQUAL(int(StringToKey("Enter")), int(OIS::KC_RETURN));
     BOOST_CHECK_EQUAL(int(StringToKey("Down")), int(OIS::KC_DOWN));
     BOOST_CHECK_EQUAL(int(StringToKey("PGDN")), int(OIS::KC_PGDOWN));
+    // The default keys of L2 and R2.
+    BOOST_CHECK_EQUAL(int(StringToKey("HOME")), int(OIS::KC_HOME));
+    BOOST_CHECK_EQUAL(int(StringToKey("END")), int(OIS::KC_END));
 }
 
 BOOST_AUTO_TEST_CASE(TestUtilitiesEveryNamedKeyRoundTrips){

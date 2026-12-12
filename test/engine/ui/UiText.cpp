@@ -90,6 +90,42 @@ BOOST_AUTO_TEST_CASE(TestUiTextReadsEveryElement){
     BOOST_CHECK(text[5].colour == Ogre::ColourValue::White);
 }
 
+BOOST_AUTO_TEST_CASE(TestUiTextFlashAndRainbowAreToggled){
+    const std::vector<TextChar> text = Parse("a<flash />b<flash />c<rainbow />d<rainbow />e");
+    BOOST_REQUIRE_EQUAL(Letters(text), "abcde");
+    BOOST_CHECK(!text[0].flash && !text[0].rainbow);
+    BOOST_CHECK(text[1].flash && !text[1].rainbow);
+    BOOST_CHECK(!text[2].flash);
+    BOOST_CHECK(text[3].rainbow && !text[3].flash);
+    BOOST_CHECK(!text[4].rainbow);
+}
+
+BOOST_AUTO_TEST_CASE(TestUiTextEffectColoursAsInFf7Exe){
+    TextChar character;
+    character.colour = Ogre::ColourValue(1, 0, 0);
+    Ogre::ColourValue colour;
+    // Without effects the colour is kept.
+    BOOST_CHECK(UiTextParser::EffectColour(character, 3, 5, colour));
+    BOOST_CHECK(colour == Ogre::ColourValue(1, 0, 0));
+    // Flashing: grey in frames 0-3, its colour in 4-7.
+    character.flash = true;
+    BOOST_CHECK(UiTextParser::EffectColour(character, 0, 3, colour));
+    BOOST_CHECK(colour == UiTextParser::TEXT_COLOURS[0]);
+    BOOST_CHECK(UiTextParser::EffectColour(character, 0, 4, colour));
+    BOOST_CHECK(colour == Ogre::ColourValue(1, 0, 0));
+    // A grey one is hidden instead.
+    character.colour = UiTextParser::TEXT_COLOURS[0];
+    BOOST_CHECK(!UiTextParser::EffectColour(character, 0, 0, colour));
+    BOOST_CHECK(UiTextParser::EffectColour(character, 0, 4, colour));
+    // Rainbow: ((frame / 4) - index) % 8.
+    character.flash = false;
+    character.rainbow = true;
+    BOOST_CHECK(UiTextParser::EffectColour(character, 0, 8, colour));
+    BOOST_CHECK(colour == UiTextParser::TEXT_COLOURS[2]);
+    BOOST_CHECK(UiTextParser::EffectColour(character, 3, 8, colour));
+    BOOST_CHECK(colour == UiTextParser::TEXT_COLOURS[7]);
+}
+
 BOOST_AUTO_TEST_CASE(TestUiTextNamesAndVariables){
     BOOST_CHECK_EQUAL(Letters(Parse("<character id=\"2\"/>,<party pos=\"1\"/>")), "Name2,Party1");
     const auto text = Parse("<variable name=\"money\"/>G");

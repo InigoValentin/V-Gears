@@ -111,6 +111,16 @@ class TexFile{
         unsigned int GetHeight() const{return height_;}
 
         /**
+         * Gets the colour of a pixel.
+         *
+         * @param[in] x X coordinate of the pixel.
+         * @param[in] y Y coordinate of the pixel.
+         * @param[in] palette Index of the colour palette to use. For non paletted files it's ignored.
+         * @return The colour. Transparent if the pixel is out of the texture.
+         */
+        Ogre::ColourValue GetColour(unsigned int x, unsigned int y, unsigned int palette = 0) const;
+
+        /**
          * @return The number of palettes, 0 if the image doesn't have any.
          */
         unsigned int GetPaletteCount() const{return has_palette_ == 0 ? 0 : palette_count_;}

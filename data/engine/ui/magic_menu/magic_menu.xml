@@ -158,6 +158,12 @@
                 <animation name="Position2" length="0" y="0:33%+26" />
                 <animation name="Position3" length="0" y="0:66%+26" />
             </sprite>
+            <!-- The cursors of the whole party, when the spell is cast on all of them. -->
+            <widget name="CursorMultiple" x="-2" y="0" width="24" height="100%" visible="false">
+                <sprite name="Cursor1" image="icons/cursor.png" x="0" y="26" width="24" height="17" visible="true"/>
+                <sprite name="Cursor2" image="icons/cursor.png" x="0" y="33%+26" width="24" height="17" visible="true"/>
+                <sprite name="Cursor3" image="icons/cursor.png" x="0" y="66%+26" width="24" height="17" visible="true"/>
+            </widget>
         </widget>
     </widget>
 </screen>

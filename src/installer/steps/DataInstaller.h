@@ -574,6 +574,11 @@ class DataInstaller{
         void ConvertMinigameModels();
 
         /**
+         * Converts the models and the textures of the snowboard minigame, with what it takes from ff7.exe.
+         */
+        void ConvertSnowboard();
+
+        /**
          * Prepares the resources for the conversion of a kind of models.
          *
          * The parts of the models of every kind (field, battle, spells, effects, world map) are in the same resource

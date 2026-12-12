@@ -101,4 +101,12 @@ namespace QuadWriter{
      * @param[in] texture The new part of the texture.
      */
     void SetTexture(float* vertices, const Rectangle& texture);
+
+    /**
+     * Changes the depth of the vertices of a rectangle.
+     *
+     * @param[in,out] vertices The first vertex of the rectangle.
+     * @param[in] depth The new depth.
+     */
+    void SetDepth(float* vertices, const float depth);
 }

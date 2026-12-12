@@ -124,12 +124,18 @@ Highway.play = function()
     end
 
     entity_manager:set_field_display(false)
+    -- The portraits and the health bars, or the scores, drawn over the chase if the installer recorded them.
+    local hud = HighwayData.hud ~= nil and UiContainer ~= nil and UiContainer.HighwayHud or nil
+    if hud ~= nil then hud:show(HighwayData.hud, arcade, HighwayData.rules.health_full, Banks[12][109]) end
+    local function health(id) return highway_module:get_health(id) end
     screen_fade:fade(1, 0, 0, 0, 8)
     while not highway_module:is_finished() do
+        if hud ~= nil then hud:update(highway_module:get_frame(), health, highway_module:get_score()) end
         script:wait(0)
     end
     screen_fade:fade(2, 0, 0, 0, 8)
     screen_fade:wait()
+    if hud ~= nil then hud:hide() end
 
     if arcade then
         Highway.apply_arcade_results(highway_module:get_score())

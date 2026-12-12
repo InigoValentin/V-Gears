@@ -39,8 +39,17 @@ namespace VGears{
         const char* const MESH_PREFIX = "highway_";
         /** Animation of the bike of Cloud riding, by its place. */
         const size_t BIKE_RIDING = 1;
-        /** The models face the other way than the road goes. */
-        const Ogre::Quaternion TURNED(Ogre::Degree(180), Ogre::Vector3::UNIT_Y);
+        /**
+         * The models face the other way than the road goes.
+         *
+         * It is made when it is first needed: Ogre::Degree depends on constants of Ogre that are initialised at
+         * the start of the program, and with Ogre linked statically (Android) a quaternion made then was the
+         * identity, and the vehicles faced backwards.
+         */
+        const Ogre::Quaternion& Turned(){
+            static const Ogre::Quaternion turned(Ogre::Radian(3.14159265358979f), Ogre::Vector3::UNIT_Y);
+            return turned;
+        }
         /** Position along the road, from the riders, that is at the origin of the scene. */
         const float SCENE_MIDDLE = 2000.0f;
         /** How far the camera sees during the chase, past the sky of the background. */
@@ -53,11 +62,6 @@ namespace VGears{
         std::string FirstKey(const char* event){
             const std::string keys = InputManager::getSingleton().ScriptGetGameEventKeys(event);
             return keys.substr(0, keys.find(','));
-        }
-
-        void Bar(const float x, const float y, const float width, const Ogre::ColourValue& colour){
-            DEBUG_DRAW.SetColour(colour);
-            DEBUG_DRAW.Quad(x, y, x + width, y, x + width, y + 8, x, y + 8);
         }
     }
 
@@ -130,7 +134,7 @@ namespace VGears{
             bike_ = CreateModel("HighwayBike", BIKE, BIKE_RIDING);
             cloud_ = CreateModel("HighwayCloud", CLOUD, IDLE);
             ball_ = CreateModel("HighwayBall", MOTOR_BALL, 0);
-            for (Model* model : {&truck_, &bike_, &cloud_, &ball_}) model->node->setOrientation(TURNED);
+            for (Model* model : {&truck_, &bike_, &cloud_, &ball_}) model->node->setOrientation(Turned());
             ball_.node->setVisible(false);
         }
         catch (const Ogre::Exception& exception){
@@ -235,7 +239,7 @@ namespace VGears{
             }
         }
         UpdateScene(delta_time);
-        DrawHud();
+        DrawKeys();
         return true;
     }
 
@@ -411,7 +415,7 @@ namespace VGears{
 
     void HighwayModule::Follow(Model& model, const HighwayGame::Body& body, const Ogre::Quaternion& lean){
         model.node->setPosition(scenery_.ToScene(body.x, body.z));
-        model.node->setOrientation(scenery_.Orientation(body.z) * lean * TURNED);
+        model.node->setOrientation(scenery_.Orientation(body.z) * lean * Turned());
     }
 
     void HighwayModule::UpdateCamera(const float travelled){
@@ -441,27 +445,14 @@ namespace VGears{
         camera->setOrientation(Ogre::Quaternion(right, right.crossProduct(direction), -direction));
     }
 
-    void HighwayModule::DrawHud() const{
+    void HighwayModule::DrawKeys() const{
+        // The portraits, the health bars and the scores are drawn by the scripts (ui/highway).
         const float width = DEBUG_DRAW.ScreenWidth();
         const float height = DEBUG_DRAW.ScreenHeight();
         DEBUG_DRAW.SetScreenSpace(true);
         DEBUG_DRAW.SetFadeEnabled(false);
         DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
-        for (int i = 0; i < HighwayGame::CHARACTER_COUNT; ++ i){
-            const float y = height - 90 + i * 16;
-            const float health = static_cast<float>(game_.GetHealth(i)) / std::max(1, game_.GetRules().health_full);
-            Bar(120, y + 2, 150, Ogre::ColourValue(0.2f, 0.0f, 0.0f, 0.8f));
-            Bar(120, y + 2, 150 * health, Ogre::ColourValue(0.2f, 0.85f, 0.3f, 0.9f));
-            DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
-            DEBUG_DRAW.Text(20, y, names_[i]);
-        }
-        // How much of the chase is done.
-        const float done = game_.GetDuration() > 0
-          ? std::min(1.0f, static_cast<float>(game_.GetDistance()) / game_.GetDuration()) : 1.0f;
-        Bar(width / 4, 16, width / 2, Ogre::ColourValue(0.0f, 0.0f, 0.0f, 0.6f));
-        Bar(width / 4, 16, width / 2 * done, Ogre::ColourValue(0.9f, 0.8f, 0.2f, 0.9f));
         DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
-        if (arcade_) DEBUG_DRAW.Text(20, 16, "SCORE " + std::to_string(game_.GetScore()));
         // The keys are the ones the player has chosen. The debug font is 8 pixels wide per character.
         const std::string hint = "Ride: " + FirstKey("walk_up") + " " + FirstKey("walk_left") + " "
           + FirstKey("walk_down") + " " + FirstKey("walk_right")

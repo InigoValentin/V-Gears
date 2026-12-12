@@ -2,30 +2,6 @@
 
 Notes of things found while playing through the fields that still have to be reviewed.
 
-## Long pauses between messages in chrin_1b
-
-Probable cause found and fixed, not tried in the game: the scripts have `ANIME1` followed by `ANIMW`, which become two
-`animation_sync()` in a row. The first one ends with the animation, the model goes back to its looping idle, and the
-second waited for the end of a whole cycle of the idle. `Entity::ScriptAnimationSync` now returns at once when no
-requested animation is playing, as `ANIMW` does. If the pauses remain, the other suspects are the priority of the
-talk script (`INTERACT_SCRIPT_PRIORITY` in `EntityTriggers.cpp`) and the durations of `WAIT`; look at the time between
-the `dialog_open` and `Start script` lines with log level 3.
-
-## Background parallax
-
-`BGPDH` and `BGSCR` are converted, but the meaning of their values (ratio = distance / 4096, speed in
-1/256 of a pixel per frame, sign of the speed) has not been checked against the original game. The far
-layer of mds5_4 has no such opcodes and still scrolls with the rest, and it is not known why it should
-not.
-
-Played (2026-12-09): the parallax check of the field opcodes fails, both backgrounds move at the same speed and
-there is no parallax.
-
-## Field: game over opcode
-
-Tested by hand (2026-12-09): running the command from the test list takes the player to the map, an FMV plays and
-the next map loads. The game over never triggers. To find out why (the command, or the opcode).
-
 ## Battle: recruits that remain untested
 
 Yuffie, Vincent and Cait Sith remain untested: the level they join with (`Characters.join` in `system.lua`)
@@ -72,9 +48,9 @@ is left out). Without an effect:
   their textures from the graphics driver, 143, 150 and 151 draw a sky that needs the sky loader of ff7.exe, and 157
   has no function.) The effects 42, 66, 83 and 147 are recorded, but 147 leaves out what is fixed to the camera.
 
-The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. Pandora's
-Box leaves out most of its shapes for the same reason. The places given from the camera assume that it sees as the
-one of the original does, which is not checked.
+The enemy attack 119 draws on the screen itself, and so does Escape: the recorder doesn't support that. The places
+given from the camera need it to see as the one of the original does: it does since 2026-12-10 (a projection
+distance of 512, read from ff7.exe), and Pandora's Box and Ultima look right with it (checked by the user).
 
 Many effects that are recorded also add parts to the third list of callbacks of ff7.exe (the one of the
 impacts), which is only run for a few (`UsesImpactList`). Around 60 would draw more with it, mostly enemy
@@ -90,11 +66,10 @@ Not working (2026-12-09), found playing:
   scripts write now (160 scripts use them). "Appear" and "Banish" are the attacks of the Waterpolos, its bubbles.
 - Magic Counter linked with Master Summon: it works when the character has the MP (checked 2026-12-09 in a run): it
   casts Knights of the Round, the last summon, which costs 250 MP, and with less it shows "No MP" and does nothing.
-- Pandora's Box: the white-out is the view-attached model `mesh = 1` of enemy_skill/23 (offset -170,-130,512, scale
-  up to 3260); only one copy is drawn and it covers the right and bottom of the screen only. The original probably
-  draws more copies or mirrors; look in ff7.exe. Ultima's screen flash now draws under the battle UI (own screen
-  BattleFlash, 2026-12-09, user to check). Ultima's gradient bands are screen-space quads that the recorder turns into
-  full-screen flashes; drawing them as view polygons gave a white block, so it was dropped.
+- The projection distance of the battle (the word 0xbf762c of ff7.exe: 0x429acb sets 512 at the start of the battle
+  and 0x42d8a1 uses it) is recorded when an effect changes it (2026-12-10, battle-effects version 28): Bahamut,
+  Neo Bahamut, Bahamut ZERO, Knights of the Round and summon effect 17 do, all with distances of 96 to 256 (wider).
+  Not checked in game against the original. The interpolation of 0x4a4ea9 never showed up in a recording.
 - Slow showed a white orb (changed 2026-12-09, waiting for the user to check it): its model was added to the scene
   (white), subtracting it gave a black disc, and now it is mixed with the scene at 35% of its colours (a translucent
   grey disc). All guesses: the blending of the models is not read from ff7.exe (the page of a model only chooses its
@@ -145,6 +120,12 @@ after the first one use the normal attack animation if their own is missing; the
 
 Not every attack should show its name in the bar above the windows. Which ones do has to be checked.
 
+## Battle: sounds and music of the results
+
+The results screens after a victory ("Gained EXP and AP." and "Gained gil and item(s).") have no sounds but the
+cursor one when confirming, and no music of their own: the victory fanfare goes on. The original has sounds (the
+experience counting up, the level ups, the windows of the limits and the materia) and its own music for them.
+
 ## Battle: not checked in the game
 
 - Enemy attacks: only Search Scope and Tail Laser were checked. Whirlsand, Snowstorm, Cold Breath, Rolling Fire,
@@ -154,6 +135,24 @@ Not every attack should show its name in the bar above the windows. Which ones d
 - Limits of Cid, Yuffie and Cait Sith, and the higher levels of the other characters.
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
+
+## Battle: rules that are estimates
+
+- Escaping: a formation can't be escaped from if its scene has an escape counter of 9 or more (the story and boss
+  battles; the random ones have 1 to 3) or its setup flag 0x02 is set. This comes from the data, not from ff7.exe, whose
+  reader of the setup flags was not found. Some of the 202 formations that can't be escaped from now could be escapable
+  in the original (the first Guard Hound and MP fights, the submarine crew). The begin menu test battle (372) is one.
+- The queue of actions has priorities: counters first, then limits, then the rest in the order they were chosen. The
+  rule is not read from ff7.exe, whose queue is a plain one. The attack data has no priority field (byte 3 is 0xff).
+- The uses of All are counted for each materia (all its spells share them). Not checked in ff7.exe. The Quadra Magic and
+  Mega All counts were not looked at.
+- Party layout of the battles where the party surrounds the enemies (Air Buster): 9 units from the enemy and the
+  alternating sides are estimates from a screenshot of the original.
+- The marker over the character that is choosing: size, height, speed, shading and half transparency are estimates from
+  a screenshot. It has the same height for every character and it also shows for the Coin window.
+- The target window: the cursors over the targets are at a fixed height (1 unit over the origin of the model), so they
+  may sit low or high on very big or small enemies. There is no arrow that says that the enemy list scrolls, and the
+  party members that are grabbed also get a cursor when the whole party is selected.
 
 ## World map: what is kept
 
@@ -227,9 +226,28 @@ chosen by eye.
   so are the place and size of the Meteor and how much the clouds let be seen through them.
 - The map over the screen: its sizes and transparency are not the original ones, it only marks the player and where
   the camera looks, and the second image of the game (`midlmap2`) is not used.
-- The camera of the scripts: the tilt is read as an angle over the ground, and the sense of the turns and angles
-  has not been compared with the original. The scenes that only show the view travelling (view 10) hide the
-  Highwind, which is not known to be how ff7.exe does it.
+- The camera of the scripts: the sense of the turns and angles has not been compared with the original. The scenes
+  that only show the view travelling (view 10) hide the Highwind, which is not known to be how ff7.exe does it.
+- The camera (since 2026-12-10 the views, lens and rows of ff7.exe, `WorldmapConstants.h`): the camera of the
+  Highwind looks lower when it flies higher, which takes the heights of the game to grow up as in the scripts (if
+  they grow down it should look higher). The Highwind can't fly as high as in the original yet
+  (`HIGHWIND_MAX_HEIGHT` is a guess), so its angle can't be the same at the top. ff7.exe also takes another vehicle
+  (type 5 at +0x50 of the entity, with the bit 0x80 of +0x51, 0x75c724) to the camera of the Highwind, which is not
+  known and doesn't have it here. The submarine of WM2 has the low view, not the one of the Highwind, and the
+  camera of both stays behind them as before (how ff7.exe turns it in flight, 0x745b20, is not worked out). How
+  fast the view turns back to the north is a guess (as the rest of the camera moves). The view at the start of a
+  new game (0) and the Warship scenes (the `scene` camera of `world_settings.lua`, set by eye) are not from the
+  exe.
+- The bend of the ground (`WorldmapBend`): the part to the sides takes the pixels of the 640 x 480 screen of ff7.exe
+  (mode 2 at 0x741d0b; in the 320 x 240 modes it would be half). The models are lowered as the ground under them, not with
+  the formula of ff7.exe for them (0x75914a, at 0x759858), which takes them at the height of the player and without
+  the cross term of the ground: with it they floated over the ground (its units were not clear either). The particles (0x75238e) are not lowered. How many blocks of the map ff7.exe draws is not known (V-Gears draws up to the fog of `world_settings.lua`). Not tried
+  with a render system without shaders: the terrain is drawn flat if they can't be compiled.
+- WM2 reads the bit 6787 (the blue submarine) as set when neither submarine bit is (`world_vm.lua`), because the
+  module gives a submarine that the story may not have. It can go when the vehicles depend on the story.
+- The sky of the world map (`WorldmapSky`) is drawn on the screen as ff7.exe does (0x74a2c0, 0x74a958), but the turn
+  of the screen (0xdd8158) is not applied, and the clouds are half transparent where ff7.exe draws them at half
+  brightness (0x74a5e8) with a blending that is not decoded.
 - The distance to wait after a battle (`WorldEvents.rearm_distance`).
 - Walking into the Diamond Weapon and the rock: the shapes are the ones of ff7.exe, but their models don't stop
   the player on foot here, so the player walks into them.
@@ -279,6 +297,11 @@ Not known: whether the original game shows the same black corner. It was left as
 shrink the camera range of such fields so the screen never shows the empty tiles, but that would differ
 from the original camera. Other fields with diagonal art may be affected too.
 
+Attempt (reverted): limiting the camera to the columns of tiles that the screen shows fixed mds5_3 but broke several
+other fields, so the original rule is something else. It was not found in ff7.exe. The top of the keyhole view of the
+Honey Bee Inn (onna_5) also shows a strip of about 24 pixels of the room that the original probably hides with its 224
+lines of picture; the 240 lines are drawn.
+
 ## Field: see-through models
 
 `TRNSP` is converted: the model is drawn with the alpha that ff7.exe gives it (192 of 255). Not tried in the game,
@@ -287,8 +310,8 @@ and how ff7.exe blends it with what is behind has not been checked. In ff7.exe `
 ## Field: background movie and field display
 
 `BGMOVIE` makes the player walk 1.5 times faster, as ff7.exe does in the fields whose background is a movie
-(0x634904), and `MPDSP` hides and shows the picture of the field (0x63a4a0). ff7.exe also reads the flag of
-`BGMOVIE` in the code of the camera of the field (0x643e3c), which is not worked out. Not tried in the game.
+(0x634904), and keeps the scroll of the field going while a movie plays (0x643e3c); in the other fields the scroll
+stops while a movie plays. `MPDSP` hides and shows the picture of the field (0x63a4a0). Not tried in the game.
 
 ## Field: parts of the models
 
@@ -308,12 +331,6 @@ known.
 the closed eyes that the installer takes from `flevel.lgp` (the field models have to be installed again). Not tried
 in the game. The frames are taken as 30 in a second. The last operand of `EYETX` is not used.
 
-## Field: the glint of chests and materia
-
-`SHINE` is an approximation: ff7.exe draws a highlight that moves over the model (0x64dc80, with settings for some
-models chosen by their polygons), and here the model gets brighter for a moment every 100 frames (`Glint`). The
-period, the duration and the peak come from the values that ff7.exe starts with. Not tried in the game.
-
 ## Field: colour fades of the models
 
 `LIGHT` and `KAWIW` are converted: `LIGHT` fades the colour added to a model, as ff7.exe runs it (0x64eef0). Not tried
@@ -327,11 +344,12 @@ scripts give (0x73b320). None of it has been tried in the game.
 
 - The gain of the volumes is interpolated between a few values of the table of ff7.exe, and the side of a sound is
   only heard in mono sounds.
-- The sounds that repeat in the original are played once.
+- The sounds that repeat in the original (audio.fmt) loop from their loop start to the end of the file; the end of
+  the loop in audio.fmt is not used (it is always near the end). Not tried in the game.
 - The volume of the music is full again when a new track starts. That is how it is understood from ff7.exe, which has
   not been checked in every way a track can start.
 - The volumes and pitches of the channels are kept until a script changes them, also between fields.
-- The tempo operations (0xD0 to 0xD2) and the pause ones (0x98 to 0x9D) are not converted. `MUSVT` stops the music.
+- The tempo operations (0xD0 to 0xD2) and the pause ones (0x98 to 0x9D) are not converted, but no field uses them.
 
 ## Field: palette animations
 
@@ -345,21 +363,8 @@ every field (it is assumed that the id is the index of the page in the field pal
 
 ## Field: opcodes that are still not complete
 
-- `KAWAI`: only the operations 7, 8 and 9 are not converted (see below). `SHINE` is an approximation.
-- `CMUSC` changes the music at once. The original fades the current music out and the new one in (the fade parameters are in the call, see `change_map_music`). A change without fades is played once so the `CHMST` loops that wait for it end, which is what the inns need, but a change that should stay would be played once too.
-- `SLIP` is implemented for the player only, as "do not slide along the wall when the move is blocked".
-- Scripts that read the Cancel button (key 64) also see it pressed while the "run" key is held (see `EntityManager::IsKeyOn`).
-
-## Field: opcodes that are not converted
-
-They show as `UNIMPLMENTED INSTRUCTION` comments in the generated scripts.
-
-- Looks of the models: the operations 7, 8 and 9 of `KAWAI` (`Unknown07`, `Unknown08` and `Unknown09`, 57 uses in
-  a few fields: kuro_3, blackbg1, blue_2, trnad_4, ujunon2, del3, qa, ujunon3 and ujunon5). They are animated
-  changes of the colours of the vertices of the model (0x64ea90 and 0x644e00). `Unknown08` and `Unknown09` take a
-  light direction, project the model with the matrices of its bones and have special cases for six fields
-  (0x639af5), so they may be shadows or reflections, for example of the dolphin in ujunon2, ujunon3 and ujunon5. That
-  is a guess. `Unknown03` and `Unknown05` are not used by any field.
+- `SHINE` is an approximation, which is kept.
+- `CMUSC` runs an AKAO operation with the track (0x613b13). The fields use 0x14, which plays it (the jingle of the inns, played once so the `CHMST` loops that wait for it end), and 0x18, which changes the music with a fade (jtemplb, jtemplc and kuro_82). The fade is taken from ff7.exe but not tried in the game, and the time is taken as frames at 60 per second.
 
 ## Field: windows, background, music and script opcodes
 
@@ -389,21 +394,19 @@ as a victory.
 ## Field: game logic opcodes
 
 `2BYTE`, `SIN`, `COS`, `HPU`, `HPD`, `MPU`, `MPD`, `HMPMAX1` to `HMPMAX3`, `GETDIR`, `PGTDR`, `PXYZI`, `GETPC` and
-`GAMEOVER` are converted as the handlers of ff7.exe do, but they have not been tried in the game.
-
-After a `GAMEOVER` only the script that ran it stops: the rest of the field goes on behind the screens until
-another map is loaded, while ff7.exe leaves the field.
+`GAMEOVER` are converted as the handlers of ff7.exe do. Only `GAMEOVER` has been tried in the game (2026-12-11).
 
 ## Field: movement opcodes
 
 `PMOVA`, `PDIRA`, `PTURA`, `TURN`, `TURNW`, `ANIMB`, `CCANM` and `FCFIX` are converted, and `TURA` was fixed (its
 frames and its way to turn were swapped). None of this has been tried in the game.
 
-- `CCANM` changes the animation of the entity that runs it. ff7.exe changes the one of the controlled character,
-  whichever it is.
+- `CCANM` changes the animations of the entity the player controls, as ff7.exe does, but the animation is named from
+  the model of the entity that runs it (the same one in the fields that use it).
 - `FCFIX`: where ff7.exe reads the flag has not been found. That it keeps the direction until the next walk is taken
   from its name and from how `CMOVE` and `MOVE` set and clear it.
-- The speed of the animation of `CCANM` is not used.
+- `SLIP` is a flag of each line: near an enabled one with it on, the step of the player has 2 tries to slide along a
+  wall instead of 16 (0x637a2b, 0x636eaf). Not tried in the game.
 
 ## Field: instructions that are silently commented out
 
@@ -413,7 +416,7 @@ frames and its way to turn were swapped). None of this has been tried in the gam
 ## Minigames
 
 Only the motorbike chase (0) has a first version (`src/modules/minigame`), the others are skipped: chocobo race (1),
-snowboard (2 and 6), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
+snowboard (2 and 6, in progress), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
 
 ### Motorbike chase
 
@@ -490,8 +493,9 @@ Found playing the story route (2026-12-09), to do:
 
 The codes for numbers in columns (`FE E1`), hexadecimal numbers (`FE DF`), texts kept in the variables (`FE E2`) and
 characters of the same width (`FE E9`) are converted as ff7.exe reads them, but they have not been tried in the game.
-`FE DA` (flash) and `FE DB` (rainbow) are still ignored. Some debug texts show `[MISSING CHAR ..]`, and the font has
-no glyph for the marks around "FIN" (`5E`).
+`FE DA` (flash) and `FE DB` (rainbow) follow the rules of ff7.exe (0x6dd82a), counted at 30 frames a second, which is
+not verified; only rainbow is used (games_1, fship_25, jetin1). The characters after 'z' are written with the glyphs
+of the font; `E6` in one debug text has none.
 
 ## Field: colne_3, the guards can trap the player
 
@@ -501,12 +505,6 @@ and then to SOTCH. Their speed was measured (about 0.22 units/s against 0.7 of t
 they should not catch a moving player, but the player has been trapped a couple of times in the game
 (probably surrounded by solid models). Left as is. If it is looked at again: check how the player
 collides with several solid NPCs that stop around it (`WalkmeshMovement::CheckSolidCollisions`).
-
-## Field: pillar_3, Ren not visible (to test)
-
-The model of Ren was invisible. The probable cause (an instant `OFST` did not cancel a running smooth
-offset, so Ren stayed 4 units away) was fixed in `Entity::ScriptOffsetToPosition`, but it has not been
-tested in the game. Check the helicopter intro of pillar_3 and that Ren appears and jumps down.
 
 ## Fonts: possible improvements
 
@@ -555,7 +553,9 @@ them. All formations were played with their real AI scripts in a simulation outs
 
 ## Field: ending credits
 
-The field menu 5 (`ending_credits` in `field.lua`) does nothing.
+The field menu 5 (`ending_credits` in `field.lua`) does nothing. las4_0 opens it after the last battle (925). The
+data of the credits is in data/cd/cr_us.lgp: the staff list (people.bin), its fonts (font*.tex), and the images of the
+opening credits (name*, ff7logo*, opback*). ff7.exe runs it as a module of its own, not reversed yet.
 
 ## Menus: not checked in the game
 
@@ -576,6 +576,36 @@ These passed only tests outside the game:
 - The names given to the chocobos are left in the field variables, but whether they are shown anywhere has not been
   checked.
 - The shop seems to play the sound 264 of ff7.exe, and the engine plays another one. Not checked.
+
+### Snowboard
+
+Taken from ff7.exe (code at 0x718000 to 0x736fff), `modules/minigame/Snowboard*` and the installer's `SnowboardExe`,
+`SnowboardObjects` and `SnowboardModels`. Started by the MINIGAME opcode (2 story, 6 Gold Saucer). Not tried in game
+yet: the tipping, flying and breaking objects, the objects that start when the rider comes near, the ranking times
+and the pause menus (the autopilot only checks that they run). Missing:
+- The sounds of the rider (the surface loop of 0x722a64 by the table 0x947cb8, the landing and steps of 0x722930)
+  and the music (commands 0xba, 0xb8, 0xbc and 0xc0 at the start 0x7192af, 0xa7 and 0xa0 at the goal, 0x98 and 0x99 of
+  the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
+- The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
+  chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
+- The end of the story (0x71a708, 0x71a855): ff7.exe fades with the rider still moving, ours ends at once. Whatever
+  the story sets after the race has not been found (no variables or GP are written by the snowboard code).
+- The objects whose trigger distance is not the same on every side (732c6c, only when fast), the random hopping
+  (72dcbb, loops a 49-frame sample) and the walking animals (72b8a5, 72c073, 72c349, 72c8be, 72cb94): no course uses
+  the animals. The objects that break into pieces record the pieces the exe makes while one track plays, no more.
+- The poses of the rider blend close to ff7.exe's, not the same. The Gold Saucer rider comes from the field variable
+  Banks[11][127] (2 and 8 choose the others); not checked against a playthrough. The best times, the rankings and the
+  totals are saved in `user/snowboard.lua`, not in the savemap where ff7.exe keeps them (0xdb2134).
+
+## Menus and begin menu: estimates
+
+- The magic menu casts with All on the whole party with the left arrow. In the menu there is no limit on the uses of All
+  and it costs the normal MP: from memory of the game, not checked in ff7.exe.
+- The entries of the debug windows of the begin menu (Fields, World Map, Battles, Mini games) use values that were
+  estimated: the story counters of the fields and of the world map places, the vehicles placed by an offset from the
+  player (they may land on water or a mountain), the levels of the party for each battle and the music of each minigame
+  (the Gold Saucer snowboard asks for track 65 with command 0x10, read as "play music"). Only a few were opened in the game.
+  Battles has few entries because few battle ids are known to be right.
 
 ## Android: open points
 - Battery use has not been measured.

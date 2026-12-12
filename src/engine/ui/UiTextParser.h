@@ -28,7 +28,8 @@
  * The elements it knows are: colour (value), pause_ok, pause (time, in frames of the game),
  * next_page, timer, variable (name, width, format), stored_text (offset, length), fixed_width,
  * character (id), party (pos), include (name) and image (sprite). The contents of the elements are
- * read too. Each fixed_width starts or ends the characters of the same width.
+ * read too. Each fixed_width starts or ends the characters of the same width, each flash the
+ * characters that flash and each rainbow the ones that go through the colours.
  */
 class UiTextParser{
 
@@ -105,6 +106,30 @@ class UiTextParser{
          */
         static Ogre::UTFString FormatVariable(const Ogre::UTFString& value, const TextChar& mark);
 
+        /**
+         * Gives the colour a character is drawn with, as ff7.exe does for the flashing and the
+         * rainbow characters.
+         *
+         * The colours of the texts are numbered from 0 (grey) to 7 (white). A rainbow character
+         * takes the colour ((frame / 4) - index) % 8. A flashing one has its colour for 4 frames
+         * and is grey for 4, or hidden if it is grey.
+         *
+         * @param[in] character The character.
+         * @param[in] index Position of the character in the text.
+         * @param[in] frame Frames (30 each second) the text has been shown.
+         * @param[out] colour The colour to draw the character with.
+         * @return False if the character is not drawn in this frame.
+         */
+        static bool EffectColour(
+          const TextChar& character, const unsigned int index, const unsigned int frame,
+          Ogre::ColourValue& colour
+        );
+
+        /**
+         * The colours of the texts, from 0 (grey) to 7 (white), as the installer writes them.
+         */
+        static const Ogre::ColourValue TEXT_COLOURS[8];
+
     private:
 
         /**
@@ -158,4 +183,14 @@ class UiTextParser{
          * Whether the characters that are being added have the same width.
          */
         bool fixed_width_;
+
+        /**
+         * Whether the characters that are added flash.
+         */
+        bool flash_;
+
+        /**
+         * Whether the characters that are added go through the colours.
+         */
+        bool rainbow_;
 };

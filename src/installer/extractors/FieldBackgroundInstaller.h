@@ -88,6 +88,16 @@ class FieldBackgroundInstaller{
         static void WriteCamera(const VGears::FLevelFilePtr& field, const float scale, TiXmlElement& background);
 
         /**
+         * Writes how the background layers 2 and 3 move: their size, the scroll they start with
+         * and how much they move with the camera, from the triggers section. The sizes and scrolls
+         * are in pixels of the virtual screen.
+         *
+         * @param[in] field The field.
+         * @param[out] background The background element.
+         */
+        static void WriteLayers(const VGears::FLevelFilePtr& field, TiXmlElement& background);
+
+        /**
          * Creates the element of a tile.
          *
          * @param[in] sprite The tile.

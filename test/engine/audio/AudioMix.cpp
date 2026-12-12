@@ -32,7 +32,9 @@ BOOST_AUTO_TEST_CASE(TestAudioMixValues){
 BOOST_AUTO_TEST_CASE(TestAudioMixRamp){
     AudioMix::Ramp ramp(127.0f);
     BOOST_CHECK(!ramp.Update(1.0f));
+    BOOST_CHECK(!ramp.IsMoving());
     ramp.Set(27.0f, 2.0f);
+    BOOST_CHECK(ramp.IsMoving());
     BOOST_CHECK(ramp.Update(1.0f));
     BOOST_CHECK_CLOSE(ramp.Get(), 77.0f, 0.01f);
     BOOST_CHECK(ramp.Update(5.0f));

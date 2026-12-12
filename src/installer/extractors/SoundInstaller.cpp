@@ -47,7 +47,9 @@ int SoundInstaller::InstallSoundsInit(){
         std::cerr << "MediaDataInstaller: could not find data/sound/audio.dat in the selected game data."
                   << std::endl;
     }
-    else if (SfxDumpConvert(fmt_path->c_str(), data_path->c_str(), sound_dir.c_str()) != 0){
+    else if (SfxDumpConvert(
+      fmt_path->c_str(), data_path->c_str(), sound_dir.c_str(), loop_starts_.data()
+    ) != 0){
         std::cerr << "MediaDataInstaller: failed to convert FFVII sound effects."
                   << std::endl;
     }
@@ -93,6 +95,8 @@ void SoundInstaller::WriteSoundIndex(){
         std::unique_ptr<TiXmlElement> xml_sound(new TiXmlElement("sound"));
         xml_sound->SetAttribute("file_name", path);
         xml_sound->SetAttribute("name", id);
+        if (id < loop_starts_.size() && loop_starts_[id] >= 0)
+            xml_sound->SetDoubleAttribute("loop", loop_starts_[id]);
         container->LinkEndChild(xml_sound.release());
         // If there is a friendly name for this sound, add another entry
         const auto found = names.find(id);
@@ -101,6 +105,8 @@ void SoundInstaller::WriteSoundIndex(){
             xml_sound_name->SetAttribute("file_name", path);
             xml_sound_name->SetAttribute("name", found->second->name);
             xml_sound_name->SetAttribute("description", found->second->description);
+            if (id < loop_starts_.size() && loop_starts_[id] >= 0)
+                xml_sound_name->SetDoubleAttribute("loop", loop_starts_[id]);
             container->LinkEndChild(xml_sound_name.release());
         }
     }

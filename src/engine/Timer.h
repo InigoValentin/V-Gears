@@ -97,7 +97,7 @@ class Timer : public Ogre::Singleton<Timer>{
         /**
          * Retrieves the play time of the game.
          *
-         * It is the real time that passed, whatever the game is doing, since it was last set.
+         * It is the game time that passed since it was last set: it follows the game speed, and stops when the game is paused with F5.
          *
          * @return Time played, in seconds.
          */

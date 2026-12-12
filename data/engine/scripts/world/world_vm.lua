@@ -56,6 +56,24 @@ WorldVM.apply_debug_variables = function()
     for address, value in pairs(variables.special or {}) do WriteSpecial(address, value) end
 end
 
+--- The bits of the submarine that the player has: 6787 the blue one, 6802 the red one (Junon writes one of them).
+local BLUE_SUBMARINE_BIT, RED_SUBMARINE_BIT = 6787, 6802
+
+local story_read_bit = ReadBit
+
+--- Reads a bit of the game variables. Under the water the player is always in a submarine, which V-Gears gives
+-- even if the story hasn't (the vehicles of the module don't depend on the story yet): then it is the blue one,
+-- so that the scripts of WM2, which only load the submarine for one of the bits, have its events (the Gelnika,
+-- the Key to the Ancients). The variables don't change.
+ReadBit = function(bit_address)
+    local value = story_read_bit(bit_address)
+    if bit_address == BLUE_SUBMARINE_BIT and value == 0 and WorldVM.map_id == 1
+      and story_read_bit(RED_SUBMARINE_BIT) == 0 then
+        return 1
+    end
+    return value
+end
+
 --- Gets the situation of the models of a map.
 -- WorldMapDebug.situation[map] has priority, for testing.
 -- @param map_id Map of the module (0 WM0, 1 WM2, 2 WM3).
@@ -410,6 +428,7 @@ WorldVM.place_models = function(map_id)
                 local entity_name = "WorldMap" .. model.name .. "_" .. model_type
                 if model.altitude then world_map_module:set_entity_altitude(entity_name, model.altitude) end
                 local entity = entity_manager:get_entity(entity_name)
+                if entity ~= nil and model.solid == false then entity:set_solid(false) end
                 if entity ~= nil and entity:get_animation_count() > 0 then
                     entity:set_default_animation_index(model.animation or 0)
                     entity:play_animation_index(model.animation or 0)
@@ -655,6 +674,7 @@ end
 -- the module if the script doesn't say (their last position is not saved yet).
 -- @param map_id Map of the module (0 WM0, 1 WM2, 2 WM3).
 WorldVM.prepare = function(map_id)
+    WorldVM.map_id = map_id
     WorldVM.apply_debug_variables()
     -- The speeds of walking and of each vehicle (world_settings.lua).
     if WorldMapSettings and WorldMapSettings.speed then

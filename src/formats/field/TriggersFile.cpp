@@ -147,6 +147,8 @@ namespace VGears{
         ReadInt16(stream, data->bg_layer3_height);
         ReadInt16(stream, data->bg_layer4_width);
         ReadInt16(stream, data->bg_layer4_height);
+        for (s16& scroll : data->bg_layer_scroll) ReadInt16(stream, scroll);
+        for (s16& parallax : data->bg_layer_parallax) ReadInt16(stream, parallax);
         stream->read(data->unknown.data(), data->unknown.size());
         for (size_t i = 0; i < data->doors.size(); i ++){
             TriggersFile::Gateway& exit = data->doors[i];

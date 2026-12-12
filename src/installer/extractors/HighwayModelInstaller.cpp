@@ -25,7 +25,7 @@
 #include <algorithm>
 #include "HighwayModelInstaller.h"
 
-void HighwayModelInstaller::Install(WorldArchive& archive, const HighwayExe::Tables& exe){
+void HighwayModelInstaller::Install(WorldArchive& archive, const HighwayExe::Tables& exe, const HighwayHud::Hud* hud){
     exe_ = exe;
     WorldModelInstaller::Install(archive);
     std::map<std::string, std::vector<u8>> files;
@@ -52,7 +52,8 @@ void HighwayModelInstaller::Install(WorldArchive& archive, const HighwayExe::Tab
         );
         ConvertPieces(data);
         ConvertRoadTextures();
-        const std::string script = HighwayData::ToLua(data, exe_);
+        std::string script = HighwayData::ToLua(data, exe_);
+        if (hud != nullptr) script += "HighwayData.hud = " + ConvertHud(*hud) + "\n";
         std::ofstream out(ModelsDir() + "highway.lua");
         out << script;
         if (!out) throw std::runtime_error("Could not write highway.lua");
@@ -101,6 +102,24 @@ void HighwayModelInstaller::ConvertRoadTextures(){
             }
         }
     }
+}
+
+std::string HighwayModelInstaller::ConvertHud(const HighwayHud::Hud& hud){
+    std::map<std::string, std::pair<int, int>> sizes;
+    for (const std::vector<std::string>* textures : {&hud.story_textures, &hud.arcade_textures}){
+        for (const std::string& name : *textures){
+            if (sizes.count(name) > 0) continue;
+            try{
+                TexFile texture(TempDir() + name + ".tex");
+                texture.SavePng(data_dir_ + "ui/images/highway/" + name + ".png", 0);
+                sizes[name] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
+            }
+            catch (const std::exception& ex){
+                std::cerr << "[ERROR] Texture export failed for " << name << ".tex: " << ex.what() << std::endl;
+            }
+        }
+    }
+    return HighwayHud::ToLua(hud, sizes, "highway/");
 }
 
 void HighwayModelInstaller::PrepareMesh(const Ogre::MeshPtr& mesh) const{
