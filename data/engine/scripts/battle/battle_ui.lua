@@ -679,7 +679,7 @@ UiContainer.BattleUi = {
                             if self.cursor_target_v == 1 then
                                 if self.first_target == 1 then
                                     -- Scroll to the bottom, set  cursor in last
-                                    self.first_target = #self.target_enemies - 4
+                                    self.first_target = #self.target_enemies - 3
                                     self.cursor_target_v = 4
                                     audio_manager:play_sound("Cursor")
                                     self:populate_target_list()
@@ -720,7 +720,7 @@ UiContainer.BattleUi = {
                         -- Enemies
                         if #self.target_enemies > 4 then
                             if self.cursor_target_v == 4 then
-                                if self.first_target + 4 == #self.target_enemies then
+                                if self.first_target + 3 >= #self.target_enemies then
                                     -- Scroll to the top, set  cursor in first
                                     self.first_target = 1
                                     self.cursor_target_v = 1
@@ -1504,6 +1504,7 @@ UiContainer.BattleUi = {
             self:update_animations(now)
             if self.window_state == "victory" and now >= self.victory_deadline then self:show_results() end
             UiContainer.BattleResults:update(now)
+            self:update_target_cursors()
             UiContainer.BattleFx:update(now)
             self:update_deaths()
             self:update_hides(now)
@@ -1541,6 +1542,7 @@ UiContainer.BattleUi = {
         if self:update_escape(now, delta) then return end
         self:update_animations(now)
         self:update_following()
+        self:update_target_cursors()
         UiContainer.BattleFx:update(now)
         self:update_deaths()
         self:update_hides(now)
@@ -7108,6 +7110,66 @@ UiContainer.BattleUi = {
         for i = 1, 4 do
             ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllLeft.CursorAllLeft" .. tostring(i)):set_visible(i <= left)
             ui_manager:get_widget("BattleUi.Container.Bottom.Target.CursorAllRight.CursorAllRight" .. tostring(i)):set_visible(i <= right)
+        end
+    end,
+
+    --- Height over the ground, in scene units, where the cursors of the targets point at, and how far to the left of the
+    -- combatant they are (the same as the pointer of Roulette).
+    TARGET_CURSOR_HEIGHT = 1.0,
+    TARGET_CURSOR_LEFT = 44,
+
+    --- Number of cursors of the BattleFx screen (Target1, Target2...).
+    TARGET_CURSORS = 8,
+
+    --- Gets the combatants that the target window has selected: a list of {side, index}.
+    get_selected_targets = function(self)
+        local options = self.target_options
+        local list = {}
+        if options == nil then return list end
+        local function add_enemies()
+            for _, index in ipairs(self.target_enemies or {}) do table.insert(list, {Battle.TargetGroup.ENEMIES, index}) end
+        end
+        local function add_party()
+            for index = 1, #self.party do table.insert(list, {Battle.TargetGroup.PARTY, index}) end
+        end
+        local fixed = options.fixed_row == 1
+        if not fixed and (options.all_rows == 1 or options.random == 1) then
+            add_enemies()
+            add_party()
+            return list
+        end
+        local on_enemies = self.cursor_target_h == 1
+        if fixed then on_enemies = options.default_enemy == 1 end
+        if self.target_type == Battle.TargetType.GROUP then
+            if on_enemies then add_enemies() else add_party() end
+        elseif on_enemies then
+            local index = (self.target_enemies or {})[self.cursor_target_v + self.first_target - 1]
+            if index ~= nil then table.insert(list, {Battle.TargetGroup.ENEMIES, index}) end
+        elseif self.party[self.cursor_target_v] ~= nil then
+            table.insert(list, {Battle.TargetGroup.PARTY, self.cursor_target_v})
+        end
+        return list
+    end,
+
+    --- Draws a cursor over each combatant that the target window has selected, and hides them if it isn't open.
+    update_target_cursors = function(self)
+        local selected = {}
+        if self.window_state == "target" and self.ending ~= true and not self.menus_hidden then
+            selected = self:get_selected_targets()
+        end
+        for i = 1, self.TARGET_CURSORS do
+            local widget = ui_manager:get_widget("BattleFx.Target" .. tostring(i))
+            local target = selected[i]
+            local entity = target ~= nil and self:get_entity(target[1], target[2]) or nil
+            if entity ~= nil then
+                local x, y, z = entity:get_position()
+                local ux, uy = camera_manager:project_to_ui(x, y, z + self.TARGET_CURSOR_HEIGHT)
+                widget:set_x(0, ux - self.TARGET_CURSOR_LEFT)
+                widget:set_y(0, uy - 12)
+                widget:set_visible(true)
+            elseif widget:is_visible() then
+                widget:set_visible(false)
+            end
         end
     end,
 

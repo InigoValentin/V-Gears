@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Battle
+- The target window of the battle is wider: both columns fit names of 11 characters, so the enemy names no longer overlap the ones of the party. The list of enemies scrolls when there are more than four, and it could never reach the last one before. The targets selected in the window have a cursor over them in the scene (all of them when the whole group is selected).
 - The story and boss battles can't be escaped from: Reno, Air Buster, Aps, Rufus and the other battles whose scene has an escape counter of 9 or more (the random battles have 1 to 3). This rule comes from the data, not from ff7.exe. The scene flag only marked the Weapons and a few more.
 
 - The queue of actions in battle has priorities: the counters go first, then the limits, then the rest in the order they were chosen. A limit is executed as soon as the action in progress ends, and not after everyone who had chosen before. The rule is not read from ff7.exe, whose queue is a plain one.
