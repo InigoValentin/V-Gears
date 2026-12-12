@@ -24,8 +24,10 @@
 void EntityManager::UpdateField(){
     // Update all entity scripts
     ScriptManager::getSingleton().Update(ScriptManager::ENTITY);
-    // The player is walking if there is a move set by the input.
-    const bool walked = player_entity_ != nullptr && player_move_ != Ogre::Vector3::ZERO;
+    // The player is walking if there is a move set by the input and the player is on the walkmesh: the
+    // directional keys also climb the ladders and can be held in a jump, and that is not walking.
+    bool walked = player_entity_ != nullptr && player_move_ != Ogre::Vector3::ZERO
+      && (player_entity_->GetState() == Entity::WALKMESH || player_entity_->GetState() == Entity::NONE);
     if (walked) ApplyPlayerInput();
 
     for (unsigned int i = 0; i < entity_.size(); ++ i){
@@ -44,6 +46,8 @@ void EntityManager::UpdateField(){
       && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
     ) SetNextScrollStep();
     background_2d_.Update();
+    // A walk that ended in a ladder or a jump is not one.
+    if (walked && player_entity_->GetState() != Entity::WALKMESH) walked = false;
     // This can start a battle and change the module, so it's the last thing to do.
     encounters_.Update(player_entity_, player_lock_, walked);
     // The movie follows the speed of the game, so the scenes that are timed with it stay in sync.

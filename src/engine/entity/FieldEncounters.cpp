@@ -102,8 +102,9 @@ void FieldEncounters::Update(const Entity* player, const bool player_locked, con
       = last_position_valid_ ? (position - last_position_).length() : 0.0f;
     last_position_ = position;
     last_position_valid_ = true;
-    // Only walking counts: not scripted movements, and not jumps to another place.
-    if (!walked || player_locked || distance > 2.0f) return;
+    // Only walking counts: not scripted movements, not jumps to another place, and not pushing against a wall
+    // without moving.
+    if (!walked || player_locked || distance > 2.0f || distance < 0.0001f) return;
     if (!active_ || tables_.empty()) return;
     auto found = tables_.find(table_);
     if (found == tables_.end()) return;
