@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+Changes since 1.0.0. Most of the work went into the battles (the camera, the lights, the reels and the rules of the
+original), the fields (scripts, background layers, sound, text and many fixes), the world map camera and the snowboard
+minigame, plus the fixes found playing the game from the start on a phone.
 
 ### Battle
 - The character that is choosing an action has a marker over their head, as in the original: a yellow pyramid upside down that turns and floats. It is made of triangles every frame, with no model. The dynamic meshes of the battle use the colours of their vertices with no texture too (also on Android).
