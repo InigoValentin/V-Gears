@@ -27,6 +27,8 @@
 
 ### Fields
 
+- Loading a game while the player is the dressed Cloud of Wall Market, the camera pointed at the hidden Cloud and didn't follow him until the next map. The load took the player entity before the scripts of the field changed it; it takes it after, and puts the saved position and the camera on it.
+- The player stands normally after walking when the model has no Idle animation (the dressed Cloud of Wall Market stood running in place after moving). The stand animation is only set back when the model has it, and the default one of the script stays otherwise.
 - The rooms seen through the keyholes of the Honey Bee Inn (the Peek of the corridor) are no longer black. The fades of type 1 and 2 with a grey that is not near black or white subtracted four times the inverse of the colour, so every grey under 192 left the screen black, and only the flashes showed it. ff7.exe uses the inverse as it is for those colours (0x61deb5), and the extremes are as before. The mask of the keyhole is fixed to the screen, so the offset of the view (VWOFT) doesn't move it any more: a layer is moved by the offset as much as it follows the camera. It was 100 pixels low and showed the room in a band over it.
 - The semitransparent models (the Cloud of the rooms of the Honey Bee Inn) are seen. They didn't write the depth, so the layers of the background, that are drawn after the models, covered them completely.
 - The party members that split (SPLIT) end facing the direction of the script. The directions were converted as coordinates, so Aerith did not face the old man that she talks to in the restaurant of Wall Market (data version 37).

@@ -135,9 +135,12 @@ void EntityManager::UpdateWalkingEntity(Entity* entity){
     // The scripts set the animation of a scene as the default one (DFANM) and don't set it back,
     // but the player stands normally again as soon as they walk in the original game (blin67_3,
     // where Cloud ends the scene crouched).
+    // A model without the stand animation (the dressed Cloud of Wall Market has no Idle) keeps the
+    // default one of its script, as it is the one it stands with.
     if (
       moved && !player_lock_ && player_entity_ == entity
       && entity->GetDefaultAnimationName() != entity->GetStandAnimationName()
+      && entity->HasAnimation(entity->GetStandAnimationName())
     ){
         entity->ScriptSetDefaultAnimation(entity->GetStandAnimationName().c_str());
     }

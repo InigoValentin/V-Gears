@@ -728,6 +728,14 @@ class Entity{
         virtual unsigned int GetAnimationCount() const;
 
         /**
+         * Gets if the entity has an animation.
+         *
+         * @param[in] animation The name of the animation.
+         * @return True if it has it. The entities without a model have none.
+         */
+        virtual bool HasAnimation(const Ogre::String& animation) const;
+
+        /**
          * Gets the name of an animation by its position, in the order they were added to the model.
          *
          * @param[in] index Position of the animation, starting at 0.
