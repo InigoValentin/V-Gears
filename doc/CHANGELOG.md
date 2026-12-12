@@ -23,6 +23,7 @@
 ### Fields
 
 - The countdown timer and the play time follow the game speed (F3, F4 and F5) as the rest of the game: they counted the real time, so speeding the game up did not make them go faster, and pausing it did not stop them.
+- The random encounters only count the steps of the player walking on the walkmesh, as in the original: they no longer happen while climbing a ladder or jumping with the directional keys held, or pushing against a wall without moving.
 - The characters that join the party show in the PHS, in the shops and in the menus, as in ff7.exe: setting the party and adding a character (PRTYP, PRTYE, SPTYE) make them available. Before, only the ones the scripts showed with MMBUD did, so in the first shop only Tifa appeared.
 - The countdown of a scene does not appear in the dialogs of the next maps: the window that showed it kept being the timer after the field changed, and the time was drawn over any dialog that used the same window.
 - The far background layers (2 and 3) move as in ff7.exe: each one by its own parallax, from the triggers section of the field (0 in crater_1 and hill, where they stay still, 256 in junonl2, where they move with the camera), plus the scroll of BGSCR, which was 16 times too slow, and they repeat with their size. The layer of each tile was written by the installer but not read, so every layer moved with the rest.
