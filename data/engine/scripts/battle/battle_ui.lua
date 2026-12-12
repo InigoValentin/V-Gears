@@ -2846,9 +2846,11 @@ UiContainer.BattleUi = {
         if attack.target.default_multiple == 1 or (action.attack_id == nil and (action.command == 24 or action.command == 26)) then return true end
         local member = self.party[action.actor]
         if action.links ~= nil and (action.links.all or 0) > 0 and attack.target.toggle_multiple == 1 then
-            local used = member.all_used[action.attack_id] or 0
+            -- The uses belong to the materia the All is linked to, so all its spells share them.
+            local group = action.links.all_group or action.attack_id
+            local used = member.all_used[group] or 0
             if used < action.links.all then
-                member.all_used[action.attack_id] = used + 1
+                member.all_used[group] = used + 1
                 return true
             end
         end
@@ -7013,7 +7015,7 @@ UiContainer.BattleUi = {
         if entry.item_id == nil and target_data.toggle_multiple == 1 then
             local member = self.party[self.current_character_window]
             local all = entry.links ~= nil and (entry.links.all or 0) > 0
-              and (member.all_used[entry.attack_id] or 0) < entry.links.all
+              and (member.all_used[entry.links.all_group or entry.attack_id] or 0) < entry.links.all
             local options = {}
             for key, value in pairs(target_data) do options[key] = value end
             options.default_multiple = 0
@@ -7873,6 +7875,8 @@ UiContainer.BattleUi = {
             if other.id == spell.id then
                 -- The summons also keep the most times of both materia.
                 if spell.times ~= nil then other.times = math.max(other.times or 0, spell.times) end
+                -- The uses of All are the ones of the materia that gives the most.
+                if (spell.all or 0) > (other.all or 0) then other.all_group = spell.all_group end
                 for _, key in ipairs({"all", "mp_turbo", "hp_absorb", "mp_absorb", "quadra", "added_cut", "steal_as_well"}) do
                     other[key] = math.max(other[key] or 0, spell[key] or 0)
                 end
@@ -7997,6 +8001,7 @@ UiContainer.BattleUi = {
                                         id = given.id,
                                         times = given.times,
                                         all = links.all,
+                                        all_group = e .. ":" .. m,
                                         quadra = links.quadra,
                                         mp_turbo = links.mp_turbo,
                                         mp_absorb = links.mp_absorb,
@@ -8013,6 +8018,7 @@ UiContainer.BattleUi = {
                                     local magic = {
                                         id = spell,
                                         all = links.all,
+                                        all_group = e .. ":" .. m,
                                         quadra = links.quadra,
                                         mp_turbo = links.mp_turbo,
                                         mp_absorb = links.mp_absorb,
