@@ -34,6 +34,7 @@
 
     <!-- Motorbike chase -->
     <screen file_name="ui/highway/highway_hud.xml" />
+    <screen file_name="ui/snowboard/snowboard_hud.xml" />
 
     <!-- Game over screen -->
     <screen file_name="ui/game_over/game_over.xml" />

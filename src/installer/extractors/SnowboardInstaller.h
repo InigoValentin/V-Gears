@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 #include <OgreMaterial.h>
+#include "installer/effects/SnowboardObjects.h"
 #include "installer/effects/SnowboardRider.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/SnowboardExe.h"
@@ -49,9 +50,11 @@ class SnowboardInstaller{
          * @param[in] archive The archive of the minigame.
          * @param[in] exe What the minigame takes from ff7.exe.
          * @param[in] riders The riders posed by ff7.exe, or none if they couldn't be read.
+         * @param[in] objects The objects of the courses made by ff7.exe, or none if they couldn't be read.
          */
         void Install(
-          WorldArchive& archive, const SnowboardExe::Tables& exe, const std::vector<SnowboardRider::Rider>& riders
+          WorldArchive& archive, const SnowboardExe::Tables& exe, const std::vector<SnowboardRider::Rider>& riders,
+          const SnowboardObjects::Objects* objects
         );
 
     private:

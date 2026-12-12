@@ -41,7 +41,8 @@ SnowboardInstaller::SnowboardInstaller(const std::string& data_dir): data_dir_(d
 std::string SnowboardInstaller::OutputDir() const{return data_dir_ + "minigame/snowboard/";}
 
 void SnowboardInstaller::Install(
-  WorldArchive& archive, const SnowboardExe::Tables& exe, const std::vector<SnowboardRider::Rider>& riders
+  WorldArchive& archive, const SnowboardExe::Tables& exe, const std::vector<SnowboardRider::Rider>& riders,
+  const SnowboardObjects::Objects* objects
 ){
     exe_ = exe;
     try{
@@ -66,9 +67,14 @@ void SnowboardInstaller::Install(
             rider_script << SnowboardRider::ToLua(riders);
             if (!rider_script) std::cerr << "[ERROR] Could not write snowboard_riders.lua" << std::endl;
         }
+        if (objects != nullptr){
+            std::ofstream object_script(OutputDir() + "snowboard_objects.lua");
+            object_script << SnowboardObjects::ToLua(*objects);
+            if (!object_script) std::cerr << "[ERROR] Could not write snowboard_objects.lua" << std::endl;
+        }
         if (untextured_ > 0){
             std::cerr << "[WARNING] " << untextured_ << " triangles of the snowboard models have no texture"
-              " (the balloons, which ff7.exe loads in another way)" << std::endl;
+              << std::endl;
         }
     }
     catch (const std::exception& ex){
@@ -86,6 +92,11 @@ void SnowboardInstaller::ConvertTextures(WorldArchive& archive){
             TexFile texture(archive.Open(entry));
             texture.SavePng(OutputDir() + TextureFile(base), 0);
             sizes_[base] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
+            // The font of the texts over the race, the window of the result and its pictures are images of the
+            // interface too.
+            bool interface = base == exe_.hud.texture || base == exe_.results.window_texture;
+            for (const SnowboardExe::Picture& picture : exe_.results.pictures) interface |= base == picture.texture;
+            if (interface) texture.SavePng(data_dir_ + "ui/images/snowboard/" + base + ".png", 0);
         }
         catch (const std::exception& ex){
             std::cerr << "[ERROR] Texture export failed for " << name << ": " << ex.what() << std::endl;
@@ -138,9 +149,11 @@ void SnowboardInstaller::ConvertModels(const TmdFile& tmd, const std::string& pr
                             manual.colour(Ogre::ColourValue(colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f));
                         }
                         if (textured){
-                            manual.textureCoord(Ogre::Vector2(
-                              (entry.second.x[i] + 0.5f) / size.first, (entry.second.y[i] + 0.5f) / size.second
-                            ));
+                            const std::array<std::array<float, 2>, 3> places = SnowboardModels::Normalise(
+                              triangle, entry.second, exe_.textures, exe_.places, size.first, size.second,
+                              prefix == "gs"
+                            );
+                            manual.textureCoord(Ogre::Vector2(places[i][0], places[i][1]));
                         }
                         manual.index(index ++);
                     }

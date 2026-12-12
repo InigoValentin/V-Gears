@@ -22,6 +22,7 @@
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
+#include "engine/audio/AudioManager.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
@@ -57,6 +58,7 @@ namespace VGears{
 
     void SnowboardModule::Clear(){
         course_.Clear();
+        course_objects_.Clear();
         ride_constants_ = SnowboardRide::Constants();
         ride_tables_ = SnowboardRide::Tables();
         rider_ = SnowboardRide::Rider();
@@ -64,6 +66,23 @@ namespace VGears{
         pole_ = 0;
         pole_points_.clear();
         sky_settings_ = SnowboardSky::Settings();
+    }
+
+    bool SnowboardModule::Restart(){
+        // 0x71a296 starts the race again (0x71c1d5) on the same course.
+        if (!running_ || !riding_) return false;
+        finished_ = false;
+        paused_ = false;
+        time_ = 0;
+        race_time_ = 0;
+        timing_ = false;
+        timed_course_ = 0;
+        frame_ = 0;
+        ride_.Start(static_cast<unsigned int>(std::rand()));
+        course_objects_.Start(models_ == "ev");
+        UpdateObjects();
+        UpdateRide();
+        return true;
     }
 
     bool SnowboardModule::Start(const std::string& models){
@@ -91,11 +110,17 @@ namespace VGears{
         rows_ = 0;
         finished_ = false;
         time_ = 0;
+        race_time_ = 0;
+        timing_ = false;
+        timed_course_ = 0;
+        frame_ = 0;
         riding_ = ride_.SetUp(course_, ride_tables_, ride_constants_, rider_, models_ == "ev")
           && rider_objects_.size() == rider_.poses[0].size();
         if (riding_){
             ride_.Start(static_cast<unsigned int>(std::rand()));
+            course_objects_.Start(models_ == "ev");
             try{
+                CreateObjects();
                 CreateRider();
             }
             catch (const Ogre::Exception& exception){
@@ -146,6 +171,8 @@ namespace VGears{
         for (Ogre::MovableObject* object : objects_) scene->destroyMovableObject(object);
         objects_.clear();
         rider_nodes_.clear();
+        object_nodes_.clear();
+        object_frames_.clear();
         if (root_ != nullptr){
             root_->removeAndDestroyAllChildren();
             scene->destroySceneNode(root_);
@@ -203,9 +230,7 @@ namespace VGears{
         }
     }
 
-    Ogre::Entity* SnowboardModule::CreateModel(
-      const int model, const Ogre::Vector3& position, const Ogre::Quaternion& turn
-    ){
+    Ogre::Entity* SnowboardModule::CreateEntity(const int model){
         std::ostringstream mesh;
         mesh << "snowboard_" << models_ << "_" << std::setw(3) << std::setfill('0') << model << ".mesh";
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
@@ -213,6 +238,13 @@ namespace VGears{
           "SnowboardModel" + std::to_string(models_created_ ++), mesh.str(), RESOURCE_GROUP
         );
         objects_.push_back(entity);
+        return entity;
+    }
+
+    Ogre::Entity* SnowboardModule::CreateModel(
+      const int model, const Ogre::Vector3& position, const Ogre::Quaternion& turn
+    ){
+        Ogre::Entity* entity = CreateEntity(model);
         Ogre::SceneNode* node = root_->createChildSceneNode(position, turn);
         node->attachObject(entity);
         return entity;
@@ -253,6 +285,147 @@ namespace VGears{
         const Ogre::Vector3 right = direction.crossProduct(Ogre::Vector3::UNIT_Y).normalisedCopy();
         camera->setOrientation(Ogre::Quaternion(right, right.crossProduct(direction), -direction));
         sky_.Update(direction);
+    }
+
+    void SnowboardModule::SetObjects(
+      const SnowboardCourseObjects::Rules& rules, const std::vector<int>& track_starts,
+      const std::vector<SnowboardCourseObjects::Object>& objects, const SnowboardCourseObjects::Balloons& balloons,
+      const std::map<int, int>& gates, const std::vector<SnowboardCourseObjects::Motion>& motions
+    ){
+        course_objects_.Clear();
+        course_objects_.SetGates(gates);
+        course_objects_.SetMotions(motions);
+        course_objects_.SetRules(rules);
+        course_objects_.SetTrackStarts(track_starts);
+        course_objects_.SetBalloons(balloons);
+        for (const SnowboardCourseObjects::Object& object : objects) course_objects_.Add(object);
+        course_objects_.MakePieces();
+    }
+
+    void SnowboardModule::CreateObjects(){
+        // ff7.exe has y down: x stays, y and z turn around.
+        const Ogre::Matrix3 flip(1, 0, 0, 0, -1, 0, 0, 0, -1);
+        const SnowboardCourseObjects::Balloons& balloons = course_objects_.GetBalloons();
+        object_nodes_.clear();
+        object_frames_.clear();
+        object_models_.clear();
+        const std::vector<SnowboardCourseObjects::Object>& objects = course_objects_.GetObjects();
+        for (size_t i = 0; i < objects.size(); ++ i){
+            const SnowboardCourseObjects::Object& object = objects[i];
+            object_frames_.emplace_back();
+            object_models_.emplace_back();
+            if (!object.drawn || object.models[0] == 0){
+                object_nodes_.push_back(nullptr);
+                continue;
+            }
+            // A point p of the models is at p * rotation + position: the matrix that turns columns is the
+            // transpose. The rotation may be scaled.
+            const Ogre::Matrix3 turn = flip * object.rotation.Transpose() * flip;
+            Ogre::Vector3 scale;
+            Ogre::Matrix3 rotation;
+            Ogre::Vector3 shear;
+            turn.QDUDecomposition(rotation, scale, shear);
+            Ogre::SceneNode* node = root_->createChildSceneNode(
+              SnowboardCourse::ToEngine(object.position), Ogre::Quaternion(rotation)
+            );
+            node->setScale(scale);
+            if (course_objects_.IsBalloon(i)){
+                // A model for each frame, with its texture, coloured by the tint of the balloon.
+                for (int frame = 0; frame <= balloons.frame_mask; ++ frame){
+                    Ogre::Entity* entity = CreateEntity(balloons.first_model + frame);
+                    const std::string first = balloons.textures.empty() ? std::string() : balloons.textures[0];
+                    for (unsigned int sub = 0; sub < entity->getNumSubEntities(); ++ sub){
+                        Ogre::SubEntity* part = entity->getSubEntity(sub);
+                        std::string material = part->getMaterialName();
+                        if (!first.empty() && material == first)
+                            material = balloons.textures[frame % balloons.textures.size()];
+                        if (object.tint >= 0 && object.tint < static_cast<int>(balloons.tints.size()))
+                            material = TintedMaterial(material, balloons.tints[object.tint]);
+                        part->setMaterialName(material, RESOURCE_GROUP);
+                    }
+                    node->attachObject(entity);
+                    object_frames_.back().push_back(entity);
+                }
+            }
+            else{
+                for (const int model : course_objects_.GetAllModels(i)){
+                    Ogre::Entity* entity = CreateEntity(model);
+                    node->attachObject(entity);
+                    object_models_.back().emplace_back(model, entity);
+                }
+            }
+            object_nodes_.push_back(node);
+        }
+        UpdateObjects();
+    }
+
+    std::string SnowboardModule::TintedMaterial(const std::string& material, const uint32_t tint){
+        std::ostringstream name;
+        name << material << "/" << std::hex << tint;
+        Ogre::MaterialManager& manager = Ogre::MaterialManager::getSingleton();
+        if (manager.resourceExists(name.str(), RESOURCE_GROUP)) return name.str();
+        const Ogre::MaterialPtr original = manager.getByName(material, RESOURCE_GROUP);
+        if (!original) return material;
+        const Ogre::MaterialPtr tinted = original->clone(name.str());
+        // 0x728d79 gives the vertices the colour of the tint, alpha included, which multiplies the texture.
+        const Ogre::ColourValue colour(
+          ((tint >> 16) & 0xff) / 255.0f, ((tint >> 8) & 0xff) / 255.0f, (tint & 0xff) / 255.0f, (tint >> 24) / 255.0f
+        );
+        Ogre::Pass* pass = tinted->getTechnique(0)->getPass(0);
+        pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+        pass->setDepthWriteEnabled(false);
+        for (unsigned short u = 0; u < pass->getNumTextureUnitStates(); ++ u){
+            Ogre::TextureUnitState* unit = pass->getTextureUnitState(u);
+            unit->setColourOperationEx(
+              Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, Ogre::ColourValue::White, colour
+            );
+            unit->setAlphaOperation(Ogre::LBX_MODULATE, Ogre::LBS_TEXTURE, Ogre::LBS_MANUAL, 1, colour.a);
+        }
+        return name.str();
+    }
+
+    void SnowboardModule::UpdateObjects(){
+        // ff7.exe has y down: x stays, y and z turn around.
+        const Ogre::Matrix3 flip(1, 0, 0, 0, -1, 0, 0, 0, -1);
+        const std::vector<SnowboardCourseObjects::Object>& objects = course_objects_.GetObjects();
+        for (size_t i = 0; i < object_nodes_.size(); ++ i){
+            Ogre::SceneNode* node = object_nodes_[i];
+            if (node == nullptr) continue;
+            const bool there = course_objects_.IsThere(i);
+            node->setVisible(there && course_objects_.IsVisible(i));
+            if (!there) continue;
+            if (course_objects_.HasMoved(i)){
+                // The same turn as when it was made, by rows, with the angles it has now.
+                const Ogre::Matrix3 turn = flip * course_objects_.GetRotation(i).Transpose() * flip;
+                Ogre::Vector3 scale;
+                Ogre::Matrix3 rotation;
+                Ogre::Vector3 shear;
+                turn.QDUDecomposition(rotation, scale, shear);
+                node->setOrientation(Ogre::Quaternion(rotation));
+                node->setScale(scale);
+                node->setPosition(SnowboardCourse::ToEngine(course_objects_.GetPosition(i)));
+            }
+            if (object_models_[i].size() > 1){
+                const std::array<int, 2> models = course_objects_.GetModels(i);
+                for (auto& entry : object_models_[i])
+                    entry.second->setVisible(entry.first == models[0] || entry.first == models[1]);
+            }
+            if (object_frames_[i].empty()) continue;
+            const int frame = course_objects_.GetFrame(i);
+            for (size_t f = 0; f < object_frames_[i].size(); ++ f)
+                object_frames_[i][f]->setVisible(static_cast<int>(f) == frame);
+            node->setPosition(SnowboardCourse::ToEngine(
+              objects[i].position + Ogre::Vector3(0, course_objects_.GetRise(i), 0)
+            ));
+        }
+    }
+
+    int SnowboardModule::LastMadeBlock() const{
+        // ff7.exe makes the objects of the blocks it draws: the one of the rider and the ones ahead of it.
+        const int current = course_objects_.GlobalBlock(ride_.GetTrack(), ride_.GetBlock());
+        const SnowboardCourse::Track& track = course_.GetTracks()[ride_.GetTrack()];
+        const size_t block = static_cast<size_t>(ride_.GetBlock());
+        return block < track.ahead.size() ? current + track.ahead[block] + 1 : current;
     }
 
     void SnowboardModule::CreateRider(){
@@ -301,16 +474,40 @@ namespace VGears{
     bool SnowboardModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_ || finished_) return true;
         if (riding_){
-            if (!EntityManager::getSingleton().IsPaused()){
+            if (!EntityManager::getSingleton().IsPaused() && !paused_){
                 // A long frame (loading) does not skip the ride forward.
                 time_ += std::min(event.timeSinceLastFrame, 0.1f);
                 const float step = 1.0f / SnowboardRide::FRAME_RATE;
                 const uint16_t buttons = ReadButtons();
+                // The time of the race is real time, as ff7.exe takes it (0x723280).
+                if (timing_)
+                    race_time_ = std::min(race_time_ + event.timeSinceLastFrame * 1000.0, double(MAX_RACE_TIME));
                 while (time_ >= step && !ride_.IsFinished()){
                     time_ -= step;
                     ride_.Step(buttons);
+                    course_objects_.Step(ride_, LastMadeBlock());
+                    for (const int sound : course_objects_.TakeSounds())
+                        AudioManager::getSingleton().ScriptPlaySound(std::to_string(sound).c_str());
+                    ++ frame_;
+                    // In the story, the time starts when the rider leaves the start (0x719c95), and it stops at the
+                    // goal (0x71a426).
+                    if (models_ == "ev" && ride_.GetState() != static_cast<int>(ride_constants_.start_state))
+                        timing_ = true;
+                    // In the Gold Saucer, a gate starts the time of its course when the time isn't running.
+                    if (models_ != "ev" && !timing_ && !ride_.IsFinished()){
+                        const int course = course_objects_.GetGate(
+                          course_objects_.GlobalBlock(ride_.GetTrack(), ride_.GetBlock())
+                        );
+                        if (course != 0){
+                            timed_course_ = course;
+                            timing_ = true;
+                        }
+                    }
                 }
                 finished_ = ride_.IsFinished();
+                // The time stops at the goal (0x71a590).
+                if (finished_ || ride_.IsPastGoal()) timing_ = false;
+                UpdateObjects();
             }
             UpdateRide();
             return true;

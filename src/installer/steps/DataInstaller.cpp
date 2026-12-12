@@ -555,6 +555,7 @@ void DataInstaller::ConvertSnowboard(){
     }
     SnowboardExe::Tables exe;
     std::vector<SnowboardRider::Rider> riders;
+    std::unique_ptr<SnowboardObjects::Objects> objects;
     try{
         const ExeImage image(*exe_path);
         exe = SnowboardExe::Read(image);
@@ -564,6 +565,21 @@ void DataInstaller::ConvertSnowboard(){
         catch (const std::exception& ex){
             Say(std::string("WARNING: ") + ex.what() + ": the snowboard riders won't be drawn in the game.");
         }
+        try{
+            const auto blocks = [](const SnowboardExe::Course& course){
+                std::vector<int> counts;
+                for (const auto& track : course.tracks) counts.push_back(static_cast<int>(track.placements.size()));
+                return counts;
+            };
+            std::vector<std::string> balloon_textures;
+            for (const auto& texture : exe.textures) if (texture.special) balloon_textures.push_back(texture.name);
+            objects = std::make_unique<SnowboardObjects::Objects>(
+              SnowboardObjects::Read(image, blocks(exe.story), blocks(exe.gold_saucer), balloon_textures)
+            );
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the snowboard courses will have no objects in the game.");
+        }
     }
     catch (const std::exception& ex){
         Say(std::string("WARNING: ") + ex.what() + ": the snowboard minigame will be skipped in the game.");
@@ -571,7 +587,7 @@ void DataInstaller::ConvertSnowboard(){
     }
     Say("Converting the snowboard minigame...");
     WorldArchive archive(*archive_path);
-    SnowboardInstaller(data_dir_).Install(archive, exe, riders);
+    SnowboardInstaller(data_dir_).Install(archive, exe, riders, objects.get());
 }
 
 void DataInstaller::WorldStep(){

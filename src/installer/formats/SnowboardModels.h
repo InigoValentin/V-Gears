@@ -36,12 +36,31 @@ namespace SnowboardModels{
 
     /**
      * Finds the texture of a triangle: the one whose place in the video memory of the PlayStation has the place
-     * that the triangle addresses. The textures that ff7.exe loads in another way (the balloons) aren't looked at, and
-     * none is found if more than one texture has the place.
+     * that the triangle addresses. Of the textures that ff7.exe loads in another way (the balloons), which share
+     * their place, the first is found; of others, none is found if more than one has the place.
      *
      * @param[in] triangle A textured triangle.
      * @param[in] textures The textures, as ff7.exe lists them.
      * @return The texture and the places in it.
      */
     TextureCoordinates Locate(const TmdFile::Triangle& triangle, const std::vector<SnowboardExe::Texture>& textures);
+
+    /**
+     * The places of the vertices of a textured triangle in its texture, from 0 to 1, as ff7.exe gives them to the
+     * drawing (0x728c33).
+     *
+     * @param[in] triangle The triangle.
+     * @param[in] place Its texture and places, from Locate.
+     * @param[in] textures The textures, as ff7.exe lists them.
+     * @param[in] places How ff7.exe takes the places that aren't in the video memory.
+     * @param[in] width The width of the texture, in pixels.
+     * @param[in] height The height of the texture, in pixels.
+     * @param[in] gold_saucer True for the models of the Gold Saucer.
+     * @return The place across and down of each vertex.
+     */
+    std::array<std::array<float, 2>, 3> Normalise(
+      const TmdFile::Triangle& triangle, const TextureCoordinates& place,
+      const std::vector<SnowboardExe::Texture>& textures, const SnowboardExe::Places& places, const int width,
+      const int height, const bool gold_saucer
+    );
 }

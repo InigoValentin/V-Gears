@@ -81,11 +81,15 @@ namespace VGears{
         return true;
     }
 
-    bool SnowboardCourse::SetTrackRide(const int track, const std::vector<int>& flags, const bool closed){
+    bool SnowboardCourse::SetTrackRide(
+      const int track, const std::vector<int>& flags, const bool closed, const std::vector<int>& ahead
+    ){
         if (track < 0 || track >= static_cast<int>(tracks_.size())) return false;
         if (flags.size() != tracks_[track].placements.size()) return false;
+        if (!ahead.empty() && ahead.size() != flags.size()) return false;
         tracks_[track].flags = flags;
         tracks_[track].closed = closed;
+        tracks_[track].ahead = ahead;
         return true;
     }
 

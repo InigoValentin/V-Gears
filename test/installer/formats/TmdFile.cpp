@@ -106,10 +106,39 @@ BOOST_AUTO_TEST_CASE(SnowboardModelsFindTheTextureOfATriangle){
     BOOST_CHECK_EQUAL(place.x[0], 0);
     BOOST_CHECK_EQUAL(place.x[2], 3);
     BOOST_CHECK_EQUAL(place.y[1], 1);
-    // Two textures in the same place can't be told apart, and the ones loaded in another way aren't looked at.
+    // Two textures in the same place can't be told apart, but of the ones loaded in another way (the colours of
+    // the balloons), which share their place, the first is taken.
     BOOST_CHECK_EQUAL(SnowboardModels::Locate(triangle, {left, right, right}).texture, -1);
     right.special = true;
-    BOOST_CHECK_EQUAL(SnowboardModels::Locate(triangle, {left, right}).texture, -1);
+    BOOST_CHECK_EQUAL(SnowboardModels::Locate(triangle, {left, right, right}).texture, 1);
+}
+
+BOOST_AUTO_TEST_CASE(SnowboardModelsPlaceTrianglesInTheirTextures){
+    const TmdFile tmd(MakeTmd());
+    const TmdFile::Triangle& triangle = tmd.GetObjects()[0].triangles[1];
+    SnowboardExe::Texture left{"left", 4, 320, 256, 16, 64, false};
+    SnowboardExe::Texture right{"right", 4, 336, 256, 16, 64, false};
+    const SnowboardModels::TextureCoordinates place = SnowboardModels::Locate(triangle, {left, right});
+    // Made up: frames 40 wide, the last place 159, below when a bit of 0x7f is set; the corners of the whole
+    // texture; the second texture mirrored in the Gold Saucer.
+    SnowboardExe::Places places;
+    places.last_u = 159;
+    places.frame_width = 40;
+    places.below_mask = 0x7f;
+    places.corners = {{{0, 0}, {0, 1}, {1, 0}, {1, 1}}};
+    places.mirrored = 1;
+    places.mirror = 1;
+    // In the pixels of a texture of 64 by 128, with the middle of the pixel.
+    auto places_in = SnowboardModels::Normalise(triangle, place, {left, right}, places, 64, 128, false);
+    BOOST_CHECK_CLOSE(places_in[0][0], 0.5f / 64, 0.01f);
+    BOOST_CHECK_CLOSE(places_in[2][0], 3.5f / 64, 0.01f);
+    const auto mirrored = SnowboardModels::Normalise(triangle, place, {left, right}, places, 64, 128, true);
+    BOOST_CHECK_CLOSE(mirrored[0][0], 1 - 0.5f / 64, 0.01f);
+    BOOST_CHECK_CLOSE(mirrored[0][1], places_in[0][1], 0.01f);
+    // The textures loaded in another way take a corner: u 64 isn't the first of a frame, so the right.
+    right.special = true;
+    const auto corners = SnowboardModels::Normalise(triangle, place, {left, right}, places, 64, 128, false);
+    BOOST_CHECK_EQUAL(corners[0][0], 1.0f);
 }
 
 namespace{

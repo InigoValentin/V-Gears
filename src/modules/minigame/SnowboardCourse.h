@@ -75,6 +75,8 @@ namespace VGears{
                 std::vector<int> flags;
                 /** Whether a rider can't go into the track. */
                 bool closed = false;
+                /** Per placement, how many blocks after it are drawn, less one (empty if not known). */
+                std::vector<int> ahead;
             };
 
             void Clear();
@@ -116,9 +118,12 @@ namespace VGears{
              * @param track The track.
              * @param flags A number per placement.
              * @param closed Whether a rider can't go into the track.
-             * @return False if the track doesn't exist or the list doesn't fit, and then nothing is changed.
+             * @param ahead Per placement, how many blocks after it are drawn, less one; or none.
+             * @return False if the track doesn't exist or a list doesn't fit, and then nothing is changed.
              */
-            bool SetTrackRide(const int track, const std::vector<int>& flags, const bool closed);
+            bool SetTrackRide(
+              const int track, const std::vector<int>& flags, const bool closed, const std::vector<int>& ahead = {}
+            );
 
             /** Whether every block and track has what the ride needs. */
             bool CanRide() const;

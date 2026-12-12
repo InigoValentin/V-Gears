@@ -2,6 +2,7 @@
 vgears_sources(
     EffectRecorder.cpp
     HighwayHud.cpp
+    SnowboardObjects.cpp
     SnowboardRider.cpp
     ExeImage.cpp
     MeshFile.cpp

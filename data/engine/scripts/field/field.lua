@@ -16,15 +16,21 @@ end
 
 --- Starts a minigame (the MINIGAME opcode), and goes on to a field when it ends.
 --
--- Only the motorbike chase (0) is implemented. The others are skipped: the game goes on as if they
--- had been played. The scripts of the field it goes on to decide from the state of the game what
+-- The motorbike chase (0) and the snowboard (2 in the story, 6 in the Gold Saucer) are implemented. The
+-- others are skipped: the game goes on as if they had been played. The scripts of the field it goes on to decide from the state of the game what
 -- comes next.
 --
 -- @param game Number of the minigame.
 -- @param map_name Field where the game goes on.
 -- @param point_name Point of that field where the player is placed.
 minigame = function(game, map_name, point_name)
-    if not (game == 0 and Highway.play()) then
+    local played = false
+    if game == 0 then
+        played = Highway.play()
+    elseif game == 2 or game == 6 then
+        played = Snowboard ~= nil and Snowboard.play(game == 2)
+    end
+    if not played then
         print("The minigame " .. tostring(game) .. " is not available: skipping it.")
     end
     load_field_map_request(map_name, point_name)

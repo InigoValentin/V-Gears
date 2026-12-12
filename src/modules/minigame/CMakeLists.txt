@@ -8,6 +8,7 @@ vgears_sources(
     MinigameBinds.cpp
     SnowboardCourse.cpp
     SnowboardModule.cpp
+    SnowboardCourseObjects.cpp
     SnowboardRide.cpp
     SnowboardSky.cpp
 )

@@ -247,18 +247,24 @@ namespace VGears{
         if (!ready_) return;
         random_.seed(seed);
         finished_ = false;
+        goal_ = false;
+        stopped_ = false;
         held_ = 0;
         pressed_ = 0;
         hits_ = 0;
         step_count_ = 0;
         accel_shift_ = 0;
+        // 0x71c1d5 clears the boost of the balloons.
+        boost_ = false;
         // 0x71c1d5 (track 0, block 0, the start state).
         track_ = 0;
         block_ = 0;
         const SnowboardCourse::Block& block = BlockAt(track_, block_);
         const SnowboardCourse::Placement& placement = PlacementAt(track_, block_);
-        camera_pitch_ = 0;
+        // 0x71c2ed: the camera begins as it is when the fly-in ends.
+        camera_pitch_ = constants_.camera_pitch_offset * RADIANS;
         camera_yaw_ = constants_.camera_start_yaw;
+        intro_ = 0;
         // The middle of the block, turned the other way around (as ff7.exe does), from its first point.
         const int middle_x = (block.measures[X_EDGES] + block.measures[X_EDGES + 2]) >> 1;
         const int middle_y = static_cast<int>(block.points[3].y + block.points[LAST_ROW + 3].y) >> 1;
@@ -270,6 +276,9 @@ namespace VGears{
           (static_cast<int>(placement.position.z) + z) * UNIT
         );
         previous_ = position_;
+        step_start_ = position_;
+        step_start_track_ = track_;
+        step_start_block_ = block_;
         velocity_ = Ogre::Vector3::ZERO;
         fall_ = 0;
         heading_ = placement.yaw * RADIANS;
@@ -289,6 +298,7 @@ namespace VGears{
         local_z_ = z;
         cell_ = FindCell(block, Trunc(position_.x) >> 12, Trunc(position_.z) >> 12, ground);
         ground_flags_ = ground;
+        step_start_cell_ = cell_;
         // 0x72066d.
         pose_left_ = 0;
         const std::vector<Placement>& first = rider_.poses[rider_.state_poses[POSE_STAND]];
@@ -309,15 +319,73 @@ namespace VGears{
 
     void SnowboardRide::Step(const uint16_t buttons){
         if (!ready_ || finished_) return;
-        pressed_ = buttons & ~held_;
-        held_ = buttons;
+        if (goal_ && !stopped_) Coast();
+        // After the goal, the buttons do nothing.
+        const uint16_t taken = goal_ ? 0 : buttons;
+        pressed_ = taken & ~held_;
+        held_ = taken;
         ++ step_count_;
-        // 0x71a426: the position at the start of the frame is kept for the bounces.
+        if (intro_ < constants_.intro_length) ++ intro_;
+        // 0x71a426: the position at the start of the frame is kept for the bounces and the objects.
         previous_ = position_;
+        step_start_ = position_;
+        step_start_track_ = track_;
+        step_start_block_ = block_;
+        step_start_cell_ = cell_;
         PlayerUpdate();
         SmoothTilt();
         RunState();
-        if (BlockFlags(track_, block_) & BLOCK_GOAL) finished_ = true;
+        if (BlockFlags(track_, block_) & BLOCK_GOAL){
+            // The story ends at its goal (0x71a708). In the Gold Saucer, the rider stops after it (0x71a426).
+            if (story_) finished_ = true;
+            else goal_ = true;
+        }
+        if (goal_ && state_ == static_cast<int>(constants_.goal_stop_state)) stopped_ = true;
+    }
+
+    void SnowboardRide::Coast(){
+        // 0x71adcf: the states of riding turn into the one that coasts and turns around, and the standing ones
+        // into the one that stops; the rider has stopped when it is in that one.
+        const int goal = state_ >= 0 && state_ < static_cast<int>(tables_.goal_states.size())
+          ? tables_.goal_states[state_] : -1;
+        if (goal == 0) SetState(static_cast<int>(constants_.goal_coast_state));
+        else if (goal == 1) SetState(static_cast<int>(constants_.goal_stop_state));
+    }
+
+    void SnowboardRide::TurnAround(){
+        // 0x722280, only in the Gold Saucer: the rider slows down and turns, faster and faster, until it faces up
+        // the slope; then it stops and its script goes on.
+        if (branch_ == 0){
+            velocity_.x -= velocity_.x * constants_.turnaround_slow;
+            velocity_.z -= velocity_.z * constants_.turnaround_slow;
+            if (frames_ < constants_.turnaround_max) frames_ += static_cast<int>(constants_.turnaround_step);
+            heading_ -= frames_ * RADIANS;
+            const int facing = Trunc(heading_ * UNITS);
+            const int away = (std::abs(facing - track_heading_) + static_cast<int>(constants_.turnaround_back)) & ANGLE_MASK;
+            if (away < constants_.turnaround_window){
+                branch_ = 1;
+                velocity_.x = 0;
+                velocity_.z = 0;
+                fired_[EVENT_LANDING] = true;
+            }
+        }
+        RunScript();
+    }
+
+    void SnowboardRide::HitObject(const int state, const float keep){
+        // 0x71b966 puts the rider back, with its block and triangle (and here its track too, which ff7.exe
+        // leaves, so that the block is always one of the track).
+        position_ = step_start_;
+        track_ = step_start_track_;
+        block_ = step_start_block_;
+        cell_ = step_start_cell_;
+        velocity_.x *= keep;
+        velocity_.z *= keep;
+        if (state >= 0) SetState(state);
+    }
+
+    std::array<int, 3> SnowboardRide::GetUnits() const{
+        return {Trunc(position_.x) >> 12, Trunc(position_.y) >> 12, Trunc(position_.z) >> 12};
     }
 
     void SnowboardRide::SetState(const int state){
@@ -369,6 +437,10 @@ namespace VGears{
                 // Pulling the way the rider goes pulls less the faster it goes.
                 if ((ax >= 0) == (velocity_.x >= 0)) ax *= slowing;
                 if ((az >= 0) == (velocity_.z >= 0)) az *= slowing;
+                if (!story_ && boost_){
+                    ax *= constants_.gold_saucer_slope_boost;
+                    az *= constants_.gold_saucer_slope_boost;
+                }
                 velocity_.x += ax;
                 velocity_.z += az;
                 const bool jumping = state_ >= JUMP && state_ <= BIG_JUMP;
@@ -781,10 +853,9 @@ namespace VGears{
             case FALL_LEFT: Falling(entered, false); break;
             case 24: Falling(entered, true); break;
             // 26 is only its script (0x720d1e). 28 (0x722280) does nothing in the story, and in the Gold Saucer
-            // turns the rider around at the end (not done yet: only its script runs). The others stand still
-            // with their scripts (0x722269).
+            // turns the rider around after the goal. The others stand still with their scripts (0x722269).
             case 26: RunScript(); break;
-            case 28: if (!story_) RunScript(); break;
+            case 28: if (!story_) TurnAround(); break;
             default:
                 RunScript();
                 frozen_ = true;
@@ -1248,10 +1319,28 @@ namespace VGears{
         return parts;
     }
 
-    Ogre::Matrix3 SnowboardRide::GetCameraTurn() const{return ViewMatrix(camera_pitch_, camera_yaw_, 0);}
+    bool SnowboardRide::IsFlyingIn() const{return intro_ > 0 && intro_ < constants_.intro_length;}
+
+    Ogre::Matrix3 SnowboardRide::GetCameraTurn() const{
+        if (!IsFlyingIn()) return ViewMatrix(camera_pitch_, camera_yaw_, 0);
+        // 0x719d2a: the camera comes from above and behind, turning around the rider.
+        const int shift = static_cast<int>(constants_.intro_shift);
+        const int pitch = ((intro_ * static_cast<int>(constants_.intro_pitch_mul)) >> shift)
+          - static_cast<int>(constants_.intro_pitch_sub);
+        const int yaw = static_cast<int>(constants_.intro_yaw_base)
+          - ((intro_ << static_cast<int>(constants_.intro_yaw_shift)) >> shift);
+        // The yaw of the camera is the one that follows the rider, plus how far the fly-in is from its end.
+        return ViewMatrix(pitch * RADIANS, camera_yaw_ + (yaw - HALF_TURN) * RADIANS, 0);
+    }
 
     Ogre::Vector3 SnowboardRide::GetCameraOffset() const{
-        return Ogre::Vector3(0, constants_.camera_height, constants_.camera_distance);
+        if (!IsFlyingIn()) return Ogre::Vector3(0, constants_.camera_height, constants_.camera_distance);
+        const int shift = static_cast<int>(constants_.intro_shift);
+        const int height = ((intro_ << static_cast<int>(constants_.intro_height_shift)) >> shift)
+          + static_cast<int>(constants_.intro_height_base);
+        const int distance = ((intro_ * static_cast<int>(constants_.intro_distance_mul)) >> shift)
+          + static_cast<int>(constants_.intro_distance_base);
+        return Ogre::Vector3(0, static_cast<float>(height), static_cast<float>(distance));
     }
 
     Ogre::Vector3 SnowboardRide::GetCameraPosition() const{

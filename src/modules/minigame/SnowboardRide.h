@@ -50,7 +50,11 @@
     X(tilt_x_shift) X(tilt_z_shift) X(tilt_air) X(camera_follow_speed) X(camera_clamp) \
     X(camera_rate_shift) X(camera_rate_min) X(camera_jump_pitch) X(camera_air) X(camera_air_pitch) \
     X(camera_slope_pitch) X(camera_pitch_offset) X(camera_pitch_step) X(camera_height) \
-    X(camera_distance) X(camera_start_yaw) X(camera_rider_lift) X(start_state) X(jump_speed)
+    X(camera_distance) X(camera_start_yaw) X(camera_rider_lift) X(start_state) X(jump_speed) \
+    X(goal_coast_state) X(goal_stop_state) X(turnaround_slow) X(turnaround_step) X(turnaround_max) \
+    X(turnaround_window) X(turnaround_back) X(intro_length) X(intro_fade) X(intro_shift) X(intro_pitch_mul) \
+    X(intro_pitch_sub) X(intro_yaw_shift) X(intro_yaw_base) X(intro_height_shift) X(intro_height_base) \
+    X(intro_distance_mul) X(intro_distance_base)
 
 namespace VGears{
 
@@ -104,6 +108,11 @@ namespace VGears{
                 std::vector<int> camera_modes;
                 /** The buttons the scripts wait for. */
                 std::vector<int> script_buttons;
+                /**
+                 * Per state, what the goal of the Gold Saucer makes of it (0x71adcf): -1 nothing, 0 the state
+                 * that coasts, 1 the state that stops.
+                 */
+                std::vector<int> goal_states;
                 /** The turn from a rider to its models, by rows. */
                 std::array<float, 9> base{};
             };
@@ -148,15 +157,56 @@ namespace VGears{
              */
             void Step(const uint16_t buttons);
 
-            /** Whether the rider reached the end of the course. */
+            /**
+             * The rider runs into an object (0x731669): it goes back where it was at the start of the step, its
+             * speed along the ground is multiplied, and it changes to a state.
+             *
+             * @param state The new state, or a negative number to keep the state.
+             * @param keep What the speed along the ground is multiplied by.
+             */
+            void HitObject(const int state, const float keep);
+
+            /**
+             * Sets whether the slope pulls harder (in the Gold Saucer, after a balloon that does it: 0x72ded8).
+             */
+            void SetBoost(const bool boost){boost_ = boost;}
+
+            /** Whether the rider reached the end of the course (in the story; never in the Gold Saucer). */
             bool IsFinished() const{return finished_;}
+
+            /**
+             * Whether the rider has passed the goal of the Gold Saucer. After it, the buttons do nothing, and the
+             * rider coasts, turns around and stops (0x71adcf).
+             */
+            bool IsPastGoal() const{return goal_;}
+
+            /** Whether the rider has stopped after the goal of the Gold Saucer. */
+            bool IsStopped() const{return stopped_;}
+
+            /** Changes the state of the rider (as ff7.exe does when it shows the result of a race). */
+            void ChangeState(const int state){SetState(state);}
 
             int GetState() const{return state_;}
             int GetTrack() const{return track_;}
             int GetBlock() const{return block_;}
             int GetCell() const{return cell_;}
             int GetSpeed() const{return speed_;}
+            /** The velocity, in 4096ths of a unit for each frame, as ff7.exe keeps it (y down). */
+            Ogre::Vector3 GetVelocity() const{return velocity_;}
             int GetHits() const{return hits_;}
+            /** Frames the rider has been in its state. */
+            int GetFrames() const{return frames_;}
+
+            /** The frame of the fly-in of the camera at the start (0x719c95); the camera is its own after it ends. */
+            int GetIntroFrame() const{return intro_;}
+
+            /** Whether the camera is still flying in. */
+            bool IsFlyingIn() const;
+
+            /** Ends the fly-in of the camera at once (START, 0x719c95). */
+            void SkipIntro(){if (IsFlyingIn()) intro_ = constants_.intro_length - 1;}
+            /** The position in whole units, as ff7.exe takes it for the hits of the objects. */
+            std::array<int, 3> GetUnits() const;
             bool IsInAir() const{return air_ > 0;}
             /** Where the rider faces, in radians. */
             float GetHeading() const{return heading_;}
@@ -246,6 +296,8 @@ namespace VGears{
             void Recovering(const bool entered);
             void Standing(const bool entered);
             void Braking(const bool entered);
+            void Coast();
+            void TurnAround();
             void Falling(const bool entered, const bool right);
             void Starting();
 
@@ -267,6 +319,8 @@ namespace VGears{
             uint16_t held_ = 0;
             uint16_t pressed_ = 0;
             bool finished_ = false;
+            bool goal_ = false;
+            bool stopped_ = false;
 
             int track_ = 0;
             int block_ = 0;
@@ -281,6 +335,12 @@ namespace VGears{
 
             Ogre::Vector3 position_ = Ogre::Vector3::ZERO;
             Ogre::Vector3 previous_ = Ogre::Vector3::ZERO;
+            /** Where the rider was at the start of the step. */
+            Ogre::Vector3 step_start_ = Ogre::Vector3::ZERO;
+            int step_start_track_ = 0;
+            int step_start_block_ = 0;
+            int step_start_cell_ = -1;
+            bool boost_ = false;
             Ogre::Vector3 velocity_ = Ogre::Vector3::ZERO;
             Ogre::Vector3 normal_ = Ogre::Vector3::ZERO;
             float ground_ = 0;
@@ -298,6 +358,7 @@ namespace VGears{
             int state_ = 0;
             bool entered_ = false;
             int frames_ = 0;
+            int intro_ = 0;
             bool frozen_ = false;
             int hits_ = 0;
             float tilt_target_x_ = 0;

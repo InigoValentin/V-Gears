@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include "installer/formats/SnowboardExe.h"
@@ -233,8 +234,39 @@ namespace SnowboardExe{
             {"camera_start_yaw", 0x71c32b, FLOAT},
             {"camera_rider_lift", 0x71f668, BYTE},
             {"start_state", 0x71974a, BYTE},
-            {"jump_speed", 0x720518, FLOAT_AT}
+            {"jump_speed", 0x720518, FLOAT_AT},
+            // After the goal in the Gold Saucer (0x71adcf, 0x722280).
+            {"goal_coast_state", 0x71ae10, WORD},
+            {"goal_stop_state", 0x71ae20, WORD},
+            {"turnaround_slow", 0x7222b6, FLOAT},
+            {"turnaround_step", 0x7222fa, BYTE},
+            {"turnaround_max", 0x7222ed, BYTE},
+            {"turnaround_window", 0x722360, BYTE},
+            {"turnaround_back", 0x722355, DWORD},
+            // The camera flies in as the race begins (0x719c95): the frames it takes, the frames of the fade,
+            // and how the angles, the height and the distance of the camera grow with the frame.
+            {"intro_length", 0x719d24, DWORD},
+            {"intro_fade", 0x719cf1, DWORD},
+            {"intro_shift", 0x719d32, BYTE},
+            {"intro_pitch_mul", 0x719d2f, BYTE},
+            {"intro_pitch_sub", 0x719d35, BYTE},
+            {"intro_yaw_shift", 0x719d42, BYTE},
+            {"intro_yaw_base", 0x719d47, DWORD},
+            {"intro_height_shift", 0x719d6a, BYTE},
+            {"intro_height_base", 0x719d70, BYTE},
+            {"intro_distance_mul", 0x719d7d, DWORD},
+            {"intro_distance_base", 0x719d86, BYTE}
         };
+
+        /**
+         * Operands of 0x71adcf, which changes the state of the rider after the goal: by a table of the cases of
+         * the states from 1 (and its last state), and the cases that coast and stop.
+         */
+        const uint32_t GOAL_CASES = 0x71adf8;
+        const uint32_t GOAL_LAST_CASE = 0x71adee;
+        const uint32_t GOAL_JUMPS = 0x71adff;
+        const uint32_t GOAL_COAST = 0x71ae03;
+        const uint32_t GOAL_STOP = 0x71ae14;
 
         /**
          * Operands of the tables of the ride: what is in each region of a block (0x71d855), the effect of hitting
@@ -255,6 +287,45 @@ namespace SnowboardExe{
         const uint32_t SCRIPT_SHIFT = 0x720dc3;
         /** Operand with the list of the poses of each rider, which ends with 0, in 0x72656d. */
         const uint32_t RIDER_POSES = 0x7265e0;
+        /**
+         * Operands of what is written over the race: the name of the texture of the font (0x722d1a), the size of
+         * the screen (0x723226), the list of the glyphs, the move of a space, the overlap of the glyphs and the
+         * marks drawn over the glyph before them (0x725bb4), the time and the best time (0x723280, 0x7233c7,
+         * 0x7234f3) and the speed (0x723280, 0x72373d).
+         */
+        const uint32_t HUD_TEXTURE = 0x722d4b;
+        const uint32_t HUD_SCREEN_WIDTH = 0x723258;
+        const uint32_t HUD_SCREEN_HEIGHT = 0x72326c;
+        const uint32_t HUD_GLYPHS = 0x725c51;
+        const uint32_t HUD_SPACE = 0x725c00;
+        const uint32_t HUD_OVERLAP = 0x725c8e;
+        const uint32_t HUD_MARK_FIRST = 0x725c10;
+        const uint32_t HUD_MARK_LAST = 0x725c1e;
+        const uint32_t HUD_MARK_X = 0x725c35;
+        const uint32_t HUD_MARK_Y = 0x725c3e;
+        const uint32_t HUD_TIME_LABEL = 0x723410;
+        const uint32_t HUD_TIME_X = 0x723361;
+        const uint32_t HUD_TIME_Y = 0x72335f;
+        const uint32_t HUD_TIME_DIGITS_X = 0x72345d;
+        const uint32_t HUD_TIME_TEXT = 0x72343b;
+        const uint32_t HUD_NO_TIME_TEXT = 0x723487;
+        const uint32_t HUD_TIME_DIGIT = 0x723434;
+        const uint32_t HUD_BEST_LABEL = 0x723519;
+        const uint32_t HUD_BEST_Y = 0x7234b0;
+        const uint32_t HUD_BEST_TEXT = 0x72354c;
+        const uint32_t HUD_NO_BEST_TEXT = 0x723598;
+        const uint32_t HUD_BEST_DIGIT = 0x723545;
+        const uint32_t HUD_SPEED_TEXT = 0x723747;
+        const uint32_t HUD_SPEED_X = 0x723376;
+        const uint32_t HUD_SPEED_Y = 0x723374;
+        const uint32_t HUD_SPEED_DIGITS_X = 0x7237fa;
+        const uint32_t HUD_SPEED_DIGIT = 0x7237c2;
+        const uint32_t HUD_SPEED_SCALE = 0x723344;
+        const uint32_t HUD_SPEED_SHIFT = 0x723353;
+        /** The glyphs start at this code (0x725bb4 takes 8 bytes per code from it), and end at the last capital. */
+        const int FIRST_GLYPH = 0x10;
+        const int LAST_GLYPH = 0x5f;
+        const uint32_t MAX_TEXT = 32;
         /** Kinds of blocks, regions per kind, buttons the scripts can wait for, poses in the table of a rider. */
         const uint32_t BLOCK_KINDS = 4;
         const uint32_t REGIONS_PER_KIND = 16;
@@ -534,6 +605,19 @@ namespace SnowboardExe{
             for (uint32_t i = 0; i < states * bounce_stride; ++ i) ride.bounces.push_back(ReadByte(exe, bounces + i));
             const uint32_t camera_modes = ReadDword(exe, CAMERA_MODES);
             for (uint32_t i = 0; i < states; ++ i) ride.camera_modes.push_back(ReadByte(exe, camera_modes + i));
+            // The state 0 keeps its state, as do the states past the table.
+            const uint32_t goal_cases = ReadDword(exe, GOAL_CASES);
+            const uint32_t goal_jumps = ReadDword(exe, GOAL_JUMPS);
+            const uint32_t goal_last = ReadByte(exe, GOAL_LAST_CASE);
+            for (uint32_t state = 0; state < states; ++ state){
+                int goal = -1;
+                if (state >= 1 && state - 1 <= goal_last){
+                    const uint32_t target = ReadDword(exe, goal_jumps + ReadByte(exe, goal_cases + state - 1) * 4);
+                    if (target == GOAL_COAST) goal = 0;
+                    else if (target == GOAL_STOP) goal = 1;
+                }
+                ride.goal_states.push_back(goal);
+            }
             const uint32_t buttons = ReadDword(exe, SCRIPT_BUTTONS);
             for (uint32_t i = 0; i < SCRIPT_BUTTON_COUNT; ++ i)
                 ride.script_buttons.push_back(static_cast<uint16_t>(ReadShort(exe, buttons + i * 2)));
@@ -585,6 +669,8 @@ namespace SnowboardExe{
             WriteBytes(out, "camera_modes", ride.camera_modes);
             out << "        ";
             WriteList(out, "script_buttons", ride.script_buttons, [](const int b){return std::vector<int>{b};});
+            out << ",\n        ";
+            WriteList(out, "goal_states", ride.goal_states, [](const int b){return std::vector<int>{b};});
             out << ",\n        base = {";
             for (size_t i = 0; i < ride.base.size(); ++ i) out << (i > 0 ? ", " : "") << ride.base[i];
             out << "},\n        riders = {\n";
@@ -608,6 +694,36 @@ namespace SnowboardExe{
             for (const auto& constant : ride.constants)
                 out << "            " << constant.first << " = " << constant.second << ",\n";
             out << "        },\n    },\n";
+        }
+
+        void WriteHud(std::ostringstream& out, const SnowboardExe::Hud& hud){
+            const auto value = [](const int v){return std::vector<int>{v};};
+            out << "    -- The time and the speed written over the race, in the font of the minigame (texts are codes of\n"
+              "    -- its glyphs), on a screen of screen_width by screen_height.\n    hud = {\n        texture = \""
+              << hud.texture << "\",\n        screen_width = " << hud.screen_width << ",\n        screen_height = "
+              << hud.screen_height << ",\n        glyphs = {\n";
+            for (const SnowboardExe::Glyph& glyph : hud.glyphs){
+                out << "            [" << glyph.code << "] = {u = " << glyph.u << ", v = " << glyph.v << ", width = "
+                  << glyph.width << ", height = " << glyph.height << "},\n";
+            }
+            out << "        },\n        space = " << hud.space << ",\n        overlap = " << hud.overlap
+              << ",\n        mark_first = " << hud.mark_first << ",\n        mark_last = " << hud.mark_last
+              << ",\n        mark_x = " << hud.mark_x << ",\n        mark_y = " << hud.mark_y << ",\n        ";
+            const std::pair<const char*, const std::vector<int>*> texts[] = {
+                {"time_label", &hud.time_label}, {"time_text", &hud.time_text}, {"no_time_text", &hud.no_time_text},
+                {"best_label", &hud.best_label}, {"best_text", &hud.best_text}, {"no_best_text", &hud.no_best_text},
+                {"speed_text", &hud.speed_text}
+            };
+            for (const auto& text : texts){
+                WriteList(out, text.first, *text.second, value);
+                out << ",\n        ";
+            }
+            out << "time_x = " << hud.time_x << ",\n        time_y = " << hud.time_y << ",\n        time_digits_x = "
+              << hud.time_digits_x << ",\n        time_digit = " << hud.time_digit << ",\n        best_y = "
+              << hud.best_y << ",\n        best_digit = " << hud.best_digit << ",\n        speed_x = " << hud.speed_x
+              << ",\n        speed_y = " << hud.speed_y << ",\n        speed_digit = " << hud.speed_digit
+              << ",\n        speed_scale = " << hud.speed_scale << ",\n        speed_shift = " << hud.speed_shift
+              << ",\n    },\n";
         }
 
         /** A file name, in lower case and without extension. */
@@ -667,11 +783,447 @@ namespace SnowboardExe{
         return tables;
     }
 
+    namespace{
+
+        /** A text of the font, which ends with 0. */
+        std::vector<int> ReadText(const ExeImage& exe, const uint32_t address){
+            std::vector<int> text;
+            for (uint32_t i = 0; i < MAX_TEXT; ++ i){
+                const uint8_t code = ReadByte(exe, address + i);
+                if (code == 0) return text;
+                text.push_back(code);
+            }
+            Fail();
+        }
+
+        int SignedByte(const ExeImage& exe, const uint32_t address){
+            return static_cast<int8_t>(ReadByte(exe, address));
+        }
+
+        SnowboardExe::Hud ReadHud(const ExeImage& exe){
+            SnowboardExe::Hud hud;
+            hud.texture = ReadName(exe, ReadDword(exe, HUD_TEXTURE));
+            hud.screen_width = static_cast<int>(ReadDword(exe, HUD_SCREEN_WIDTH));
+            hud.screen_height = static_cast<int>(ReadDword(exe, HUD_SCREEN_HEIGHT));
+            if (hud.screen_width <= 0 || hud.screen_height <= 0 || hud.screen_width > 4096 || hud.screen_height > 4096)
+                Fail();
+            // Each glyph has a byte for u and one for v, then 16 bits of width and 16 of height. The codes the
+            // texts don't use have nothing there, or what isn't a glyph of the texture.
+            const uint32_t glyphs = ReadDword(exe, HUD_GLYPHS);
+            for (int code = FIRST_GLYPH; code <= LAST_GLYPH; ++ code){
+                const uint32_t entry = glyphs + static_cast<uint32_t>(code - FIRST_GLYPH) * 8;
+                SnowboardExe::Glyph glyph;
+                glyph.code = code;
+                glyph.u = ReadByte(exe, entry);
+                glyph.v = ReadByte(exe, entry + 1);
+                const uint32_t size = ReadDword(exe, entry + 4);
+                glyph.width = static_cast<int>(size & 0xFFFF);
+                glyph.height = static_cast<int>(size >> 16);
+                if (glyph.width == 0 || glyph.height == 0 || glyph.u + glyph.width > 256 || glyph.v + glyph.height > 256)
+                    continue;
+                hud.glyphs.push_back(glyph);
+            }
+            if (hud.glyphs.empty()) Fail();
+            hud.space = SignedByte(exe, HUD_SPACE);
+            hud.overlap = - SignedByte(exe, HUD_OVERLAP);
+            hud.mark_first = ReadByte(exe, HUD_MARK_FIRST);
+            hud.mark_last = ReadByte(exe, HUD_MARK_LAST);
+            hud.mark_x = SignedByte(exe, HUD_MARK_X);
+            hud.mark_y = SignedByte(exe, HUD_MARK_Y);
+            hud.time_label = ReadText(exe, ReadDword(exe, HUD_TIME_LABEL));
+            hud.time_x = SignedByte(exe, HUD_TIME_X);
+            hud.time_y = SignedByte(exe, HUD_TIME_Y);
+            hud.time_digits_x = SignedByte(exe, HUD_TIME_DIGITS_X);
+            hud.time_text = ReadText(exe, ReadDword(exe, HUD_TIME_TEXT));
+            hud.no_time_text = ReadText(exe, ReadDword(exe, HUD_NO_TIME_TEXT));
+            hud.time_digit = SignedByte(exe, HUD_TIME_DIGIT);
+            hud.best_label = ReadText(exe, ReadDword(exe, HUD_BEST_LABEL));
+            hud.best_y = SignedByte(exe, HUD_BEST_Y);
+            hud.best_text = ReadText(exe, ReadDword(exe, HUD_BEST_TEXT));
+            hud.no_best_text = ReadText(exe, ReadDword(exe, HUD_NO_BEST_TEXT));
+            hud.best_digit = SignedByte(exe, HUD_BEST_DIGIT);
+            hud.speed_text = ReadText(exe, ReadDword(exe, HUD_SPEED_TEXT));
+            hud.speed_x = static_cast<int>(ReadDword(exe, HUD_SPEED_X)) - SignedByte(exe, HUD_SPEED_DIGITS_X);
+            hud.speed_y = SignedByte(exe, HUD_SPEED_Y);
+            hud.speed_digit = SignedByte(exe, HUD_SPEED_DIGIT);
+            hud.speed_scale = static_cast<int>(ReadDword(exe, HUD_SPEED_SCALE));
+            hud.speed_shift = ReadByte(exe, HUD_SPEED_SHIFT);
+            // The time has two digits of minutes, two of seconds and three of thousandths, and the speed three
+            // digits after its first code (0x7235aa, 0x72373d).
+            if (hud.time_text.size() < 8 || hud.best_text.size() < 8 || hud.speed_text.size() < 5 || hud.speed_shift > 31)
+                Fail();
+            return hud;
+        }
+    }
+
+    namespace{
+
+        /** Operands of the waits after the goal (0x71aecf) and before the menu (0x719e98). */
+        const uint32_t RESULT_GOAL_WAIT = 0x71af20;
+        const uint32_t RESULT_MENU_WAIT = 0x719ef5;
+        /** Operands of the window of the result (0x72542c) and of its texture (0x722d4b). */
+        const uint32_t RESULT_WINDOW_TEXTURE = 0x722db5;
+        const uint32_t RESULT_WINDOW_X = 0x725495;
+        const uint32_t RESULT_WINDOW_STEP_X = 0x725493;
+        const uint32_t RESULT_WINDOW_Y = 0x725484;
+        const uint32_t RESULT_WINDOW_STEP_Y = 0x725482;
+        const uint32_t RESULT_WINDOW_STEP_WIDTH = 0x725478;
+        const uint32_t RESULT_WINDOW_STEP_HEIGHT = 0x72546e;
+        const uint32_t RESULT_WINDOW_SHIFT = 0x72544c;
+        const uint32_t RESULT_WINDOW_MAX = 0x725453;
+        /** Operands of the lines of the result (0x72542c) and of its numbers (0x72578e). */
+        const uint32_t RESULT_LINE_START = 0x7254a7;
+        const uint32_t RESULT_LINE_SHIFT = 0x7254b6;
+        const uint32_t RESULT_LINES = 0x7254c4;
+        const uint32_t RESULT_FIRST_LINE_Y = 0x725523;
+        const uint32_t RESULT_LINE_Y[] = {0x72558f, 0x725604, 0x725686, 0x7256fd};
+        const uint32_t RESULT_LABEL_X = 0x725525;
+        const uint32_t RESULT_LABELS = 0x725532;
+        const uint32_t RESULT_NUMBER_X = 0x725544;
+        const uint32_t RESULT_NUMBER_OFFSET = 0x72582c;
+        const uint32_t RESULT_NUMBER_TEXT = 0x725798;
+        const uint32_t RESULT_DIGIT = 0x725809;
+        const uint32_t RESULT_SUFFIX_X = 0x725566;
+        const uint32_t RESULT_SUFFIXES = 0x725573;
+        /** Operands of the colour that blinks (0x7247ac). */
+        const uint32_t BLINK_MASK = 0x7247c2;
+        const uint32_t BLINK_HALF = 0x7247c9;
+        const uint32_t BLINK_TOP = 0x7247cd;
+        const uint32_t BLINK_SHIFT = 0x7247dc;
+        const uint32_t BLINK_BASE = 0x7247de;
+        /**
+         * Operands of the states of the rider by the total (0x719e98): the least totals and their states, and
+         * for the last two, the state of the lowest totals and what the one before adds to it.
+         */
+        const std::pair<uint32_t, uint32_t> RIDER_STATES[] = {{0x719f08, 0x719f0e}, {0x719f20, 0x719f26}, {0x719f37, 0x719f3d}};
+        const uint32_t RIDER_LAST_LEAST = 0x719f51;
+        const uint32_t RIDER_LAST_ADD = 0x719f58;
+        const uint32_t RIDER_LOWEST_STATE = 0x719f5b;
+        /** Operands of the pictures by the total (0x720293), of their list (0x725193) and of their textures. */
+        const std::pair<uint32_t, uint32_t> STAMPS[] = {{0x7202b9, 0x7202bd}, {0x7202c6, 0x7202ca}, {0x7202d3, 0x7202d7}};
+        const uint32_t LOWEST_STAMP = 0x7202de;
+        const uint32_t PICTURES = 0x7251c7;
+        const uint32_t PICTURE_SIZE = 0x7251c4;
+        const uint32_t PICTURE_COUNT = 0x7251b8;
+        /** Where 0x722d4b keeps the textures of the pictures, and the names it loads them from. */
+        const std::pair<uint32_t, uint32_t> PICTURE_TEXTURES[] = {{0x723020, 0x72300b}, {0x72303c, 0x723027}};
+        /** Operands of the menus (0x723888) and of the menu after the result (0x723a24). */
+        const uint32_t MENUS = 0x723899;
+        const uint32_t MENU_SIZE = 0x723897;
+        const uint32_t RESULT_MENU = 0x723a31;
+        const uint32_t MENU_SPACING = 0x7238e8;
+        const uint32_t MENU_CURSOR = 0x72395e;
+        const uint32_t MENU_CURSOR_X = 0x72395b;
+        /** Operands of the ranking of the time attack (0x725840). */
+        const uint32_t RANK_SHIFT = 0x725883;
+        const uint32_t RANK_MAX = 0x72588a;
+        const uint32_t RANK_HEIGHT_STEP = 0x7258a5;
+        const uint32_t RANK_WIDTH_SHIFT = 0x7258af;
+        const uint32_t RANK_Y_STEP = 0x7258b9;
+        const uint32_t RANK_Y = 0x7258bb;
+        const uint32_t RANK_X_SHIFT = 0x7258ca;
+        const uint32_t RANK_X = 0x7258cc;
+        const uint32_t RANK_START = 0x7258e0;
+        const uint32_t RANK_ROW_SHIFT = 0x7258e3;
+        const uint32_t RANK_ROWS = 0x7258ea;
+        const uint32_t RANK_LETTER_BASE = 0x725903;
+        const uint32_t RANK_LETTER_ADDRESS = 0x725905;
+        const uint32_t RANK_HEADER_Y = 0x725913;
+        const uint32_t RANK_HEADER_X = 0x725915;
+        const uint32_t RANK_HEADER = 0x72591a;
+        const uint32_t RANK_ROW_Y[] = {0x72597f, 0x7259d3, 0x725a27, 0x725a7b, 0x725acc};
+        const uint32_t RANK_LABEL_X = 0x725984;
+        const uint32_t RANK_TIME_X = 0x7259a5;
+        const uint32_t RANK_LABELS = 0x72598e;
+        const uint32_t TA_MENU_WAIT = 0x71a024;
+        const uint32_t TA_POINTS_TOP = 0x71a049;
+        const uint32_t TA_STATE_TOP = 0x71a04f;
+        const uint32_t TA_POINTS_MID = 0x71a062;
+        const uint32_t TA_STATE_DIFFERENCE = 0x71a069;
+        const uint32_t TA_STATE_BASE = 0x71a06c;
+        const uint32_t MAX_MENU_ITEMS = 8;
+        const uint32_t PAUSE_PAGES = 5;
+        const uint32_t MAX_PICTURES = 64;
+
+        SnowboardExe::Results ReadResults(const ExeImage& exe){
+            SnowboardExe::Results results;
+            results.goal_wait = static_cast<int>(ReadDword(exe, RESULT_GOAL_WAIT));
+            results.menu_wait = ReadByte(exe, RESULT_MENU_WAIT);
+            results.window_texture = ReadName(exe, ReadDword(exe, RESULT_WINDOW_TEXTURE));
+            results.window_x = static_cast<int>(ReadDword(exe, RESULT_WINDOW_X));
+            results.window_step_x = ReadByte(exe, RESULT_WINDOW_STEP_X);
+            results.window_y = static_cast<int>(ReadDword(exe, RESULT_WINDOW_Y));
+            results.window_step_y = ReadByte(exe, RESULT_WINDOW_STEP_Y);
+            results.window_step_width = ReadByte(exe, RESULT_WINDOW_STEP_WIDTH);
+            results.window_step_height = ReadByte(exe, RESULT_WINDOW_STEP_HEIGHT);
+            results.window_shift = ReadByte(exe, RESULT_WINDOW_SHIFT);
+            results.window_max = static_cast<int>(ReadDword(exe, RESULT_WINDOW_MAX));
+            results.line_start = ReadByte(exe, RESULT_LINE_START);
+            results.line_shift = ReadByte(exe, RESULT_LINE_SHIFT);
+            const uint32_t lines = ReadByte(exe, RESULT_LINES);
+            if (lines != 1 + sizeof(RESULT_LINE_Y) / sizeof(RESULT_LINE_Y[0]) || results.window_shift > 16) Fail();
+            results.line_y.push_back(SignedByte(exe, RESULT_FIRST_LINE_Y));
+            for (const uint32_t y : RESULT_LINE_Y) results.line_y.push_back(static_cast<int>(ReadDword(exe, y)));
+            results.label_x = static_cast<int>(ReadDword(exe, RESULT_LABEL_X));
+            results.number_x = static_cast<int>(ReadDword(exe, RESULT_NUMBER_X)) - ReadByte(exe, RESULT_NUMBER_OFFSET);
+            results.suffix_x = static_cast<int>(ReadDword(exe, RESULT_SUFFIX_X));
+            results.digit = ReadByte(exe, RESULT_DIGIT);
+            results.number_text = ReadText(exe, ReadDword(exe, RESULT_NUMBER_TEXT));
+            const uint32_t labels = ReadDword(exe, RESULT_LABELS);
+            const uint32_t suffixes = ReadDword(exe, RESULT_SUFFIXES);
+            for (uint32_t i = 0; i < lines; ++ i){
+                results.labels.push_back(ReadText(exe, ReadDword(exe, labels + i * 4)));
+                results.suffixes.push_back(ReadText(exe, ReadDword(exe, suffixes + i * 4)));
+            }
+            // The numbers have three digits (0x72578e).
+            if (results.number_text.size() < 3) Fail();
+            results.blink_mask = ReadByte(exe, BLINK_MASK);
+            results.blink_half = ReadByte(exe, BLINK_HALF);
+            results.blink_top = static_cast<int>(ReadDword(exe, BLINK_TOP));
+            results.blink_shift = ReadByte(exe, BLINK_SHIFT);
+            results.blink_base = static_cast<int>(ReadDword(exe, BLINK_BASE));
+            for (const auto& state : RIDER_STATES)
+                results.rider_states.emplace_back(ReadByte(exe, state.first), static_cast<int>(ReadDword(exe, state.second)));
+            const int lowest = ReadByte(exe, RIDER_LOWEST_STATE);
+            results.rider_states.emplace_back(ReadByte(exe, RIDER_LAST_LEAST), lowest + SignedByte(exe, RIDER_LAST_ADD));
+            results.rider_states.emplace_back(std::numeric_limits<int>::min(), lowest);
+            for (const auto& stamp : STAMPS)
+                results.stamps.emplace_back(ReadByte(exe, stamp.first), static_cast<int>(ReadDword(exe, stamp.second)));
+            results.stamps.emplace_back(std::numeric_limits<int>::min(), static_cast<int>(ReadDword(exe, LOWEST_STAMP)));
+            const uint32_t pictures = ReadDword(exe, PICTURES);
+            const uint32_t picture_size = ReadByte(exe, PICTURE_SIZE);
+            const uint32_t picture_count = ReadByte(exe, PICTURE_COUNT);
+            if (picture_count > MAX_PICTURES || picture_size < 0x24) Fail();
+            for (uint32_t i = 0; i < picture_count; ++ i){
+                const uint32_t entry = pictures + i * picture_size;
+                SnowboardExe::Picture picture;
+                picture.x = static_cast<int32_t>(ReadDword(exe, entry));
+                picture.y = static_cast<int32_t>(ReadDword(exe, entry + 4));
+                picture.width = static_cast<int32_t>(ReadDword(exe, entry + 8));
+                picture.height = static_cast<int32_t>(ReadDword(exe, entry + 12));
+                float* places[] = {&picture.u0, &picture.v0, &picture.u1, &picture.v1};
+                for (uint32_t p = 0; p < 4; ++ p){
+                    const uint32_t bits = ReadDword(exe, entry + 16 + p * 4);
+                    std::memcpy(places[p], &bits, sizeof(float));
+                }
+                const uint32_t texture = ReadDword(exe, entry + 32);
+                for (const auto& known : PICTURE_TEXTURES){
+                    if (ReadDword(exe, known.first) == texture)
+                        picture.texture = ReadName(exe, ReadDword(exe, ReadDword(exe, known.second)));
+                }
+                results.pictures.push_back(picture);
+            }
+            for (const auto& stamp : results.stamps){
+                if (stamp.second < 0 || stamp.second >= static_cast<int>(results.pictures.size())
+                  || results.pictures[stamp.second].texture.empty()) Fail();
+            }
+            const uint32_t menu = ReadDword(exe, MENUS) + ReadByte(exe, RESULT_MENU) * ReadByte(exe, MENU_SIZE);
+            results.menu_x = ReadShort(exe, menu);
+            results.menu_y = ReadShort(exe, menu + 2);
+            const int items = ReadShort(exe, menu + 4);
+            if (items <= 0 || items > static_cast<int>(MAX_MENU_ITEMS)) Fail();
+            for (uint32_t i = 0; i < 4; ++ i) results.menu_window[i] = ReadShort(exe, menu + 6 + i * 2);
+            const uint32_t texts = ReadDword(exe, menu + 16);
+            for (int i = 0; i < items; ++ i) results.menu_items.push_back(ReadText(exe, ReadDword(exe, texts + i * 4)));
+            // The pause shows the first menu of the table.
+            const uint32_t pause = ReadDword(exe, MENUS);
+            results.pause_x = ReadShort(exe, pause);
+            results.pause_y = ReadShort(exe, pause + 2);
+            const int pause_count = ReadShort(exe, pause + 4);
+            if (pause_count <= 0 || pause_count > static_cast<int>(MAX_MENU_ITEMS)) Fail();
+            for (uint32_t i = 0; i < 4; ++ i) results.pause_window[i] = ReadShort(exe, pause + 6 + i * 2);
+            const uint32_t pause_texts = ReadDword(exe, pause + 16);
+            for (int i = 0; i < pause_count; ++ i)
+                results.pause_items.push_back(ReadText(exe, ReadDword(exe, pause_texts + i * 4)));
+            for (uint32_t page = 0; page < PAUSE_PAGES; ++ page){
+                const uint32_t entry = pause + page * ReadByte(exe, MENU_SIZE);
+                SnowboardExe::Results::Page item;
+                item.x = ReadShort(exe, entry);
+                item.y = ReadShort(exe, entry + 2);
+                const int count = ReadShort(exe, entry + 4);
+                if (count <= 0 || count > static_cast<int>(MAX_MENU_ITEMS)) Fail();
+                for (uint32_t i = 0; i < 4; ++ i) item.window[i] = ReadShort(exe, entry + 6 + i * 2);
+                const uint32_t texts = ReadDword(exe, entry + 16);
+                for (int i = 0; i < count; ++ i) item.items.push_back(ReadText(exe, ReadDword(exe, texts + i * 4)));
+                results.pause_pages.push_back(item);
+            }
+            results.rank_shift = ReadByte(exe, RANK_SHIFT);
+            results.rank_max = static_cast<int>(ReadDword(exe, RANK_MAX));
+            results.rank_x = static_cast<int>(ReadDword(exe, RANK_X));
+            results.rank_x_shift = ReadByte(exe, RANK_X_SHIFT);
+            results.rank_y = static_cast<int>(ReadDword(exe, RANK_Y));
+            results.rank_y_step = ReadByte(exe, RANK_Y_STEP);
+            results.rank_width_shift = ReadByte(exe, RANK_WIDTH_SHIFT);
+            results.rank_height_step = ReadByte(exe, RANK_HEIGHT_STEP);
+            results.rank_start = ReadByte(exe, RANK_START);
+            results.rank_row_shift = ReadByte(exe, RANK_ROW_SHIFT);
+            results.rank_rows = ReadByte(exe, RANK_ROWS);
+            const uint32_t header = ReadDword(exe, RANK_HEADER);
+            results.rank_header = ReadText(exe, header);
+            results.rank_header_x = static_cast<int>(ReadDword(exe, RANK_HEADER_X));
+            results.rank_header_y = ReadByte(exe, RANK_HEADER_Y);
+            results.rank_letter = static_cast<int>(ReadDword(exe, RANK_LETTER_ADDRESS) - header);
+            results.rank_letter_base = ReadByte(exe, RANK_LETTER_BASE);
+            results.rank_label_x = static_cast<int>(ReadDword(exe, RANK_LABEL_X));
+            results.rank_time_x = static_cast<int>(ReadDword(exe, RANK_TIME_X));
+            if (
+              results.rank_rows <= 0 || results.rank_rows > static_cast<int>(sizeof(RANK_ROW_Y) / sizeof(RANK_ROW_Y[0]))
+              || results.rank_shift > 16 || results.rank_letter < 0
+              || results.rank_letter >= static_cast<int>(results.rank_header.size())
+            ) Fail();
+            const uint32_t rank_labels = ReadDword(exe, RANK_LABELS);
+            for (int i = 0; i < results.rank_rows; ++ i){
+                results.rank_row_y.push_back(static_cast<int>(ReadDword(exe, RANK_ROW_Y[i])));
+                results.rank_labels.push_back(ReadText(exe, ReadDword(exe, rank_labels + i * 4)));
+            }
+            results.ta_menu_wait = ReadByte(exe, TA_MENU_WAIT);
+            results.ta_points_top = ReadByte(exe, TA_POINTS_TOP);
+            results.ta_points_mid = ReadByte(exe, TA_POINTS_MID);
+            results.ta_state_top = static_cast<int>(ReadDword(exe, TA_STATE_TOP));
+            results.ta_state_low = ReadByte(exe, TA_STATE_BASE);
+            // The code takes two from it (and with 0xfffffffe, after a decrement that makes it all ones).
+            if (SignedByte(exe, TA_STATE_DIFFERENCE) != -2) Fail();
+            results.ta_state_mid = results.ta_state_low - 2;
+            results.menu_spacing = ReadByte(exe, MENU_SPACING);
+            results.cursor = ReadText(exe, ReadDword(exe, MENU_CURSOR));
+            results.cursor_x = results.menu_x - ReadByte(exe, MENU_CURSOR_X);
+            return results;
+        }
+
+        void WriteTexts(std::ostringstream& out, const char* name, const std::vector<std::vector<int>>& texts){
+            out << name << " = {";
+            for (size_t i = 0; i < texts.size(); ++ i){
+                out << (i > 0 ? ", " : "") << "{";
+                for (size_t c = 0; c < texts[i].size(); ++ c) out << (c > 0 ? ", " : "") << texts[i][c];
+                out << "}";
+            }
+            out << "}";
+        }
+
+        void WriteResults(std::ostringstream& out, const SnowboardExe::Results& r){
+            const auto value = [](const int v){return std::vector<int>{v};};
+            const auto pair = [](const std::pair<int, int>& p){return std::vector<int>{p.first, p.second};};
+            out << "    -- The result of a race in the Gold Saucer and the menu after it, on the screen of the hud, in its\n"
+              "    -- font. least_* and the states and stamps they give go in pairs, from the highest.\n    results = {\n"
+              << "        goal_wait = " << r.goal_wait << ",\n        menu_wait = " << r.menu_wait
+              << ",\n        window_texture = \"" << r.window_texture << "\",\n        window_x = " << r.window_x
+              << ",\n        window_y = " << r.window_y << ",\n        window_step_x = " << r.window_step_x
+              << ",\n        window_step_y = " << r.window_step_y << ",\n        window_step_width = "
+              << r.window_step_width << ",\n        window_step_height = " << r.window_step_height
+              << ",\n        window_shift = " << r.window_shift << ",\n        window_max = " << r.window_max
+              << ",\n        line_start = " << r.line_start << ",\n        line_shift = " << r.line_shift
+              << ",\n        label_x = " << r.label_x << ",\n        number_x = " << r.number_x
+              << ",\n        suffix_x = " << r.suffix_x << ",\n        digit = " << r.digit << ",\n        ";
+            WriteList(out, "line_y", r.line_y, value);
+            out << ",\n        ";
+            WriteTexts(out, "labels", r.labels);
+            out << ",\n        ";
+            WriteTexts(out, "suffixes", r.suffixes);
+            out << ",\n        ";
+            WriteList(out, "number_text", r.number_text, value);
+            out << ",\n        blink_mask = " << r.blink_mask << ",\n        blink_half = " << r.blink_half
+              << ",\n        blink_top = " << r.blink_top << ",\n        blink_shift = " << r.blink_shift
+              << ",\n        blink_base = " << r.blink_base << ",\n        rider_states = {";
+            for (size_t i = 0; i < r.rider_states.size(); ++ i){
+                const auto& p = r.rider_states[i];
+                out << (i > 0 ? ", " : "") << "{least = ";
+                if (p.first == std::numeric_limits<int>::min()) out << "nil"; else out << p.first;
+                out << ", state = " << p.second << "}";
+            }
+            out << "},\n        stamps = {";
+            for (size_t i = 0; i < r.stamps.size(); ++ i){
+                const auto& p = r.stamps[i];
+                out << (i > 0 ? ", " : "") << "{least = ";
+                if (p.first == std::numeric_limits<int>::min()) out << "nil"; else out << p.first;
+                // The pictures are numbered from 1 in Lua.
+                out << ", picture = " << p.second + 1 << "}";
+            }
+            out << "},\n        pictures = {\n";
+            for (const SnowboardExe::Picture& p : r.pictures){
+                out << "            {x = " << p.x << ", y = " << p.y << ", width = " << p.width << ", height = "
+                  << p.height << ", u0 = " << p.u0 << ", v0 = " << p.v0 << ", u1 = " << p.u1 << ", v1 = " << p.v1
+                  << ", texture = \"" << p.texture << "\"},\n";
+            }
+            out << "        },\n        ";
+            WriteTexts(out, "menu_items", r.menu_items);
+            out << ",\n        menu_x = " << r.menu_x << ",\n        menu_y = " << r.menu_y << ",\n        menu_spacing = "
+              << r.menu_spacing << ",\n        ";
+            WriteList(out, "cursor", r.cursor, value);
+            out << ",\n        cursor_x = " << r.cursor_x << ",\n        ";
+            WriteList(out, "menu_window", r.menu_window, value);
+            out << ",\n        ";
+            WriteTexts(out, "pause_items", r.pause_items);
+            out << ",\n        pause_x = " << r.pause_x << ",\n        pause_y = " << r.pause_y << ",\n        ";
+            WriteList(out, "pause_window", r.pause_window, value);
+            out << ",\n        pause_pages = {";
+            for (size_t i = 0; i < r.pause_pages.size(); ++ i){
+                const SnowboardExe::Results::Page& page = r.pause_pages[i];
+                out << (i > 0 ? ", " : "") << "{x = " << page.x << ", y = " << page.y << ", ";
+                WriteList(out, "window", page.window, value);
+                out << ", ";
+                WriteTexts(out, "items", page.items);
+                out << "}";
+            }
+            out << "},\n        rank_shift = " << r.rank_shift << ",\n        rank_max = " << r.rank_max
+              << ",\n        rank_x = " << r.rank_x << ",\n        rank_x_shift = " << r.rank_x_shift
+              << ",\n        rank_y = " << r.rank_y << ",\n        rank_y_step = " << r.rank_y_step
+              << ",\n        rank_width_shift = " << r.rank_width_shift << ",\n        rank_height_step = "
+              << r.rank_height_step << ",\n        rank_start = " << r.rank_start << ",\n        rank_row_shift = "
+              << r.rank_row_shift << ",\n        rank_rows = " << r.rank_rows << ",\n        ";
+            WriteList(out, "rank_header", r.rank_header, value);
+            out << ",\n        rank_header_x = " << r.rank_header_x << ",\n        rank_header_y = " << r.rank_header_y
+              << ",\n        rank_letter = " << r.rank_letter + 1 << ",\n        rank_letter_base = "
+              << r.rank_letter_base << ",\n        rank_label_x = " << r.rank_label_x << ",\n        rank_time_x = "
+              << r.rank_time_x << ",\n        ";
+            WriteList(out, "rank_row_y", r.rank_row_y, value);
+            out << ",\n        ";
+            WriteTexts(out, "rank_labels", r.rank_labels);
+            out << ",\n        ta_menu_wait = " << r.ta_menu_wait << ",\n        ta_points_top = " << r.ta_points_top
+              << ",\n        ta_points_mid = " << r.ta_points_mid << ",\n        ta_state_top = " << r.ta_state_top
+              << ",\n        ta_state_mid = " << r.ta_state_mid << ",\n        ta_state_low = " << r.ta_state_low
+              << ",\n    },\n";
+        }
+
+        /** Operands of 0x728c33. */
+        const uint32_t PLACE_LAST_U = 0x728c98;
+        const uint32_t PLACE_FRAME_WIDTH = 0x728cab;
+        const uint32_t PLACE_BELOW_MASK = 0x728ccd;
+        const uint32_t PLACE_CORNERS = 0x728ce5;
+        const uint32_t PLACE_MIRRORED = 0x728d53;
+        const uint32_t PLACE_MIRROR = 0x728d58;
+        const uint32_t CORNERS = 4;
+
+        float FloatAt(const ExeImage& exe, const uint32_t address){
+            const uint32_t bits = ReadDword(exe, address);
+            float value = 0;
+            std::memcpy(&value, &bits, sizeof(value));
+            return value;
+        }
+
+        SnowboardExe::Places ReadPlaces(const ExeImage& exe){
+            SnowboardExe::Places places;
+            places.last_u = static_cast<int>(ReadDword(exe, PLACE_LAST_U));
+            places.frame_width = static_cast<int>(ReadDword(exe, PLACE_FRAME_WIDTH));
+            places.below_mask = ReadByte(exe, PLACE_BELOW_MASK);
+            const uint32_t corners = ReadDword(exe, PLACE_CORNERS);
+            for (uint32_t i = 0; i < CORNERS; ++ i){
+                for (uint32_t j = 0; j < 2; ++ j) places.corners[i][j] = FloatAt(exe, corners + i * 8 + j * 4);
+            }
+            places.mirrored = ReadByte(exe, PLACE_MIRRORED);
+            places.mirror = FloatAt(exe, ReadDword(exe, PLACE_MIRROR));
+            if (places.frame_width <= 0 || places.last_u <= 0) Fail();
+            return places;
+        }
+    }
+
     Tables Read(const ExeImage& exe){
         if (!IsKnownVersion(exe))
             throw std::runtime_error("The code of the snowboard minigame in ff7.exe is not of a known version");
         Tables tables = ReadTables(exe);
         tables.ride = ReadRide(exe);
+        tables.hud = ReadHud(exe);
+        tables.results = ReadResults(exe);
+        tables.places = ReadPlaces(exe);
         return tables;
     }
 
@@ -687,6 +1239,8 @@ namespace SnowboardExe{
         WriteCourse(out, "gold_saucer", tables.gold_saucer);
         WriteSky(out, tables.sky);
         WriteRide(out, tables.ride);
+        if (!tables.hud.glyphs.empty()) WriteHud(out, tables.hud);
+        if (!tables.results.labels.empty()) WriteResults(out, tables.results);
         out << "}\n";
         return out.str();
     }

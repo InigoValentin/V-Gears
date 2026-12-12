@@ -1,0 +1,355 @@
+<screen name="SnowboardHud" script="engine/ui/snowboard/snowboard_hud.lua" visible="false">
+    <!--
+    The time and the speed written over the snowboard race. The script places the glyphs of the font as ff7.exe does,
+    in a screen of 640 x 480 in the middle: each text has a sprite per glyph.
+    -->
+    <widget name="Container" x="50%-480" y="0" width="640" height="480" scale="1.5 1.5" visible="true">
+        <widget name="TimeLabel" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Time" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="BestLabel" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Best" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Speed" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <!--
+        The result of a race in the Gold Saucer: its window, its lines (a label, a number and a suffix each), the
+        picture of the result, and the menu after it with its window and cursor.
+        -->
+        <sprite name="ResultWindow" x="0" y="0" width="1" height="1" visible="false" />
+        <widget name="Line1Label" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line1Number" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line1Suffix" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line2Label" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line2Number" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line2Suffix" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line3Label" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line3Number" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line3Suffix" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line4Label" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line4Number" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line4Suffix" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line5Label" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line5Number" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Line5Suffix" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <sprite name="Stamp" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="MenuWindow" x="0" y="0" width="1" height="1" visible="false" />
+        <widget name="MenuItem1" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="MenuItem2" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="MenuItem3" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="MenuItem4" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph3" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph4" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph5" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph6" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph7" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph8" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph9" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph10" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph11" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph12" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+        <widget name="Cursor" x="0" y="0" width="100%" height="100%" visible="false">
+            <sprite name="Glyph1" x="0" y="0" width="1" height="1" visible="false" />
+            <sprite name="Glyph2" x="0" y="0" width="1" height="1" visible="false" />
+        </widget>
+    </widget>
+</screen>

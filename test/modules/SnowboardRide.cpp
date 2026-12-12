@@ -178,3 +178,30 @@ BOOST_AUTO_TEST_CASE(SnowboardRidePutsTheCameraBehindAndAbove){
     BOOST_CHECK_GT(camera.z, target.z);
     BOOST_CHECK_LT(camera.y, target.y);
 }
+
+BOOST_AUTO_TEST_CASE(SnowboardRideStopsAfterTheGoalOfTheGoldSaucer){
+    // A course whose only block is the goal.
+    SnowboardCourse course;
+    MakeCourse(course);
+    BOOST_REQUIRE(course.SetTrackRide(0, {0x80}, false));
+    SnowboardRide story;
+    BOOST_REQUIRE(story.SetUp(course, MakeTables(), MakeConstants(), MakeRider(), true));
+    story.Start(1);
+    story.Step(0);
+    BOOST_CHECK(story.IsFinished());
+    BOOST_CHECK(!story.IsPastGoal());
+    // In the Gold Saucer the ride goes on after the goal, until the rider is in the state that stops (here the
+    // one it starts in).
+    SnowboardRide gold_saucer;
+    SnowboardRide::Tables tables = MakeTables();
+    tables.goal_states = {-1};
+    BOOST_REQUIRE(gold_saucer.SetUp(course, tables, MakeConstants(), MakeRider(), false));
+    gold_saucer.Start(1);
+    gold_saucer.Step(0);
+    BOOST_CHECK(!gold_saucer.IsFinished());
+    BOOST_CHECK(gold_saucer.IsPastGoal());
+    BOOST_CHECK(gold_saucer.IsStopped());
+    gold_saucer.Start(1);
+    BOOST_CHECK(!gold_saucer.IsPastGoal());
+    BOOST_CHECK(!gold_saucer.IsStopped());
+}

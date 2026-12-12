@@ -23,7 +23,7 @@ namespace SnowboardModels{
         const int UNIT_BITS = 16;
 
         bool Contains(const SnowboardExe::Texture& texture, const TmdFile::Triangle& triangle){
-            if (texture.special || texture.bits != triangle.Bits()) return false;
+            if (texture.bits != triangle.Bits()) return false;
             const int pixels = UNIT_BITS / texture.bits;
             for (size_t i = 0; i < 3; ++ i){
                 // Each unit of the video memory has some pixels of the texture.
@@ -40,8 +40,13 @@ namespace SnowboardModels{
         TextureCoordinates result;
         for (size_t t = 0; t < textures.size(); ++ t){
             if (!Contains(textures[t], triangle)) continue;
-            // Two textures that have the place can't be told apart.
-            if (result.texture >= 0) return {};
+            // The textures loaded in another way (the colours of the balloons) share their place, and ff7.exe
+            // takes the first one, which the drawing then moves by the flags of the object (0x728d79). Two other
+            // textures that have the place can't be told apart.
+            if (result.texture >= 0){
+                if (textures[t].special && textures[result.texture].special) continue;
+                return {};
+            }
             result.texture = static_cast<int>(t);
         }
         if (result.texture < 0) return result;
@@ -50,6 +55,28 @@ namespace SnowboardModels{
         for (size_t i = 0; i < 3; ++ i){
             result.x[i] = (triangle.PageX() - texture.x) * pixels + triangle.u[i];
             result.y[i] = triangle.PageY() - texture.y + triangle.v[i];
+        }
+        return result;
+    }
+
+    std::array<std::array<float, 2>, 3> Normalise(
+      const TmdFile::Triangle& triangle, const TextureCoordinates& place,
+      const std::vector<SnowboardExe::Texture>& textures, const SnowboardExe::Places& places, const int width,
+      const int height, const bool gold_saucer
+    ){
+        std::array<std::array<float, 2>, 3> result{};
+        const bool special = place.texture >= 0 && textures[place.texture].special;
+        for (size_t i = 0; i < 3; ++ i){
+            if (special){
+                const int u = triangle.u[i];
+                const bool right = u == places.last_u || (u != 0 && (u + 1) % places.frame_width != 0);
+                const bool below = (triangle.v[i] & places.below_mask) != 0;
+                result[i] = places.corners[(right ? 2 : 0) + (below ? 1 : 0)];
+                continue;
+            }
+            result[i][0] = (place.x[i] + 0.5f) / static_cast<float>(width);
+            result[i][1] = (place.y[i] + 0.5f) / static_cast<float>(height);
+            if (gold_saucer && place.texture == places.mirrored) result[i][0] = places.mirror - result[i][0];
         }
         return result;
     }

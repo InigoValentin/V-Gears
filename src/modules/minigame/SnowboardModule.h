@@ -15,10 +15,12 @@
 
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 #include <Ogre.h>
 #include "modules/minigame/SnowboardCourse.h"
+#include "modules/minigame/SnowboardCourseObjects.h"
 #include "modules/minigame/SnowboardRide.h"
 #include "modules/minigame/SnowboardSky.h"
 
@@ -75,8 +77,10 @@ namespace VGears{
             }
 
             /** Adds what the ride needs to a track; see SnowboardCourse::SetTrackRide. */
-            bool SetTrackRide(const int track, const std::vector<int>& flags, const bool closed){
-                return course_.SetTrackRide(track, flags, closed);
+            bool SetTrackRide(
+              const int track, const std::vector<int>& flags, const bool closed, const std::vector<int>& ahead
+            ){
+                return course_.SetTrackRide(track, flags, closed, ahead);
             }
 
             /**
@@ -102,6 +106,51 @@ namespace VGears{
                 rider_objects_ = objects;
             }
 
+            /**
+             * Sets the objects of the course (SnowboardObjects of snowboard_objects.lua); after the course, as
+             * clearing the course clears them.
+             */
+            void SetObjects(
+              const SnowboardCourseObjects::Rules& rules, const std::vector<int>& track_starts,
+              const std::vector<SnowboardCourseObjects::Object>& objects, const SnowboardCourseObjects::Balloons& balloons,
+              const std::map<int, int>& gates, const std::vector<SnowboardCourseObjects::Motion>& motions
+            );
+
+            /**
+             * Starts the race again on the course shown, as it was at the start.
+             *
+             * @return False if no race is shown.
+             */
+            bool Restart();
+
+            /** Whether the rider has passed the goal of the Gold Saucer (and the buttons do nothing). */
+            bool IsPastGoal() const{return riding_ && ride_.IsPastGoal();}
+
+            /** Whether the rider has stopped after the goal of the Gold Saucer. */
+            bool IsStopped() const{return riding_ && ride_.IsStopped();}
+
+            /** Changes the state of the rider, which shows the result of a race (0x719e98). */
+            void SetRiderState(const int state){if (riding_) ride_.ChangeState(state);}
+
+            /** Stops or goes on with the ride and its time, as the pause of ff7.exe (0x71af7f). */
+            void SetPaused(const bool paused){paused_ = paused;}
+
+            bool IsFlyingIn() const{return ride_.IsFlyingIn();}
+
+            void SkipIntro(){ride_.SkipIntro();}
+
+            /** The course whose time runs or ran in the Gold Saucer, from 1; 0 before a gate. */
+            int GetCourse() const{return timed_course_;}
+
+            /** The points of the balloons the rider has taken. */
+            int GetPoints() const{return course_objects_.GetPoints();}
+
+            /** The hits that the rider took (side hits, crashes...), which take away from its form. */
+            int GetHits() const{return riding_ ? ride_.GetHits() : 0;}
+
+            /** Whether a balloon has started the time attack (in the Gold Saucer). */
+            bool IsTimeAttack() const{return course_objects_.IsTimeAttack();}
+
             /** Sets the sky the course is shown with. */
             void SetSky(const SnowboardSky::Settings& settings){sky_settings_ = settings;}
 
@@ -118,6 +167,21 @@ namespace VGears{
 
             bool IsFinished() const;
 
+            /**
+             * The time of the race, in thousandths of a second: the real time that went by while it was timed and
+             * not paused, as ff7.exe counts it (0x723280), up to its highest.
+             */
+            int GetTime() const{return static_cast<int>(race_time_);}
+
+            /** Whether the time of the race goes on. */
+            bool IsTiming() const{return timing_;}
+
+            /** The speed of the rider, in 256ths of a unit per frame. */
+            int GetSpeed() const{return riding_ ? ride_.GetSpeed() : 0;}
+
+            /** How many frames of the ride went by. */
+            int GetFrame() const{return frame_;}
+
             bool frameStarted(const Ogre::FrameEvent& event) override;
 
         private:
@@ -131,12 +195,32 @@ namespace VGears{
             /** Removes the slope and the scenery. */
             void DestroyScene();
 
+            /** Creates a model of the version, not placed yet. */
+            Ogre::Entity* CreateEntity(const int model);
+
             Ogre::Entity* CreateModel(const int model, const Ogre::Vector3& position, const Ogre::Quaternion& turn);
 
             /** The middle of the slope, at a distance down a track in rows of points. */
             Ogre::Vector3 Middle(const int track, const float rows) const;
 
             void UpdateCamera();
+
+            /** Creates the objects of the course that are drawn. */
+            void CreateObjects();
+
+            /**
+             * The material of a balloon, coloured by its tint, which is made the first time.
+             *
+             * @param material The material of its texture.
+             * @param tint Alpha, red, green and blue bytes, from the highest.
+             */
+            static std::string TintedMaterial(const std::string& material, const uint32_t tint);
+
+            /** Shows the objects of the course that are there. */
+            void UpdateObjects();
+
+            /** The last block whose objects ff7.exe has made, counted over all the tracks. */
+            int LastMadeBlock() const;
 
             /** Creates the parts of the rider. */
             void CreateRider();
@@ -171,10 +255,26 @@ namespace VGears{
             SnowboardRide::Rider rider_;
             std::vector<int> rider_objects_;
             SnowboardRide ride_;
+            SnowboardCourseObjects course_objects_;
+            /** The scene nodes of the objects of the course, or null for the ones that aren't drawn. */
+            std::vector<Ogre::SceneNode*> object_nodes_;
+            /** For the balloons, a model for each frame of their animation. */
+            std::vector<std::vector<Ogre::Entity*>> object_frames_;
+            /** The models an object may have (they change as it breaks) and their entities. */
+            std::vector<std::vector<std::pair<int, Ogre::Entity*>>> object_models_;
             /** Whether the rider rides, or the course is only shown. */
             bool riding_ = false;
             /** Time not stepped yet. */
             float time_ = 0;
+            /** The time of the race, in thousandths of a second, and whether it goes on. */
+            double race_time_ = 0;
+            bool timing_ = false;
+            bool paused_ = false;
+            /** The course timed in the Gold Saucer, from 1, set by its gate. */
+            int timed_course_ = 0;
+            int frame_ = 0;
+            /** The highest time ff7.exe shows, 99'59"999. */
+            static constexpr double MAX_RACE_TIME = 5999999;
             std::vector<Ogre::SceneNode*> rider_nodes_;
     };
 }

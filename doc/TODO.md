@@ -393,7 +393,7 @@ frames and its way to turn were swapped). None of this has been tried in the gam
 ## Minigames
 
 Only the motorbike chase (0) has a first version (`src/modules/minigame`), the others are skipped: chocobo race (1),
-snowboard (2 and 6), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
+snowboard (2 and 6, in progress), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
 
 ### Motorbike chase
 
@@ -553,6 +553,26 @@ These passed only tests outside the game:
 - The names given to the chocobos are left in the field variables, but whether they are shown anywhere has not been
   checked.
 - The shop seems to play the sound 264 of ff7.exe, and the engine plays another one. Not checked.
+
+### Snowboard
+
+Taken from ff7.exe (code at 0x718000 to 0x736fff), `modules/minigame/Snowboard*` and the installer's `SnowboardExe`,
+`SnowboardObjects` and `SnowboardModels`. Started by the MINIGAME opcode (2 story, 6 Gold Saucer). Not tried in game
+yet: the tipping, flying and breaking objects, the objects that start when the rider comes near, the ranking times
+and the pause menus (the autopilot only checks that they run). Missing:
+- The sounds of the rider (the surface loop of 0x722a64 by the table 0x947cb8, the landing and steps of 0x722930)
+  and the music (commands 0xba, 0xb8, 0xbc and 0xc0 at the start 0x7192af, 0xa7 and 0xa0 at the goal, 0x98 and 0x99 of
+  the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
+- The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
+  chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
+- The end of the story (0x71a708, 0x71a855): ff7.exe fades with the rider still moving, ours ends at once. Whatever
+  the story sets after the race has not been found (no variables or GP are written by the snowboard code).
+- The objects whose trigger distance is not the same on every side (732c6c, only when fast), the random hopping
+  (72dcbb, loops a 49-frame sample) and the walking animals (72b8a5, 72c073, 72c349, 72c8be, 72cb94): no course uses
+  the animals. The objects that break into pieces record the pieces the exe makes while one track plays, no more.
+- The poses of the rider blend close to ff7.exe's, not the same. The Gold Saucer rider comes from the field variable
+  Banks[11][127] (2 and 8 choose the others); not checked against a playthrough. The best times, the rankings and the
+  totals are saved in `user/snowboard.lua`, not in the savemap where ff7.exe keeps them (0xdb2134).
 
 ## Android: open points
 - Battery use has not been measured.
