@@ -124,6 +124,19 @@ BOOST_AUTO_TEST_CASE(TestBattleSceneFormationEnemyFlags){
     BOOST_CHECK_EQUAL(waiting.direction, 1);
 }
 
+BOOST_AUTO_TEST_CASE(TestBattleSceneFormationEnemyHeight){
+    auto scene = EmptyScene();
+    for (auto& formation : scene->formation) for (auto& enemy : formation) enemy.id = 0xFFFF;
+    // The Y axis of the battle models points down: an enemy that hovers has a negative height in the data.
+    scene->formation[0][0].id = 1;
+    scene->formation[0][0].z = -2;
+    scene->formation[0][0].y = -12;
+    const std::vector<Formation> formations = BattleSceneConverter::Formations(*scene);
+    BOOST_REQUIRE_EQUAL(formations[0].enemies.size(), 1u);
+    BOOST_CHECK_EQUAL(formations[0].enemies[0].z, 2);
+    BOOST_CHECK_EQUAL(formations[0].enemies[0].y, -12);
+}
+
 BOOST_AUTO_TEST_CASE(TestBattleSceneAiScripts){
     // The block of the second enemy at 6 bytes from the AI section: two scripts after 32 bytes.
     std::vector<u8> bytes(0x0E80 + 6 + 32 + 6, 0xFF);

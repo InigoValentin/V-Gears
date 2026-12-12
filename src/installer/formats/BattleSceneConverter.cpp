@@ -364,7 +364,9 @@ namespace{
         enemy.id = data.id;
         enemy.x = data.x;
         enemy.y = data.y;
-        enemy.z = data.z;
+        // The data gives the height with the Y axis of the models of the battles, that points down: the
+        // enemies that hover have a negative one.
+        enemy.z = -data.z;
         enemy.row = data.row;
         for (int cover = 0; cover < 5; cover ++)
             enemy.cover[cover] = Has(data.cover_flags, 1u << cover) ? '1' : '0';

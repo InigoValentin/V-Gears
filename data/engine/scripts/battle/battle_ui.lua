@@ -5718,13 +5718,20 @@ UiContainer.BattleUi = {
                     running = running + 1
                     self:play_script(Battle.TargetGroup.PARTY, i, steps, true, nil, function()
                         running = running - 1
-                        if running <= 0 then self:finish_battle() end
+                        if running <= 0 then self:leave_escaped() end
                     end)
                 end
             end
         end
         -- Nobody has an escape animation: leave right away.
-        if running == 0 then self:finish_battle() end
+        if running == 0 then self:leave_escaped() end
+    end,
+
+    --- Leaves the battle that was escaped from: the screen fades to black, the battle ends under it, and the
+    -- screen fades back in on the field or the world map. It can be called from the battle tick, which can't
+    -- yield, so the fade runs in the queue of the interface.
+    leave_escaped = function(self)
+        script:request(Script.UI, "Fade", "battle_escape", 0)
     end,
 
     --- Applies the animation playback speed to every combatant.

@@ -70,7 +70,7 @@ namespace VGears{
               // 14 has the changes of 12, which an installation with 13 doesn't have.
               {"world-map", 14},
               {"world-map-models", 3},
-              {"battle-data", 21},
+              {"battle-data", 35},
               {"battle-models", 9},
               {"battle-effects", 28},
               // 4 and not 3, which had fixes to the images and sounds without a new number.
