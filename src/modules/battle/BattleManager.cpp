@@ -57,7 +57,9 @@ const float BattleManager::PARTY_SCALE = 1.0f / 255.0f;
 
 const float BattleManager::PARTY_Y = 5.0f;
 
-const float BattleManager::SIDE_DISTANCE = 14.0f;
+const float BattleManager::SIDE_DISTANCE = 9.0f;
+
+const float BattleManager::SIDE_SPACING = 4.0f;
 
 // Model rotations, in degrees. Party members face the enemies at 0 degrees, and enemies face the
 // party at 180. Left and right are seen from the battle camera. If the models face the wrong
@@ -760,14 +762,14 @@ void BattleManager::LoadParty(){
             case LAYOUT::SIDE_ATTACK:{
                 // The party is split in two groups on both sides of the enemies, on the axis that the party and
                 // the enemies have in the other battles (the camera sees it from the side, so they are at the
-                // left and the right of the screen), facing the center: the first member (the leader) on one
-                // side, and the other two on the other one, one behind the other.
-                const bool first = slot == 0;
-                const int on_side = first ? 1 : static_cast<int>(members.size()) - 1;
-                const int place = first ? 0 : slot - 1;
-                position.y = enemy_center_y + (first ? -1 : 1) * SIDE_DISTANCE;
-                position.x = enemy_center_x + (place - (on_side - 1) / 2.0f) * PARTY_SPACING;
-                rotation = first ? FACING_TO_PARTY : FACING_TO_ENEMIES;
+                // left and the right of the screen), facing the center. The members alternate: the first and the
+                // third on one side, one behind the other, and the second one alone on the other.
+                const bool first_side = slot % 2 == 0;
+                const int on_side = first_side ? (static_cast<int>(members.size()) + 1) / 2
+                                               : static_cast<int>(members.size()) / 2;
+                position.y = enemy_center_y + (first_side ? -1 : 1) * SIDE_DISTANCE;
+                position.x = enemy_center_x + (slot / 2 - (on_side - 1) / 2.0f) * SIDE_SPACING;
+                rotation = first_side ? FACING_TO_PARTY : FACING_TO_ENEMIES;
                 break;
             }
             case LAYOUT::PINCER_ATTACK:
