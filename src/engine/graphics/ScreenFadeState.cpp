@@ -48,6 +48,17 @@ namespace{
         return colour;
     }
 
+    // The colour that types 1 and 2 subtract. ff7.exe (0x61deb5) takes a different way when some
+    // component of the colour is neither near 0 nor near 255 (between 0x15 and 0xdb): the
+    // amount is 256 minus the component, not four times it. With four times, any grey under 192
+    // subtracted everything and the screen stayed black (the rooms seen through the keyhole in the
+    // Honey Bee Inn). The colours of the extremes are the same in both ways.
+    FadeColour Subtracted(const int r, const int g, const int b){
+        const auto middle = [](const int c){return c > 0x14 && c < 0xdc;};
+        if (middle(r) || middle(g) || middle(b)) return Inverse1(r, g, b);
+        return Inverse4(r, g, b);
+    }
+
     // Black adds or subtracts nothing.
     FadeColour Black(){return FadeColour();}
 
@@ -82,10 +93,10 @@ bool ScreenFadeState::StartFade(
     const float seconds = SpeedToSeconds(speed);
     switch (type){
         case 1:
-            Begin(BLEND_SUBTRACT, Inverse4(r, g, b), Black(), 1, 1, seconds, false);
+            Begin(BLEND_SUBTRACT, Subtracted(r, g, b), Black(), 1, 1, seconds, false);
             return true;
         case 2:
-            Begin(BLEND_SUBTRACT, Black(), Inverse4(r, g, b), 1, 1, seconds, true);
+            Begin(BLEND_SUBTRACT, Black(), Subtracted(r, g, b), 1, 1, seconds, true);
             return true;
         case 4:
             // The screen goes black at once and stays that way.

@@ -914,9 +914,17 @@ void Background2D::RenderBuffer(
                   scroll.x + x * layer_size_[layer][0], scroll.y + y * layer_size_[layer][1]
                 );
                 // From the view of the background, so what moves it (the shake, the offset, the
-                // manual scroll) moves the layer too.
+                // manual scroll) moves the layer too. The offset of the view is part of the
+                // position of the camera, so it moves the layer as much as the layer follows the
+                // camera: a layer that doesn't follow it (the mask of a keyhole, that is fixed to
+                // the screen) stays where it is.
+                const Ogre::Vector2 offset_not_followed(
+                  offset_.x * (1.0f - layer_parallax_[layer][0]),
+                  offset_.y * (1.0f - layer_parallax_[layer][1])
+                );
                 SetView(
-                  position_real_ + (copy - GetScroll()) * screen_scale_, rs_params, width, height
+                  position_real_ - offset_not_followed + (copy - GetScroll()) * screen_scale_,
+                  rs_params, width, height
                 );
                 buffer.Draw(*scene_manager_, *render_system_, range);
             }

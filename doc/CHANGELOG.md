@@ -27,6 +27,7 @@
 
 ### Fields
 
+- The rooms seen through the keyholes of the Honey Bee Inn (the Peek of the corridor) are no longer black. The fades of type 1 and 2 with a grey that is not near black or white subtracted four times the inverse of the colour, so every grey under 192 left the screen black, and only the flashes showed it. ff7.exe uses the inverse as it is for those colours (0x61deb5), and the extremes are as before. The mask of the keyhole is fixed to the screen, so the offset of the view (VWOFT) doesn't move it any more: a layer is moved by the offset as much as it follows the camera. It was 100 pixels low and showed the room in a band over it.
 - The semitransparent models (the Cloud of the rooms of the Honey Bee Inn) are seen. They didn't write the depth, so the layers of the background, that are drawn after the models, covered them completely.
 - The party members that split (SPLIT) end facing the direction of the script. The directions were converted as coordinates, so Aerith did not face the old man that she talks to in the restaurant of Wall Market (data version 37).
 - The fade between fields is black. The cover of the screen was white until the first battle set it to black.
