@@ -109,8 +109,9 @@ namespace VGears{
          *   the bank 5, so the counters of the scripts start at zero.
          * - 37: The directions that the characters face after the SPLIT of the party were written as coordinates, and
          *   they stopped facing a wrong direction: they are in 256ths of a turn as in DIR.
+         * - 38: The battles of the story and the bosses (escape counter of the scene 9 or more) can't be escaped from.
          */
-        const int DATA_VERSION = 37;
+        const int DATA_VERSION = 38;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

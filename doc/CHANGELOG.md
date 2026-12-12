@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Battle
+- The story and boss battles can't be escaped from: Reno, Air Buster, Aps, Rufus and the other battles whose scene has an escape counter of 9 or more (the random battles have 1 to 3). This rule comes from the data, not from ff7.exe. The scene flag only marked the Weapons and a few more.
 
 - The queue of actions in battle has priorities: the counters go first, then the limits, then the rest in the order they were chosen. A limit is executed as soon as the action in progress ends, and not after everyone who had chosen before. The rule is not read from ff7.exe, whose queue is a plain one.
 - The uses of All in battle belong to the materia it is linked to: all the spells of that materia share them (Fire, Fire2 and Fire3 of a Fire materia with All level 2 can be cast on all the targets twice in total). They were counted for each spell, so each spell had all the uses.
