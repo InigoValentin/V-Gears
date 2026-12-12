@@ -408,6 +408,10 @@ namespace{
         // bit 0x02 is clear in most random battles, so it means "can't escape" (inverted).
         // TODO: What is flag 0x01?
         formation.escapable = ((setup.flags & 0x02) == 0);
+        // The scenes of the story and boss battles (Reno, Air Buster, Aps, Rufus, Corneo...) have
+        // an escape counter of 9 or more, and the random battles 1 to 3. This is not read from
+        // ff7.exe: it is a rule from the data, so those battles can't be escaped from.
+        if (setup.escape_counter >= 9) formation.escapable = false;
         // TODO: Bits 0x04, 0x08 and 0x10 are set in almost every setup, so they can't be read as
         // positive "skip victory pose", "skip spoils" and "preemptive disabled" flags. The
         // defaults are used until their meaning is verified against known battles.

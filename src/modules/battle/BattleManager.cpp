@@ -387,6 +387,8 @@ std::string BattleManager::ScriptCreateDynamicMesh(const char* texture, const in
             pass->setSceneBlending(Ogre::SBT_REPLACE);
             pass->setDepthWriteEnabled(true);
     }
+    // The colours of the vertices are used with or without a texture (the shaders of Android need to be told).
+    pass->setVertexColourTracking(Ogre::TVC_AMBIENT | Ogre::TVC_DIFFUSE);
     const std::string image = texture;
     if (!image.empty()){
         // The image can be in the battle models or in the images of the UI.
