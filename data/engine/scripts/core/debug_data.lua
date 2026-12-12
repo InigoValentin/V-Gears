@@ -5,6 +5,39 @@ test, Test battle) apply it with DebugData.apply().
 ]]
 DebugData = DebugData or {}
 
+--- Fills the HP and MP of a character up to their maximums, with the bonuses of the equipment and the materia
+-- (the maximums are the bases if the stats can't be calculated yet).
+--
+-- @param c Character id.
+DebugData.fill_hp_mp = function(c)
+    local stats = Characters[c].stats
+    stats.hp.current, stats.mp.current = 99999, 99999
+    if not pcall(Characters.recalculate_stats, c) then
+        stats.hp.current = stats.hp.max or stats.hp.base
+        stats.mp.current = stats.mp.max or stats.mp.base
+    end
+end
+
+--- Raises the party to a level, as Ctrl + Shift + F8 does (DebugTools.level_up_party, one level at a time), and
+-- fills their HP and MP. The members that are above it stay where they are, but the command raises all of the
+-- party, so the stronger ones go up with the weakest.
+--
+-- @param level Level that the weakest member has to reach.
+DebugData.level_party = function(level)
+    for _ = 1, Characters.MAX_LEVEL do
+        local lowest = nil
+        for slot = 1, Party.MAX do
+            local character = Party[slot] ~= nil and Characters[Party[slot]] or nil
+            if character ~= nil and (lowest == nil or character.level < lowest) then lowest = character.level end
+        end
+        if lowest == nil or lowest >= level then break end
+        DebugTools.level_up_party()
+    end
+    for slot = 1, Party.MAX do
+        if Party[slot] ~= nil and Characters[Party[slot]] ~= nil then DebugData.fill_hp_mp(Party[slot]) end
+    end
+end
+
 --- Gives the test data to the game, once.
 DebugData.apply = function()
     if DebugData.applied then return end
@@ -173,17 +206,7 @@ DebugData.apply = function()
     Materia.add(15, 2000)
     Materia.add(24)
 
-    -- Fills the HP and MP of the characters up to their maximums, with the bonuses of the equipment and the
-    -- materia (the maximums are the bases if the stats can't be calculated yet).
-    local function fill_hp_mp(c)
-        local stats = Characters[c].stats
-        stats.hp.current, stats.mp.current = 99999, 99999
-        if not pcall(Characters.recalculate_stats, c) then
-            stats.hp.current = stats.hp.max or stats.hp.base
-            stats.mp.current = stats.mp.max or stats.mp.base
-        end
-    end
-    for _, c in ipairs({0, 1, 2, 3, 4}) do fill_hp_mp(c) end
+    for _, c in ipairs({0, 1, 2, 3, 4, 5, 6, 7, 8}) do if Characters[c] then DebugData.fill_hp_mp(c) end end
 
     -- Test spawns of the entities of the overworld, in world units (x, z), all around the start of the test
     -- map, near Kalm. An entity with a spawn here always exists, even if the story hasn't given it yet, and

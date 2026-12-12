@@ -47,6 +47,7 @@
 ### Debug
 
 - A new game starts with the real data of the game: the test items, money, materia, equipment and stats (`debug_data.lua`) are only given by the test entries of the begin menu (Quick map, World map test and Test Battle), as are the debug options of the world map. The HP and MP of the test data are filled up to the maximums (they were 99999).
+- The debug entries of the begin menu are grouped: after NEW GAME, LOAD GAME and Debug Room, the greyed entries Fields (Quick map, Entity testarea and twelve places of the story: Sector 5, Wall Market, Kalm and its inn, the Gold Saucer gate, arcade and chocobo races, Cosmo Canyon and its inn, Icicle Inn, the Great Glacier and the Crater, with the story counter their scripts expect), World Map (the test, WM2, WM3 and seven places of the first map at different points of the story, with the vehicles of that point next to the player), Battles (the test battle, Reno, Carry Armor and three with several enemies, each with its own party, raised to a level that fits it as Ctrl + Shift + F8 does) and Mini games (the motorbike chase in its story and arcade versions, and the snowboard of the story and of the Gold Saucer) open a window with their choices; cancelling closes it. A minigame played from there plays the music it has in the game (the one of the field that starts it, and the one that ff7.exe asks for in the Gold Saucer snowboard) and comes back to the begin menu when it ends.
 
 ### Android
 
