@@ -269,10 +269,8 @@ add_party_character = function(character)
         print("Tried add to party invalid character \"" .. character .. "\".");
         return
     end
-    if Characters[character].locked == true then
-        print("Tried add to party locked character \"" .. character .. "\".");
-        return
-    end
+    -- The lock (MMBLK) only stops the player from moving the character in the PHS: the opcodes of the scripts
+    -- (PRTYP, 0x61be05) ignore it.
     -- Check if character already in party
     for i = 1, 3 do
         if Party[i] == character then
@@ -300,10 +298,7 @@ remove_party_character = function(character)
         print("Tried remove from party invalid character \"" .. character .. "\".");
         return
     end
-    if Characters[character].locked == true then
-        print("Tried remove from party locked character \"" .. character .. "\".");
-        return
-    end
+    -- The lock does not stop the scripts either (PRTYM, 0x61bfb5).
     for i = 1, 3 do
         if Party[i] == character then
             Party[i] = nil
