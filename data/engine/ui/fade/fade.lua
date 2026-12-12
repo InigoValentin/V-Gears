@@ -39,6 +39,18 @@ UiContainer.Fade = {
         return 0
     end,
 
+    --- Leaves a battle that was escaped from: fades to black, ends the battle and fades in again.
+    battle_escape = function( self )
+        local fade = ui_manager:get_widget( "Fade.Screen" )
+        fade:set_colour( 0, 0, 0 )
+        fade:play_animation_stop( "BattleLeave" )
+        fade:animation_sync()
+        UiContainer.BattleUi:finish_battle()
+        fade:play_animation_stop( "FadeIn" )
+        fade:animation_sync()
+        return 0
+    end,
+
     fade_out = function( self )
         local fade = ui_manager:get_widget( "Fade.Screen" )
         fade:play_animation_stop( "FadeOut" )

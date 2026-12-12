@@ -4,6 +4,8 @@
 
 ### Battle
 
+- Escaping from a battle fades the screen to black while the party runs away, and fades in on the field or the world map, instead of going back at once.
+- The enemies that hover or fly (Blugu and others) are above the ground, not below it: the data gives their height with the Y axis of the battle models, that points down, and the installer took it as it was. The data of the battles has to be installed again (data version 35).
 - Omnislash, Tifa's limits and the other limits whose data picks a random target hit only enemies again. Only Roulette picks anyone, from both sides.
 - The battle camera sees as the one of the original does: ff7.exe uses a projection distance of 512 for a screen 240 high, a field of view of about 26 degrees, centred on the whole screen. It was a guess of 45 degrees, moved down for the battle menus, and everything looked about half as big. The shapes of the effects that are placed from the camera are in their place with it (Pandora's Box and Ultima).
 - The summons that zoom in the original (Bahamut, Neo Bahamut, Bahamut ZERO, Knights of the Round) change the field of view as they play. The data installer records when an effect changes the projection distance (battle effects, data version 28).
