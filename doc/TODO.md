@@ -136,6 +136,24 @@ experience counting up, the level ups, the windows of the limits and the materia
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 
+## Battle: rules that are estimates
+
+- Escaping: a formation can't be escaped from if its scene has an escape counter of 9 or more (the story and boss
+  battles; the random ones have 1 to 3) or its setup flag 0x02 is set. This comes from the data, not from ff7.exe, whose
+  reader of the setup flags was not found. Some of the 202 formations that can't be escaped from now could be escapable
+  in the original (the first Guard Hound and MP fights, the submarine crew). The begin menu test battle (372) is one.
+- The queue of actions has priorities: counters first, then limits, then the rest in the order they were chosen. The
+  rule is not read from ff7.exe, whose queue is a plain one. The attack data has no priority field (byte 3 is 0xff).
+- The uses of All are counted for each materia (all its spells share them). Not checked in ff7.exe. The Quadra Magic and
+  Mega All counts were not looked at.
+- Party layout of the battles where the party surrounds the enemies (Air Buster): 9 units from the enemy and the
+  alternating sides are estimates from a screenshot of the original.
+- The marker over the character that is choosing: size, height, speed, shading and half transparency are estimates from
+  a screenshot. It has the same height for every character and it also shows for the Coin window.
+- The target window: the cursors over the targets are at a fixed height (1 unit over the origin of the model), so they
+  may sit low or high on very big or small enemies. There is no arrow that says that the enemy list scrolls, and the
+  party members that are grabbed also get a cursor when the whole party is selected.
+
 ## World map: what is kept
 
 The vehicles and the Diamond, Ultimate and Ruby Weapons stay where they were left, between fields and in saved
@@ -278,6 +296,11 @@ reach the unpainted corners.
 Not known: whether the original game shows the same black corner. It was left as it is. If it needs a fix,
 shrink the camera range of such fields so the screen never shows the empty tiles, but that would differ
 from the original camera. Other fields with diagonal art may be affected too.
+
+Attempt (reverted): limiting the camera to the columns of tiles that the screen shows fixed mds5_3 but broke several
+other fields, so the original rule is something else. It was not found in ff7.exe. The top of the keyhole view of the
+Honey Bee Inn (onna_5) also shows a strip of about 24 pixels of the room that the original probably hides with its 224
+lines of picture; the 240 lines are drawn.
 
 ## Field: see-through models
 
@@ -573,6 +596,16 @@ and the pause menus (the autopilot only checks that they run). Missing:
 - The poses of the rider blend close to ff7.exe's, not the same. The Gold Saucer rider comes from the field variable
   Banks[11][127] (2 and 8 choose the others); not checked against a playthrough. The best times, the rankings and the
   totals are saved in `user/snowboard.lua`, not in the savemap where ff7.exe keeps them (0xdb2134).
+
+## Menus and begin menu: estimates
+
+- The magic menu casts with All on the whole party with the left arrow. In the menu there is no limit on the uses of All
+  and it costs the normal MP: from memory of the game, not checked in ff7.exe.
+- The entries of the debug windows of the begin menu (Fields, World Map, Battles, Mini games) use values that were
+  estimated: the story counters of the fields and of the world map places, the vehicles placed by an offset from the
+  player (they may land on water or a mountain), the levels of the party for each battle and the music of each minigame
+  (the Gold Saucer snowboard asks for track 65 with command 0x10, read as "play music"). Only a few were opened in the game.
+  Battles has few entries because few battle ids are known to be right.
 
 ## Android: open points
 - Battery use has not been measured.
