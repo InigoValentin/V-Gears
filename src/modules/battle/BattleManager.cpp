@@ -757,12 +757,17 @@ void BattleManager::LoadParty(){
                 // away from them.
                 position.y = -PARTY_Y;
                 break;
-            case LAYOUT::SIDE_ATTACK:
-                // Party members alternate on both sides of the enemies, facing the center.
-                position.x = enemy_center_x + (slot % 2 == 0 ? -1 : 1) * SIDE_DISTANCE;
-                position.y = enemy_center_y - 2 * (slot / 2);
-                rotation = (slot % 2 == 0 ? FACING_TO_RIGHT : FACING_TO_LEFT);
+            case LAYOUT::SIDE_ATTACK:{
+                // The party is split in two groups on both sides of the enemies, facing the center: the first
+                // member (the leader) on one side, and the other two on the other one, one behind the other.
+                const bool left = slot == 0;
+                const int on_side = left ? 1 : static_cast<int>(members.size()) - 1;
+                const int place = left ? 0 : slot - 1;
+                position.x = enemy_center_x + (left ? -1 : 1) * SIDE_DISTANCE;
+                position.y = enemy_center_y + (place - (on_side - 1) / 2.0f) * PARTY_SPACING;
+                rotation = left ? FACING_TO_RIGHT : FACING_TO_LEFT;
                 break;
+            }
             case LAYOUT::PINCER_ATTACK:
                 // Party in the middle, between the two enemy groups, facing one of them.
                 position.y = 0;
