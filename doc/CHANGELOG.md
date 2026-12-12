@@ -4,7 +4,7 @@
 
 ### Battle
 
-- In the battles where the party surrounds the enemies (Air Buster), the leader is alone on one side and the other two members are on the other, one behind the other. Before, the second one was two units behind the leader and hid it, so only two characters were seen.
+- In the battles where the party surrounds the enemies (Air Buster), the party is on the axis of the walkway of the arena, as in the other battles: the leader alone at one end and the other two at the other, one beside the other, and the enemy faces one of the groups. Before, they were across the walkway, two of them over the void, and two of them overlapped so only two characters were seen.
 - Escaping from a battle fades the screen to black while the party runs away, and fades in on the field or the world map, instead of going back at once.
 - The enemies that hover or fly (Blugu and others) are above the ground, not below it: the data gives their height with the Y axis of the battle models, that points down, and the installer took it as it was. The data of the battles has to be installed again (data version 35).
 - Omnislash, Tifa's limits and the other limits whose data picks a random target hit only enemies again. Only Roulette picks anyone, from both sides.
