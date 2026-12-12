@@ -174,12 +174,20 @@ namespace VGears{
               panorama_materials_[quad.texture], Ogre::RenderOperation::OT_TRIANGLE_LIST, resource_group_
             );
             panorama_->position(corner(quad.left, quad.top));
+            // The material tracks vertex colours (Android), and the panorama has no tint.
+            panorama_->colour(Ogre::ColourValue::White);
             panorama_->textureCoord(quad.u_left, 0);
             panorama_->position(corner(quad.right, quad.top));
+            // The material tracks vertex colours (Android), and the panorama has no tint.
+            panorama_->colour(Ogre::ColourValue::White);
             panorama_->textureCoord(quad.u_right, 0);
             panorama_->position(corner(quad.right, quad.bottom));
+            // The material tracks vertex colours (Android), and the panorama has no tint.
+            panorama_->colour(Ogre::ColourValue::White);
             panorama_->textureCoord(quad.u_right, 1);
             panorama_->position(corner(quad.left, quad.bottom));
+            // The material tracks vertex colours (Android), and the panorama has no tint.
+            panorama_->colour(Ogre::ColourValue::White);
             panorama_->textureCoord(quad.u_left, 1);
             panorama_->quad(0, 3, 2, 1);
             panorama_->end();

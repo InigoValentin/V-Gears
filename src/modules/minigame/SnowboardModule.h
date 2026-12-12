@@ -154,6 +154,9 @@ namespace VGears{
             /** Sets the sky the course is shown with. */
             void SetSky(const SnowboardSky::Settings& settings){sky_settings_ = settings;}
 
+            /** Makes the materials of the course take the colours of the vertices of the meshes. */
+            static void UseVertexColours();
+
             /**
              * Shows the course.
              *
