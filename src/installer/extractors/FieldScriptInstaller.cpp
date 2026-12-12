@@ -18,7 +18,7 @@
 #include "FieldScriptFormatters.h"
 #include "FieldScriptInstaller.h"
 
-const std::vector<int> FieldScriptInstaller::TEMPORARY_BANKS{5};
+const std::vector<int> FieldScriptInstaller::TEMPORARY_BANKS{5, 6};
 
 FieldScriptInstaller::FieldScriptInstaller(
   const std::string& data_dir, const MapList& map_list, FieldSpawnPointsMap& spawn_points,

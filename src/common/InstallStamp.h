@@ -105,8 +105,10 @@ namespace VGears{
          *   recorded motion of the objects that tip over, fly off or move by themselves.
          * - 35: The enemies of the formations that hover (Blugu and the others that fly) are above the ground: their
          *   height had the sign of the Y axis of the models of the battles, that points down.
+         * - 36: The fields clear the bank 6 of variables (the temporary variables read as words) when they start, as
+         *   the bank 5, so the counters of the scripts start at zero.
          */
-        const int DATA_VERSION = 35;
+        const int DATA_VERSION = 36;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

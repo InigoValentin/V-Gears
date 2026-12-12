@@ -71,7 +71,8 @@ class FieldScriptInstaller{
         static std::string FieldScriptHeader(const int field_id = -1);
 
         /**
-         * Banks of variables that start at zero in every field.
+         * Banks of variables that start at zero in every field. 5 and 6 are the temporary variables, read
+         * as bytes and as words.
          */
         static const std::vector<int> TEMPORARY_BANKS;
 
