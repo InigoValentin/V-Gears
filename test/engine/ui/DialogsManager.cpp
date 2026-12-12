@@ -296,6 +296,13 @@ BOOST_AUTO_TEST_CASE(TimerWindowEndsWithTheMap){
     BOOST_CHECK(!dialogs.IsTimerWindow("0"));
 }
 
+BOOST_AUTO_TEST_CASE(SyncDoesNotWaitForAWindowThatIsNotShown){
+    // The script of mrkt3 waits for the close of a dialog that has no text: it would wait for ever.
+    dialogs.OpenDialog("0", 8, 8, 200, 40);
+    dialogs.SetText("0", "empty");
+    BOOST_CHECK_EQUAL(dialogs.Sync("0"), 1);
+}
+
 BOOST_AUTO_TEST_CASE(EmptyTextIsNotShown){
     // The scripts of some fields have dialogs that were removed from the game: their text is empty,
     // and nothing is shown for them.

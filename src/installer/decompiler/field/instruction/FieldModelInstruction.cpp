@@ -209,9 +209,12 @@ void FieldModelInstruction::ProcessSPLIT(CodeGenerator* code_gen){
       cg->GetFormatter(), params_[1]->GetUnsigned(), params_[7]->GetSigned(),
       FieldCodeGenerator::ValueType::Float, scale
     );
+    // The directions are in 256ths of a turn, as in DIR, not coordinates: the characters stopped
+    // facing a point that is not the one of the script (Aerith in the Honey Bee Inn's restaurant).
+    const float direction_scale = 256.0f / 360.0f;
     const auto& ar = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[2]->GetUnsigned(), params_[8]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, direction_scale
     );
     const auto& bx = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[3]->GetUnsigned(), params_[9]->GetSigned(),
@@ -223,7 +226,7 @@ void FieldModelInstruction::ProcessSPLIT(CodeGenerator* code_gen){
     );
     const auto& br = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[5]->GetUnsigned(), params_[11]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, direction_scale
     );
     const auto& speed = params_[12]->GetUnsigned();
     code_gen->AddOutputLine((

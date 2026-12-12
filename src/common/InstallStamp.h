@@ -107,8 +107,10 @@ namespace VGears{
          *   height had the sign of the Y axis of the models of the battles, that points down.
          * - 36: The fields clear the bank 6 of variables (the temporary variables read as words) when they start, as
          *   the bank 5, so the counters of the scripts start at zero.
+         * - 37: The directions that the characters face after the SPLIT of the party were written as coordinates, and
+         *   they stopped facing a wrong direction: they are in 256ths of a turn as in DIR.
          */
-        const int DATA_VERSION = 36;
+        const int DATA_VERSION = 37;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

@@ -384,7 +384,7 @@ BOOST_AUTO_TEST_CASE(TestFieldModelInstructions){
     // The instructions of the models, with the operands 1, 2, 3... The values are what the decompiler writes now: the
     // positions are divided by 128, the animations of a model that is not known are "-1".
     BOOST_CHECK_EQUAL(Out(OPCODES::JOIN, "B"), "join_party(1)");  // JOIN
-    BOOST_CHECK_EQUAL(Out(OPCODES::SPLIT, "NNNssBssBB"), "split_party(0.007812, 0.015625, 0.023438, 0.031250, 0.039062, 0.046875, 7)");  // SPLIT
+    BOOST_CHECK_EQUAL(Out(OPCODES::SPLIT, "NNNssBssBB"), "split_party(0.007812, 0.015625, 4.218750, 0.031250, 0.039062, 8.437500, 7)");  // SPLIT
     BOOST_CHECK_EQUAL(Out(OPCODES::BLINK, "B"), "self.Door:set_blinking(false)");  // BLINK
     BOOST_CHECK_EQUAL(Out(OPCODES::PMOVA, "B"), "move_to_party_member(self.Door, 1)");  // PMOVA
     BOOST_CHECK_EQUAL(Out(OPCODES::PDIRA, "B"), "face_party_member(self.Door, 1)");  // PDIRA
