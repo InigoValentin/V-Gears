@@ -118,6 +118,7 @@ BOOST_AUTO_TEST_CASE(TestFieldScriptHeaderWithoutAFieldHasNoIds){
     BOOST_CHECK(!Has(header, "Data.FieldId"));
     // The temporary variables are cleared in every field.
     BOOST_CHECK(Has(header, "Banks[5][address] = 0"));
+    BOOST_CHECK(Has(header, "Banks[6][address] = 0"));
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldScriptHeaderKeepsThePreviousFieldForLSTMP){

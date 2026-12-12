@@ -28,6 +28,7 @@
 ### Fields
 
 - The countdown timer and the play time follow the game speed (F3, F4 and F5) as the rest of the game: they counted the real time, so speeding the game up did not make them go faster, and pausing it did not stop them.
+- The variables of bank 6 (the temporary ones read as words) start at zero in every field, as the ones of bank 5 do. They kept the values of the previous fields, so the counters of the scripts that wait for a number of frames (the timer of the barrels of the church, in `chrin_2`) could start past the number they wait for and never finish, and the scene that follows never happened. The fields have to be installed again (data version 36).
 - The scripts add characters to the party and remove them even if they are locked in the PHS, as ff7.exe does: the lock only stops the player in the PHS menu. Before, a character locked by an earlier scene (Cloud, since the first mission) could not be added again, so Cloud was missing from the party in the battle of Air Buster.
 - The random encounters only count the steps of the player walking on the walkmesh, as in the original: they no longer happen while climbing a ladder or jumping with the directional keys held, or pushing against a wall without moving.
 - The characters that join the party show in the PHS, in the shops and in the menus, as in ff7.exe: setting the party and adding a character (PRTYP, PRTYE, SPTYE) make them available. Before, only the ones the scripts showed with MMBUD did, so in the first shop only Tifa appeared.
