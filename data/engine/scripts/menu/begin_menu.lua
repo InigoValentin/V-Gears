@@ -250,6 +250,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         [6] = {
             {text = "Test battle", run = function(self) start_battle(372, {CLOUD, TIFA, AERITH}, 3) end},
             {text = "Reno (Sector 7 pillar)", run = function(self) start_battle(412, {CLOUD, BARRET, TIFA}, 16) end},
+            {text = "Air Buster (side attack)", run = function(self) start_battle(364, {CLOUD, BARRET, TIFA}, 14) end},
             {text = "Carry Armor", run = function(self) start_battle(780, {CLOUD, AERITH, RED}, 40) end},
             {text = "Grunts and Mono Drives", run = function(self) start_battle(317, {CLOUD, TIFA, YUFFIE}, 8) end},
             {text = "Chuse Tanks and Grashtrikes", run = function(self) start_battle(338, {CLOUD, CAIT, VINCENT}, 10) end},
