@@ -756,6 +756,8 @@ dialog_ask = function(window_id, message_id, first, last, bank, address)
     dialog:set_clickable(window_id, true)
     dialog:set_cursor(window_id, first, last)
     dialog:dialog_set_text(window_id, message_id)
+    -- A dialog with no text is not shown, and nothing is chosen.
+    if dialog:is_closed(window_id) then return end
     dialog:dialog_wait_for_close(window_id)
     Banks[bank][address] = dialog:get_cursor(window_id)
 end

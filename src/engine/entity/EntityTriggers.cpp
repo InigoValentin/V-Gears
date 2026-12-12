@@ -229,7 +229,7 @@ void EntityTriggers::CheckLines(
 void EntityTriggers::CheckContacts(
   Entity* player, const bool player_locked, const std::vector<Entity*>& entities
 ){
-    if (player == nullptr || player_locked || !player->IsSolid()){
+    if (player == nullptr || !player->IsSolid()){
         contacts_.clear();
         return;
     }
@@ -252,6 +252,11 @@ void EntityTriggers::CheckContacts(
             continue;
         }
         if (!contacts_.insert(entity).second) continue;
+        // A touch that starts while the player can't be controlled doesn't run the script. The
+        // contact is remembered, so when the player is released while still touching (the script
+        // of the contact locks the player, as the man of mrkt2 that asks to stay) it doesn't start
+        // again and again: the player has to move away and touch again.
+        if (player_locked) continue;
         ScriptEntity* script_entity = ScriptManager::getSingleton().GetScriptEntityByName(
           ScriptManager::ENTITY, entity->GetName()
         );

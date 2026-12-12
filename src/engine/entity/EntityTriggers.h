@@ -91,7 +91,8 @@ class EntityTriggers{
          *
          * The script of an entity that the original game runs when the player collides with it
          * (the old man of condor1 starts his conversation that way, and only after it can be
-         * talked to). It runs once for each touch.
+         * talked to). It runs once for each touch, and the touches that start while the player is
+         * locked, or that go on after it, don't run it.
          *
          * @param[in] player The player entity, or nullptr if there is none.
          * @param[in] player_locked True if the player can't be controlled.

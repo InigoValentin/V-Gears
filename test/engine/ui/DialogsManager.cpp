@@ -55,13 +55,17 @@ namespace{
                 TiXmlDocument texts;
                 texts.Parse(
                   "<texts><dialog name=\"hello\">HELLO</dialog><dialog name=\"sized\">SIZED</dialog>"
-                  "<dialog name=\"number\">HP          END</dialog></texts>"
+                  "<dialog name=\"number\">HP          END</dialog><dialog name=\"empty\"></dialog></texts>"
                 );
                 // The text handler owns the nodes that it is given.
                 TiXmlElement* dialog = texts.RootElement()->FirstChildElement("dialog");
                 host.texts->AddDialog("hello", dialog->Clone(), 0, 0);
                 host.texts->AddDialog("sized", dialog->NextSiblingElement()->Clone(), 100, 40);
-                host.texts->AddDialog("number", texts.RootElement()->LastChild()->Clone(), 0, 0);
+                host.texts->AddDialog(
+                  "number", texts.RootElement()->FirstChildElement("dialog")->NextSiblingElement()
+                    ->NextSiblingElement()->Clone(), 0, 0
+                );
+                host.texts->AddDialog("empty", texts.RootElement()->LastChild()->Clone(), 0, 0);
                 dialogs.Initialise();
             }
             dialogs.Clear();
@@ -290,6 +294,16 @@ BOOST_AUTO_TEST_CASE(TimerWindowEndsWithTheMap){
     BOOST_CHECK(!dialogs.IsTimerWindow("0"));
     dialogs.UpdateTimer(125);
     BOOST_CHECK(!dialogs.IsTimerWindow("0"));
+}
+
+BOOST_AUTO_TEST_CASE(EmptyTextIsNotShown){
+    // The scripts of some fields have dialogs that were removed from the game: their text is empty,
+    // and nothing is shown for them.
+    dialogs.OpenDialog("0", 8, 8, 200, 40);
+    dialogs.SetText("0", "empty");
+    BOOST_CHECK(dialogs.IsClosed("0"));
+    dialogs.SetText("0", "hello");
+    BOOST_CHECK(!dialogs.IsClosed("0"));
 }
 
 BOOST_AUTO_TEST_CASE(MessageSpeedAndMapName){

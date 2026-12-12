@@ -198,6 +198,17 @@ void DialogsManager::SetText(const char* d_name, const char* text){
     float width = 0.0f;
     float height = 0.0f;
     TiXmlNode* xmlText = TextHandler::getSingleton().GetDialog(text, width, height);
+    // A text with nothing in it (the dialogs that were removed from the game but are still in the
+    // scripts, as the ones of Aerith in the entrance of the Honey Bee Inn) is not shown, and the
+    // scripts go on as if it had been closed. The windows of the timers and the numbers do show
+    // what they have, not the text.
+    if (
+      xmlText != NULL && xmlText->NoChildren() && data->number_digits <= 0
+      && static_cast<int>(id) != timer_window_id_
+    ){
+        data->last_text = text;
+        return;
+    }
     if (xmlText != NULL){
         ShowMessage(
           id, data->x, data->y,
