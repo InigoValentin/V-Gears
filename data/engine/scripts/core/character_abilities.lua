@@ -475,42 +475,53 @@ end
 --
 -- @param caster_id ID of the character that casts.
 -- @param attack_id ID of the attack (spell).
--- @param target_id ID of the character that receives it.
--- @return True if it was cast, and the HP that were restored.
+-- @param target_id ID of the character that receives it, or a list of IDs to cast it on all of them (the
+-- All materia linked to the spell). The MP are paid once, and the spell is cast if it works on any of them.
+-- @return True if it was cast, and the HP that were restored (in total).
 Characters.cast_menu_spell = function(caster_id, attack_id, target_id)
     local attack = Game.Attacks[attack_id]
     local caster = Characters[caster_id]
-    local target = Characters[target_id]
-    if attack == nil or caster == nil or target == nil then return false end
+    if attack == nil or caster == nil then return false end
 
     local cost = attack.mp or 0
     if caster.stats.mp.current < cost then return false end
 
-    local hp = target.stats.hp
-    local hp_max = get_stat_max(hp)
-    local dead = hp.current <= 0
+    local target_ids = type(target_id) == "table" and target_id or {target_id}
     local power = attack.power or 0
-    local amount = 0
-
-    if revives(attack) then
-        -- Life: only works on dead characters. A quarter of the HP if the power is unknown.
-        if not dead then return false end
-        amount = hp_max * ((power > 0) and power or 8) / 32
-    elseif attack.dmg_formula == 2 and attack.dmg_modifier == 5 then
-        -- Cure: doesn't work on dead characters, or on the ones with all their HP.
-        if dead or hp.current >= hp_max then return false end
-        local mag = caster.stats.mag.total or caster.stats.mag.base or 1
-        local level = caster.level or 1
-        local base = 6 * (mag + ((mag + level) / 32) * ((mag * level) / 32))
-        amount = base * power / 16 * (15 + math.random()) / 16
-    else
-        return false
+    local total = 0
+    local cast = false
+    for _, id in ipairs(target_ids) do
+        local target = Characters[id]
+        if target ~= nil then
+            local hp = target.stats.hp
+            local hp_max = get_stat_max(hp)
+            local dead = hp.current <= 0
+            local amount = nil
+            if revives(attack) then
+                -- Life: only works on dead characters. A quarter of the HP if the power is unknown.
+                if dead then amount = hp_max * ((power > 0) and power or 8) / 32 end
+            elseif attack.dmg_formula == 2 and attack.dmg_modifier == 5 then
+                -- Cure: doesn't work on dead characters, or on the ones with all their HP.
+                if not dead and hp.current < hp_max then
+                    local mag = caster.stats.mag.total or caster.stats.mag.base or 1
+                    local level = caster.level or 1
+                    local base = 6 * (mag + ((mag + level) / 32) * ((mag * level) / 32))
+                    amount = base * power / 16 * (15 + math.random()) / 16
+                end
+            else
+                return false
+            end
+            if amount ~= nil then
+                amount = math.max(1, math.min(math.floor(amount), hp_max - hp.current))
+                hp.current = hp.current + amount
+                total = total + amount
+                cast = true
+            end
+        end
     end
-
-    amount = math.max(1, math.min(math.floor(amount), hp_max - hp.current))
-    hp.current = hp.current + amount
+    if not cast then return false end
     caster.stats.mp.current = caster.stats.mp.current - cost
-    return true, amount
+    return true, total
 end
 
 --- Items that can't be told apart by their data.
