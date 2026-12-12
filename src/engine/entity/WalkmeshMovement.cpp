@@ -575,7 +575,7 @@ void WalkmeshMovement::JumpStep(Entity* entity){
         // back, but the player stands normally after landing in the original game (the scene of
         // mds6_2 where Cloud jumps down, for example). The scripts that do set it, do it after
         // the jump, so they aren't affected.
-        if (entity == player_){
+        if (entity == player_ && entity->HasAnimation(entity->GetStandAnimationName())){
             entity->ScriptSetDefaultAnimation(entity->GetStandAnimationName().c_str());
             entity->PlayAnimationContinue(entity->GetStandAnimationName());
         }

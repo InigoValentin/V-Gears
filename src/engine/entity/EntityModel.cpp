@@ -401,7 +401,10 @@ void EntityModel::ScriptSetTransparent(const bool transparent){
             for (unsigned short p = 0; p < technique->getNumPasses(); ++ p){
                 Ogre::Pass* pass = technique->getPass(p);
                 pass->setSceneBlending(transparent ? Ogre::SBT_TRANSPARENT_ALPHA : Ogre::SBT_REPLACE);
-                pass->setDepthWriteEnabled(!transparent);
+                // The depth is written even if the model is transparent: the layers of the background are
+                // drawn after the models and use the depth to stay in front of them, so a model that
+                // doesn't write it is covered by the background and is not seen at all.
+                pass->setDepthWriteEnabled(true);
                 // Parts with only vertex colours need a texture unit to take the opacity.
                 if (pass->getNumTextureUnitStates() == 0)
                     pass->createTextureUnitState()->setTexture(GetWhiteTexture());

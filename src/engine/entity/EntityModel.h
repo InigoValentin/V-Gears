@@ -158,7 +158,7 @@ class EntityModel : public Entity{
          * @param[in] animation The name of the animation.
          * @return True if it has it.
          */
-        bool HasAnimation(const Ogre::String& animation) const;
+        bool HasAnimation(const Ogre::String& animation) const override;
 
         /**
          * Updates the animation.

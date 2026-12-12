@@ -1,5 +1,5 @@
 <screen name="Fade" script="engine/ui/fade/fade.lua" visible="true">
-    <sprite name="Screen" x="0" y="0" width="100%" height="100%" colour="" alpha="0" visible="true">
+    <sprite name="Screen" x="0" y="0" width="100%" height="100%" colour="0 0 0" alpha="0" visible="true">
         <animation name="FadeIn" length="1" alpha="0:1, 1:0" />
         <animation name="FadeOut" length="1" alpha="0:0, 1:1" />
         <!-- Leaving a battle that was escaped from: the screen goes black. -->

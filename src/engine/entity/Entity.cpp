@@ -802,6 +802,8 @@ float Entity::GetAnimationLength(const Ogre::String& animation) const{return 0.0
 
 unsigned int Entity::GetAnimationCount() const{return 0;}
 
+bool Entity::HasAnimation(const Ogre::String& animation) const{return false;}
+
 float Entity::ScriptGetAnimationLength(const char* animation) const{
     return GetAnimationLength(Ogre::String(animation));
 }
