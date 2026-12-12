@@ -1505,6 +1505,7 @@ UiContainer.BattleUi = {
             if self.window_state == "victory" and now >= self.victory_deadline then self:show_results() end
             UiContainer.BattleResults:update(now)
             self:update_target_cursors()
+            self:update_active_marker(now)
             UiContainer.BattleFx:update(now)
             self:update_deaths()
             self:update_hides(now)
@@ -1543,6 +1544,7 @@ UiContainer.BattleUi = {
         self:update_animations(now)
         self:update_following()
         self:update_target_cursors()
+        self:update_active_marker(now)
         UiContainer.BattleFx:update(now)
         self:update_deaths()
         self:update_hides(now)
@@ -7113,6 +7115,67 @@ UiContainer.BattleUi = {
         end
     end,
 
+    --- The marker over the character that is choosing an action: a yellow pyramid upside down that turns, made of
+    -- triangles every frame (the original draws it with polygons, not with a model). Sizes are in scene units: the tip
+    -- is MARKER_HEIGHT over the feet, the base is MARKER_DEPTH over the tip and MARKER_SIZE is half its side.
+    MARKER_HEIGHT = 3.5,
+    MARKER_DEPTH = 0.63,
+    MARKER_SIZE = 0.35,
+
+    --- Radians a second that the marker turns, and how much and how fast it floats.
+    MARKER_SPEED = 3.5,
+    MARKER_FLOAT = 0.06,
+
+    --- Opacity of the marker, from 0 to 1.
+    MARKER_ALPHA = 0.5,
+
+    --- States of the window in which a character is choosing.
+    MARKER_STATES = {command = true, list = true, target = true, coin = true},
+
+    --- Draws the marker over the character that is choosing, or hides it.
+    update_active_marker = function(self, now)
+        local entity = nil
+        if self.active == true and self.ending ~= true and self.MARKER_STATES[self.window_state] == true
+          and self.current_character_window ~= nil then
+            entity = self:get_entity(Battle.TargetGroup.PARTY, self.current_character_window)
+        end
+        if entity == nil and self.marker == nil then return end
+        if self.marker == nil then
+            -- No texture: the colours of the vertices make it.
+            self.marker = EffectSpriteBatch.new("", 1, 1, 2)
+            if self.marker == nil then return end
+        end
+        local marker = self.marker
+        if entity ~= nil then
+            local x, y, z = entity:get_position()
+            local tip = z + self.MARKER_HEIGHT + math.sin(now * 4) * self.MARKER_FLOAT
+            local top = tip + self.MARKER_DEPTH
+            local angle = now * self.MARKER_SPEED
+            local corners = {}
+            for i = 0, 3 do
+                local a = angle + i * math.pi / 2
+                corners[i + 1] = {x + math.cos(a) * self.MARKER_SIZE, y + math.sin(a) * self.MARKER_SIZE}
+            end
+            for i = 1, 4 do
+                -- The faces that look to one side are lighter, so the turn can be seen.
+                local shade = 0.5 + 0.5 * (0.5 + 0.5 * math.cos(angle + (i - 0.5) * math.pi / 2))
+                local c1, c2 = corners[i], corners[i % 4 + 1]
+                marker:add_vertex(x, y, tip, 0, 0, shade, shade * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c1[1], c1[2], top, 0, 0, shade, shade * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c2[1], c2[2], top, 0, 0, shade, shade * 0.85, 0, self.MARKER_ALPHA)
+            end
+            -- The base, looking up.
+            local light = 1
+            for _, i in ipairs({1, 2}) do
+                local c1, c2, c3 = corners[1], corners[i + 1], corners[i + 2]
+                marker:add_vertex(c1[1], c1[2], top, 0, 0, light, light * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c2[1], c2[2], top, 0, 0, light, light * 0.85, 0, self.MARKER_ALPHA)
+                marker:add_vertex(c3[1], c3[2], top, 0, 0, light, light * 0.85, 0, self.MARKER_ALPHA)
+            end
+        end
+        marker:flush()
+    end,
+
     --- Height over the ground, in scene units, where the cursors of the targets point at, and how far to the left of the
     -- combatant they are (the same as the pointer of Roulette).
     TARGET_CURSOR_HEIGHT = 1.0,
@@ -8241,6 +8304,8 @@ UiContainer.BattleUi = {
         self:queue_sneak_attacks()
         self:apply_animation_speed()
         UiContainer.BattleFx:show()
+        -- The meshes of the battle that ended are gone.
+        self.marker = nil
         local ok, intro = pcall(BattleCameraController.start_intro, BattleCameraController)
         if not ok then print("Battle camera: " .. tostring(intro)) end
         self.intro = ok and intro
