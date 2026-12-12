@@ -46,8 +46,12 @@ void EntityManager::UpdateField(){
       && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
     ) SetNextScrollStep();
     background_2d_.Update();
-    // A walk that ended in a ladder or a jump is not one.
-    if (walked && player_entity_->GetState() != Entity::WALKMESH) walked = false;
+    // A walk that ended in a ladder or a jump is not one. The state of a step that reached its place
+    // is NONE (the move is unset), as it is when the player stands, so that one is still a walk.
+    if (
+      walked && player_entity_->GetState() != Entity::WALKMESH
+      && player_entity_->GetState() != Entity::NONE
+    ) walked = false;
     // This can start a battle and change the module, so it's the last thing to do.
     encounters_.Update(player_entity_, player_lock_, walked);
     // The movie follows the speed of the game, so the scenes that are timed with it stay in sync.
