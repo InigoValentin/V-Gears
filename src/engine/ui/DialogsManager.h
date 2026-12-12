@@ -389,6 +389,9 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         /// Writes the time of the timer in its window.
         void RenderTimer();
 
+        /// Whether the window is the one that shows the countdown.
+        bool IsTimerWindow(const char* d_name) const;
+
         /**
          * Sets the window mode.
          *
