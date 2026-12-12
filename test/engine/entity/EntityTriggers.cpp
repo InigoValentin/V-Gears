@@ -213,9 +213,25 @@ BOOST_AUTO_TEST_CASE(ContactsRunScript2OncePerTouch){
     triggers.CheckContacts(&player, false, entities);
     RunScripts();
     BOOST_CHECK((recorded == List{"wall.script_2"}));
-    // A locked player touches nothing, and the contacts are forgotten.
+    // The script locks the player. When it ends and the player is still touching, it doesn't run
+    // again (the man of mrkt2 asked to stay again and again).
     recorded.clear();
     triggers.CheckContacts(&player, true, entities);
+    triggers.CheckContacts(&player, false, entities);
+    RunScripts();
+    BOOST_CHECK(recorded.empty());
+    // A touch that starts while the player is locked doesn't run the script either, but after
+    // going away it is a new touch.
+    wall->SetPosition(Ogre::Vector3(10, 0, 0));
+    triggers.CheckContacts(&player, false, entities);
+    wall->SetPosition(Ogre::Vector3(1.5f, 0, 0));
+    triggers.CheckContacts(&player, true, entities);
+    triggers.CheckContacts(&player, false, entities);
+    RunScripts();
+    BOOST_CHECK(recorded.empty());
+    wall->SetPosition(Ogre::Vector3(10, 0, 0));
+    triggers.CheckContacts(&player, false, entities);
+    wall->SetPosition(Ogre::Vector3(1.5f, 0, 0));
     triggers.CheckContacts(&player, false, entities);
     RunScripts();
     BOOST_CHECK((recorded == List{"wall.script_2"}));
