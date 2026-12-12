@@ -19,6 +19,7 @@
 #include <sstream>
 #include <OgreEntity.h>
 #include <OgreManualObject.h>
+#include <OgreMaterialManager.h>
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
@@ -85,12 +86,30 @@ namespace VGears{
         return true;
     }
 
+    void SnowboardModule::UseVertexColours(){
+        // The materials have no lighting, so the polygons take the colours of their vertices. With the shaders that
+        // replace the fixed pipeline (Android) the colours of the vertices are ignored unless the material says that
+        // they are tracked, and the slope was a plain white.
+        Ogre::MaterialManager& manager = Ogre::MaterialManager::getSingleton();
+        Ogre::ResourceManager::ResourceMapIterator materials = manager.getResourceIterator();
+        while (materials.hasMoreElements()){
+            Ogre::MaterialPtr material = std::static_pointer_cast<Ogre::Material>(materials.getNext());
+            if (material->getGroup() != RESOURCE_GROUP || material->getName().compare(0, 10, "snowboard/") != 0) continue;
+            for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+                Ogre::Technique* technique = material->getTechnique(t);
+                for (unsigned short p = 0; p < technique->getNumPasses(); ++ p)
+                    technique->getPass(p)->setVertexColourTracking(Ogre::TVC_AMBIENT | Ogre::TVC_DIFFUSE);
+            }
+        }
+    }
+
     bool SnowboardModule::Start(const std::string& models){
         Stop();
         if (!course_.IsComplete()) return false;
         models_ = models;
         if (!Ogre::ResourceGroupManager::getSingleton().resourceExists(RESOURCE_GROUP, "snowboard_" + models_ + "_000.mesh"))
             return false;
+        UseVertexColours();
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         root_ = scene->getRootSceneNode()->createChildSceneNode("Snowboard");
         running_ = true;

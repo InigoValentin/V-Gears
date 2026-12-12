@@ -51,6 +51,7 @@
 
 ### Android
 
+- The minigames look right on Android: the vehicles of the motorbike chase faced backwards (a turn made before Ogre had set its constants) and the slope of the snowboard was white (the vertex colours were ignored).
 - The window has a depth buffer of 24 bits, as on the desktop: Ogre took one of 16 bits, because the ones of 24 bits have 8 bits of stencil and it allowed none, and the tiles of the fields far away were drawn over the models. The log says the bits of the buffers of the window.
 
 ### Windows

@@ -39,8 +39,17 @@ namespace VGears{
         const char* const MESH_PREFIX = "highway_";
         /** Animation of the bike of Cloud riding, by its place. */
         const size_t BIKE_RIDING = 1;
-        /** The models face the other way than the road goes. */
-        const Ogre::Quaternion TURNED(Ogre::Degree(180), Ogre::Vector3::UNIT_Y);
+        /**
+         * The models face the other way than the road goes.
+         *
+         * It is made when it is first needed: Ogre::Degree depends on constants of Ogre that are initialised at
+         * the start of the program, and with Ogre linked statically (Android) a quaternion made then was the
+         * identity, and the vehicles faced backwards.
+         */
+        const Ogre::Quaternion& Turned(){
+            static const Ogre::Quaternion turned(Ogre::Radian(3.14159265358979f), Ogre::Vector3::UNIT_Y);
+            return turned;
+        }
         /** Position along the road, from the riders, that is at the origin of the scene. */
         const float SCENE_MIDDLE = 2000.0f;
         /** How far the camera sees during the chase, past the sky of the background. */
@@ -125,7 +134,7 @@ namespace VGears{
             bike_ = CreateModel("HighwayBike", BIKE, BIKE_RIDING);
             cloud_ = CreateModel("HighwayCloud", CLOUD, IDLE);
             ball_ = CreateModel("HighwayBall", MOTOR_BALL, 0);
-            for (Model* model : {&truck_, &bike_, &cloud_, &ball_}) model->node->setOrientation(TURNED);
+            for (Model* model : {&truck_, &bike_, &cloud_, &ball_}) model->node->setOrientation(Turned());
             ball_.node->setVisible(false);
         }
         catch (const Ogre::Exception& exception){
@@ -406,7 +415,7 @@ namespace VGears{
 
     void HighwayModule::Follow(Model& model, const HighwayGame::Body& body, const Ogre::Quaternion& lean){
         model.node->setPosition(scenery_.ToScene(body.x, body.z));
-        model.node->setOrientation(scenery_.Orientation(body.z) * lean * TURNED);
+        model.node->setOrientation(scenery_.Orientation(body.z) * lean * Turned());
     }
 
     void HighwayModule::UpdateCamera(const float travelled){
