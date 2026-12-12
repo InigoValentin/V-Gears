@@ -179,6 +179,15 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
             confirm = function(self, cursor)
                 return self:cast_spell(cursor:index())
             end,
+            -- With the All materia linked to the spell, left chooses the whole party and right one character.
+            buttons = {
+                [Config.CONTROLS.LEFT] = function(self, event)
+                    if event == "Press" then self:set_target_all(true) end
+                end,
+                [Config.CONTROLS.RIGHT] = function(self, event)
+                    if event == "Press" then self:set_target_all(false) end
+                end,
+            },
             cancel = function(self)
                 self:close_targets()
                 self:set_state("list")
@@ -197,7 +206,41 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
         self.target_cursor.total = #self.target_slots
         self:populate_targets()
         ui_manager:get_widget(ROOT .. "Targets"):set_visible(true)
+        for slot = 1, Party.MAX do
+            local present = Party[slot] ~= nil and Characters[Party[slot]] ~= nil
+            ui_manager:get_widget(ROOT .. "Targets.CursorMultiple.Cursor" .. tostring(slot)):set_visible(present)
+        end
+        self.target_all = false
+        self:show_target_cursor()
         self.target_cursor:set(1)
+    end,
+
+    --- Whether the spell is cast on the whole party (chosen with left, if the spell can).
+    target_all = false,
+
+    --- Checks if the highlighted spell can be cast on the whole party: a spell that can change from one
+    -- target to all, with the All materia linked to its materia. Out of battle it has no limit of uses.
+    can_target_all = function(self)
+        local entry = self.rows[self.kind][self.row][self.column]
+        local attack = entry ~= nil and Game.Attacks[entry.id] or nil
+        local links = entry ~= nil and self.links[entry.id] or nil
+        return attack ~= nil and links ~= nil and (links.all or 0) > 0
+            and attack.target ~= nil and attack.target.toggle_multiple == 1
+    end,
+
+    --- Chooses the whole party as the target, or one character again.
+    set_target_all = function(self, all)
+        if all and not self:can_target_all() then return end
+        if self.target_all == all then return end
+        self.target_all = all
+        self:show_target_cursor()
+        UiContainer.play_sound("Cursor")
+    end,
+
+    --- Shows the cursor of one character, or the ones of the whole party.
+    show_target_cursor = function(self)
+        ui_manager:get_widget(ROOT .. "Targets.Cursor"):set_visible(not self.target_all)
+        ui_manager:get_widget(ROOT .. "Targets.CursorMultiple"):set_visible(self.target_all)
     end,
 
     --- Closes the window to choose the target.
@@ -235,6 +278,10 @@ UiContainer.MagicMenu = UiContainer.Menu.new{
     cast_spell = function(self, position)
         local entry = self.rows[self.kind][self.row][self.column]
         local target = Party[self.target_slots[position]]
+        if self.target_all then
+            target = {}
+            for _, slot in ipairs(self.target_slots) do target[#target + 1] = Party[slot] end
+        end
         if not Characters.cast_menu_spell(self.char_id, entry.id, target) then return false end
         UiContainer.play_sound(UiContainer.Sound.ITEM)
 

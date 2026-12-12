@@ -211,3 +211,41 @@ test("Pre-Emptive materia raise the chance and, mastered, halve the special batt
     eq(e.Party.get_preemptive_chance(true), 85)
     eq(e.Party.get_special_battle_divisor(), 2)
 end)
+
+local function cure_party()
+    local e = abilities()
+    e.Game.Attacks = {[0] = {mp = 5, power = 5, dmg_formula = 2, dmg_modifier = 5, status = {}}}
+    local function member(hp)
+        return {level = 10, stats = {hp = {current = hp, base = 100}, mp = {current = 20, base = 50}, mag = {base = 20}}}
+    end
+    e.Characters[0], e.Characters[1], e.Characters[2] = member(100), member(10), member(50)
+    return e
+end
+
+test("a cure from the menu on one character costs the MP once and heals only that one", function()
+    local e = cure_party()
+    local ok, healed = e.Characters.cast_menu_spell(0, 0, 1)
+    truthy(ok)
+    truthy(healed > 0)
+    truthy(e.Characters[1].stats.hp.current > 10)
+    eq(e.Characters[2].stats.hp.current, 50)
+    eq(e.Characters[0].stats.mp.current, 15)
+end)
+
+test("a cure from the menu on a list of characters heals all of them and pays the MP once", function()
+    local e = cure_party()
+    local ok = e.Characters.cast_menu_spell(0, 0, {0, 1, 2})
+    truthy(ok)
+    -- The one with all the HP is not healed.
+    eq(e.Characters[0].stats.hp.current, 100)
+    truthy(e.Characters[1].stats.hp.current > 10)
+    truthy(e.Characters[2].stats.hp.current > 50)
+    eq(e.Characters[0].stats.mp.current, 15)
+end)
+
+test("a cure from the menu on a party that doesn't need it costs nothing", function()
+    local e = cure_party()
+    e.Characters[1].stats.hp.current, e.Characters[2].stats.hp.current = 100, 100
+    eq(e.Characters.cast_menu_spell(0, 0, {0, 1, 2}), false)
+    eq(e.Characters[0].stats.mp.current, 20)
+end)
