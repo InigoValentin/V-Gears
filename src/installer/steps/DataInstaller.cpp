@@ -13,12 +13,14 @@
  * GNU General Public License for more details.
  */
 
+#include <memory>
 #include <QtCore/QDir>
 #include <boost/filesystem.hpp>
 #include "DataInstaller.h"
 #include "InstallLayout.h"
 #include "InstallLog.h"
 #include "installer/extractors/HighwayModelInstaller.h"
+#include "installer/extractors/SnowboardInstaller.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
 #include "formats/model/AFileManager.h"
@@ -504,6 +506,7 @@ void DataInstaller::FieldModelStep(){
         field_installer_->ConvertModels(field_model_names_[cur_substep_]);
     if (NextSubstep()){
         ConvertMinigameModels();
+        ConvertSnowboard();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
     }
@@ -522,8 +525,16 @@ void DataInstaller::ConvertMinigameModels(){
         return;
     }
     HighwayExe::Tables exe;
+    std::unique_ptr<HighwayHud::Hud> hud;
     try{
-        exe = HighwayExe::Read(ExeImage(*exe_path));
+        const ExeImage image(*exe_path);
+        exe = HighwayExe::Read(image);
+        try{
+            hud = std::make_unique<HighwayHud::Hud>(HighwayHud::Read(image));
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the health bars and the scores of the motorbike chase won't be drawn.");
+        }
     }
     catch (const std::exception& ex){
         Say(std::string("WARNING: ") + ex.what() + ": the motorbike chase will be skipped in the game.");
@@ -532,7 +543,51 @@ void DataInstaller::ConvertMinigameModels(){
     Say("Converting the motorbike chase...");
     UseModelParts("temp/minigame_models/");
     WorldArchive archive(*archive_path);
-    HighwayModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe);
+    HighwayModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe, hud.get());
+}
+
+void DataInstaller::ConvertSnowboard(){
+    const auto archive_path = disk_image_.filePath("data/minigame/snowboard-us.lgp");
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (!archive_path || !exe_path){
+        Say("data/minigame/snowboard-us.lgp or ff7.exe not found: the snowboard minigame will be skipped in the game.");
+        return;
+    }
+    SnowboardExe::Tables exe;
+    std::vector<SnowboardRider::Rider> riders;
+    std::unique_ptr<SnowboardObjects::Objects> objects;
+    try{
+        const ExeImage image(*exe_path);
+        exe = SnowboardExe::Read(image);
+        try{
+            riders = SnowboardRider::Read(image);
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the snowboard riders won't be drawn in the game.");
+        }
+        try{
+            const auto blocks = [](const SnowboardExe::Course& course){
+                std::vector<int> counts;
+                for (const auto& track : course.tracks) counts.push_back(static_cast<int>(track.placements.size()));
+                return counts;
+            };
+            std::vector<std::string> balloon_textures;
+            for (const auto& texture : exe.textures) if (texture.special) balloon_textures.push_back(texture.name);
+            objects = std::make_unique<SnowboardObjects::Objects>(
+              SnowboardObjects::Read(image, blocks(exe.story), blocks(exe.gold_saucer), balloon_textures)
+            );
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the snowboard courses will have no objects in the game.");
+        }
+    }
+    catch (const std::exception& ex){
+        Say(std::string("WARNING: ") + ex.what() + ": the snowboard minigame will be skipped in the game.");
+        return;
+    }
+    Say("Converting the snowboard minigame...");
+    WorldArchive archive(*archive_path);
+    SnowboardInstaller(data_dir_).Install(archive, exe, riders, objects.get());
 }
 
 void DataInstaller::WorldStep(){

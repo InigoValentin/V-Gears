@@ -68,12 +68,14 @@ class X86Machine{
         X86Machine& operator=(const X86Machine&) = delete;
 
         /**
-         * Replaces a function of the executable. It must follow the cdecl convention.
+         * Replaces a function of the executable.
          *
          * @param[in] address Address of the function.
          * @param[in] replacement What is done instead.
+         * @param[in] argument_bytes Bytes of arguments that the function removes from the stack when it returns, as
+         * in the stdcall and thiscall conventions. 0 for the cdecl convention, where the caller removes them.
          */
-        void Replace(uint32_t address, Replacement replacement);
+        void Replace(uint32_t address, Replacement replacement, uint32_t argument_bytes = 0);
 
         /**
          * Calls a function of the executable.
@@ -102,6 +104,14 @@ class X86Machine{
 
         uint32_t GetInstructionPointer() const;
         void SetInstructionPointer(uint32_t address);
+
+        /**
+         * Sets a 32 bit register, such as ECX for the object of a method. Calls keep it.
+         *
+         * @param[in] index Number of the register, as in GetRegister.
+         * @param[in] value The value.
+         */
+        void SetRegister(unsigned int index, uint32_t value);
 
         /**
          * Sets the lower half of EAX.
@@ -175,7 +185,7 @@ class X86Machine{
 
         std::vector<Region> regions_;
 
-        std::map<uint32_t, Replacement> replacements_;
+        std::map<uint32_t, std::pair<Replacement, uint32_t>> replacements_;
 
         X87 fpu_;
 

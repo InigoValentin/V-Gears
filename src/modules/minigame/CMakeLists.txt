@@ -6,4 +6,9 @@ vgears_sources(
     HighwayRoad.cpp
     HighwayScenery.cpp
     MinigameBinds.cpp
+    SnowboardCourse.cpp
+    SnowboardModule.cpp
+    SnowboardCourseObjects.cpp
+    SnowboardRide.cpp
+    SnowboardSky.cpp
 )

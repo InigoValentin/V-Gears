@@ -3,5 +3,9 @@ vgears_tests(
     HighwayCamera.cpp
     HighwayGame.cpp
     HighwayRoad.cpp
+    SnowboardCourse.cpp
+    SnowboardCourseObjects.cpp
+    SnowboardRide.cpp
+    SnowboardSky.cpp
     WorldmapBend.cpp
 )

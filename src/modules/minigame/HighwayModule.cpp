@@ -54,11 +54,6 @@ namespace VGears{
             const std::string keys = InputManager::getSingleton().ScriptGetGameEventKeys(event);
             return keys.substr(0, keys.find(','));
         }
-
-        void Bar(const float x, const float y, const float width, const Ogre::ColourValue& colour){
-            DEBUG_DRAW.SetColour(colour);
-            DEBUG_DRAW.Quad(x, y, x + width, y, x + width, y + 8, x, y + 8);
-        }
     }
 
     HighwayModule::~HighwayModule(){
@@ -235,7 +230,7 @@ namespace VGears{
             }
         }
         UpdateScene(delta_time);
-        DrawHud();
+        DrawKeys();
         return true;
     }
 
@@ -441,27 +436,14 @@ namespace VGears{
         camera->setOrientation(Ogre::Quaternion(right, right.crossProduct(direction), -direction));
     }
 
-    void HighwayModule::DrawHud() const{
+    void HighwayModule::DrawKeys() const{
+        // The portraits, the health bars and the scores are drawn by the scripts (ui/highway).
         const float width = DEBUG_DRAW.ScreenWidth();
         const float height = DEBUG_DRAW.ScreenHeight();
         DEBUG_DRAW.SetScreenSpace(true);
         DEBUG_DRAW.SetFadeEnabled(false);
         DEBUG_DRAW.SetTextAlignment(DEBUG_DRAW.LEFT);
-        for (int i = 0; i < HighwayGame::CHARACTER_COUNT; ++ i){
-            const float y = height - 90 + i * 16;
-            const float health = static_cast<float>(game_.GetHealth(i)) / std::max(1, game_.GetRules().health_full);
-            Bar(120, y + 2, 150, Ogre::ColourValue(0.2f, 0.0f, 0.0f, 0.8f));
-            Bar(120, y + 2, 150 * health, Ogre::ColourValue(0.2f, 0.85f, 0.3f, 0.9f));
-            DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
-            DEBUG_DRAW.Text(20, y, names_[i]);
-        }
-        // How much of the chase is done.
-        const float done = game_.GetDuration() > 0
-          ? std::min(1.0f, static_cast<float>(game_.GetDistance()) / game_.GetDuration()) : 1.0f;
-        Bar(width / 4, 16, width / 2, Ogre::ColourValue(0.0f, 0.0f, 0.0f, 0.6f));
-        Bar(width / 4, 16, width / 2 * done, Ogre::ColourValue(0.9f, 0.8f, 0.2f, 0.9f));
         DEBUG_DRAW.SetColour(Ogre::ColourValue::White);
-        if (arcade_) DEBUG_DRAW.Text(20, 16, "SCORE " + std::to_string(game_.GetScore()));
         // The keys are the ones the player has chosen. The debug font is 8 pixels wide per character.
         const std::string hint = "Ride: " + FirstKey("walk_up") + " " + FirstKey("walk_left") + " "
           + FirstKey("walk_down") + " " + FirstKey("walk_right")

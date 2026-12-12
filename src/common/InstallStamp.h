@@ -95,8 +95,16 @@ namespace VGears{
          *   from.
          * - 31: The images of the interface have the symbols of the reels of the Slots of Cait Sith, and the ones
          *   of the reels of Tifa are as tall as the cells that ff7.exe draws.
+         * - 32: The motorbike chase has the portraits, the health bars and the scores that ff7.exe draws over it,
+         *   with their textures.
+         * - 33: The models and the textures of the snowboard minigame are converted, and its courses and sky are read
+         *   from ff7.exe.
+         * - 34: The snowboard minigame has the font, the texts and the places of the time and the speed written over
+         *   the race, the objects of its courses (snowboard_objects.lua), textured balloons, the gates of the Gold
+         *   Saucer, what the goal does to the rider, the result of a race with its menu and pictures, and the
+         *   recorded motion of the objects that tip over, fly off or move by themselves.
          */
-        const int DATA_VERSION = 31;
+        const int DATA_VERSION = 34;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

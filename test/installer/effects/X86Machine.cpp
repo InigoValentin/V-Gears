@@ -39,6 +39,16 @@ BOOST_AUTO_TEST_CASE(emulator_replaced_function){
     BOOST_CHECK_EQUAL(machine.GetRegister(0), 15u);
 }
 
+BOOST_AUTO_TEST_CASE(emulator_replaced_method){
+    // push 5; push 7; call CODE + 0x100, which removes its arguments; add eax, ecx; ret
+    X86Machine machine(MakeImage({0x6a, 0x05, 0x6a, 0x07, 0xe8, 0xf7, 0, 0, 0, 0x01, 0xc8, 0xc3}));
+    machine.Replace(CODE + 0x100, [&](){return machine.GetArgument(0) * machine.GetArgument(1);}, 8);
+    // The object of a method, in ECX, is kept by the call.
+    machine.SetRegister(1, 4);
+    machine.Call(CODE);
+    BOOST_CHECK_EQUAL(machine.GetRegister(0), 39u);
+}
+
 BOOST_AUTO_TEST_CASE(emulator_floating_point_rounding){
     // The square root of the argument, truncated: fild, fsqrt, set the rounding in the control word, fistp.
     X86Machine machine(MakeImage({

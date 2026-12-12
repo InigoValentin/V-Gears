@@ -15,5 +15,8 @@ vgears_sources(
     HighwayData.cpp
     HighwayExe.cpp
     Iso9660Reader.cpp
+    SnowboardExe.cpp
+    SnowboardModels.cpp
     TexFile.cpp
+    TmdFile.cpp
 )
