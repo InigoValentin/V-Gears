@@ -73,7 +73,7 @@ PlayTime = {
 }
 
 --- The countdown of the scenes, that follows the same clock as the play time, as in ff7.exe: it
--- also goes on in the menus, in the battles and while the game is paused.
+-- also goes on in the menus and in the battles. It follows the game speed (F3, F4 and F5).
 --
 -- The scripts read it in bank 1, addresses 20 to 23: hours, minutes, seconds and frames.
 Timer = {
@@ -209,6 +209,11 @@ set_party = function(character1, character2, character3, keep_leader)
     Party[1] = character1
     Party[2] = character2
     Party[3] = character3
+    -- As in ff7.exe (PRTYE and SPTYE, 0x61c32d), the characters of the party show in the PHS.
+    for slot = 1, 3 do
+        local member = Party[slot]
+        if member ~= nil and Characters[member] ~= nil then Characters[member].enabled = true end
+    end
     if not keep_leader then Party.leader = character1 end
     export_party_members()
 end
@@ -279,6 +284,8 @@ add_party_character = function(character)
     for i = 1, 3 do
         if Party[i] == nil then
             Party[i] = character
+            -- As in ff7.exe (PRTYP, 0x61bef5), a character that joins the party shows in the PHS.
+            Characters[character].enabled = true
             export_party_members()
             return
         end

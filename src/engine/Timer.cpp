@@ -45,11 +45,12 @@ float Timer::GetGameTimeDelta(){return game_time_delta_;}
 void Timer::AddTime( const float time ){
     system_time_delta_ = time;
     system_time_total_ += system_time_delta_;
-    play_time_ += time;
     game_time_delta_ = time * cv_timer_scale_game.GetF();
     game_time_total_ += game_time_delta_;
+    // The play time and the countdown follow the game speed (F3, F4 and F5), as the rest of the game.
+    play_time_ += game_time_delta_;
     if (game_timer_ > 0){
-        game_timer_ -= time;
+        game_timer_ -= game_time_delta_;
         if (game_timer_ < 0) game_timer_ = 0;
     }
 }

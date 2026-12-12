@@ -20,6 +20,9 @@
 
 ### Fields
 
+- The countdown timer and the play time follow the game speed (F3, F4 and F5) as the rest of the game: they counted the real time, so speeding the game up did not make them go faster, and pausing it did not stop them.
+- The characters that join the party show in the PHS, in the shops and in the menus, as in ff7.exe: setting the party and adding a character (PRTYP, PRTYE, SPTYE) make them available. Before, only the ones the scripts showed with MMBUD did, so in the first shop only Tifa appeared.
+- The countdown of a scene does not appear in the dialogs of the next maps: the window that showed it kept being the timer after the field changed, and the time was drawn over any dialog that used the same window.
 - The far background layers (2 and 3) move as in ff7.exe: each one by its own parallax, from the triggers section of the field (0 in crater_1 and hill, where they stay still, 256 in junonl2, where they move with the camera), plus the scroll of BGSCR, which was 16 times too slow, and they repeat with their size. The layer of each tile was written by the installer but not read, so every layer moved with the rest.
 - CMUSC changes the music with a fade where the scripts ask for one (the Temple of the Ancients and the Black Materia): the music fades out to a low volume in half the time, and the new one starts there and fades in, as AKAO 0x18 does in ff7.exe. The two values of CMUSC that were taken as the fades are the AKAO operation and its time.
 - The texts of the dialogs that go through the colours (FE DB) do, and the ones that flash (FE DA) would, as ff7.exe draws them. The characters after 'z' (accents and signs, and the marks around "FIN" in the Moogle house) are shown with the glyphs of the font of the game, which were there but not used (fields, data version 30).

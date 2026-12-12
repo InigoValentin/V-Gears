@@ -322,6 +322,11 @@ void DialogsManager::UpdateTimer(const unsigned int seconds){
     RenderTimer();
 }
 
+bool DialogsManager::IsTimerWindow(const char* d_name) const{
+    const int id = GetMessageId(d_name);
+    return id != -1 && id == timer_window_id_;
+}
+
 void DialogsManager::RenderTimer(){
     if (timer_window_id_ == -1 || timer_window_id_ >= static_cast<int>(messages_.size())) return;
     std::string m = std::to_string(timer_seconds_ / 60);
@@ -500,6 +505,15 @@ void DialogsManager::ResetMessageMode(const int id){
     messages_[id]->closeable = true;
     messages_[id]->visible = true;
     messages_[id]->translucent = false;
+    // A window of a previous map that showed the countdown or a number is an ordinary one again. If
+    // not, the countdown would be drawn over the dialogs of the next maps that use the same window.
+    if (messages_[id]->timer || messages_[id]->numeric){
+        messages_[id]->text_area->SetFont("FFVIIFont");
+        messages_[id]->text_area->SetPadding(3, 5, 3, 5);
+        messages_[id]->timer = false;
+        messages_[id]->numeric = false;
+    }
+    if (timer_window_id_ == id) timer_window_id_ = -1;
     if (messages_[id]->window != NULL){
         for (int i = 0; i < messages_[id]->window->GetNumberOfChildren(); i ++)
             messages_[id]->window->GetChild(i)->SetAlpha(1.0);

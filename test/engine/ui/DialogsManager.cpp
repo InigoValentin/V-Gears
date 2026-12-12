@@ -281,6 +281,17 @@ BOOST_AUTO_TEST_CASE(TimerWindowShowsTheTime){
     dialogs.RenderTimer();
 }
 
+BOOST_AUTO_TEST_CASE(TimerWindowEndsWithTheMap){
+    // A scene with a countdown leaves a window as the timer. In the next maps it is an ordinary window
+    // again, or the time would be drawn over their dialogs.
+    dialogs.SetNumeric("0", true, true);
+    BOOST_CHECK(dialogs.IsTimerWindow("0"));
+    dialogs.ClearField();
+    BOOST_CHECK(!dialogs.IsTimerWindow("0"));
+    dialogs.UpdateTimer(125);
+    BOOST_CHECK(!dialogs.IsTimerWindow("0"));
+}
+
 BOOST_AUTO_TEST_CASE(MessageSpeedAndMapName){
     dialogs.SetMessageSpeed(200);
     dialogs.SetMessageSpeed(127);
