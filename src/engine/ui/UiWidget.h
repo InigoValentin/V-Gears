@@ -475,7 +475,7 @@ class UiWidget{
          * @param[in] g Colour green component (0-255).
          * @param[in] b Colour blue component (0-255).
          */
-        void SetColour(const float r, const float g, const float b);
+        virtual void SetColour(const float r, const float g, const float b);
 
         /**
          * Sets the widget colour.
