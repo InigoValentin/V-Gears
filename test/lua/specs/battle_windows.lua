@@ -144,3 +144,17 @@ test("holding EXTRA hides the windows with cursors, and releasing it shows the o
     eq(widget("Bottom.List").visible, true)
     eq(ui.menus_hidden, false)
 end)
+
+test("a spell widened with All takes one of the uses of the materia", function()
+    local env, ui = new_ui()
+    local member = {all_used = {}}
+    ui.party = {member}
+    local action = {actor = 1, attack_id = 0, target_type = env.Battle.TargetType.GROUP, links = {all = 2, all_group = "1:1"}}
+    local cure = {target = {default_multiple = 1, toggle_multiple = 1}}
+    truthy(ui:spend_all(action, cure))
+    truthy(ui:spend_all(action, cure))
+    falsy(ui:spend_all(action, cure))
+    eq(member.all_used["1:1"], 2)
+    -- Spells that always hit all the targets don't use it.
+    truthy(ui:spend_all(action, {target = {default_multiple = 1, toggle_multiple = 0}}))
+end)

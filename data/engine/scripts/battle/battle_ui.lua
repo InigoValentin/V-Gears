@@ -2869,8 +2869,11 @@ UiContainer.BattleUi = {
     -- @return False if it can't be paid anymore.
     spend_all = function(self, action, attack)
         if action.target_type ~= Battle.TargetType.GROUP or action.is_counter or action.sneak_attack then return true end
-        -- Actions that already hit all the targets.
-        if attack.target.default_multiple == 1 or (action.attack_id == nil and (action.command == 24 or action.command == 26)) then return true end
+        -- Actions that always hit all the targets. The spells that All can widen have the "default multiple" flag
+        -- too, together with the "toggle multiple" one.
+        local natural = attack.target.default_multiple == 1
+          and (attack.target.toggle_multiple ~= 1 or action.item_id ~= nil)
+        if natural or (action.attack_id == nil and (action.command == 24 or action.command == 26)) then return true end
         local member = self.party[action.actor]
         if action.links ~= nil and (action.links.all or 0) > 0 and attack.target.toggle_multiple == 1 then
             -- The uses belong to the materia the All is linked to, so all its spells share them.
