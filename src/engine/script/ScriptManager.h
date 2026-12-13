@@ -487,13 +487,16 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
          * @param[in] end_sync @todo Understand and document.
          * @param[in] argument3 Third argument for the script.
          * @param[in] allow_duplicate If true, queue this call even if the same function is queued.
+         * @param[in] replace_polling If true, the request removes the scripts of the entity with a
+         * lower priority that are only polling.
          * @return True on success, false on error (i.e. if the entity or the script don't exist)
          */
         bool ScriptRequest(
           ScriptEntity* script_entity, const Ogre::String& function,
           const int priority, const Ogre::String& argument1,
           const Ogre::String& argument2, bool start_sync, bool end_sync,
-          const Ogre::String& argument3 = "", bool allow_duplicate = false
+          const Ogre::String& argument3 = "", bool allow_duplicate = false,
+          bool replace_polling = true
         );
 
     private:
