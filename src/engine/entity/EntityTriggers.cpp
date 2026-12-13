@@ -263,7 +263,8 @@ void EntityTriggers::CheckContacts(
         // Most entities have no script for it: nothing to say then.
         if (script_entity != nullptr){
             ScriptManager::getSingleton().ScriptRequest(
-              script_entity, "script_2", INTERACT_SCRIPT_PRIORITY, "", "", false, false
+              script_entity, "script_2", INTERACT_SCRIPT_PRIORITY, "", "", false, false,
+              "", false, false
             );
         }
     }
@@ -280,7 +281,8 @@ void EntityTriggers::Interact(
           ScriptManager::ENTITY, name
         );
         bool added = ScriptManager::getSingleton().ScriptRequest(
-          scr_entity, "on_interact", INTERACT_SCRIPT_PRIORITY, "", "", false, false
+          scr_entity, "on_interact", INTERACT_SCRIPT_PRIORITY, "", "", false, false,
+          "", false, false
         );
         if (added == false){
             LOG_WARNING("Script 'on_interact' for entity '" +  name + "' doesn't exist.");

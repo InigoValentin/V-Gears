@@ -796,7 +796,7 @@ int ScriptManager::ScriptRequestEndSync(
 bool ScriptManager::ScriptRequest(
   ScriptEntity* script_entity, const Ogre::String& function, const int priority,
   const Ogre::String& argument1, const Ogre::String& argument2, bool start_sync,
-  bool end_sync, const Ogre::String& argument3, bool allow_duplicate
+  bool end_sync, const Ogre::String& argument3, bool allow_duplicate, bool replace_polling
 ){
     if (script_entity == nullptr) return false;
 
@@ -844,8 +844,13 @@ bool ScriptManager::ScriptRequest(
 
         // A script that is only polling (a loop that waits for a key or a flag, with no pause)
         // is replaced by the request of one with a higher priority, as the scenes do to stop the
-        // loops of the keys (the mimic of the parade of junin1a).
-        if (function != "on_update" && function != "on_start" && function != "on_button"){
+        // loops of the keys (the mimic of the parade of junin1a). Talking to an entity or pushing it
+        // doesn't: the loop goes on afterwards, and it may be the one that waits for the talk (Barret
+        // in pillar_3).
+        if (
+          replace_polling
+          && function != "on_update" && function != "on_start" && function != "on_button"
+        ){
             for (QueueScript& other : script_entity->queue){
                 if (
                   other.priority > priority && other.yield && !other.wait
