@@ -296,6 +296,15 @@ void UiTextArea::SetText(TiXmlNode* text){
     ShowText(text);
 }
 
+void UiTextArea::SetColour(const float r, const float g, const float b){
+    // Each character keeps the colour it was parsed with.
+    const Ogre::ColourValue previous = colour_1_;
+    UiWidget::SetColour(r, g, b);
+    for (TextChar& character : text_){
+        if (character.colour == previous) character.colour = colour_1_;
+    }
+}
+
 void UiTextArea::ShowText(TiXmlNode* node){
     UiTextParser::Sources sources;
     sources.variable = [this](const Ogre::String& name){return GetVariable(name);};

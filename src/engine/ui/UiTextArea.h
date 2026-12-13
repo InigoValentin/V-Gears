@@ -212,6 +212,16 @@ class UiTextArea : public UiWidget{
         void SetText(TiXmlNode* text);
 
         /**
+         * Sets the colour of the text, also of the one already set. The parts that have a colour of
+         * their own keep it.
+         *
+         * @param[in] r Colour red component (0-1).
+         * @param[in] g Colour green component (0-1).
+         * @param[in] b Colour blue component (0-1).
+         */
+        void SetColour(const float r, const float g, const float b) override;
+
+        /**
          * Writes a number in the text (WNUMB): it takes the place of the last run of spaces that
          * is wide enough for it, aligned to the right. The texts of the number windows have those
          * spaces for it ("Live TV Ratings              %").
