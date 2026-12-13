@@ -4,6 +4,7 @@
 local function abilities()
     local env = sandbox({
         "core/config.lua", "core/data.lua", "core/character_effects.lua", "core/character_abilities.lua",
+        "battle/battle_formulas.lua",
     })
     env.Game.Materia = {}
     env.Game.Items = {}
@@ -241,6 +242,22 @@ test("a cure from the menu on a list of characters heals all of them and pays th
     truthy(e.Characters[1].stats.hp.current > 10)
     truthy(e.Characters[2].stats.hp.current > 50)
     eq(e.Characters[0].stats.mp.current, 15)
+end)
+
+test("a cure from the menu heals what it does in battle, and two thirds of it when split", function()
+    local e = cure_party()
+    local function healed(targets)
+        e.Characters[1].stats.hp = {current = 1, base = 9999}
+        e.Characters[2].stats.hp = {current = 1, base = 9999}
+        e.Characters[0].stats.mp.current = 20
+        local _, total = e.Characters.cast_menu_spell(0, 0, targets)
+        return total
+    end
+    -- (20 + 10) * 6 + 5 * 22 = 290, with a variance between 15/16 and 1.
+    local one = healed(1)
+    truthy(one >= 271 and one <= 290, "healed " .. one)
+    local both = healed({1, 2})
+    truthy(both >= 2 * 181 and both <= 2 * 193, "healed " .. both)
 end)
 
 test("a cure from the menu on a party that doesn't need it costs nothing", function()
