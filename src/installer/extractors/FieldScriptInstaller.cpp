@@ -165,6 +165,42 @@ std::string FieldScriptInstaller::CreateBackgroundTriggerScript(
       "}\n\n";
 }
 
+bool FieldScriptInstaller::TintFarmChocobos(const std::string& data_dir){
+    const std::string maps = data_dir + "/" + FieldData::MAPS_DIR;
+    std::ifstream source(maps + "/frcyo/script.lua");
+    if (!source) return false;
+    const std::string script((std::istreambuf_iterator<char>(source)), std::istreambuf_iterator<char>());
+    // The entity "chokobo" is always yellow.
+    const std::string call = "self.chokobo:set_colour_fade(";
+    const size_t start = script.find(call);
+    if (start == std::string::npos) return false;
+    const size_t end = script.find(')', start);
+    if (end == std::string::npos) return false;
+    const std::string tint = script.substr(start + call.size(), end - start - call.size());
+
+    const std::string target = maps + "/farm/script.lua";
+    if (!std::ifstream(target)) return false;
+    std::ofstream farm(target, std::ios::app);
+    // Twice as strong as in the game: without its lights, the game's tint looks light brown.
+    farm << "\n-- The chocobos of the pen are yellow.\n"
+      << "local yellow = { " << tint << " }\n"
+      << "for i = 1, 6 do yellow[i] = yellow[i] * 2 end\n"
+      << "for _, name in ipairs({ \"choko1\", \"choko2\", \"choko3\", \"choko4\" }) do\n"
+      << "    local container = EntityContainer[name]\n"
+      << "    if container ~= nil then\n"
+      << "        local on_start = container.on_start\n"
+      << "        container.on_start = function(self)\n"
+      << "            local result = on_start(self)\n"
+      << "            local entity = entity_manager:get_entity(name)\n"
+      << "            entity:set_colour_fade(unpack(yellow))\n"
+      << "            entity:start_colour_fade()\n"
+      << "            return result\n"
+      << "        end\n"
+      << "    end\n"
+      << "end\n";
+    return static_cast<bool>(farm);
+}
+
 void FieldScriptInstaller::WriteTexts(
   const VGears::FLevelFilePtr& field, const std::vector<u8>& raw_script
 ){

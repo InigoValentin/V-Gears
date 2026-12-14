@@ -71,6 +71,20 @@ class FieldScriptInstaller{
         static std::string FieldScriptHeader(const int field_id = -1);
 
         /**
+         * Makes the chocobos of the pen of the chocobo farm (farm) yellow. To call when all the
+         * fields are written.
+         *
+         * The model is light grey. The original colours it with the lights of the map, which the
+         * engine doesn't have, so they get the tint that the scripts of the other map of the farm
+         * (frcyo) give to the yellow chocobos, twice as strong.
+         *
+         * @param[in] data_dir The game data folder.
+         * @return True if the tint was added. False if one of the two scripts is missing, or has
+         * no tint to copy.
+         */
+        static bool TintFarmChocobos(const std::string& data_dir);
+
+        /**
          * Banks of variables that start at zero in every field. 5 and 6 are the temporary variables, read
          * as bytes and as words.
          */
