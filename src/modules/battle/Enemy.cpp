@@ -44,6 +44,7 @@ Enemy::Enemy(const unsigned int id):
   mp_max_(0),
   pos_(Ogre::Vector3(0, 0, 0)),
   front_(false),
+  row_(1),
   visible_(false),
   targeteable_(false),
   active_(false),
@@ -54,7 +55,7 @@ Enemy::Enemy(const unsigned int id):
 }
 
 Enemy::Enemy(
-  const unsigned int id, const Ogre::Vector3 pos, const bool front, const bool visible,
+  const unsigned int id, const Ogre::Vector3 pos, const unsigned int row, const bool visible,
   const bool targeteable, const bool active, const std::string cover
 ):
   id_(id),
@@ -78,7 +79,8 @@ Enemy::Enemy(
   hp_max_(1),
   mp_max_(0),
   pos_(pos),
-  front_(front),
+  front_(row == 1),
+  row_(row),
   visible_(visible),
   targeteable_(targeteable),
   active_(active),
@@ -207,6 +209,10 @@ std::tuple<float, float, float> Enemy::ScriptGetPos() const{
 }
 
 bool Enemy::IsFront() const{return front_;}
+
+unsigned int Enemy::GetRow() const{return row_;}
+
+std::string Enemy::GetCover() const{return cover_;}
 
 bool Enemy::IsVisible() const{return visible_;}
 

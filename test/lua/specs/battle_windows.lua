@@ -158,3 +158,60 @@ test("a spell widened with All takes one of the uses of the materia", function()
     -- Spells that always hit all the targets don't use it.
     truthy(ui:spend_all(action, {target = {default_multiple = 1, toggle_multiple = 0}}))
 end)
+
+test("the enemies of all the formations of a battle count for its results", function()
+    local env, ui = new_ui()
+    local function enemy(exp, dead) return {dead = dead, money = exp * 2, exp = exp, ap = 1, status = {}} end
+    env.battle_manager = {get_enemy = function() return nil end}
+    ui.has_status = function() return false end
+    ui.enemies = {enemy(10, true), enemy(5, false)}
+    ui:collect_spoils()
+    ui.enemies = {enemy(100, true)}
+    same(ui:collect_spoils(), {exp = 110, gil = 220, ap = 2, items = {}})
+end)
+
+-- A battle with two enemies of the given rows and cover flags.
+local function reach(first, second)
+    local env, ui = new_ui()
+    env.Game = {BattleRules = {far_row = 16, melee_elements = 2 ^ 10 + 2 ^ 11}}
+    ui.has_status = function() return false end
+    ui.party = {{character = 0, independent = {}}}
+    ui.enemies = {
+        {dead = false, status = {}, row = first[1], cover = first[2]},
+        {dead = false, status = {}, row = second[1], cover = second[2]},
+    }
+    local side = env.Battle.TargetGroup.PARTY
+    local function limit(targets, attack, action)
+        local current = {side = side, targets = targets}
+        action = action or {actor = 1}
+        action.target_group = env.Battle.TargetGroup.ENEMIES
+        return ui:limit_to_reach(current, action, attack), current.targets
+    end
+    return ui, limit
+end
+
+test("melee attacks and Steal don't reach the far rows without Long Range", function()
+    local ui, limit = reach({16, "00000"}, {1, "00000"})
+    local sword = {elements = {10}, target = {short_range = 1}}
+    local gun = {elements = {13}, target = {short_range = 0}}
+    falsy((limit({1}, sword)))
+    truthy((limit({1}, gun)))
+    truthy((limit({2}, sword)))
+    falsy((limit({1}, gun, {actor = 1, command = ui.STEAL_COMMAND})))
+    local ok, left = limit({1, 2}, sword)
+    truthy(ok)
+    same(left, {2})
+    ui.party[1].independent.long_range = true
+    truthy((limit({1}, sword)))
+end)
+
+test("short range attacks at a covered enemy go to one that isn't", function()
+    local ui, limit = reach({1, "00100"}, {2, "00110"})
+    local sword = {elements = {10}, target = {short_range = 1}}
+    local ok, left = limit({2}, sword)
+    truthy(ok)
+    same(left, {1})
+    same(select(2, limit({2}, {elements = {13}, target = {short_range = 0}})), {2})
+    ui.enemies[1].dead = true
+    same(select(2, limit({2}, sword)), {2})
+end)

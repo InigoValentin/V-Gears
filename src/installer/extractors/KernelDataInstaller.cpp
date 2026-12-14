@@ -14,7 +14,9 @@
  */
 
 #include <fstream>
+#include <iostream>
 #include "installer/formats/DiskImage.h"
+#include "installer/effects/ExeImage.h"
 #include "installer/extractors/KernelDataInstaller.h"
 
 KernelDataInstaller::KernelDataInstaller(DiskImage& disk_image):
@@ -35,6 +37,29 @@ void KernelDataInstaller::ReadPrices(){
     for (int i = 0; i < 320; i ++) prices_[i] = exe_file.readU32LE();
     exe_file.SetOffset(0x00514B18); // Materias start here
     for (int i = 320; i < 416; i ++) prices_[i] = exe_file.readU32LE();
+}
+
+void KernelDataInstaller::WriteBattleRules(std::string file_name){
+    // 0x5da1ee takes away from the targets of a party member the enemies in a far row, if the attack has
+    // one of some elements (the melee ones) or is Steal, and the member doesn't have Long Range. The
+    // elements are in "and ecx, imm32" and the row in "cmp ecx, imm8".
+    const uint32_t ELEMENTS_INSTRUCTION = 0x005DA21C;
+    const uint32_t ROW_INSTRUCTION = 0x005DA267;
+    std::fstream file;
+    file.open(file_name, std::ios::out);
+    if (!file) return;
+    file << "-- Melee attacks (with one of these elements, a bit each) don't reach the enemies from far_row on.\n"
+      << "Game.BattleRules = {}\n";
+    const ExeImage exe(exe_path_);
+    const uint32_t elements = exe.ReadDword(ELEMENTS_INSTRUCTION);
+    const uint32_t row = exe.ReadDword(ROW_INSTRUCTION);
+    // The opcodes: another version of the game has other code there.
+    if ((elements & 0xFFFF) != 0xE181 || (row & 0xFFFF) != 0xF983){
+        std::cerr << "ff7.exe doesn't have the reach rule of the battles, it won't be used." << std::endl;
+        return;
+    }
+    file << "Game.BattleRules.far_row = " << ((row >> 16) & 0xFF) << "\n"
+      << "Game.BattleRules.melee_elements = " << exe.ReadDword(ELEMENTS_INSTRUCTION + 2) << "\n";
 }
 
 void KernelDataInstaller::WriteShops(std::string file_name){

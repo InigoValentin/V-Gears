@@ -209,6 +209,11 @@ void DataInstaller::BattleDataStep(){
             break;
         default:
             Say("Saving enemy formations...");
+            {
+                const auto exe_path = disk_image_.filePath("ff7.exe");
+                if (exe_path) battle_installer_->ReadLayouts(*exe_path);
+                else Say("ff7.exe not found, some battles will place both sides wrong.");
+            }
             battle_installer_->WriteFormations();
             Repeat(0, BATTLE_MODELS_INIT);
     }
@@ -303,6 +308,7 @@ void DataInstaller::KernelStep(){
             Say("Parsing item and materia prices...");
             kernel->ReadPrices();
             kernel->WriteShops(dir + "shops.lua");
+            kernel->WriteBattleRules(dir + "battle_rules.lua");
             kernel->WriteLimitManualMessages(dir + "limit_manuals.lua");
             kernel->WriteMateriaStealValues(dir + "materia_steal.lua");
             kernel->WriteMagicOrder(dir + "magic_order.lua");

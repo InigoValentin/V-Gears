@@ -63,6 +63,14 @@ class KernelDataInstaller{
         void WriteShops(std::string file_name);
 
         /**
+         * Writes the numbers of the battle rules that are read from the instructions of ff7.exe: what is out
+         * of the reach of the melee attacks.
+         *
+         * @param[in] file_name Path to the lua file to write.
+         */
+        void WriteBattleRules(std::string file_name);
+
+        /**
          * Writes what the characters say when a manual of the last limit breaks is used, read from
          * the executable.
          *

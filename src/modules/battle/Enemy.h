@@ -118,14 +118,14 @@ class Enemy{
          *
          * @param[in] id Enemy ID.
          * @param[in] pos Enemy position (x, y, z).
-         * @param[in] front True to set the enemy in the front row, false for back row.
+         * @param[in] row Formation row of the enemy, 1 for the front one.
          * @param[in] visible Indicates enemy visibility.
          * @param[in] targeteable Indicates if the enemy can be targeted.
          * @param[in] active Indicates whether the enemy main script is active or not.
          * @param[in] cover Cover binary flags string.
          */
         Enemy(
-          const unsigned int id, const Ogre::Vector3 pos, const bool front, const bool visible,
+          const unsigned int id, const Ogre::Vector3 pos, const unsigned int row, const bool visible,
           const bool targeteable, const bool active, const std::string cover
         );
 
@@ -516,6 +516,21 @@ class Enemy{
          * @return True if the enemy is in the front row. false if not.
          */
         bool IsFront() const;
+
+        /**
+         * Retrieves the row of the enemy in the formation. The higher, the farther from the party.
+         *
+         * @return The row.
+         */
+        unsigned int GetRow() const;
+
+        /**
+         * Retrieves the cover flags of the enemy: an enemy that shares one with another of a lower row is
+         * covered by it.
+         *
+         * @return The flags, as a string of 0 and 1.
+         */
+        std::string GetCover() const;
 
         /**
          * Checks the enemy visibility.
@@ -911,6 +926,11 @@ class Enemy{
          * Indicates if the enmy is in the frontline.
          */
         bool front_;
+
+        /**
+         * Row of the enemy in the formation.
+         */
+        unsigned int row_;
 
         /**
          * Indicates if the enemy is visible.

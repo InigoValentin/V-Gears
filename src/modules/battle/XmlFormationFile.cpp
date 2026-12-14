@@ -77,13 +77,13 @@ void XmlFormationFile::LoadFormation(){
                 Ogre::Vector3 pos = Ogre::Vector3(
                   GetInt(enemy_node, "x"), GetInt(enemy_node, "y"), GetInt(enemy_node, "z")
                 );
-                bool front = GetInt(enemy_node, "row") == 1;
+                const int row = GetInt(enemy_node, "row");
                 bool visible = GetInt(enemy_node, "visible") == 1;
                 bool targeteable = GetInt(enemy_node, "targeteable") == 1;
                 bool active = GetInt(enemy_node, "main_script_active") == 1;
                 std::string cover = GetString(enemy_node, "cover");
                 BattleManager::getSingleton().AddEnemy(
-                  id, pos, front, visible, targeteable, active, cover
+                  id, pos, row, visible, targeteable, active, cover
                 );
                 enemy_node = enemy_node->NextSibling();
             }

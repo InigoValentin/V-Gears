@@ -35,9 +35,9 @@ BOOST_AUTO_TEST_CASE(TestBattleSceneValues){
     BOOST_CHECK_EQUAL(BattleSceneConverter::ElementFactor(0x02), 2.0f);
     BOOST_CHECK_EQUAL(BattleSceneConverter::ElementFactor(0x06), -1.0f);
     BOOST_CHECK_EQUAL(BattleSceneConverter::ElementFactor(0x55), 1.0f);
-    BOOST_CHECK(BattleSceneConverter::Layout(5) == Formation::Layout::PINCER_ATTACK);
-    BOOST_CHECK(BattleSceneConverter::Layout(8) == Formation::Layout::LOCKED);
-    BOOST_CHECK(BattleSceneConverter::Layout(9) == Formation::Layout::NORMAL);
+    BOOST_CHECK(BattleSceneConverter::Layout(4) == Formation::Layout::PINCER_ATTACK);
+    BOOST_CHECK(BattleSceneConverter::Layout(5) == Formation::Layout::LOCKED);
+    BOOST_CHECK(BattleSceneConverter::Layout(6) == Formation::Layout::NORMAL);
     BOOST_CHECK_EQUAL(BattleSceneConverter::LocationName(2), "grassland");
     BOOST_CHECK_EQUAL(BattleSceneConverter::LocationName(0x59), "ultimate_weapon_forest");
     BOOST_CHECK_EQUAL(BattleSceneConverter::LocationName(0x5A), "unknonw_location");

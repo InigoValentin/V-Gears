@@ -6,6 +6,7 @@
     <script file="game/kernel/accessories.lua" />
     <script file="game/kernel/armors.lua" />
     <script file="game/kernel/attacks.lua" />
+    <script file="game/kernel/battle_rules.lua" />
     <script file="game/kernel/characters.lua" />
     <script file="game/kernel/commands.lua" />
     <script file="game/battle/battle_cameras.lua" />

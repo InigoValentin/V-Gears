@@ -215,6 +215,20 @@ class BattleManager :
         bool StartBattle(const unsigned int id);
 
         /**
+         * Brings the enemies of the next formation into the current battle, instead of the ones
+         * that were there.
+         *
+         * The party, the background and the music stay. For the battles that are followed by
+         * another one (the Hundred Gunner and the Heli Gunner).
+         *
+         * To be called from Lua scripts.
+         *
+         * @return False if there is no next formation or it can't be loaded. In the second case the
+         * battle is left without enemies.
+         */
+        bool ContinueBattle();
+
+        /**
          * Ends the current battle.
          */
         void EndBattle();
@@ -231,14 +245,14 @@ class BattleManager :
          *
          * @param[in] id Enemy ID.
          * @param[in] pos Enemy position (x, y, z).
-         * @param[in] front True to set the enemy in the front row, false for back row.
+         * @param[in] row Formation row of the enemy, 1 for the front one.
          * @param[in] visible Indicates enemy visibility.
          * @param[in] targeteable Indicates if the enemy can be targeted.
          * @param[in] active Indicates whether the enemy main script is active or not.
          * @param[in] cover Cover binary flags string.
          */
         void AddEnemy(
-          const unsigned int id, const Ogre::Vector3 pos, const bool front, const bool visible,
+          const unsigned int id, const Ogre::Vector3 pos, const unsigned int row, const bool visible,
           const bool targeteable, const bool active, const std::string cover
         );
 
@@ -695,6 +709,11 @@ class BattleManager :
          * Indicates if the current battle was loaded completely.
          */
         bool battle_loaded_ = false;
+
+        /**
+         * Indicates that the formation being loaded follows the one of the battle in progress.
+         */
+        bool continuing_ = false;
 
         /**
          * Indicates if the battle camera has been started.

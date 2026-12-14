@@ -112,8 +112,10 @@ namespace VGears{
          * - 38: The battles of the story and the bosses (escape counter of the scene 9 or more) can't be escaped from.
          * - 39: The field scripts set the animation that the models without "Idle" stand with as the standing
          *   one, so the player takes it again after walking.
+         * - 40: The reach of the melee attacks in battle is read from ff7.exe (battle_rules.lua).
+         * - 41: The layouts of the formations are read from ff7.exe: some battles had both sides in the same place.
          */
-        const int DATA_VERSION = 39;
+        const int DATA_VERSION = 41;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
