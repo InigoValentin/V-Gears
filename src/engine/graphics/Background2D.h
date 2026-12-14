@@ -833,6 +833,12 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         bool palette_image_loaded_ = false;
 
         /**
+         * Images whose texture has been painted over with a palette. The texture stays in memory
+         * after leaving the map, so it has to be read again before the next use.
+         */
+        std::set<Ogre::String> painted_images_;
+
+        /**
          * The shake being applied to the scroll, in virtual screen units.
          */
         Ogre::Vector2 shake_offset_ = Ogre::Vector2::ZERO;

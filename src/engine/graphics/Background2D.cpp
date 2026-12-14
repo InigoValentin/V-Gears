@@ -458,6 +458,7 @@ void Background2D::UpdatePalette(){
     }
     if (texture){
         texture->getBuffer()->blitFromMemory(palette_image_.getPixelBox());
+        painted_images_.insert(image_name_);
     }
 }
 
@@ -598,6 +599,13 @@ void Background2D::SetImage(const Ogre::String& image){
     Ogre::LogManager::getSingleton().stream() << "Background2D::SetImage " << image;
     image_name_ = image;
     palette_image_loaded_ = false;
+    // A map starts with the colours of its file, not with the ones its scripts left last time.
+    if (painted_images_.erase(image) != 0){
+        Ogre::TexturePtr texture = Ogre::TextureManager::getSingleton().getByName(
+          image, Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME
+        );
+        if (texture) texture->reload();
+    }
     alpha_tiles_.SetImage(image);
     add_tiles_.SetImage(image);
     subtract_tiles_.SetImage(image);

@@ -207,3 +207,21 @@ BOOST_AUTO_TEST_CASE(TestFieldScriptTextsThatCannotBeReadAreLoggedAndTheScriptIs
     BOOST_CHECK(Has(f.Read("script.lua"), "Data.FieldId = 1"));
     BOOST_CHECK(Has(f.Read("text.xml"), "</texts>"));
 }
+
+BOOST_AUTO_TEST_CASE(TestFieldScriptTintsTheFarmChocobosWithTheTintOfTheOtherMap){
+    const boost::filesystem::path dir = boost::filesystem::temp_directory_path() / boost::filesystem::unique_path();
+    boost::filesystem::create_directories(dir / "field" / "maps" / "farm");
+    // Without the other map there is nothing to copy.
+    std::ofstream((dir / "field" / "maps" / "farm" / "script.lua").string()) << "EntityContainer = {}\n";
+    BOOST_CHECK(!FieldScriptInstaller::TintFarmChocobos(dir.string()));
+    boost::filesystem::create_directories(dir / "field" / "maps" / "frcyo");
+    // A made-up tint.
+    std::ofstream((dir / "field" / "maps" / "frcyo" / "script.lua").string())
+      << "self.chokobo:set_colour_fade(1, 2, 3, 4, 5, 6, 7, 8, 9)\n";
+    BOOST_CHECK(FieldScriptInstaller::TintFarmChocobos(dir.string()));
+    std::ifstream file((dir / "field" / "maps" / "farm" / "script.lua").string());
+    const std::string script((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    BOOST_CHECK(script.find("local yellow = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }") != std::string::npos);
+    BOOST_CHECK(script.find("entity:set_colour_fade(unpack(yellow))") != std::string::npos);
+    boost::filesystem::remove_all(dir);
+}
