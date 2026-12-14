@@ -181,6 +181,15 @@ export_party_members = function()
     text_manager:set_party(c1, c2, c3)
 end
 
+--- Checks if a character is one of the guests of the flashbacks, young Cloud and Sephiroth, whose
+-- equipment and materia can't be changed. Their slots hold Cait Sith and Vincent once those join.
+--
+-- @param id Character ID.
+Characters.is_guest = function(id)
+    local character = Characters[id]
+    return character ~= nil and (character.char_id == 9 or character.char_id == 10)
+end
+
 --- Restores the HP and MP of every character, also the ones that are not in the party, and clears
 -- their status (MHMMX).
 restore_all_characters = function()

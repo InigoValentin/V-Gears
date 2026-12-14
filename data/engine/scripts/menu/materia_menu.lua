@@ -464,6 +464,10 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     -- Plays an Error sound if there is no materia in the slot (or the cursor is not on one), or
     -- the inventory is full.
     remove_materia = function(self)
+        if Characters.is_guest(self.char_id) then
+            UiContainer.play_sound("Error")
+            return
+        end
         local equipment = self:equipment(self.header_row)
         local slot = self.header_column - 2
         if slot >= 0 and equipment.materia[slot] ~= nil then
@@ -503,6 +507,8 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     --- OK on the header: opens Check, Order or the list for a slot.
     confirm_header = function(self)
         if self.header_column > 1 then
+            -- The materia of the guests can be looked at, but not changed.
+            if Characters.is_guest(self.char_id) then return false end
             self:enter("list")
         elseif self.header_row == 1 then
             if #self.commands == 0 then return false end
@@ -607,6 +613,10 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     -- @param option One of ORDER.
     -- @return False if it can't be run (Error sound).
     run_order = function(self, option)
+        -- Arrange and Trash only change the inventory; the other two, what the characters wear.
+        if (option == ORDER.REMOVE_ALL or option == ORDER.EXCHANGE) and Characters.is_guest(self.char_id) then
+            return false
+        end
         if option == ORDER.REMOVE_ALL then
             if not self:remove_all_materia() then return false end
             UiContainer.play_sound(UiContainer.Sound.EQUIP)
