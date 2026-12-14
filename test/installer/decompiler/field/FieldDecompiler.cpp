@@ -100,18 +100,18 @@ BOOST_AUTO_TEST_CASE(TestFieldDecompilerModelWithoutIdleGetsDefaultAnimation){
     // CHAR 2: the formatter has an animation for it.
     const std::string with_animation = DecompileWith({0xA1, 2}, formatter);
     BOOST_CHECK(
-      with_animation.find("self.Door:set_default_animation(\"stand\") -- No Idle animation")
+      with_animation.find("self.Door:set_stand_animation(\"stand\") -- No Idle animation")
       != std::string::npos
     );
     BOOST_CHECK(with_animation.find("self.Door:play_animation(\"stand\")") != std::string::npos);
     // CHAR 1: the formatter has none, as when the model already has an Idle animation.
     const std::string without_animation = DecompileWith({0xA1, 1}, formatter);
     BOOST_CHECK(without_animation.find("self.Door = entity_manager") != std::string::npos);
-    BOOST_CHECK(without_animation.find("set_default_animation") == std::string::npos);
+    BOOST_CHECK(without_animation.find("set_stand_animation") == std::string::npos);
     // The default formatter never adds one.
     FieldScriptFormatter plain_formatter;
     BOOST_CHECK(
-      DecompileWith({0xA1, 2}, plain_formatter).find("set_default_animation") == std::string::npos
+      DecompileWith({0xA1, 2}, plain_formatter).find("set_stand_animation") == std::string::npos
     );
 }
 

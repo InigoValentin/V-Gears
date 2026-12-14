@@ -254,8 +254,10 @@ void FieldModelInstruction::ProcessCHAR(CodeGenerator* code_gen, const std::stri
     code_gen->AddOutputLine(
       (boost::format("self.%1% = entity_manager:get_entity(\"%1%\")") % entity).str()
     );
-    // A model that has no animation playing is not drawn. The ones with no "Idle" animation need
-    // a default one, which a DFANM later in the script replaces.
+    // A model that has no animation playing is not drawn. The ones with no "Idle" animation in this
+    // field stand with the first of their list, which the player takes again after walking (the model
+    // may have an "Idle" from another field, Aerith's in the Shinra building). A DFANM later in the
+    // script replaces it for a while.
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     const std::string animation = cg->GetFormatter().GetDefaultAnimationName(params_[0]->GetSigned());
     // The walk and run animations are the second and the third of the model.
@@ -268,7 +270,7 @@ void FieldModelInstruction::ProcessCHAR(CodeGenerator* code_gen, const std::stri
     }
     if (!animation.empty()){
         code_gen->AddOutputLine((
-          boost::format("self.%1%:set_default_animation(\"%2%\") -- No Idle animation")
+          boost::format("self.%1%:set_stand_animation(\"%2%\") -- No Idle animation")
           % entity % animation
         ).str());
         code_gen->AddOutputLine(
