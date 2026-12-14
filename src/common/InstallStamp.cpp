@@ -64,7 +64,7 @@ namespace VGears{
         int RequiredVersion(const std::string& part){
             // See DATA_VERSION for what each version changed.
             static const std::map<std::string, int> versions = {
-              {"kernel", 23},
+              {"kernel", 40},
               {"fields", 39},
               {"field-models", 34},
               // 14 has the changes of 12, which an installation with 13 doesn't have.

@@ -197,6 +197,33 @@ void BattleManager::LoadBattle(){
     //EndBattle();// TODO: Debug
 }
 
+bool BattleManager::ContinueBattle(){
+    if (module_ != Module::BATTLE || next_formation_id_ < 0) return false;
+    const int id = next_formation_id_;
+    for (const std::string& name : enemy_entity_name_){
+        EntityManager::getSingleton().RemoveBattleEntity(name);
+    }
+    enemy_entity_name_.clear();
+    enemies_.clear();
+    camera_.clear();
+    initial_camera_ = 0;
+    intro_camera_ = -1;
+    next_formation_id_ = -1;
+    SetFormationId(id);
+    std::string filename = std::to_string(id);
+    while (filename.length() < 4) filename = "0" + filename;
+    filename = "./game/battle/formations/" + filename + ".xml";
+    continuing_ = true;
+    try{
+        XmlFormationFile(filename).LoadFormation();
+    }
+    catch (const std::exception& error){
+        LOG_ERROR("Battle " + std::to_string(id) + " can't be loaded: " + error.what());
+    }
+    continuing_ = false;
+    return !enemies_.empty();
+}
+
 void BattleManager::EndBattle(){
     if (module_ != Module::BATTLE){
         LOG_ERROR("Ended battle in BattleManager, but the manager was not in battle mode.");
@@ -235,7 +262,7 @@ void BattleManager::EndBattle(){
 std::vector<Enemy> BattleManager::GetEnemies() const{return enemies_;}
 
 void BattleManager::AddEnemy(
-  const unsigned int id, const Ogre::Vector3 pos, const bool front, const bool visible,
+  const unsigned int id, const Ogre::Vector3 pos, const unsigned int row, const bool visible,
   const bool targeteable, const bool active, const std::string cover
 ){
     if (module_ != Module::BATTLE){
@@ -244,7 +271,7 @@ void BattleManager::AddEnemy(
         );
         return;
     }
-    Enemy enemy(id, pos, front, visible, targeteable, active, cover);
+    Enemy enemy(id, pos, row, visible, targeteable, active, cover);
     Ogre::Vector3 position = enemy.GetPos();
     const unsigned int index = enemies_.size();
     // Enemy positions come from the formation: in normal battles they are on the negative Y side,
@@ -637,6 +664,8 @@ void BattleManager::SetLocation(const int id, const Ogre::String name){
         LOG_ERROR("Tried to set a location in the BattleManager, but it's not in battle mode.");
         return;
     }
+    // The battles that follow another one happen where it did.
+    if (continuing_) return;
     std::string model = "";
     for (XmlBattleScenesFile::BattleScene scene : scene_model_map_){
         if (scene.id == id){

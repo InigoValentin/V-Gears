@@ -303,6 +303,7 @@ void DataInstaller::KernelStep(){
             Say("Parsing item and materia prices...");
             kernel->ReadPrices();
             kernel->WriteShops(dir + "shops.lua");
+            kernel->WriteBattleRules(dir + "battle_rules.lua");
             kernel->WriteLimitManualMessages(dir + "limit_manuals.lua");
             kernel->WriteMateriaStealValues(dir + "materia_steal.lua");
             kernel->WriteMagicOrder(dir + "magic_order.lua");
