@@ -127,11 +127,21 @@ Timer = {
     end,
 }
 
+--- Gives the young Cloud of the flashbacks, who has no name in the data of the game, the one of Cloud.
+-- He uses the slot of Cait Sith until that one joins.
+name_young_cloud = function()
+    local young_cloud = Characters[6]
+    if young_cloud ~= nil and young_cloud.char_id == 9 and (young_cloud.name or "") == "" then
+        young_cloud.name = Characters[0].name
+    end
+end
+
 --- Export character names to the text manager.
 --
 -- Used to compose dialog with character names. Must be called on start and when a character is
 -- renamed.
 export_character_names = function()
+    name_young_cloud()
     for c = 0, 8 do
         if Characters[c] ~= nil then
             text_manager:set_character_name(c, Characters[c].name)
@@ -215,6 +225,7 @@ set_party = function(character1, character2, character3, keep_leader)
         if member ~= nil and Characters[member] ~= nil then Characters[member].enabled = true end
     end
     if not keep_leader then Party.leader = character1 end
+    name_young_cloud()
     export_party_members()
 end
 

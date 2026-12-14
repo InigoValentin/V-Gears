@@ -740,8 +740,10 @@ void BattleManager::LoadParty(){
         const int index = members.at(slot);
         std::string name = "";
         std::string model = "";
+        // The young Cloud of the flashbacks (9) has no model of his own: he fights with the one of Cloud (0).
+        const int model_id = party.at(index) == 9 ? 0 : party.at(index);
         for (XmlBattleCharactersFile::BattleCharacter character : character_model_map_){
-            if (character.id == party.at(index)){
+            if (character.id == model_id){
                 model = "characters/" + character.models.at(0).model;
                 name = "party_" + character.models.at(0).name;
                 break;
