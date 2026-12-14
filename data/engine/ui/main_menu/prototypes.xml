@@ -17,6 +17,6 @@
         <sprite name="MpLine" x="16" y="41" width="72" height="1" colour="0.3 0 0" visible="true" />
         <sprite name="MpLineCurrent" x="16" y="41" width="72" height="1" colours="0 1 0.5, 0.78 0.78 0.78, 0.78 0.78 0.78, 0 1 0.5" visible="true" />
         <sprite name="MpLineShadow" x="16" y="42" width="72" height="1" colour="0 0 0" visible="true" />
-        <text_area name="Status" x="36" y="11" colour="0.8 0 0.8" font="FFVIIFont" visible="true" />
+        <text_area name="Status" x="46" y="11" colour="0.8 0 0.8" font="FFVIIFont" visible="true" />
     </prototype>
 </prototypes>
