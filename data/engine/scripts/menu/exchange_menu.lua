@@ -4,14 +4,20 @@ if UiContainer == nil then UiContainer = {} end
 --
 -- The left window lists every character enabled in the PHS, with the slots of their weapon and
 -- armor. The right window is the materia of the inventory. The cursor goes through all the slots
--- and all the positions of the inventory.
+-- and all the positions of the inventory. Left of the slots it selects the whole weapon or armor
+-- (on its icon), and further left the whole character (on the portrait).
 --
 -- Confirm on a position with a materia picks it up: its cursor stays blinking while the real one
--- moves. Confirm on another position swaps the two (the destination can be empty). Confirm on the
--- picked position, or cancel, drops it. Cancel with nothing picked closes the menu.
+-- moves. Confirm on another position swaps the two (the destination can be empty). Whole weapons,
+-- armors and characters are picked and swapped the same way, each with another of its kind. Confirm
+-- on the picked position, or cancel, drops it. Cancel with nothing picked closes the menu.
+--
+-- The menu button unequips the materia of the cursor: one, or all the ones of a weapon, armor or
+-- character.
 --
 -- A position is a table: {kind = "equip", char = index in `chars`, part = "weapon" or "armor",
--- slot = 0-7} or {kind = "inv", index = slot of Materia}.
+-- slot = 0-7}, {kind = "row", char, part}, {kind = "char", char} or {kind = "inv",
+-- index = slot of Materia}.
 UiContainer.ExchangeMenu = UiContainer.Menu.new{
 
     id = "exchange",
@@ -31,6 +37,10 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
     ROW_Y = {weapon = 22, armor = 39},
     SLOT_X = 70,
     SLOT_PITCH = 16,
+    --- Position of the icons of the weapon and armor, and of the cursor on a portrait.
+    ICON_X = 40,
+    PORTRAIT_CURSOR_X = -4,
+    PORTRAIT_CURSOR_Y = 18,
 
     --- Position of the rows of the inventory window.
     INV_Y = 6,
@@ -131,9 +141,10 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
         return rows
     end,
 
-    --- Gets the materia in a position (nil if empty).
+    --- Gets the materia in a position (nil if empty, or if the position is not of one materia).
     get = function(self, pos)
         if pos.kind == "inv" then return Materia[pos.index] end
+        if pos.kind ~= "equip" then return nil end
         return Characters[self.chars[pos.char]][pos.part].materia[pos.slot]
     end,
 
@@ -156,8 +167,8 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
     --- Moves the cursor up or down.
     --
     -- In the left window it goes through the rows that have slots (wrapping around), keeping the
-    -- column or going to the last slot of a shorter row. In the inventory it goes through all the
-    -- slots, without wrapping.
+    -- column or going to the last slot of a shorter row, or through the characters when a whole one
+    -- is selected. In the inventory it goes through all the slots, without wrapping.
     move_vertical = function(self, delta)
         local pos = self.pos
         if pos.kind == "inv" then
@@ -167,6 +178,9 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
                 return
             end
             pos.index = index
+        elseif pos.kind == "char" then
+            pos.char = (pos.char - 1 + delta) % #self.chars + 1
+            pos.from = nil
         else
             local rows = self:rows()
             local current = 1
@@ -175,7 +189,7 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
             end
             local target = rows[(current - 1 + delta) % #rows + 1]
             pos.char, pos.part = target.char, target.part
-            pos.slot = math.min(pos.slot, target.slots - 1)
+            if pos.kind == "equip" then pos.slot = math.min(pos.slot, target.slots - 1) end
         end
         UiContainer.play_sound("Cursor")
         self:refresh()
@@ -183,8 +197,9 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
 
     --- Moves the cursor left or right.
     --
-    -- Right from the last slot of a row goes to the inventory, and left from the inventory goes
-    -- back to the slot it came from.
+    -- Left from the first slot selects the whole weapon or armor, and then the whole character.
+    -- Right goes back, and from the last slot of a row goes to the inventory. Left from the
+    -- inventory goes back to the position it came from.
     move_horizontal = function(self, delta)
         local pos = self.pos
         if pos.kind == "inv" then
@@ -193,20 +208,47 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
                 return
             end
             local rows = self:rows()
-            if #rows == 0 then
+            local back = self.last_equip
+            if back == nil then
+                if #rows > 0 then
+                    back = {kind = "equip", char = rows[1].char, part = rows[1].part, slot = 0}
+                elseif #self.chars > 0 then
+                    back = {kind = "char", char = 1}
+                else
+                    UiContainer.play_sound("Error")
+                    return
+                end
+            end
+            self.last_inv = pos.index
+            self.pos = self:copy(back)
+        elseif pos.kind == "char" then
+            if delta < 0 then
                 UiContainer.play_sound("Error")
                 return
             end
-            self.last_inv = pos.index
-            local back = self.last_equip or {char = rows[1].char, part = rows[1].part, slot = 0}
-            self.pos = {kind = "equip", char = back.char, part = back.part, slot = back.slot}
+            -- The row it came from, or the first one of the character that has slots.
+            local target = nil
+            for _, row in ipairs(self:rows()) do
+                if row.char == pos.char and (target == nil or row.part == pos.from) then target = row end
+            end
+            if target == nil then
+                self.last_equip = self:copy(pos)
+                self.pos = {kind = "inv", index = self.last_inv}
+            else
+                self.pos = {kind = "row", char = pos.char, part = target.part}
+            end
+        elseif pos.kind == "row" then
+            if delta < 0 then
+                self.pos = {kind = "char", char = pos.char, from = pos.part}
+            else
+                self.pos = {kind = "equip", char = pos.char, part = pos.part, slot = 0}
+            end
         else
             local slot = pos.slot + delta
             if slot < 0 then
-                UiContainer.play_sound("Error")
-                return
+                self.pos = {kind = "row", char = pos.char, part = pos.part}
             elseif slot >= self:slot_count(pos.char, pos.part) then
-                self.last_equip = {char = pos.char, part = pos.part, slot = pos.slot}
+                self.last_equip = self:copy(pos)
                 self.pos = {kind = "inv", index = self.last_inv}
             else
                 pos.slot = slot
@@ -214,6 +256,13 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
         end
         UiContainer.play_sound("Cursor")
         self:refresh()
+    end,
+
+    --- Copy of a position.
+    copy = function(self, pos)
+        local result = {}
+        for key, value in pairs(pos) do result[key] = value end
+        return result
     end,
 
     --- Moves the cursor in the inventory by a page.
@@ -233,36 +282,141 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
     -- Actions
     -----------------------------------------------------------------------------------------------
 
-    --- Confirm: picks up the materia of the cursor, or swaps it with the picked one.
+    --- The weapons and armors that a position of a whole row or character stands for.
+    --
+    -- @return List of {char = index in `chars`, part = "weapon" or "armor"}.
+    group = function(self, pos)
+        if pos.kind == "row" then return {{char = pos.char, part = pos.part}} end
+        return {{char = pos.char, part = "weapon"}, {char = pos.char, part = "armor"}}
+    end,
+
+    --- The first free positions of the inventory.
+    --
+    -- @param count Positions needed.
+    -- @return List of positions, or nil if there are not that many free.
+    free_slots = function(self, count)
+        local free = {}
+        for index = 1, MAX_MATERIA_SLOTS do
+            if #free == count then break end
+            if Materia[index] == nil then free[#free + 1] = index end
+        end
+        if #free < count then return nil end
+        return free
+    end,
+
+    --- Swaps the materia of two rows or two characters (weapon with weapon, armor with armor).
+    --
+    -- Each materia keeps its slot. The ones that don't have it in the other weapon or armor go to
+    -- the inventory.
+    --
+    -- @return False, with nothing changed, if the inventory has no room for them.
+    swap_groups = function(self, from, to)
+        local a, b = self:group(from), self:group(to)
+        local writes, overflow = {}, {}
+        for i = 1, #a do
+            for _, pair in ipairs({{a[i], b[i]}, {b[i], a[i]}}) do
+                local source = Characters[self.chars[pair[1].char]][pair[1].part].materia
+                local target = pair[2]
+                local count = self:slot_count(target.char, target.part)
+                local result = {}
+                for slot = 0, 7 do
+                    if source[slot] ~= nil then
+                        if slot < count then
+                            result[slot] = source[slot]
+                        else
+                            overflow[#overflow + 1] = source[slot]
+                        end
+                    end
+                end
+                writes[#writes + 1] = {
+                    materia = Characters[self.chars[target.char]][target.part].materia, result = result
+                }
+            end
+        end
+        local free = self:free_slots(#overflow)
+        if free == nil then return false end
+        for _, write in ipairs(writes) do
+            for slot = 0, 7 do write.materia[slot] = write.result[slot] end
+        end
+        for i, materia in ipairs(overflow) do Materia[free[i]] = materia end
+        return true
+    end,
+
+    --- Recalculates the stats of the characters of some positions: the materia change them, and the
+    -- current HP and MP can't be over the new maximums.
+    recalculate = function(self, positions)
+        local done = {}
+        for _, pos in ipairs(positions) do
+            if pos.kind ~= "inv" and not done[pos.char] then
+                done[pos.char] = true
+                Characters.recalculate_stats(self.chars[pos.char])
+            end
+        end
+    end,
+
+    --- Confirm: picks up what the cursor is on, or swaps it with what was picked.
     confirm = function(self)
+        local pos = self.pos
         if self.held == nil then
-            if self:get(self.pos) == nil then return false end
+            if (pos.kind == "equip" or pos.kind == "inv") and self:get(pos) == nil then return false end
             UiContainer.play_sound("Cursor")
-            self.held = {}
-            for key, value in pairs(self.pos) do self.held[key] = value end
+            self.held = self:copy(pos)
             self:refresh()
             return
         end
-        if self:same(self.held, self.pos) then
+        if self:same(self.held, pos) then
             UiContainer.play_sound("Back")
             self.held = nil
             self:refresh()
             return
         end
-        local from, to = self.held, self.pos
-        local moved, replaced = self:get(from), self:get(to)
-        self:set(from, replaced)
-        self:set(to, moved)
+        local from = self.held
+        -- A materia swaps with a position, a whole row with a row and a character with a character.
+        local single = {equip = true, inv = true}
+        if single[from.kind] and single[pos.kind] then
+            local moved, replaced = self:get(from), self:get(pos)
+            self:set(from, replaced)
+            self:set(pos, moved)
+        elseif from.kind ~= pos.kind or not self:swap_groups(from, pos) then
+            UiContainer.play_sound("Error")
+            return
+        end
         self.held = nil
-        -- The materia change the stats of the characters involved, and the current HP and MP can't
-        -- be over the new maximums.
-        local recalculated = {}
-        for _, pos in ipairs({from, to}) do
-            if pos.kind == "equip" and not recalculated[pos.char] then
-                recalculated[pos.char] = true
-                Characters.recalculate_stats(self.chars[pos.char])
+        self:recalculate({from, pos})
+        UiContainer.play_sound(UiContainer.Sound.EQUIP)
+        self:refresh()
+    end,
+
+    --- Menu button: moves the materia of the cursor, or all the ones of its row or character, to
+    -- the inventory.
+    --
+    -- Plays an Error sound if there is none, if the inventory has no room, or with something picked.
+    unequip = function(self)
+        local pos = self.pos
+        local slots = {}
+        if self.held == nil and pos.kind ~= "inv" then
+            if pos.kind == "equip" then
+                if self:get(pos) ~= nil then
+                    slots[1] = {Characters[self.chars[pos.char]][pos.part].materia, pos.slot}
+                end
+            else
+                for _, row in ipairs(self:group(pos)) do
+                    local materia = Characters[self.chars[row.char]][row.part].materia
+                    for slot = 0, 7 do
+                        if materia[slot] ~= nil then slots[#slots + 1] = {materia, slot} end
+                    end
+                end
             end
         end
+        local free = #slots > 0 and self:free_slots(#slots) or nil
+        if free == nil then
+            UiContainer.play_sound("Error")
+            return
+        end
+        for i, place in ipairs(slots) do
+            Materia[free[i]], place[1][place[2]] = place[1][place[2]], nil
+        end
+        self:recalculate({pos})
         UiContainer.play_sound(UiContainer.Sound.EQUIP)
         self:refresh()
     end,
@@ -286,7 +440,7 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
     --- Scrolls the windows so that the cursor is in them, and redraws everything.
     refresh = function(self)
         local pos = self.pos
-        if pos.kind == "equip" then
+        if pos.kind ~= "inv" then
             if pos.char < self.first then
                 self.first = pos.char
             elseif pos.char > self.first + self.BLOCKS - 1 then
@@ -421,8 +575,10 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
         end
         local block = pos.char - self.first
         if block < 0 or block >= self.BLOCKS then return nil end
-        return "Characters", self.SLOT_X + self.SLOT_PITCH * pos.slot - 22,
-            self.BLOCK_Y + self.BLOCK_HEIGHT * block + self.ROW_Y[pos.part] - 1
+        local top = self.BLOCK_Y + self.BLOCK_HEIGHT * block
+        if pos.kind == "char" then return "Characters", self.PORTRAIT_CURSOR_X, top + self.PORTRAIT_CURSOR_Y end
+        local x = pos.kind == "row" and self.ICON_X or self.SLOT_X + self.SLOT_PITCH * pos.slot
+        return "Characters", x - 22, top + self.ROW_Y[pos.part] - 1
     end,
 
     --- Places the cursor and the blinking cursor of the picked materia.
@@ -461,3 +617,6 @@ buttons[Config.CONTROLS.LEFT] = direction(function(self) self:move_horizontal(-1
 buttons[Config.CONTROLS.RIGHT] = direction(function(self) self:move_horizontal(1) end)
 buttons[Config.ACTIONS.L1] = direction(function(self) self:move_page(-1) end)
 buttons[Config.ACTIONS.R1] = direction(function(self) self:move_page(1) end)
+buttons[Config.ACTIONS.MENU] = function(self, event)
+    if event == "Press" then self:unequip() end
+end

@@ -22,6 +22,7 @@ set(VGEARS_LUA_SPECS
     specs/battle_results.lua
     specs/highway.lua
     specs/snowboard.lua
+    specs/exchange_menu.lua
 )
 
 # Every Lua file of data/, for the test that checks that they parse. A list is written because Lua can't list folders.
