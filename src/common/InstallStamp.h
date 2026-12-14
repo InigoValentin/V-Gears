@@ -110,8 +110,10 @@ namespace VGears{
          * - 37: The directions that the characters face after the SPLIT of the party were written as coordinates, and
          *   they stopped facing a wrong direction: they are in 256ths of a turn as in DIR.
          * - 38: The battles of the story and the bosses (escape counter of the scene 9 or more) can't be escaped from.
+         * - 39: The field scripts set the animation that the models without "Idle" stand with as the standing
+         *   one, so the player takes it again after walking.
          */
-        const int DATA_VERSION = 38;
+        const int DATA_VERSION = 39;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
