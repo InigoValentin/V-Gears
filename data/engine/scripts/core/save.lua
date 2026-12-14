@@ -135,7 +135,10 @@ local function load_characters(slot)
             character.char_id = savemap_manager:get_slot_character_char_id(slot, c)
             character.name = savemap_manager:get_slot_character_name(slot, c)
             character.level = savemap_manager:get_slot_character_level(slot, c)
-            character.enabled = savemap_manager:is_slot_character_enabled(slot, c)
+            -- A slot that still holds a guest of the flashbacks isn't in the PHS: games saved
+            -- before had Cait Sith and Vincent enabled after the flashback.
+            character.enabled = character.char_id ~= 9 and character.char_id ~= 10
+              and savemap_manager:is_slot_character_enabled(slot, c)
             character.locked = savemap_manager:is_slot_character_locked(slot, c)
             character.kills = savemap_manager:get_slot_character_kills(slot, c)
             character.back_row = savemap_manager:is_slot_character_back_row(slot, c)

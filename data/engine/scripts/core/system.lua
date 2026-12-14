@@ -204,6 +204,13 @@ restore_all_characters = function()
     end
 end
 
+--- Checks if an ID is the one of a guest of the flashbacks. ff7.exe keeps the PHS flags (visible and
+-- locked) by character ID, apart from the data of the slots, so the ones of the guests don't change
+-- those of Cait Sith and Vincent.
+local function is_guest_id(character)
+    return character == 9 or character == 10
+end
+
 --- Sets the current party.
 --
 -- This is what the scripts do (PRTYE and the party selection), so the first character also becomes
@@ -221,7 +228,9 @@ set_party = function(character1, character2, character3, keep_leader)
     -- As in ff7.exe (PRTYE and SPTYE, 0x61c32d), the characters of the party show in the PHS.
     for slot = 1, 3 do
         local member = Party[slot]
-        if member ~= nil and Characters[member] ~= nil then Characters[member].enabled = true end
+        if member ~= nil and not is_guest_id(member) and Characters[member] ~= nil then
+            Characters[member].enabled = true
+        end
     end
     if not keep_leader then Party.leader = character1 end
     export_party_members()
@@ -292,7 +301,7 @@ add_party_character = function(character)
         if Party[i] == nil then
             Party[i] = character
             -- As in ff7.exe (PRTYP, 0x61bef5), a character that joins the party shows in the PHS.
-            Characters[character].enabled = true
+            if not is_guest_id(character) then Characters[character].enabled = true end
             export_party_members()
             return
         end
@@ -328,7 +337,7 @@ set_party_lock = function(character, lock)
         print("Tried set/unset party lock to invalid character \"" .. character .. "\".");
         return
     end
-    Characters[character].locked = lock;
+    if not is_guest_id(character) then Characters[character].locked = lock end
 end
 
 --- Checks if a character is locked in the party.
@@ -355,7 +364,7 @@ set_character_enable = function(character, enable)
         print("Tried enable/disable invalid character \"" .. character .. "\".");
         return
     end
-    Characters[character].enabled = enable;
+    if not is_guest_id(character) then Characters[character].enabled = enable end
     -- As in ff7.exe (0x61c782), a character that is hidden also leaves the party, locked or not.
     if not enable then
         for i = 1, 3 do

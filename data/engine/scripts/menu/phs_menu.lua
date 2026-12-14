@@ -379,7 +379,9 @@ UiContainer.PhsMenu = UiContainer.Menu.new{
         set_party(Party[1], Party[2], Party[3], true)
         -- Whoever is in the party is available, even if no script enabled them.
         for slot = 1, PARTY_SLOTS do
-            if Party[slot] ~= nil then Characters[Party[slot]].enabled = true end
+            if Party[slot] ~= nil and not Characters.is_guest(Party[slot]) then
+                Characters[Party[slot]].enabled = true
+            end
         end
         self:refresh_reserve()
         self:set_held(nil)
