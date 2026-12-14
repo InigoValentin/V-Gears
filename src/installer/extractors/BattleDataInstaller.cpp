@@ -17,6 +17,7 @@
  */
 
 #include "installer/extractors/BattleDataInstaller.h"
+#include "installer/effects/ExeImage.h"
 
 BattleDataInstaller::BattleDataInstaller(
   const DiskImage& disk_image, const std::string output_dir, Ogre::ResourceGroupManager* res_mgr
@@ -70,6 +71,8 @@ void BattleDataInstaller::WriteRecordedEffects(){
 void BattleDataInstaller::WriteEnemies(){scenes_.WriteEnemies();}
 
 void BattleDataInstaller::WriteAttacks(){scenes_.WriteAttacks();}
+
+void BattleDataInstaller::ReadLayouts(const std::string& exe_path){scenes_.ReadLayouts(ExeImage(exe_path));}
 
 void BattleDataInstaller::WriteFormations(){scenes_.WriteFormations();}
 

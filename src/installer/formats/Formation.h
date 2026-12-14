@@ -275,6 +275,11 @@ struct Formation{
     Layout layout;
 
     /**
+     * Layout as it is in the scene data. ff7.exe has the table that says where each one puts both sides.
+     */
+    unsigned int setup_layout;
+
+    /**
      * The enemies in the formation.
      */
     std::vector<Enemy> enemies;
@@ -327,7 +332,7 @@ struct Formation{
      */
     Formation():
       id(0), next_formation(-1), escape_counter(0.0f), escapable(true), skip_victory_pose(false),
-      skip_spoils(false), preemptive_disabled(false), layout(Layout::NORMAL), location(-1),
+      skip_spoils(false), preemptive_disabled(false), layout(Layout::NORMAL), setup_layout(0), location(-1),
       location_name(""), initial_camera_position(0), intro_camera(-1),is_arena_battle(false)
     {
         enemies.clear();

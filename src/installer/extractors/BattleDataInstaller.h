@@ -172,6 +172,13 @@ class BattleDataInstaller{
         void WriteAttacks();
 
         /**
+         * Reads from ff7.exe where each layout of the formations puts both sides.
+         *
+         * @param[in] exe_path Path of ff7.exe.
+         */
+        void ReadLayouts(const std::string& exe_path);
+
+        /**
          * Writes formation data to files.
          */
         void WriteFormations();
