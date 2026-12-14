@@ -206,6 +206,7 @@ UiContainer.EquipMenu = UiContainer.Menu.new{
     -- Weapons and armors can only be changed.
     remove_accessory = function(self)
         if SLOTS[self.header_cursor:index()].type ~= Inventory.ITEM_TYPE.ACCESSORY
+            or Characters.is_guest(self.char_id)
             or not Characters.unequip_accessory(self.char_id)
         then
             UiContainer.play_sound("Error")
@@ -250,6 +251,7 @@ UiContainer.EquipMenu = UiContainer.Menu.new{
     --
     -- @return False if there is nothing to put there (Error sound).
     open_list = function(self)
+        if Characters.is_guest(self.char_id) then return false end
         local items = self:available_items(self.header_cursor:index())
         if #items == 0 then return false end
         self.items = items
