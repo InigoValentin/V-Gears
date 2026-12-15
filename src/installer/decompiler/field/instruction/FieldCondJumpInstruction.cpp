@@ -61,7 +61,7 @@ void FieldCondJumpInstruction::ProcessInst(
     // The values of the signed comparisons (IFSW) are signed words: 65504 is -32. The ones of the
     // unsigned comparisons, and the addresses of the variables, are not.
     const bool is_signed = opcode_ == OPCODES::IFSW || opcode_ == OPCODES::IFSWL;
-    const auto& source = is_signed
+    auto source = is_signed
       ? FieldCodeGenerator::FormatValueOrVariable(
           cg->GetFormatter(), params_[0]->GetUnsigned(),
           static_cast<int>(static_cast<int16_t>(params_[2]->GetUnsigned() & 0xFFFF))
@@ -69,7 +69,7 @@ void FieldCondJumpInstruction::ProcessInst(
       : FieldCodeGenerator::FormatValueOrVariable(
           cg->GetFormatter(), params_[0]->GetUnsigned(), params_[2]->GetUnsigned()
         );
-    const auto& destination = is_signed
+    auto destination = is_signed
       ? FieldCodeGenerator::FormatValueOrVariable(
           cg->GetFormatter(), params_[1]->GetUnsigned(),
           static_cast<int>(static_cast<int16_t>(params_[3]->GetUnsigned() & 0xFFFF))
@@ -77,6 +77,17 @@ void FieldCondJumpInstruction::ProcessInst(
       : FieldCodeGenerator::FormatValueOrVariable(
           cg->GetFormatter(), params_[1]->GetUnsigned(), params_[3]->GetUnsigned()
         );
+
+    // IFUB compares bytes. The banks 2, 4, 6, 7, 12 and 14 hold words, of which it only reads the
+    // low byte: -64 is equal to 192 (the directions of the parade of jundoc1a).
+    if (opcode_ == OPCODES::IFUB || opcode_ == OPCODES::IFUBL){
+        const auto is_word_bank = [](const uint32 bank){
+            return bank == 2 || bank == 4 || bank == 6 || bank == 7 || bank == 12 || bank == 14;
+        };
+        if (is_word_bank(params_[0]->GetUnsigned())) source = "(" + source + " % 256)";
+        if (is_word_bank(params_[1]->GetUnsigned()))
+            destination = "(" + destination + " % 256)";
+    }
 
     switch (type){
         case 0: op = "=="; break;

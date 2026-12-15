@@ -710,6 +710,13 @@ void Entity::SetTurn(
     turn_type_ = turn_type;
     turn_seconds_ = seconds;
     turn_current_seconds_ = 0;
+    turn_held_frames_ = (seconds > 0.0f) ? 2 : 0;
+}
+
+bool Entity::HoldTurnFrame(){
+    if (turn_held_frames_ == 0) return false;
+    -- turn_held_frames_;
+    return true;
 }
 
 void Entity::UnsetTurn(){

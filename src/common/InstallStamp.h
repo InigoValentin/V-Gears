@@ -118,8 +118,10 @@ namespace VGears{
          * - 43: The green that fills what the first layer of some backgrounds leaves empty is
          *   transparent, and the tiles of each background layer go from far to near (the counter of
          *   the Junon weapon shop).
+         * - 44: The byte comparisons of the field scripts only read the low byte of the words, so
+         *   the president's mood can go up in the parade of the Junon dock.
          */
-        const int DATA_VERSION = 43;
+        const int DATA_VERSION = 44;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

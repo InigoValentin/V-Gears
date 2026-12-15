@@ -1276,6 +1276,14 @@ class Entity{
         float GetTurnSeconds() const;
 
         /**
+         * Counts a frame of the wait of a turn before it moves: the two frames after it is
+         * ordered.
+         *
+         * @return True if the turn must not move this frame.
+         */
+        bool HoldTurnFrame();
+
+        /**
          * Sets the turn current duration.
          *
          * @param[in] seconds The turn current duration, in seconds.
@@ -1746,6 +1754,11 @@ class Entity{
          * Current turn duration.
          */
         float turn_current_seconds_;
+
+        /**
+         * Frames the turn still has to wait before it moves.
+         */
+        int turn_held_frames_ = 0;
 
         /**
          * Entity's turning sync queue.

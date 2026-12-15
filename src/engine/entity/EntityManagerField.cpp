@@ -209,6 +209,11 @@ void EntityManager::SetNextOffsetStep(Entity* entity){
 }
 
 void EntityManager::SetNextTurnStep(Entity* entity){
+    // In the original game the scripts asked right after the order still see the direction the
+    // entity had: the soldiers of the parade of jundoc1a read the one of their neighbour to turn
+    // like them. Here such a script starts two frames later (the one that asks for it goes on the
+    // next frame, and the script asked for starts the one after).
+    if (entity->HoldTurnFrame()) return;
     // TODO: Allow this while on battle mode?
     ActionType type = entity->GetTurnType();
     float total = entity->GetTurnSeconds();
