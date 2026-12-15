@@ -1548,6 +1548,25 @@ UiContainer.BattleUi = {
         end
         local delta = now - self.last_tick_time
         self.last_tick_time = now
+        -- The enemies that die or flee (the Turks) finish their action with a long animation. The battle doesn't wait
+        -- for it once none of them is left: a fled enemy that never finishes would keep the battle open.
+        if self.action_executing == true and self.ending ~= true and self.current_action ~= nil
+          and self.current_action.side == Battle.TargetGroup.ENEMIES then
+            local fighting = false
+            for i = 1, #self.enemies do if self:is_in_battle(i) then fighting = true end end
+            if fighting then self.enemies_out_since = nil
+            else
+                self.enemies_out_since = self.enemies_out_since or now
+                if now - self.enemies_out_since >= self.ENEMIES_OUT_DELAY then
+                    self.enemies_out_since = nil
+                    self.action_queue = {}
+                    self.current_action = nil
+                    self.action_executing = false
+                    if self:check_battle_end() then return end
+                end
+            end
+        else self.enemies_out_since = nil
+        end
         if self:update_escape(now, delta) then return end
         self:update_animations(now)
         self:update_following()
@@ -7050,6 +7069,9 @@ UiContainer.BattleUi = {
         self.action_executing = false
         self:check_battle_end()
     end,
+
+    --- Seconds that the battle waits for the action of an enemy once all of them are defeated or gone.
+    ENEMIES_OUT_DELAY = 1.5,
 
     --- Additional effect of the attacks with which an enemy flees.
     FLEE_ADDITIONAL = 27,
