@@ -120,8 +120,10 @@ namespace VGears{
          *   the Junon weapon shop).
          * - 44: The byte comparisons of the field scripts only read the low byte of the words, so
          *   the president's mood can go up in the parade of the Junon dock.
+         * - 45: The models of the fields keep their own scale, relative to the one of the field (the pickup
+         *   of the Junon hotel is a small figure, not as big as a person).
          */
-        const int DATA_VERSION = 44;
+        const int DATA_VERSION = 45;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

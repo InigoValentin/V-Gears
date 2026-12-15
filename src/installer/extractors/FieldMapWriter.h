@@ -153,12 +153,14 @@ class FieldMapWriter{
          *
          * @param[in] entity The entity.
          * @param[in] model The model of the entity.
+         * @param[in] field_scale The scale of the models of the field.
          * @param[in] first_entity_point Where the player models are placed.
          * @return The element of the entity.
          */
         std::unique_ptr<TiXmlElement> CreateModelEntity(
           const FieldDecompiler::FieldEntity& entity,
-          const VGears::ModelListFile::ModelDescription& model, const Ogre::Vector3& first_entity_point
+          const VGears::ModelListFile::ModelDescription& model, const uint16_t field_scale,
+          const Ogre::Vector3& first_entity_point
         );
 
         /**

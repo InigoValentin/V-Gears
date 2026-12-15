@@ -282,7 +282,9 @@ void FieldMapWriter::WriteEntities(
         if (entity.char_id != -1){
             ordered_entities.emplace_back(
               entity.index,
-              CreateModelEntity(entity, models->GetModels().at(entity.char_id), first_entity_point)
+              CreateModelEntity(
+                entity, models->GetModels().at(entity.char_id), models->GetScale(), first_entity_point
+              )
             );
         }
         else{
@@ -300,7 +302,7 @@ void FieldMapWriter::WriteEntities(
 
 std::unique_ptr<TiXmlElement> FieldMapWriter::CreateModelEntity(
   const FieldDecompiler::FieldEntity& entity, const VGears::ModelListFile::ModelDescription& model,
-  const Ogre::Vector3& first_entity_point
+  const uint16_t field_scale, const Ogre::Vector3& first_entity_point
 ){
     auto& animations = used_models_.ModelAnimations(model.hrc_name);
     for (const auto& animation : model.animations){
@@ -321,8 +323,21 @@ std::unique_ptr<TiXmlElement> FieldMapWriter::CreateModelEntity(
       )
     );
     element->SetAttribute("direction", "0");
+    // The models of a field have the scale of the field, and some have their own: the pickups that
+    // are shrunk models of something else (the guard of the Junon hotel is 200 in a field of 512).
+    // The size is relative to the scale of the field, as the coordinates of the field are.
+    float relative = 1.0f;
+    try{
+        const int model_scale = std::stoi(model.scale);
+        if (model_scale > 0 && field_scale > 0) relative = static_cast<float>(model_scale) / field_scale;
+    }
+    catch (const std::exception&){relative = 1.0f;}
     // TODO: This isn't quite right, the models animation translation seems to be inverted?
-    element->SetAttribute("scale", "0.03125 0.03125 0.03125");
+    element->SetAttribute(
+      "scale",
+      relative == 1.0f ? std::string("0.03125 0.03125 0.03125")
+        : Ogre::StringConverter::toString(Ogre::Vector3(0.03125f * relative))
+    );
     element->SetAttribute("root_orientation", "0.7071067811865476 0.7071067811865476 0 0");
     return element;
 }
