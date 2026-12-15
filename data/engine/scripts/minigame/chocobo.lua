@@ -159,6 +159,106 @@ Chocobo.prize = function(board, first, second, marked)
     return nil
 end
 
+-- What each prize number is (the number that Banks[11][28] has, the fields give it): an item of Game.Items or a
+-- materia of Game.Materia.
+local PRIZES = {
+    [0] = {"item", 304}, {"materia", 13}, {"materia", 25}, {"item", 286}, {"item", 315}, {"materia", 7},
+    {"materia", 31}, {"item", 287}, {"item", 3}, {"item", 5}, {"item", 18}, {"item", 34}, {"item", 30},
+    {"item", 32}, {"item", 35}, {"item", 31}, {"item", 33}, {"item", 6}, {"item", 4}, {"item", 0}, {"item", 7},
+    {"item", 13}, {"item", 14}, {"item", 14},
+}
+
+--- The name of a prize, for the board.
+--
+-- @param number The number of the prize (Banks[11][28]).
+-- @return The name, short enough for a cell of the board.
+local function prize_name(number)
+    local prize = PRIZES[number]
+    local name = nil
+    if prize ~= nil then
+        local table = prize[1] == "item" and Game.Items or Game.Materia
+        if table ~= nil and table[prize[2]] ~= nil then name = table[prize[2]].name end
+    end
+    return string.sub(name or "?", 1, 14)
+end
+
+--- Whether a button has just been pressed.
+local function pressed(held, event)
+    local down = input_manager:is_game_event_pressed(event)
+    local was = held[event]
+    held[event] = down
+    return down and not was
+end
+
+--- The bets of who watches a race: the board of prizes, where up to three pairs of racers are marked.
+--
+-- The cursor moves with the directions, the confirm button marks a pair or takes the mark away (each mark costs
+-- more, ChocoboData.board.costs, and the player needs the money), the extra button starts the race and cancel
+-- takes all the marks away. Must be called from a script. The caller shows the screen behind.
+--
+-- @param board A board of Chocobo.make_board.
+-- @param race_class The class of the race.
+-- @return A function that tells if a pair (the lower racer, the higher one) is marked, and the cost of the bets.
+Chocobo.bet = function(board, race_class)
+    local data = ChocoboData.board
+    local ui = UiContainer.ChocoboBoard
+    local costs = data.costs[race_class + 1]
+    local marks = {}
+    local count = 0
+    local column = 0
+    local row = 0
+    for _, pair in ipairs(data.pairs) do
+        ui:set_cell(pair[4], pair[3], tostring(pair[1] + 1) .. "-" .. tostring(pair[2] + 1),
+            prize_name(data.prizes[board[pair[4] + 1][pair[3] + 1] + 1]))
+    end
+    local function refresh()
+        for c = 0, 2 do
+            for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r] == true, c == column and r == row) end
+        end
+        ui:set_texts("Bet on the first two",
+            "Money " .. tostring(Inventory.money) .. "   Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1]),
+            "Confirm: bet   Cancel: clear   Extra: start")
+    end
+    local held = {}
+    for _, event in ipairs({"walk_up", "walk_down", "walk_left", "walk_right", "CONFIRM", "CANCEL", "EXTRA"}) do
+        held[event] = input_manager:is_game_event_pressed(event)
+    end
+    ui:show()
+    refresh()
+    while true do
+        script:wait(0)
+        if pressed(held, "walk_left") then column = (column + 2) % 3 end
+        if pressed(held, "walk_right") then column = (column + 1) % 3 end
+        if pressed(held, "walk_up") then row = (row + 4) % 5 end
+        if pressed(held, "walk_down") then row = (row + 1) % 5 end
+        if pressed(held, "CONFIRM") then
+            local key = column * 5 + row
+            if marks[key] then
+                marks[key] = nil
+                count = count - 1
+            elseif count < 3 and Inventory.money >= costs[count + 2] then
+                marks[key] = true
+                count = count + 1
+            end
+        end
+        if pressed(held, "CANCEL") then
+            marks = {}
+            count = 0
+        end
+        local start = pressed(held, "EXTRA")
+        refresh()
+        if start then break end
+    end
+    ui:hide()
+    local function marked(low, high)
+        for _, pair in ipairs(data.pairs) do
+            if pair[1] == low and pair[2] == high then return marks[pair[4] * 5 + pair[3]] == true end
+        end
+        return false
+    end
+    return marked, costs[count + 1]
+end
+
 --- Plays the race. Must be called from a script, as it waits until it ends.
 --
 -- Banks[11][7] picks the short track (0x761a7e). The result is left where the fields read it: the place of the player minus one in Banks[11][25].
@@ -168,19 +268,32 @@ end
 Chocobo.play = function(story)
     if not Chocobo.load() then return false end
     local track = TRACKS[Banks[11][7] ~= 0 and "short" or "long"]
-    if not chocobo_module:start_race(track, Chocobo.player_stats(), math.min(Banks[11][23], 3), 0,
-        Chocobo.models()) then
+    -- Who does not ride (Banks[11][8] and Banks[11][9] are 0) watches the race and bets on it.
+    local spectator = Banks[11][8] == 0 and Banks[11][9] == 0
+    local race_class = math.min(Banks[11][23], 3)
+    local stats = Chocobo.player_stats()
+    stats.spectator = spectator
+    if not chocobo_module:start_race(track, stats, race_class, 0, Chocobo.models()) then
         return false
     end
+    chocobo_module:set_frozen(true)
     entity_manager:set_field_display(false)
     local hud = UiContainer ~= nil and UiContainer.ChocoboHud or nil
-    if hud ~= nil then hud:show() end
+    local board = nil
+    if ChocoboData.board ~= nil then board = Chocobo.make_board(race_class, Banks[2][0]) end
+    local marked = nil
     screen_fade:fade(1, 0, 0, 0, 8)
+    if spectator and board ~= nil and UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil then
+        local cost = 0
+        marked, cost = Chocobo.bet(board, race_class)
+        Inventory.remove_money(cost)
+    end
+    if hud ~= nil then hud:show() end
     -- The count to the start: the race waits, the chocobos stand in the row.
     local FRAMES = 30
-    chocobo_module:set_frozen(true)
-    while chocobo_module:get_clock() < 4 * FRAMES do
-        local clock = chocobo_module:get_clock()
+    local start = chocobo_module:get_clock()
+    while chocobo_module:get_clock() - start < 4 * FRAMES do
+        local clock = chocobo_module:get_clock() - start
         if hud ~= nil then
             hud:banner(clock < 3 * FRAMES and tostring(3 - math.floor(clock / FRAMES)) or "GO")
             hud:update(chocobo_module:get_rank(), 0, chocobo_module:get_stamina())
@@ -189,27 +302,40 @@ Chocobo.play = function(story)
     end
     chocobo_module:set_frozen(false)
     local banner_end = chocobo_module:get_clock() + FRAMES
-    while not chocobo_module:is_player_finished() do
+    -- The race is over for the player when it crosses the line, for who watches when the first two are in.
+    local function over()
+        if spectator then return #chocobo_module:get_top_two() == 2 end
+        return chocobo_module:is_player_finished()
+    end
+    while not over() do
         if hud ~= nil then
             if chocobo_module:get_clock() > banner_end then hud:banner(nil) end
             hud:update(chocobo_module:get_rank(), chocobo_module:get_time(), chocobo_module:get_stamina())
         end
         script:wait(0)
     end
-    if hud ~= nil then hud:banner(tostring(chocobo_module:get_place())) end
+    if hud ~= nil and not spectator then hud:banner(tostring(chocobo_module:get_place())) end
     -- The others run on for a moment, the player sees the end; the first two have to be in for the prize.
-    for _ = 1, 90 do script:wait(0) end
+    -- (The clock counts the 30 ticks of a second of the race, whatever the frames are.)
+    local function wait_ticks(ticks)
+        local until_clock = chocobo_module:get_clock() + ticks
+        while chocobo_module:get_clock() < until_clock do script:wait(0) end
+    end
+    wait_ticks(3 * FRAMES)
     local top = chocobo_module:get_top_two()
-    for _ = 1, 900 do
-        if #top == 2 then break end
+    local give_up = chocobo_module:get_clock() + 60 * FRAMES
+    while #top ~= 2 and chocobo_module:get_clock() < give_up do
         script:wait(0)
         top = chocobo_module:get_top_two()
     end
-    Banks[11][25] = chocobo_module:get_place() - 1
-    -- The prize, if the player is one of the first two (the field reads it from Banks[11][28], 255 is none).
-    if #top == 2 and ChocoboData.board ~= nil then
-        local prize = Chocobo.prize(Chocobo.make_board(math.min(Banks[11][23], 3), Banks[2][0]), top[1], top[2])
+    if not spectator then Banks[11][25] = chocobo_module:get_place() - 1 end
+    -- The prize (the field reads it from Banks[11][28], 255 is none): the player's if it is one of the first two,
+    -- the bet's if who watches marked their pair.
+    if #top == 2 and board ~= nil then
+        local prize = Chocobo.prize(board, top[1], top[2], marked)
         if prize ~= nil then Banks[11][28] = prize end
+        if hud ~= nil and spectator then hud:banner(tostring(top[1] + 1) .. "-" .. tostring(top[2] + 1)) end
+        if spectator then wait_ticks(3 * FRAMES) end
     end
     screen_fade:fade(2, 0, 0, 0, 8)
     screen_fade:wait()

@@ -16,7 +16,7 @@ end
 
 --- Starts a minigame (the MINIGAME opcode), and goes on to a field when it ends.
 --
--- The motorbike chase (0) and the snowboard (2 in the story, 6 in the Gold Saucer) are implemented. The
+-- The motorbike chase (0), the chocobo race (1) and the snowboard (2 in the story, 6 in the Gold Saucer) are implemented. The
 -- others are skipped: the game goes on as if they had been played. The scripts of the field it goes on to decide from the state of the game what
 -- comes next.
 --
@@ -27,6 +27,8 @@ minigame = function(game, map_name, point_name)
     local played = false
     if game == 0 then
         played = Highway.play()
+    elseif game == 1 then
+        played = Chocobo ~= nil and Chocobo.play(Banks[2][0] == 467)
     elseif game == 2 or game == 6 then
         played = Snowboard ~= nil and Snowboard.play(game == 2)
     end

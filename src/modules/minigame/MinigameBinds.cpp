@@ -471,7 +471,7 @@ namespace VGears{
                   for (size_t i = 1; i <= names.value().size(); ++ i)
                       racers.animations[k].push_back(names.value()[i].get<std::string>());
               }
-              return module.StartRace(track, player, race_class, seed, racers);
+              return module.StartRace(track, player, race_class, seed, racers, data.get_or("spectator", false));
           },
           "preview", [](ChocoboModule& module, const sol::table& names, const std::string& animation){
               std::vector<std::string> list;

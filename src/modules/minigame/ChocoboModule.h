@@ -81,11 +81,13 @@ namespace VGears{
              * @param race_class The class of the opponents.
              * @param seed The seed of the random numbers.
              * @param models The models of the racers; the boxes are drawn for the ones that are not there.
+             * @param spectator True if the player does not ride: the six racers are the computer's and the camera
+             * follows the leader.
              * @return False if the track can't be shown.
              */
             bool StartRace(
               const int track, const ChocoboRace::PlayerStats& player, const int race_class, const int seed,
-              const RacerModels& models
+              const RacerModels& models, const bool spectator = false
             );
 
             /**
@@ -171,6 +173,8 @@ namespace VGears{
             };
             std::array<std::array<Animated, 2>, ChocoboRace::RACERS> animated_{};
             RacerModels models_;
+            /** True if the player only watches the race. */
+            bool spectator_ = false;
             float frame_seconds_ = 0;
             float race_time_ = 0;
             bool frozen_ = false;

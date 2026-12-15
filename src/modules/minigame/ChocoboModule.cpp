@@ -78,7 +78,7 @@ namespace VGears{
 
     bool ChocoboModule::StartRace(
       const int track, const ChocoboRace::PlayerStats& player, const int race_class, const int seed,
-      const RacerModels& models
+      const RacerModels& models, const bool spectator
     ){
         if (!Show(track)) return false;
         ChocoboRace::Config config;
@@ -88,9 +88,10 @@ namespace VGears{
         config.race_class = race_class;
         // Without a seed the race is different each time.
         models_ = models;
+        spectator_ = spectator;
         animated_ = {};
         race_.reset(new ChocoboRace(config, seed != 0 ? static_cast<uint32_t>(seed) : std::random_device()()));
-        race_->SetPlayer(player);
+        if (!spectator) race_->SetPlayer(player);
         race_time_ = 0;
         clock_ = 0;
         frozen_ = false;
@@ -114,7 +115,7 @@ namespace VGears{
             }
             racer_nodes_[i] = root_->createChildSceneNode(name);
             const std::string chocobo = "chocobo_" + models.chocobo + ".mesh";
-            const std::string rider_name = i == 0 ? models.player_rider : models.opponent_rider;
+            const std::string rider_name = i == 0 && !spectator ? models.player_rider : models.opponent_rider;
             const std::string rider = "chocobo_" + rider_name + ".mesh";
             if (!models.chocobo.empty() && groups.resourceExists(RESOURCE_GROUP, chocobo)){
                 // The models are drawn in the units of the PlayStation, which are small: the node scales them.
@@ -130,7 +131,7 @@ namespace VGears{
                     rider_node->setPosition(models.rider_offset);
                     Ogre::Entity* rider_entity = scene->createEntity(name + "RiderEntity", rider, RESOURCE_GROUP);
                     rider_node->attachObject(rider_entity);
-                    animated_[i][1] = {rider_entity, i == 0 ? 1 : 2, -1};
+                    animated_[i][1] = {rider_entity, i == 0 && !spectator ? 1 : 2, -1};
                 }
                 continue;
             }
@@ -361,7 +362,13 @@ namespace VGears{
             racer_nodes_[i]->setOrientation(Ogre::Vector3::UNIT_Z.getRotationTo(forward));
             Animate(i, frame_seconds_);
         }
-        const ChocoboRace::Racer& player = race_->GetRacer(0);
+        // The camera follows the player, or the leader if the player only watches.
+        int followed = 0;
+        if (spectator_){
+            const std::array<int, ChocoboRace::RACERS> ranks = race_->Ranks();
+            for (int i = 0; i < ChocoboRace::RACERS; ++ i) if (ranks[i] == 1) followed = i;
+        }
+        const ChocoboRace::Racer& player = race_->GetRacer(followed);
         const Ogre::Vector3 forward = HeadingToEngine(player.heading);
         const Ogre::Vector3 target = ToEngine(player.position);
         const Ogre::Vector3 eye = target - forward * CHASE_DISTANCE + Ogre::Vector3(0, CHASE_HEIGHT, 0);

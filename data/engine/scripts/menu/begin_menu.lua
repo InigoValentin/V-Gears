@@ -262,8 +262,9 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         {text = "Motorbike chase (arcade)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Highway.play() end, 1, 53) end},
         {text = "Snowboard (story)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Snowboard ~= nil and Snowboard.play(true) end, nil, 76) end},
         {text = "Snowboard (Gold Saucer)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Snowboard ~= nil and Snowboard.play(false) end, nil, 65) end},
-        {text = "Chocobo race (long track)", run = function(self) UiContainer.BeginMenu.play_chocobo(0) end},
-        {text = "Chocobo race (short track)", run = function(self) UiContainer.BeginMenu.play_chocobo(1) end},
+        {text = "Chocobo race (long track)", run = function(self) UiContainer.BeginMenu.play_chocobo(0, true) end},
+        {text = "Chocobo race (short track)", run = function(self) UiContainer.BeginMenu.play_chocobo(1, true) end},
+        {text = "Chocobo race (watch and bet)", run = function(self) UiContainer.BeginMenu.play_chocobo(0, false) end},
         },
     },
 
@@ -294,9 +295,13 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
     --- Plays the chocobo race over the begin menu, with the chocobo of the debug room.
     --
     -- @param short 1 for the short track, 0 for the long one.
-    play_chocobo = function(short)
+    -- @param ride True to ride, false to watch the race and bet.
+    play_chocobo = function(short, ride)
         Banks[11][7] = short
-        Banks[11][8] = 1
+        Banks[11][8] = ride and 1 or 0
+        Banks[11][9] = ride and 1 or 0
+        Banks[11][28] = 255
+        Inventory.money = math.max(Inventory.money, 5000)
         Banks[11][23] = 1
         UiContainer.BeginMenu.play_minigame(function() return Chocobo.play(false) end, nil, 1)
     end,
