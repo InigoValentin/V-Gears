@@ -706,6 +706,14 @@ BOOST_AUTO_TEST_CASE(TestFieldControlStructureIf){
     );
 }
 
+BOOST_AUTO_TEST_CASE(TestFieldByteComparisonsOfWordBanksReadTheLowByte){
+    // IFUB with the variables 8 and 18 of the bank 6, which holds words.
+    BOOST_CHECK_EQUAL(
+      Lines(Join({Code{0x14, 0x66, 0x08, 0x12, 0x00, 5}, Set(1), Set(9)})),
+      "if ((Banks[6][8] % 256) == (Banks[6][18] % 256)) then|Banks[1][32] = 1|end|Banks[1][32] = 9|"
+    );
+}
+
 BOOST_AUTO_TEST_CASE(TestFieldControlStructureIfElseUsesAGotoForTheJumpOverTheElse){
     // IFUB (false: go to the else), the body, JMPF over the else, the else. It is not written as else but with a goto
     // and a label, which is still valid Lua and does the same.

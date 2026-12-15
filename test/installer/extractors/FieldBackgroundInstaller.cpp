@@ -265,3 +265,34 @@ BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerPaletteOfPagesThatTheScriptDoes
     dynamic.Install(any);
     BOOST_CHECK(boost::filesystem::exists(dynamic.Path("palette.bin")));
 }
+
+BOOST_AUTO_TEST_CASE(TestFieldBackgroundFillerGreenOfTheFirstLayerIsTransparent){
+    Field f(true);
+    // The pixels of the sprite use the entry 1: the green of the filler.
+    VGears::PaletteFile::Page& page = f.palette->GetPages()[0];
+    page[1] = Ogre::ColourValue(6.0f / 31.0f, 1.0f, 0.0f, 0.0f);
+    std::unique_ptr<Ogre::Image> image(f.background->CreateImage(f.palette));
+    BOOST_CHECK_EQUAL(image->getColourAt(0, 0, 0).a, 0.0f);
+    // Any other green is part of the picture.
+    page[1] = Ogre::ColourValue(0.0f, 1.0f, 0.0f, 0.0f);
+    image.reset(f.background->CreateImage(f.palette));
+    BOOST_CHECK_EQUAL(image->getColourAt(0, 0, 0).a, 1.0f);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerWritesTheFarTilesFirst){
+    Field f(false);
+    std::vector<VGears::BackgroundFile::SpriteData>& sprites = f.background->GetLayers()[0].sprites;
+    // A nearer sprite that comes first on the screen.
+    VGears::BackgroundFile::SpriteData near_sprite = sprites[0];
+    near_sprite.dst.y = -100;
+    near_sprite.depth = 320;
+    sprites.push_back(near_sprite);
+    f.Install();
+    std::unique_ptr<TiXmlDocument> doc = f.Load();
+    TiXmlElement* tile = doc->RootElement()->FirstChildElement("tile");
+    BOOST_REQUIRE(tile != nullptr);
+    BOOST_CHECK_EQUAL(Attr(tile, "destination"), "30 -60");
+    tile = tile->NextSiblingElement("tile");
+    BOOST_REQUIRE(tile != nullptr);
+    BOOST_CHECK_EQUAL(Attr(tile, "destination"), "30 -300");
+}

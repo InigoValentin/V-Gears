@@ -276,6 +276,15 @@ BOOST_AUTO_TEST_CASE(OffsetAndTurnAreStepped){
     BOOST_CHECK_CLOSE(actor->GetRotation().valueDegrees(), 180.0f, 1.0f);
 }
 
+BOOST_AUTO_TEST_CASE(ATurnWaitsTwoFramesBeforeItMoves){
+    Entity* actor = Add("actor", 5, 5, 0, 1);
+    actor->ScriptTurnToDirection(180, TD_DIRECT, AT_LINEAR, 1.0f);
+    Run(2);
+    BOOST_CHECK_SMALL(actor->GetRotation().valueDegrees(), 0.001f);
+    Run(1);
+    BOOST_CHECK(actor->GetRotation().valueDegrees() > 1.0f);
+}
+
 BOOST_AUTO_TEST_CASE(HeightOfTheWalkmeshIsKnown){
     BOOST_CHECK_EQUAL(entities.GetTriangleHeight(0, 2, 2, -5.0f), 0.0f);
     BOOST_CHECK_EQUAL(entities.GetTriangleHeight(9, 2, 2, -5.0f), -5.0f);
