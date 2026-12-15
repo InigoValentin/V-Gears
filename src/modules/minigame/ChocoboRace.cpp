@@ -77,6 +77,7 @@ namespace VGears{
         racer.cunning = (Random() & 1) != 0 ? 50 : 100;
         racer.type = (Random() & 7) != 0 ? 0 : 2;
         racer.ai_style = Random() & 3;
+        racer.colour = Random() & 3;
         racer.terrain = 3;
         racer.speed = racer.max_speed;
         racer.forward_speed = racer.max_speed / 2;
@@ -99,6 +100,7 @@ namespace VGears{
         racer.handling = stats.handling;
         racer.cunning = stats.cunning;
         racer.type = stats.type;
+        racer.colour = Random() & 3;
         racer.terrain = stats.terrain;
         racer.max_stamina = racer.stamina = stats.stamina;
         racer.speed = racer.max_speed;

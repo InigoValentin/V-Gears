@@ -73,7 +73,7 @@ Chocobo.models = function()
     return {
         chocobo = models[1].name, player_rider = models[3].name, opponent_rider = models[2].name,
         animations = {models[1].animations, models[3].animations, models[2].animations},
-        scale = Chocobo.model_scale, rider_offset = Chocobo.rider_offset,
+        tints = ChocoboData.tints, scale = Chocobo.model_scale, rider_offset = Chocobo.rider_offset,
     }
 end
 

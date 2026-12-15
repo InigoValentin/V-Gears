@@ -462,6 +462,9 @@ namespace VGears{
               if (offset) racers.rider_offset = Ogre::Vector3(
                 offset.value()[1].get<float>(), offset.value()[2].get<float>(), offset.value()[3].get<float>()
               );
+              const sol::optional<sol::table> tints = models["tints"];
+              if (tints) for (int t = 0; t < 4; ++ t) for (int c = 0; c < 3; ++ c)
+                  racers.tints[t][c] = tints.value()[t + 1][c + 1].get_or(0.0f);
               for (int k = 0; k < 3; ++ k){
                   const sol::optional<sol::table> names = models["animations"][k + 1];
                   if (!names) continue;

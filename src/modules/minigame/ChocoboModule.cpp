@@ -122,6 +122,7 @@ namespace VGears{
                 model_node->setScale(models.scale, models.scale, models.scale);
                 // The models of the file look at +z of the engine: the heading turns the whole node.
                 Ogre::Entity* entity = scene->createEntity(name + "Chocobo", chocobo, RESOURCE_GROUP);
+                Tint(entity, race_->GetRacer(i).colour, models.tints);
                 model_node->attachObject(entity);
                 animated_[i][0] = {entity, 0, -1};
                 if (!rider_name.empty() && groups.resourceExists(RESOURCE_GROUP, rider)){
@@ -140,6 +141,25 @@ namespace VGears{
         }
         UpdateRace();
         return true;
+    }
+
+    void ChocoboModule::Tint(
+      Ogre::Entity* entity, const int type, const std::array<std::array<float, 3>, 4>& tints
+    ){
+        // The chocobo is drawn in greys and the game adds the tint of the type of the racer to its light.
+        const std::array<float, 3>& tint = tints[std::min(std::max(type, 0), 3)];
+        for (unsigned int i = 0; i < entity->getNumSubEntities(); ++ i){
+            Ogre::SubEntity* part = entity->getSubEntity(i);
+            const std::string name = part->getMaterialName() + "/tint" + std::to_string(type);
+            Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(name, RESOURCE_GROUP);
+            if (!material){
+                material = part->getMaterial()->clone(name);
+                for (unsigned short t = 0; t < material->getNumTechniques(); ++ t)
+                    for (unsigned short p = 0; p < material->getTechnique(t)->getNumPasses(); ++ p)
+                        material->getTechnique(t)->getPass(p)->setSelfIllumination(tint[0], tint[1], tint[2]);
+            }
+            part->setMaterial(material);
+        }
     }
 
     bool ChocoboModule::Preview(const std::vector<std::string>& names, const std::string& animation){

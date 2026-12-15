@@ -29,7 +29,7 @@ namespace{
     }
 
     ExeImage MakeExe(const bool right_code){
-        ExeImage::Section code{0x7684f0, std::vector<uint8_t>(0x20, 0)};
+        ExeImage::Section code{0x7684f0, std::vector<uint8_t>(0x1200, 0)};
         // mov eax, 0x3de at 0x7684f9, mov eax, 0x320 at 0x768500.
         code.data[9] = right_code ? 0xb8 : 0x90;
         Put32(code.data, 10, 0x3de);
@@ -47,7 +47,23 @@ namespace{
         // The classes, at 0x96baa0.
         const int classes[4][4] = {{2500, 500, 1700, 200}, {3000, 600, 2200, 300}, {3500, 700, 3000, 500}, {5000, 800, 4000, 500}};
         for (int c = 0; c < 4; ++ c) for (int i = 0; i < 4; ++ i) Put16(data.data, 0x96baa0 - 0x962800 + c * 8 + i * 2, classes[c][i]);
-        return ExeImage({code, data});
+        // The switch of the tints: the jump table at 0x769627 and the cases at 0x769400 + 0x20 * type, each with
+        // mov BYTE PTR [reg+6], red; [reg+7], green; [reg+8], blue.
+        const int tints[4][3] = {{0, 0, 0}, {64, 64, 0}, {64, 16, 0}, {0, 16, 64}};
+        for (int t = 0; t < 4; ++ t){
+            const size_t case_at = 0x769400 + 0x20 * t - 0x7684f0;
+            Put32(code.data, 0x769627 - 0x7684f0 + t * 4, static_cast<uint32_t>(0x769400 + 0x20 * t));
+            for (int c = 0; c < 3; ++ c){
+                code.data[case_at + c * 4] = 0xc6;
+                code.data[case_at + c * 4 + 1] = static_cast<uint8_t>(0x40 + c);
+                code.data[case_at + c * 4 + 2] = static_cast<uint8_t>(6 + c);
+                code.data[case_at + c * 4 + 3] = static_cast<uint8_t>(tints[t][c]);
+            }
+        }
+        // The divisor of the tints, 256.0f.
+        ExeImage::Section constants{0x7ade08, std::vector<uint8_t>(8, 0)};
+        Put32(constants.data, 0, 0x43800000);
+        return ExeImage({code, data, constants});
     }
 }
 
@@ -64,6 +80,11 @@ BOOST_AUTO_TEST_CASE(ChocoboExeReadsTheClassesTheSprintGuidesAndTheModels){
     BOOST_REQUIRE_EQUAL(tables.models[0].animations.size(), 2u);
     BOOST_CHECK_EQUAL(tables.models[0].animations[1], "dc");
     BOOST_CHECK_EQUAL(tables.models[2].name, "ea");
+    BOOST_REQUIRE_EQUAL(tables.tints.size(), 4u);
+    BOOST_CHECK_EQUAL(tables.tints[1].red, 64);
+    BOOST_CHECK_EQUAL(tables.tints[2].green, 16);
+    BOOST_CHECK_EQUAL(tables.tints[3].blue, 64);
+    BOOST_CHECK_EQUAL(tables.tint_divisor, 256.0f);
 }
 
 BOOST_AUTO_TEST_CASE(ChocoboExeIsNotValidForAnotherVersion){

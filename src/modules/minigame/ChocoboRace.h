@@ -113,6 +113,8 @@ namespace VGears{
                 int steer = 0;
                 int type = 0;
                 int ai_style = 0;
+                /** The type of the racer that gives the tint of its model, 0 to 3 (random). */
+                int colour = 0;
                 int terrain = 0;
                 int stamina = 0;
                 int max_stamina = 0;

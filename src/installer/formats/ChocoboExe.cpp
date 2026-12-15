@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cstring>
 #include <cctype>
 #include "installer/formats/ChocoboExe.h"
 
@@ -70,6 +71,41 @@ namespace ChocoboExe{
         }
     }
 
+    namespace{
+
+        /** The jump table of the switch that sets the tint of a racer by its type, and the divisor of the tint. */
+        const uint32_t TINT_JUMPS = 0x769627;
+        const uint32_t TINT_DIVISOR = 0x7ade08;
+        const uint32_t TINT_CODE_START = 0x769339;
+        const uint32_t TINT_CODE_END = 0x76960c;
+
+        /** Reads the tints: each case of the switch stores a byte for red, green and blue into the model. */
+        std::vector<Tint> ReadTints(const ExeImage& exe){
+            std::vector<Tint> tints;
+            for (int type = 0; type < 4; ++ type){
+                const uint32_t start = exe.ReadDword(TINT_JUMPS + type * 4);
+                if (start < TINT_CODE_START || start >= TINT_CODE_END) return {};
+                Tint tint;
+                int found = 0;
+                for (uint32_t address = start; address < start + 0x80 && found < 3; ++ address){
+                    // mov BYTE PTR [reg + 6, 7 or 8], number
+                    const uint32_t code = exe.ReadDword(address);
+                    const uint32_t modrm = (code >> 8) & 0xff;
+                    const uint32_t offset = (code >> 16) & 0xff;
+                    if ((code & 0xff) != 0xc6 || modrm < 0x40 || modrm > 0x47 || offset < 6 || offset > 8) continue;
+                    const int value = static_cast<int>(code >> 24);
+                    if (offset == 6) tint.red = value;
+                    else if (offset == 7) tint.green = value;
+                    else tint.blue = value;
+                    ++ found;
+                }
+                if (found < 3) return {};
+                tints.push_back(tint);
+            }
+            return tints;
+        }
+    }
+
     Tables Read(const ExeImage& exe){
         Tables tables;
         if ((exe.ReadDword(SPRINT_LONG) & 0xff) != MOV_EAX || (exe.ReadDword(SPRINT_SHORT) & 0xff) != MOV_EAX)
@@ -92,7 +128,11 @@ namespace ChocoboExe{
             if (stats.dash_base < 1000 || stats.dash_base > 10000 || stats.run_base < 1000 || stats.run_base > 10000)
                 return tables;
         tables.models = ReadModels(exe);
-        tables.valid = tables.sprint_guide[0] > 0 && tables.sprint_guide[1] > 0 && !tables.models.empty();
+        tables.tints = ReadTints(exe);
+        const uint32_t divisor = exe.ReadDword(TINT_DIVISOR);
+        std::memcpy(&tables.tint_divisor, &divisor, 4);
+        tables.valid = tables.sprint_guide[0] > 0 && tables.sprint_guide[1] > 0 && !tables.models.empty() && tables.tints.size() == 4
+          && tables.tint_divisor >= 1.0f && tables.tint_divisor < 100000.0f;
         return tables;
     }
 }

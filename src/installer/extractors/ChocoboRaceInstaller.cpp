@@ -149,6 +149,13 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
             out << "    {dash = {" << stats.dash_base << ", " << stats.dash_range << "}, run = {" << stats.run_base
                 << ", " << stats.run_range << "}},\n";
         out << "}\n";
+        // The colour of each type of racer: the grey of the chocobo is tinted with it (red, green, blue, 0 to 1).
+        out << "-- The tint of each of the 4 types of racer (red, green, blue), as the game gives it to the model.\n"
+            << "ChocoboData.tints = {\n";
+        for (const ChocoboExe::Tint& tint : exe.tints)
+            out << "    {" << tint.red / exe.tint_divisor << ", " << tint.green / exe.tint_divisor << ", "
+                << tint.blue / exe.tint_divisor << "},\n";
+        out << "}\n";
         // The models and their animations, in the order of the code. The first model is the chocobo and its
         // animations are run, turbo, win, draw, lose and tired; the second and third are riders with the same.
         out << "-- The models of the race and their animations, in the order of the table of the code.\n"
