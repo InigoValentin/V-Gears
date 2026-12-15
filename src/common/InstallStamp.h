@@ -115,8 +115,11 @@ namespace VGears{
          * - 40: The reach of the melee attacks in battle is read from ff7.exe (battle_rules.lua).
          * - 41: The layouts of the formations are read from ff7.exe: some battles had both sides in the same place.
          * - 42: The chocobos of the pen of the chocobo farm are yellow.
+         * - 43: The green that fills what the first layer of some backgrounds leaves empty is
+         *   transparent, and the tiles of each background layer go from far to near (the counter of
+         *   the Junon weapon shop).
          */
-        const int DATA_VERSION = 42;
+        const int DATA_VERSION = 43;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

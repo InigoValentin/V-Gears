@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cmath>
 #include <OgreResourceGroupManager.h>
 #include <OgreLogManager.h>
 #include "formats/field/BackgroundFile.h"
@@ -116,6 +117,8 @@ namespace VGears{
 
         for (auto it(sprites.begin()); it != sprites.end(); ++ it){
             SpriteData& sprite = **it;
+            const SpriteList& base = layers_[0].sprites;
+            const bool base_layer = !base.empty() && &sprite >= &base.front() && &sprite <= &base.back();
             const Page& data_page(pages_[sprite.data_page]);
             const Pixel& src(sprite.src);
             if (!data_page.enabled){
@@ -281,6 +284,13 @@ namespace VGears{
                             colour.a = 0.5;
                         }
                         else colour.a = 1;
+                        // Some palettes of the PC data fill with this green what the first layer
+                        // leaves empty, for the layers in front to cover. It is not part of the
+                        // picture: behind the glass of the counter of jun_w there is nothing.
+                        if (
+                          base_layer && std::lround(colour.r * 31.0f) == 6
+                          && std::lround(colour.g * 31.0f) == 31 && std::lround(colour.b * 31.0f) == 0
+                        ) colour.a = 0;
                         color[data_index] = colour.getAsARGB();
                     }
                 }

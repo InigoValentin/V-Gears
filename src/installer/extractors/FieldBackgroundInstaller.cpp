@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -63,8 +64,17 @@ void FieldBackgroundInstaller::Install(
     int layer_index = -1;
     for (const auto& layer : background->GetLayers()){
         ++ layer_index;
+        // The engine draws the tiles in the order of the file, and a tile with a see-through part
+        // hides what is drawn after it and behind it: the far ones go first. Without this the
+        // glass of the counter of jun_w hides what is inside.
+        std::vector<const VGears::BackgroundFile::SpriteData*> sprites;
         for (const VGears::BackgroundFile::SpriteData& sprite : layer.sprites)
-            element->LinkEndChild(CreateTile(sprite, layer_index, width, height, scale).release());
+            sprites.push_back(&sprite);
+        std::stable_sort(sprites.begin(), sprites.end(), [](const auto* a, const auto* b){
+            return a->depth > b->depth;
+        });
+        for (const VGears::BackgroundFile::SpriteData* sprite : sprites)
+            element->LinkEndChild(CreateTile(*sprite, layer_index, width, height, scale).release());
     }
     doc.LinkEndChild(element.release());
     doc.SaveFile(dir + field->getName() + "/bg.xml");
