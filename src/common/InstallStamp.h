@@ -122,8 +122,14 @@ namespace VGears{
          *   the president's mood can go up in the parade of the Junon dock.
          * - 45: The models of the fields keep their own scale, relative to the one of the field (the pickup
          *   of the Junon hotel is a small figure, not as big as a person).
+         * - 46: The tracks of the chocobo race are converted (game/minigame/chocobo: meshes of the long and the short
+         *   track and their skies, and the guides in chocobo.lua).
+         * - 47: chocobo.lua has the lanes of the guides, the stats of the computer racers and the numbers of ff7.exe.
+         * - 48: The models of the chocobo race are converted (game/minigame/chocobo/chocobo_NAME.mesh, with skeletons and animations).
+         * - 49: The chocobo race has the tints of its racers (ChocoboData.tints, from the code of the game).
+         * - 50: The chocobo race has the board of prizes (ChocoboData.board, from the tables of the game).
          */
-        const int DATA_VERSION = 45;
+        const int DATA_VERSION = 50;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

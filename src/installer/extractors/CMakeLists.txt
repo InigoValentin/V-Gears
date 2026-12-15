@@ -13,6 +13,8 @@ vgears_sources(
     FieldScriptInstaller.cpp
     FieldTextWriter.cpp
     HighwayModelInstaller.cpp
+    ChocoboModelInstaller.cpp
+    ChocoboRaceInstaller.cpp
     SnowboardInstaller.cpp
     KernelAttacks.cpp
     KernelCharacters.cpp

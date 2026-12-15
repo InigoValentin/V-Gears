@@ -2,6 +2,8 @@
 vgears_tests(
     BattleScene.cpp
     BattleSceneReader.cpp
+    ChocoboExe.cpp
+    ChocoboTrack.cpp
     DiskImage.cpp
     HighwayData.cpp
     HighwayExe.cpp

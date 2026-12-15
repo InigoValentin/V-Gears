@@ -1,0 +1,195 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#pragma once
+
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+#include <Ogre.h>
+#include "modules/minigame/ChocoboRace.h"
+
+namespace VGears{
+
+    /**
+     * The chocobo race (minigame 1).
+     *
+     * The scripts give it the guides of the tracks (game/minigame/chocobo/chocobo.lua) and start a track, the long
+     * or the short one. It draws the track and its sky, which the installer converts to meshes. It can show the
+     * track from a camera that goes along it, or run the race (ChocoboRace) with a camera behind the chocobo of
+     * the player. The chocobos are boxes until their models are converted.
+     */
+    class ChocoboModule : public Ogre::Singleton<ChocoboModule>, public Ogre::FrameListener{
+
+        public:
+
+            /** The models of the racers: the chocobo and its rider, with the names of their animations. */
+            struct RacerModels{
+                std::string chocobo;
+                std::string player_rider;
+                std::string opponent_rider;
+                /** The animations of each model: run, turbo, win, draw, lose and tired. */
+                std::array<std::vector<std::string>, 3> animations;
+                /** The tint of each of the 4 types of racer, red, green and blue from 0 to 1. */
+                std::array<std::array<float, 3>, 4> tints{};
+                float scale = 5;
+                /** Where the rider is on the chocobo, in units of the model. */
+                Ogre::Vector3 rider_offset = Ogre::Vector3::ZERO;
+            };
+
+            ChocoboModule() = default;
+            ~ChocoboModule() override;
+
+            /** Forgets the guides. */
+            void Clear();
+
+            /**
+             * Adds a guide to a track.
+             *
+             * @param track 0 the long track, 1 the short track.
+             * @param guide The guide, as the file of the game has it.
+             */
+            void AddGuide(const int track, const ChocoboRace::Guide& guide);
+
+            /** Sets where the racers stop being slowed down by their rank, for a track. */
+            void SetSprintGuide(const int track, const int guide);
+
+            /** Adds the stats of the computer racers of a class of race. */
+            void AddClass(const ChocoboRace::ClassStats& stats){classes_.push_back(stats);}
+
+            /** Shows a track; false if it has no guides or no meshes. */
+            bool Start(const int track);
+
+            /**
+             * Starts a race on a track, with the camera behind the chocobo of the player.
+             *
+             * @param track 0 the long track, 1 the short track.
+             * @param player The chocobo of the player.
+             * @param race_class The class of the opponents.
+             * @param seed The seed of the random numbers.
+             * @param models The models of the racers; the boxes are drawn for the ones that are not there.
+             * @param spectator True if the player does not ride: the six racers are the computer's and the camera
+             * follows the leader.
+             * @return False if the track can't be shown.
+             */
+            bool StartRace(
+              const int track, const ChocoboRace::PlayerStats& player, const int race_class, const int seed,
+              const RacerModels& models, const bool spectator = false
+            );
+
+            /**
+             * Shows the models of the race in a grid, for a look at them; Stop removes them.
+             *
+             * @param names The names of the models (chocobo_NAME.mesh of the race, without prefix and extension).
+             * @param animation The name of an animation to play on all of them, empty for none.
+             */
+            bool Preview(const std::vector<std::string>& names, const std::string& animation);
+
+            /** Removes the track and gives the camera back. */
+            void Stop();
+
+            bool IsRunning() const{return running_;}
+
+            /** The place of the player from 1 once it has finished, 0 before. */
+            int GetPlayerPlace() const{return race_ ? race_->Place(0) : 0;}
+
+            /**
+             * The racers that came first and second, from 0 (the player is 0), once both have crossed the line.
+             *
+             * @param[out] first The racer that came first.
+             * @param[out] second The racer that came second.
+             * @return False if they have not both finished.
+             */
+            bool GetTopTwo(int& first, int& second) const;
+
+            /** True when the player has crossed the line. */
+            bool IsPlayerFinished() const{return race_ && race_->PlayerFinished();}
+
+            /** While frozen the race waits (for the count to start) and the clock goes on. */
+            void SetFrozen(const bool frozen){frozen_ = frozen;}
+
+            /** The ticks since the race was started, also while it is frozen. */
+            int GetClock() const{return clock_;}
+
+            /** The seconds of the race. */
+            float GetRaceTime() const{return race_ ? race_->Ticks() / static_cast<float>(ChocoboRace::TICKS_PER_SECOND) : 0;}
+
+            /** The place of the player now, from 1. */
+            int GetPlayerRank() const{return race_ ? race_->Ranks()[0] : 0;}
+
+            /** The stamina and the speed of the player, for the interface. */
+            int GetPlayerStamina() const{return race_ ? race_->GetRacer(0).stamina : 0;}
+
+            bool frameStarted(const Ogre::FrameEvent& event) override;
+
+        private:
+
+            /** The point of the engine of a point of the file. */
+            static Ogre::Vector3 ToEngine(const std::array<int, 3>& point);
+
+            /** The direction of a heading of the race, in the engine. */
+            static Ogre::Vector3 HeadingToEngine(const int heading);
+
+            /** Puts the camera at a place of the track, in guides from the first. */
+            void UpdateCamera();
+
+            /** Draws a track and takes the camera. */
+            bool Show(const int track);
+
+            /** Plays the animation of a racer that fits what it is doing, and moves it on. */
+            void Animate(const int index, const float seconds);
+
+            /** Puts the camera behind the chocobo of the player and moves the boxes. */
+            void UpdateRace();
+
+            /** Gives the materials of a chocobo the tint of a type of racer. */
+            static void Tint(
+              Ogre::Entity* entity, int type, const std::array<std::array<float, 3>, 4>& tints
+            );
+
+            std::array<std::vector<ChocoboRace::Guide>, 2> guides_;
+            std::array<int, 2> sprint_{};
+            std::vector<ChocoboRace::ClassStats> classes_;
+            std::unique_ptr<ChocoboRace> race_;
+            std::array<Ogre::SceneNode*, ChocoboRace::RACERS> racer_nodes_{};
+            /** The entities of the racers (chocobo, rider) that have a skeleton, and what they are playing. */
+            struct Animated{
+                Ogre::Entity* entity = nullptr;
+                int model = 0;
+                int playing = -1;
+            };
+            std::array<std::array<Animated, 2>, ChocoboRace::RACERS> animated_{};
+            RacerModels models_;
+            /** True if the player only watches the race. */
+            bool spectator_ = false;
+            float frame_seconds_ = 0;
+            float race_time_ = 0;
+            bool frozen_ = false;
+            bool preview_ = false;
+            std::vector<Ogre::AnimationState*> preview_animations_;
+            int clock_ = 0;
+            int track_ = 0;
+            bool running_ = false;
+            float position_ = 0;
+            Ogre::SceneNode* root_ = nullptr;
+            Ogre::SceneNode* sky_node_ = nullptr;
+            Ogre::Vector3 camera_position_;
+            Ogre::Quaternion camera_orientation_;
+            Ogre::Radian camera_fov_;
+            float far_clip_ = 0;
+            float near_clip_ = 0;
+    };
+}
