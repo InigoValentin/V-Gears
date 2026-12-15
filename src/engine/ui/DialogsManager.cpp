@@ -281,8 +281,12 @@ void DialogsManager::SetNumber(const char* d_name, const int value, const int di
     MessageData* data = messages_[id];
     data->number = std::to_string(value);
     data->number_digits = digits;
-    // The window is already showing its text: write the new number in it.
-    if (data->state != MS_CLOSED && !data->last_text.empty()){
+    // The window is already showing its text: write the new number in it. If the number is already
+    // in the text it is changed in place. Writing the text again would print it from the start
+    // every time, and a number that changes at every frame (the dial of a safe) would never be seen.
+    if (data->state != MS_CLOSED && data->text_area->ReplaceNumber(data->number, data->number_digits)){
+    }
+    else if (data->state != MS_CLOSED && !data->last_text.empty()){
         float width = 0.0f;
         float height = 0.0f;
         TiXmlNode* xml_text = TextHandler::getSingleton().GetDialog(

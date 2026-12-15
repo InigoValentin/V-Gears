@@ -689,7 +689,18 @@ int ScriptManager::ScriptWait(const float seconds){
         LOG_ERROR("script:wait: Currently no any script running.");
         return 1;
     }
-    if (seconds == 0) return 1;
+    if (seconds == 0){
+        // The scripts of the entities of the fields run at the speed of the original game, 30 frames
+        // per second: a loop that waits one frame (the dial of the safe of the Shinra mansion, that
+        // changes the number at every iteration) must not go faster on a screen that is faster.
+        for (const ScriptEntity& entity : script_entity_){
+            if (entity.name != current_script_id_.entity) continue;
+            if (entity.type != ENTITY) break;
+            script->seconds_to_wait = 1.0f / 30.0f;
+            return -1;
+        }
+        return 1;
+    }
     script->seconds_to_wait = seconds;
     return -1;
 }
