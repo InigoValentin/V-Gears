@@ -329,7 +329,12 @@ Characters.get_commands = function(char_id)
                     if command == 1 or command == 20 or (command >= 24 and command <= 27) then
                         commands[1] = command
                     else
-                        commands[#commands + 1] = command
+                        -- A command appears once, however many materia give it.
+                        local present = false
+                        for _, existing in ipairs(commands) do
+                            if existing == command then present = true end
+                        end
+                        if not present then commands[#commands + 1] = command end
                     end
                     if command == 21 then w_magic = true end
                     if command == 22 then w_summon = true end

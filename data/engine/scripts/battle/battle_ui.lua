@@ -6714,6 +6714,58 @@ UiContainer.BattleUi = {
         end
     end,
 
+    --- Time between the steps of the turn that a character does when it learns an enemy skill, and number of steps.
+    LEARN_SPIN_STEP = 0.05,
+    LEARN_SPIN_STEPS = 16,
+
+    --- Makes the Enemy Skill materia of a party member learn the enemy skill that an attack hit it with.
+    --
+    -- The skill is learned by all the Enemy Skill materia of the character, but only if none of them knows
+    -- it already. The character turns around once and the message "<skill> learned!" is shown.
+    --
+    -- @param current The action being executed (it waits for the turn).
+    -- @param attack_id ID of the attack that hit.
+    -- @param index Index of the party member.
+    learn_enemy_skill = function(self, current, attack_id, index)
+        local attack = Game.Attacks[attack_id or -1]
+        if attack == nil then return end
+        local skill = attack_id - Characters.FIRST_E_SKILL_ATTACK + 1
+        if skill < 1 or skill > 24 then return end
+        local member = self.party[index]
+        local character = member ~= nil and Characters[member.character] or nil
+        if character == nil then return end
+        local materias = {}
+        for _, part in ipairs({"weapon", "armor"}) do
+            for slot = 0, 7 do
+                local equipped = character[part].materia[slot]
+                if equipped ~= nil and equipped.id == Materia.ENEMY_SKILL_ID then
+                    if equipped.skills ~= nil and equipped.skills[skill] == true then return end
+                    table.insert(materias, equipped)
+                end
+            end
+        end
+        if #materias == 0 then return end
+        for _, equipped in ipairs(materias) do
+            equipped.skills = equipped.skills or {}
+            equipped.skills[skill] = true
+        end
+        print(character.name .. " learns " .. attack.name)
+        local entity = self:get_entity(Battle.TargetGroup.PARTY, index)
+        current.pending = current.pending + 1
+        local now = timer:get_game_time_total()
+        local start = entity ~= nil and entity:get_rotation() or 0
+        for step = 1, self.LEARN_SPIN_STEPS do
+            table.insert(self.delayed_calls, {
+                time = now + step * self.LEARN_SPIN_STEP,
+                call = function()
+                    if entity ~= nil then entity:set_rotation((start + step * 360 / self.LEARN_SPIN_STEPS) % 360) end
+                    if step == self.LEARN_SPIN_STEPS then current.pending = current.pending - 1 end
+                end
+            })
+        end
+        self:show_message(self:clean_name(attack.name) .. " learned!")
+    end,
+
     --- Applies an attack to the targets of the action once.
     --
     -- @param pass 1 for the first time, more for the repetitions of Quadra Magic, which skip the
@@ -6814,6 +6866,11 @@ UiContainer.BattleUi = {
               and self.party[action.actor] ~= nil then
                 local killer = Characters[self.party[action.actor].character]
                 killer.kills = (killer.kills or 0) + 1
+            end
+            -- Enemy skills are learned by the Enemy Skill materia of the character that they hit.
+            if target_group == Battle.TargetGroup.PARTY and current.side == Battle.TargetGroup.ENEMIES and result.hit
+              and not dead and not action.is_counter then
+                self:learn_enemy_skill(current, action.attack_id, t)
             end
             -- The limit bar fills with the damage that the enemies do.
             if target_group == Battle.TargetGroup.PARTY and current.side == Battle.TargetGroup.ENEMIES and result.hit
@@ -8374,7 +8431,12 @@ UiContainer.BattleUi = {
                                         -- 25: 2x-Cut, 26: Flash, 27: 4x-Cut
                                         self.party[i].command[1] = command_id
                                     else
-                                        self.party[i].command[#self.party[i].command + 1] = command_id
+                                        -- A command appears once, however many materia give it.
+                                        local present = false
+                                        for _, existing in ipairs(self.party[i].command) do
+                                            if existing == command_id then present = true end
+                                        end
+                                        if not present then self.party[i].command[#self.party[i].command + 1] = command_id end
                                     end
                                     if command_id == 21 then w_magic = true end
                                     if command_id == 22 then w_summon = true end
