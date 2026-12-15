@@ -32,6 +32,11 @@ minigame = function(game, map_name, point_name)
     end
     if not played then
         print("The minigame " .. tostring(game) .. " is not available: skipping it.")
+        -- Until the chocobo race exists: the one that the story requires (Banks[2][0] == 467, in the Gold
+        -- Saucer) is won, so that the story goes on. The place of the player minus one is Banks[11][25].
+        if game == 1 and Banks[2][0] == 467 then
+            Banks[11][25] = 0
+        end
     end
     load_field_map_request(map_name, point_name)
 end
