@@ -146,6 +146,13 @@ namespace VGears{
             virtual void SetScale(uint16 scale);
 
             /**
+             * Gets the scale of the models of the field (512 when the models have their normal size).
+             *
+             * @return The scale.
+             */
+            uint16 GetScale() const{return scale_;}
+
+            /**
              * Retrieves the model list.
              */
             virtual ModelList& GetModels();
