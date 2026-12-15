@@ -122,8 +122,10 @@ namespace VGears{
          *   the president's mood can go up in the parade of the Junon dock.
          * - 45: The models of the fields keep their own scale, relative to the one of the field (the pickup
          *   of the Junon hotel is a small figure, not as big as a person).
+         * - 46: The tracks of the chocobo race are converted (game/minigame/chocobo: meshes of the long and the short
+         *   track and their skies, and the guides in chocobo.lua).
          */
-        const int DATA_VERSION = 45;
+        const int DATA_VERSION = 46;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

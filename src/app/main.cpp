@@ -49,6 +49,7 @@
 #include "modules/worldmap/WorldmapBinds.h"
 #include "modules/worldmap/WorldmapModule.h"
 #include "modules/minigame/HighwayModule.h"
+#include "modules/minigame/ChocoboModule.h"
 #include "modules/minigame/SnowboardModule.h"
 #include "modules/minigame/MinigameBinds.h"
 #ifdef __ANDROID__
@@ -143,6 +144,9 @@ int main(int argc, char *argv[]){
           "./game/minigame/snowboard/", "FileSystem", "MINIGAME_MODELS"
         );
         Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+          "./game/minigame/chocobo/", "FileSystem", "MINIGAME_MODELS"
+        );
+        Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
           "./engine/ui/", "FileSystem", "SCREENS"
         );
         Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
@@ -189,6 +193,7 @@ int main(int argc, char *argv[]){
         auto worldMapModule = std::make_unique<VGears::WorldmapModule>();
         auto highway_module = std::make_unique<VGears::HighwayModule>();
         auto snowboard_module = std::make_unique<VGears::SnowboardModule>();
+        auto chocobo_module = std::make_unique<VGears::ChocoboModule>();
 
         // Initialize after game managers because it attaches them to script.
         auto script_manager = std::make_unique<ScriptManager>(

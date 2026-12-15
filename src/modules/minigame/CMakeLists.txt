@@ -1,5 +1,6 @@
 # Sources of this folder (see vgears_sources in src/CMakeLists.txt).
 vgears_sources(
+    ChocoboModule.cpp
     HighwayCamera.cpp
     HighwayGame.cpp
     HighwayModule.cpp

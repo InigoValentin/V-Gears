@@ -16,6 +16,7 @@
 #include "modules/minigame/MinigameBinds.h"
 #include "engine/script/LuaIncludes.h"
 #include "modules/minigame/HighwayModule.h"
+#include "modules/minigame/ChocoboModule.h"
 #include "modules/minigame/SnowboardModule.h"
 
 namespace VGears{
@@ -410,5 +411,21 @@ namespace VGears{
           "skip_intro", &SnowboardModule::SkipIntro
         );
         lua["snowboard_module"] = SnowboardModule::getSingletonPtr();
+        lua.new_usertype<ChocoboModule>(
+          "chocobo_module_type",
+          "clear", &ChocoboModule::Clear,
+          "add_guide", [](
+            ChocoboModule& module, const int track, const sol::table& left, const sol::table& right
+          ){
+              const auto point = [](const sol::table& table){
+                  return std::array<int, 3>{table[1].get<int>(), table[2].get<int>(), table[3].get<int>()};
+              };
+              module.AddGuide(track, point(left), point(right));
+          },
+          "start", &ChocoboModule::Start,
+          "stop", &ChocoboModule::Stop,
+          "is_running", &ChocoboModule::IsRunning
+        );
+        lua["chocobo_module"] = ChocoboModule::getSingletonPtr();
     }
 }

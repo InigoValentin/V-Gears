@@ -20,6 +20,7 @@
 #include "InstallLayout.h"
 #include "InstallLog.h"
 #include "installer/extractors/HighwayModelInstaller.h"
+#include "installer/extractors/ChocoboRaceInstaller.h"
 #include "installer/extractors/SnowboardInstaller.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
@@ -513,6 +514,7 @@ void DataInstaller::FieldModelStep(){
     if (NextSubstep()){
         ConvertMinigameModels();
         ConvertSnowboard();
+        ConvertChocoboRace();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
     }
@@ -594,6 +596,17 @@ void DataInstaller::ConvertSnowboard(){
     Say("Converting the snowboard minigame...");
     WorldArchive archive(*archive_path);
     SnowboardInstaller(data_dir_).Install(archive, exe, riders, objects.get());
+}
+
+void DataInstaller::ConvertChocoboRace(){
+    const auto archive_path = disk_image_.filePath("data/minigame/chocobo.lgp");
+    if (!archive_path){
+        Say("data/minigame/chocobo.lgp not found: the chocobo race will be skipped in the game.");
+        return;
+    }
+    Say("Converting the chocobo race...");
+    WorldArchive archive(*archive_path);
+    ChocoboRaceInstaller(data_dir_).Install(archive);
 }
 
 void DataInstaller::WorldStep(){
