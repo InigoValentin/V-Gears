@@ -788,7 +788,10 @@ System["MapChanger"] = {
 
     --- Jumps to a new map.
     ffvii_field = function(self)
-        if self.map_name ~= "" then
+        -- A field can ask for another change while this one is still in the fade in (Cosmo Canyon's first visit:
+        -- its entrance field sends the player to the village and back); the request is made while this script
+        -- runs, so it has to go on here until nothing is asked for.
+        while self.map_name ~= "" do
             local target = self.map_name
             player_lock(true) -- disable menu and pc movement while load map
             script:request_end_sync(Script.UI, "Fade", "fade_out", 0)
