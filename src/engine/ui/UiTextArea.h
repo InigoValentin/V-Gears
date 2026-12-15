@@ -232,6 +232,16 @@ class UiTextArea : public UiWidget{
         void PutNumber(const std::string& number, const int digits);
 
         /**
+         * Changes the number written by {@see PutNumber}, in place, without touching the rest of
+         * the text or how much of it is already shown.
+         *
+         * @param[in] number The digits of the number.
+         * @param[in] digits Width of the number.
+         * @return False if no number was written in the current text, true if it was changed.
+         */
+        bool ReplaceNumber(const std::string& number, const int digits);
+
+        /**
          * Removes the text from the text area.
          */
         void TextClear();
@@ -478,6 +488,11 @@ class UiTextArea : public UiWidget{
          * The text.
          */
         std::vector<TextChar> text_;
+
+        /**
+         * Where the number written by PutNumber ends in the text, -1 if there is none.
+         */
+        int number_end_ = -1;
 
         /**
          * The text limit.
