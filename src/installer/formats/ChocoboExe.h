@@ -22,7 +22,7 @@
 
 /**
  * What the chocobo race takes from ff7.exe: the stats of the computer racers of each class of race (a table of
- * 8 bytes for each class at 0x96baa0) and the colour tint of each of the four types of racer (the switch at 0x76933d) and the guide of each track where the racers stop being slowed down by their
+ * 8 bytes for each class at 0x96baa0) and the colour tint of each of the four types of racer (the switch at 0x76933d), the board of prizes (0x76d45e) and the guide of each track where the racers stop being slowed down by their
  * rank (the constants of the function at 0x7684f0).
  */
 namespace ChocoboExe{
@@ -49,12 +49,47 @@ namespace ChocoboExe{
         int blue = 0;
     };
 
+    /** An entry of a table of prizes: the prize, and the rules that the board follows when it picks it. */
+    struct PrizeEntry{
+        /** The prize, which the table of the prizes turns into the number that the fields get. */
+        int id = 0;
+        /** True if the prize is only given when the story has gone far enough. */
+        bool late = false;
+        /** The number of the prize (what the table says after the late flag; the board does not use it). */
+        int amount = 0;
+        /** True if the prize is a special one: a board has one at most. */
+        bool special = false;
+    };
+
+    /** The cell of the board of prizes of a pair of racers (the racers go from 0, the first is the lower). */
+    struct PairCell{
+        int first = 0;
+        int second = 0;
+        int row = 0;
+        int column = 0;
+    };
+
+    /** The board of prizes: three prizes are picked from a table by the class of the race and mixed on 15 cells. */
+    struct Board{
+        /** The table of each class of race. */
+        std::vector<std::vector<PrizeEntry>> prize_tables;
+        /** The cells of the 15 pairs of racers. */
+        std::vector<PairCell> pair_cells;
+        /** What each prize is for the fields (Banks[11][28]). */
+        std::vector<int> prize_numbers;
+        /** The cost of marking 0 to 3 cells, by class of race. */
+        std::vector<std::array<int, 4>> costs;
+        /** The progress of the story that the late prizes need (Banks[2][0]). */
+        int late_progress = 0;
+    };
+
     struct Tables{
         /** The models and their animations, in the order of the code (a list of file names that has them in turn). */
         std::vector<Model> models;
         std::vector<ClassStats> classes;
         /** The tints of the 4 types of racer, and the number the tint is divided by. */
         std::vector<Tint> tints;
+        Board board;
         float tint_divisor = 256.0f;
         /** For the long track and the short one. */
         std::array<int, 2> sprint_guide{};

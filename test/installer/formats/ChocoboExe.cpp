@@ -35,7 +35,7 @@ namespace{
         Put32(code.data, 10, 0x3de);
         code.data[0x10] = 0xb8;
         Put32(code.data, 0x11, 0x320);
-        ExeImage::Section data{0x962800, std::vector<uint8_t>(0x9400, 0)};
+        ExeImage::Section data{0x962800, std::vector<uint8_t>(0xc000, 0)};
         const std::string names[] = {"CD.hrc", "DB.anm", "DC.anm", "DH.hrc", "DV.anm", "EA.hrc"};
         size_t at = 8;
         for (const std::string& name : names){
@@ -63,7 +63,37 @@ namespace{
         // The divisor of the tints, 256.0f.
         ExeImage::Section constants{0x7ade08, std::vector<uint8_t>(8, 0)};
         Put32(constants.data, 0, 0x43800000);
-        return ExeImage({code, data, constants});
+        // The board of prizes: the table of each class is picked by mov DWORD PTR ds:0xe651e0, table at the
+        // address of the jump table of 0x76df94.
+        ExeImage::Section board_code{0x76d492, std::vector<uint8_t>(0xb20, 0)};
+        const uint32_t tables[4] = {0x96e068, 0x96e028, 0x96dfd0, 0x96df70};
+        for (int c = 0; c < 4; ++ c){
+            const uint32_t at = 0x76d492 + 0x10 * c;
+            Put32(board_code.data, 0x76df94 - 0x76d492 + c * 4, at);
+            Put32(board_code.data, at - 0x76d492, 0x51e005c7);
+            Put32(board_code.data, at - 0x76d492 + 6, tables[c]);
+            // The table: the count and the entries (prize, late, amount, special).
+            Put32(data.data, tables[c] - 0x962800, 3 + c);
+            for (int e = 0; e < 3 + c; ++ e) Put32(data.data, tables[c] - 0x962800 + 4 + e * 4,
+              static_cast<uint32_t>(10 * c + e) | (e == 1 ? 0x100u : 0u) | (5u << 16) | (e == 2 ? 0x1000000u : 0u));
+        }
+        // The pairs, in the order of the racers, the cells in the board and the numbers of the prizes.
+        int pair = 0;
+        for (int a = 0; a < 6; ++ a) for (int b = a + 1; b < 6; ++ b){
+            const size_t at = 0x96cb30 - 0x962800 + pair * 8;
+            Put16(data.data, at, a);
+            Put16(data.data, at + 2, b);
+            Put16(data.data, at + 4, pair % 5);
+            Put16(data.data, at + 6, pair / 5);
+            ++ pair;
+        }
+        for (int i = 0; i < 24; ++ i) Put32(data.data, 0x96d220 - 0x962800 + i * 4, static_cast<uint32_t>(100 + i));
+        for (int c = 0; c < 4; ++ c) for (int k = 0; k < 4; ++ k) Put32(data.data, 0x96bb00 - 0x962800 + c * 16 + k * 4, 100 * c * k);
+        // The progress that the late prizes need: cmp eax, 1000.
+        ExeImage::Section progress{0x761b16, std::vector<uint8_t>(8, 0)};
+        progress.data[0] = 0x3d;
+        Put32(progress.data, 1, 1000);
+        return ExeImage({code, data, constants, board_code, progress});
     }
 }
 
@@ -85,6 +115,24 @@ BOOST_AUTO_TEST_CASE(ChocoboExeReadsTheClassesTheSprintGuidesAndTheModels){
     BOOST_CHECK_EQUAL(tables.tints[2].green, 16);
     BOOST_CHECK_EQUAL(tables.tints[3].blue, 64);
     BOOST_CHECK_EQUAL(tables.tint_divisor, 256.0f);
+    const ChocoboExe::Board& board = tables.board;
+    BOOST_REQUIRE_EQUAL(board.prize_tables.size(), 4u);
+    // The first class has the last table of the code.
+    BOOST_CHECK_EQUAL(board.prize_tables[0].size(), 3u);
+    BOOST_CHECK_EQUAL(board.prize_tables[3].size(), 6u);
+    BOOST_CHECK_EQUAL(board.prize_tables[3][1].id, 31);
+    BOOST_CHECK(board.prize_tables[3][1].late);
+    BOOST_CHECK(board.prize_tables[3][2].special);
+    BOOST_CHECK(!board.prize_tables[3][0].special);
+    BOOST_CHECK_EQUAL(board.prize_tables[3][0].amount, 5);
+    BOOST_REQUIRE_EQUAL(board.pair_cells.size(), 15u);
+    BOOST_CHECK_EQUAL(board.pair_cells[6].first, 1);
+    BOOST_CHECK_EQUAL(board.pair_cells[6].second, 3);
+    BOOST_CHECK_EQUAL(board.pair_cells[14].column, 2);
+    BOOST_REQUIRE_EQUAL(board.prize_numbers.size(), 24u);
+    BOOST_CHECK_EQUAL(board.prize_numbers[5], 105);
+    BOOST_CHECK_EQUAL(board.costs[2][3], 600);
+    BOOST_CHECK_EQUAL(board.late_progress, 1000);
 }
 
 BOOST_AUTO_TEST_CASE(ChocoboExeIsNotValidForAnotherVersion){

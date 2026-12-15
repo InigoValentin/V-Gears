@@ -104,6 +104,15 @@ namespace VGears{
             /** The place of the player from 1 once it has finished, 0 before. */
             int GetPlayerPlace() const{return race_ ? race_->Place(0) : 0;}
 
+            /**
+             * The racers that came first and second, from 0 (the player is 0), once both have crossed the line.
+             *
+             * @param[out] first The racer that came first.
+             * @param[out] second The racer that came second.
+             * @return False if they have not both finished.
+             */
+            bool GetTopTwo(int& first, int& second) const;
+
             /** True when the player has crossed the line. */
             bool IsPlayerFinished() const{return race_ && race_->PlayerFinished();}
 

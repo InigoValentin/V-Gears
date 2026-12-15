@@ -156,6 +156,27 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
             out << "    {" << tint.red / exe.tint_divisor << ", " << tint.green / exe.tint_divisor << ", "
                 << tint.blue / exe.tint_divisor << "},\n";
         out << "}\n";
+        // The board of prizes (see Chocobo.make_board).
+        const ChocoboExe::Board& board = exe.board;
+        out << "-- The board of prizes: the table of each class of race (prize, late, special), the cell of each pair of\n"
+            << "-- racers, the number of each prize for the fields, the cost of 0 to 3 marks and the progress of the story\n"
+            << "-- the late prizes need.\n"
+            << "ChocoboData.board = {\n    late_progress = " << board.late_progress << ",\n    tables = {\n";
+        for (const std::vector<ChocoboExe::PrizeEntry>& table : board.prize_tables){
+            out << "        {";
+            for (const ChocoboExe::PrizeEntry& entry : table)
+                out << "{" << entry.id << ", " << (entry.late ? "true" : "false") << ", " << (entry.special ? "true" : "false") << "}, ";
+            out << "},\n";
+        }
+        out << "    },\n    pairs = {";
+        for (const ChocoboExe::PairCell& cell : board.pair_cells)
+            out << "{" << cell.first << ", " << cell.second << ", " << cell.row << ", " << cell.column << "}, ";
+        out << "},\n    prizes = {";
+        for (const int number : board.prize_numbers) out << number << ", ";
+        out << "},\n    costs = {";
+        for (const std::array<int, 4>& cost : board.costs)
+            out << "{" << cost[0] << ", " << cost[1] << ", " << cost[2] << ", " << cost[3] << "}, ";
+        out << "},\n}\n";
         // The models and their animations, in the order of the code. The first model is the chocobo and its
         // animations are run, turbo, win, draw, lose and tired; the second and third are riders with the same.
         out << "-- The models of the race and their animations, in the order of the table of the code.\n"

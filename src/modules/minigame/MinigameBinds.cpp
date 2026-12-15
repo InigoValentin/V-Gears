@@ -479,6 +479,13 @@ namespace VGears{
               return module.Preview(list, animation);
           },
           "set_frozen", &ChocoboModule::SetFrozen,
+          "get_top_two", [](const ChocoboModule& module, sol::this_state state){
+              int first = 0;
+              int second = 0;
+              sol::state_view lua(state);
+              if (!module.GetTopTwo(first, second)) return sol::table(lua.create_table());
+              return sol::table(lua.create_table_with(1, first, 2, second));
+          },
           "get_clock", &ChocoboModule::GetClock,
           "get_place", &ChocoboModule::GetPlayerPlace,
           "get_rank", &ChocoboModule::GetPlayerRank,

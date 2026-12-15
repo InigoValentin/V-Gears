@@ -162,6 +162,16 @@ namespace VGears{
         }
     }
 
+    bool ChocoboModule::GetTopTwo(int& first, int& second) const{
+        if (!race_) return false;
+        first = second = -1;
+        for (int i = 0; i < ChocoboRace::RACERS; ++ i){
+            if (race_->Place(i) == 1) first = i;
+            else if (race_->Place(i) == 2) second = i;
+        }
+        return first >= 0 && second >= 0;
+    }
+
     bool ChocoboModule::Preview(const std::vector<std::string>& names, const std::string& animation){
         Stop();
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");

@@ -106,6 +106,62 @@ namespace ChocoboExe{
         }
     }
 
+    namespace{
+
+        const uint32_t BOARD_CLASS_JUMPS = 0x76df94;
+        const uint32_t PAIR_CELLS = 0x96cb30;
+        const uint32_t PRIZE_NUMBERS = 0x96d220;
+        const uint32_t COSTS = 0x96bb00;
+        const uint32_t LATE_PROGRESS = 0x761b16;
+        const int PAIRS = 15;
+        const int PRIZES = 24;
+
+        /** Reads the board of prizes: the tables of each class, the cells of the pairs and the numbers of the prizes. */
+        bool ReadBoard(const ExeImage& exe, Board& board){
+            for (int c = 0; c < CLASSES; ++ c){
+                // The class picks a table with mov DWORD PTR ds:0xe651e0, table.
+                const uint32_t code = exe.ReadDword(exe.ReadDword(BOARD_CLASS_JUMPS + c * 4));
+                if (code != 0x51e005c7) return false;
+                const uint32_t table = exe.ReadDword(exe.ReadDword(BOARD_CLASS_JUMPS + c * 4) + 6);
+                const uint32_t count = exe.ReadDword(table);
+                if (count < 3 || count > 64) return false;
+                std::vector<PrizeEntry> entries;
+                for (uint32_t i = 0; i < count; ++ i){
+                    const uint32_t value = exe.ReadDword(table + 4 + i * 4);
+                    PrizeEntry entry;
+                    entry.id = static_cast<int8_t>(value & 0xff);
+                    entry.late = ((value >> 8) & 0xff) != 0;
+                    entry.amount = static_cast<int>((value >> 16) & 0xff);
+                    entry.special = (value >> 24) != 0;
+                    entries.push_back(entry);
+                }
+                board.prize_tables.push_back(entries);
+            }
+            for (int i = 0; i < PAIRS; ++ i){
+                const uint32_t low = exe.ReadDword(PAIR_CELLS + i * 8);
+                const uint32_t high = exe.ReadDword(PAIR_CELLS + i * 8 + 4);
+                PairCell cell;
+                cell.first = static_cast<int16_t>(low & 0xffff);
+                cell.second = static_cast<int16_t>(low >> 16);
+                cell.row = static_cast<int16_t>(high & 0xffff);
+                cell.column = static_cast<int16_t>(high >> 16);
+                if (cell.first < 0 || cell.second > 5 || cell.first >= cell.second || cell.row < 0 || cell.row > 4
+                    || cell.column < 0 || cell.column > 2) return false;
+                board.pair_cells.push_back(cell);
+            }
+            for (int i = 0; i < PRIZES; ++ i) board.prize_numbers.push_back(static_cast<int>(exe.ReadDword(PRIZE_NUMBERS + i * 4) & 0xff));
+            for (int c = 0; c < CLASSES; ++ c){
+                std::array<int, 4> cost{};
+                for (int k = 0; k < 4; ++ k) cost[k] = static_cast<int>(exe.ReadDword(COSTS + c * 16 + k * 4));
+                board.costs.push_back(cost);
+            }
+            // cmp eax, progress
+            if ((exe.ReadDword(LATE_PROGRESS) & 0xff) != 0x3d) return false;
+            board.late_progress = static_cast<int>(exe.ReadDword(LATE_PROGRESS + 1));
+            return true;
+        }
+    }
+
     Tables Read(const ExeImage& exe){
         Tables tables;
         if ((exe.ReadDword(SPRINT_LONG) & 0xff) != MOV_EAX || (exe.ReadDword(SPRINT_SHORT) & 0xff) != MOV_EAX)
@@ -129,6 +185,7 @@ namespace ChocoboExe{
                 return tables;
         tables.models = ReadModels(exe);
         tables.tints = ReadTints(exe);
+        if (!ReadBoard(exe, tables.board)) return tables;
         const uint32_t divisor = exe.ReadDword(TINT_DIVISOR);
         std::memcpy(&tables.tint_divisor, &divisor, 4);
         tables.valid = tables.sprint_guide[0] > 0 && tables.sprint_guide[1] > 0 && !tables.models.empty() && tables.tints.size() == 4
