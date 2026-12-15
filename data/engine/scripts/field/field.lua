@@ -793,6 +793,9 @@ System["MapChanger"] = {
                 MenuAccess.lock_for_field()
                 Battle.set_lock(false)
                 music_lock(false)
+                -- The map jumps (MPJPO) are on in every field until its script turns them off. The jail
+                -- fields of Corel turn them off at start and the next field must not inherit it.
+                Data.DisableGateways = false
                 map(target)
             end
             player_lock(false) -- enable menu and pc movement after load map
