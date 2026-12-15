@@ -100,7 +100,7 @@ namespace InstallLayout{
     }
 
     const std::vector<std::string>& TempSubdirs(){
-        static const std::vector<std::string> dirs = {"char", "battle_models", "world_models", "spell_models", "effects", "minigame_models"};
+        static const std::vector<std::string> dirs = {"char", "battle_models", "world_models", "spell_models", "effects", "minigame_models", "chocobo_models"};
         return dirs;
     }
 

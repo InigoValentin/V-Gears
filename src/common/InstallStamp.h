@@ -124,8 +124,10 @@ namespace VGears{
          *   of the Junon hotel is a small figure, not as big as a person).
          * - 46: The tracks of the chocobo race are converted (game/minigame/chocobo: meshes of the long and the short
          *   track and their skies, and the guides in chocobo.lua).
+         * - 47: chocobo.lua has the lanes of the guides, the stats of the computer racers and the numbers of ff7.exe.
+         * - 48: The models of the chocobo race are converted (game/minigame/chocobo/chocobo_NAME.mesh, with skeletons and animations).
          */
-        const int DATA_VERSION = 46;
+        const int DATA_VERSION = 48;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

@@ -20,6 +20,7 @@
 #include "InstallLayout.h"
 #include "InstallLog.h"
 #include "installer/extractors/HighwayModelInstaller.h"
+#include "installer/extractors/ChocoboModelInstaller.h"
 #include "installer/extractors/ChocoboRaceInstaller.h"
 #include "installer/extractors/SnowboardInstaller.h"
 #include "installer/extractors/WorldArchive.h"
@@ -605,8 +606,22 @@ void DataInstaller::ConvertChocoboRace(){
         return;
     }
     Say("Converting the chocobo race...");
+    ChocoboExe::Tables exe;
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (exe_path){
+        try{
+            exe = ChocoboExe::Read(ExeImage(*exe_path));
+        }
+        catch (const std::exception& ex){
+            Say(std::string("Could not read ff7.exe for the chocobo race: ") + ex.what());
+        }
+    }
+    if (!exe.valid) Say("ff7.exe not found or not the expected version: the chocobo race will have no numbers.");
     WorldArchive archive(*archive_path);
-    ChocoboRaceInstaller(data_dir_).Install(archive);
+    ChocoboRaceInstaller(data_dir_).Install(archive, exe);
+    if (!exe.valid) return;
+    UseModelParts("temp/chocobo_models/");
+    ChocoboModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe);
 }
 
 void DataInstaller::WorldStep(){
@@ -700,7 +715,7 @@ void DataInstaller::UseModelParts(const std::string& temp_dir){
             if (manager->getByHandle(handle)) manager->remove(handle);
         }
     }
-    for (const std::string& dir : {"temp/char/", "temp/battle_models/", "temp/spell_models/", "temp/effects/", "temp/world_models/", "temp/minigame_models/"}){
+    for (const std::string& dir : {"temp/char/", "temp/battle_models/", "temp/spell_models/", "temp/effects/", "temp/world_models/", "temp/minigame_models/", "temp/chocobo_models/"}){
         if (dir != temp_dir) res_mgr.removeResourceLocation(output_dir_ + dir, "FFVII");
     }
 }

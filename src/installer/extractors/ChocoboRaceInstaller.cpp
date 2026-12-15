@@ -33,7 +33,7 @@ ChocoboRaceInstaller::ChocoboRaceInstaller(const std::string& data_dir): data_di
 
 std::string ChocoboRaceInstaller::OutputDir() const{return data_dir_ + "minigame/chocobo/";}
 
-void ChocoboRaceInstaller::Install(WorldArchive& archive){
+void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe){
     try{
         std::array<ChocoboTrack::Track, 2> tracks;
         bool found = false;
@@ -65,7 +65,7 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive){
         serializer.exportQueued(OutputDir() + "chocobo.material");
         manager.remove(material);
         std::ofstream script(OutputDir() + "chocobo.lua");
-        script << ToLua(tracks);
+        script << ToLua(tracks, exe);
         if (!script) std::cerr << "[ERROR] Could not write chocobo.lua" << std::endl;
     }
     catch (const std::exception& ex){
@@ -112,20 +112,53 @@ void ChocoboRaceInstaller::WriteMesh(
     meshes.remove(mesh);
 }
 
-std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>& tracks){
+std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>& tracks, const ChocoboExe::Tables& exe){
     std::ostringstream out;
-    out << "-- The tracks of the chocobo race, from chocobo.wat of the game. The guides are the left and the right\n"
-        << "-- side of the track at each place, as {x, y, z} of the file (y down).\n"
+    out << "-- The tracks of the chocobo race, from chocobo.wat and ff7.exe. The guides are the left and the right\n"
+        << "-- side of the track at each place, as {x, y, z} of the file (y down); lane is the lane that the computer\n"
+        << "-- racers of each skill level prefer, speed the change of their speed (1024ths), event and terrain what the\n"
+        << "-- guide does when it is passed and which terrain bits slow the racers down.\n"
         << "ChocoboData = ChocoboData or {}\n"
         << "ChocoboData.tracks = {\n";
     for (int i = 0; i < 2; ++ i){
-        out << "    " << TRACK_NAMES[i] << " = {\n        guides = {\n";
-        for (const ChocoboTrack::Guide& guide : tracks[i].guides){
+        const ChocoboTrack::Track& track = tracks[i];
+        out << "    " << TRACK_NAMES[i] << " = {\n";
+        if (exe.valid) out << "        sprint_guide = " << exe.sprint_guide[i] << ",\n";
+        out << "        guides = {\n";
+        for (size_t g = 0; g < track.guides.size(); ++ g){
+            const ChocoboTrack::Guide& guide = track.guides[g];
             out << "            {left = {" << guide.left[0] << ", " << guide.left[1] << ", " << guide.left[2]
-                << "}, right = {" << guide.right[0] << ", " << guide.right[1] << ", " << guide.right[2] << "}},\n";
+                << "}, right = {" << guide.right[0] << ", " << guide.right[1] << ", " << guide.right[2] << "}";
+            if (g < track.lanes.size()){
+                const auto& lane = track.lanes[g];
+                out << ", lane = {" << int(lane[0]) << ", " << int(lane[1]) << ", " << int(lane[2]) << ", "
+                    << int(lane[3]) << "}, speed = {" << int(static_cast<int8_t>(lane[4])) << ", "
+                    << int(static_cast<int8_t>(lane[5])) << ", " << int(static_cast<int8_t>(lane[6])) << ", "
+                    << int(static_cast<int8_t>(lane[7])) << "}";
+            }
+            out << ", event = " << int(guide.extra[0]) << ", terrain = " << int(guide.extra[3]) << "},\n";
         }
         out << "        },\n    },\n";
     }
     out << "}\n";
+    if (exe.valid){
+        out << "-- The stats of the computer racers of each class of race: the dash speed and the run speed, base and\n"
+            << "-- random range.\n"
+            << "ChocoboData.classes = {\n";
+        for (const ChocoboExe::ClassStats& stats : exe.classes)
+            out << "    {dash = {" << stats.dash_base << ", " << stats.dash_range << "}, run = {" << stats.run_base
+                << ", " << stats.run_range << "}},\n";
+        out << "}\n";
+        // The models and their animations, in the order of the code. The first model is the chocobo and its
+        // animations are run, turbo, win, draw, lose and tired; the second and third are riders with the same.
+        out << "-- The models of the race and their animations, in the order of the table of the code.\n"
+            << "ChocoboData.models = {\n";
+        for (const ChocoboExe::Model& model : exe.models){
+            out << "    {name = \"" << model.name << "\", animations = {";
+            for (size_t i = 0; i < model.animations.size(); ++ i) out << (i > 0 ? ", " : "") << "\"" << model.animations[i] << "\"";
+            out << "}},\n";
+        }
+        out << "}\n";
+    }
     return out.str();
 }

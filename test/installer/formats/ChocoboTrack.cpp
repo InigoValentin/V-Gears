@@ -34,7 +34,7 @@ namespace{
         for (const int v : {-5, 10, -20, 0, 7, 10, -20, 0}) Put16(data, v);
         data.insert(data.end(), 8, 0x11);
         Text(data, tag + "GUIDE");
-        data.insert(data.end(), 8, 0);
+        for (const int c : {10, 20, 30, 40, 0xfe, 2, 3, 4}) data.push_back(static_cast<uint8_t>(c));
         Text(data, tag + "MAPPOINTE");
         Put16(data, 2);
         data.insert(data.end(), 4, 0);
@@ -78,6 +78,9 @@ BOOST_AUTO_TEST_CASE(TestChocoboTrackReadsBothTracks){
         BOOST_CHECK_EQUAL(track.guides[0].left[0], -5);
         BOOST_CHECK_EQUAL(track.guides[0].right[0], 7);
         BOOST_CHECK_EQUAL(track.guides[0].left[2], -20);
+        BOOST_REQUIRE_EQUAL(track.lanes.size(), 1u);
+        BOOST_CHECK_EQUAL(track.lanes[0][3], 40);
+        BOOST_CHECK_EQUAL(track.lanes[0][4], 0xfe);
         // The triangle, and the quad, but not the memory after the triangle.
         BOOST_REQUIRE_EQUAL(track.polygons.size(), 2u);
         BOOST_CHECK(!track.polygons[0].quad);

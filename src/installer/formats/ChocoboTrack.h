@@ -28,7 +28,7 @@
  *
  * - The number of guides, and the guides: two points (x, y, z and a padding, 16 bits each), the left and the right
  *   side of the track, and 8 more bytes.
- * - GUIDE (tag only), the same number of 8 byte entries of the map of the track.
+ * - GUIDE (tag only), the same number of 8 byte entries of the map of the track (the lanes of the racers).
  * - MAPPOINTE and a number: that many 16 bit numbers. MAPTABLE and a number: that many 32 bit numbers.
  * - DOMEG3 and a number: the polygons of the sky, 36 bytes each.
  * - DG3 and a number: triangles of 28 bytes: three vertices of 8 bytes (x, y, z, and two bytes that the race does
@@ -63,6 +63,11 @@ namespace ChocoboTrack{
 
     struct Track{
         std::vector<Guide> guides;
+        /**
+         * The map of the track, 8 bytes for each guide: for each of the four skill levels, the lane (0 to 255) that the
+         * computer racers prefer, and then the change of the speed there (signed, in 1024ths).
+         */
+        std::vector<std::array<uint8_t, 8>> lanes;
         std::vector<Polygon> polygons;
         /** The sky. */
         std::vector<Polygon> dome;

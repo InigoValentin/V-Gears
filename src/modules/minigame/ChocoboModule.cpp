@@ -17,10 +17,12 @@
 #include <cmath>
 #include <OgreEntity.h>
 #include <OgreMaterialManager.h>
+#include <random>
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
 #include "engine/graphics/CameraManager.h"
+#include "engine/input/InputManager.h"
 #include "modules/minigame/ChocoboModule.h"
 
 template<> VGears::ChocoboModule* Ogre::Singleton<VGears::ChocoboModule>::msSingleton = nullptr;
@@ -36,8 +38,14 @@ namespace VGears{
         const float GUIDES_PER_SECOND = 20.0f;
         const float CAMERA_HEIGHT = 3000.0f;
         const float LOOK_AHEAD = 25.0f;
+        /** The models of the race are small compared to the track. */
+        const float PREVIEW_SCALE = 10.0f;
         const float NEAR_CLIP = 16.0f;
         const float FAR_CLIP = 120000.0f;
+        /** The camera of the race: distance behind the chocobo of the player, height and how far ahead it looks. */
+        const float CHASE_DISTANCE = 1900.0f;
+        const float CHASE_HEIGHT = 1000.0f;
+        const float CHASE_AHEAD = 1500.0f;
     }
 
     ChocoboModule::~ChocoboModule(){
@@ -50,9 +58,13 @@ namespace VGears{
         for (auto& track : guides_) track.clear();
     }
 
-    void ChocoboModule::AddGuide(const int track, const std::array<int, 3>& left, const std::array<int, 3>& right){
+    void ChocoboModule::AddGuide(const int track, const ChocoboRace::Guide& guide){
         if (track < 0 || track > 1) return;
-        guides_[track].push_back({left, right});
+        guides_[track].push_back(guide);
+    }
+
+    void ChocoboModule::SetSprintGuide(const int track, const int guide){
+        if (track >= 0 && track <= 1) sprint_[track] = guide;
     }
 
     Ogre::Vector3 ChocoboModule::ToEngine(const std::array<int, 3>& point){
@@ -61,6 +73,121 @@ namespace VGears{
     }
 
     bool ChocoboModule::Start(const int track){
+        return Show(track);
+    }
+
+    bool ChocoboModule::StartRace(
+      const int track, const ChocoboRace::PlayerStats& player, const int race_class, const int seed,
+      const RacerModels& models
+    ){
+        if (!Show(track)) return false;
+        ChocoboRace::Config config;
+        config.guides = guides_[track];
+        config.classes = classes_;
+        config.sprint_guide = sprint_[track];
+        config.race_class = race_class;
+        // Without a seed the race is different each time.
+        models_ = models;
+        animated_ = {};
+        race_.reset(new ChocoboRace(config, seed != 0 ? static_cast<uint32_t>(seed) : std::random_device()()));
+        race_->SetPlayer(player);
+        race_time_ = 0;
+        clock_ = 0;
+        frozen_ = false;
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        Ogre::ResourceGroupManager& groups = Ogre::ResourceGroupManager::getSingleton();
+        // The racers are boxes if their models are not converted.
+        for (int i = 0; i < ChocoboRace::RACERS; ++ i){
+            const std::string name = "ChocoboRacer" + std::to_string(i);
+            Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(name, RESOURCE_GROUP);
+            if (!material){
+                material = Ogre::MaterialManager::getSingleton().create(name, RESOURCE_GROUP);
+                Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
+                const Ogre::ColourValue colour = i == 0 ?
+                  Ogre::ColourValue(1, 1, 0) : Ogre::ColourValue(0.2f + 0.15f * i, 0.4f, 1.0f - 0.15f * i);
+                // Lit, with only the light that the material gives itself, because without lighting the colours
+                // are the ones of the vertices.
+                pass->setLightingEnabled(true);
+                pass->setDiffuse(Ogre::ColourValue::Black);
+                pass->setAmbient(Ogre::ColourValue::Black);
+                pass->setSelfIllumination(colour);
+            }
+            racer_nodes_[i] = root_->createChildSceneNode(name);
+            const std::string chocobo = "chocobo_" + models.chocobo + ".mesh";
+            const std::string rider_name = i == 0 ? models.player_rider : models.opponent_rider;
+            const std::string rider = "chocobo_" + rider_name + ".mesh";
+            if (!models.chocobo.empty() && groups.resourceExists(RESOURCE_GROUP, chocobo)){
+                // The models are drawn in the units of the PlayStation, which are small: the node scales them.
+                Ogre::SceneNode* model_node = racer_nodes_[i]->createChildSceneNode(name + "Model");
+                model_node->setScale(models.scale, models.scale, models.scale);
+                // The models of the file look at +z of the engine: the heading turns the whole node.
+                Ogre::Entity* entity = scene->createEntity(name + "Chocobo", chocobo, RESOURCE_GROUP);
+                model_node->attachObject(entity);
+                animated_[i][0] = {entity, 0, -1};
+                if (!rider_name.empty() && groups.resourceExists(RESOURCE_GROUP, rider)){
+                    Ogre::SceneNode* rider_node = model_node->createChildSceneNode(name + "Rider");
+                    rider_node->setPosition(models.rider_offset);
+                    Ogre::Entity* rider_entity = scene->createEntity(name + "RiderEntity", rider, RESOURCE_GROUP);
+                    rider_node->attachObject(rider_entity);
+                    animated_[i][1] = {rider_entity, i == 0 ? 1 : 2, -1};
+                }
+                continue;
+            }
+            Ogre::Entity* box = scene->createEntity(name, Ogre::SceneManager::PT_CUBE);
+            box->setMaterial(material);
+            racer_nodes_[i]->attachObject(box);
+            racer_nodes_[i]->setScale(6.0f, 8.0f, 12.0f);
+        }
+        UpdateRace();
+        return true;
+    }
+
+    bool ChocoboModule::Preview(const std::vector<std::string>& names, const std::string& animation){
+        Stop();
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        root_ = scene->getRootSceneNode()->createChildSceneNode("Chocobo");
+        preview_animations_.clear();
+        const int columns = 8;
+        for (size_t i = 0; i < names.size(); ++ i){
+            try{
+                Ogre::Entity* entity = scene->createEntity(
+                  "ChocoboRacer" + std::to_string(i), "chocobo_" + names[i] + ".mesh", RESOURCE_GROUP
+                );
+                Ogre::SceneNode* node = root_->createChildSceneNode("ChocoboRacer" + std::to_string(i));
+                node->attachObject(entity);
+                node->setScale(PREVIEW_SCALE, PREVIEW_SCALE, PREVIEW_SCALE);
+                node->setPosition(
+                  static_cast<float>(i % columns) * 700.0f - 2400.0f, -static_cast<float>(i / columns) * 700.0f, 0
+                );
+                if (!animation.empty() && entity->hasSkeleton() && entity->getSkeleton()->hasAnimation(animation)){
+                    Ogre::AnimationState* state = entity->getAnimationState(animation);
+                    state->setEnabled(true);
+                    state->setLoop(true);
+                    preview_animations_.push_back(state);
+                }
+            }
+            catch (const Ogre::Exception& exception){
+                LOG_ERROR("Could not show the chocobo model " + names[i] + ": " + exception.getDescription());
+            }
+        }
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera_position_ = camera->getPosition();
+        camera_orientation_ = camera->getOrientation();
+        camera_fov_ = camera->getFOVy();
+        camera->resetFrustumExtents();
+        far_clip_ = camera->getFarClipDistance();
+        near_clip_ = camera->getNearClipDistance();
+        camera->setFarClipDistance(FAR_CLIP);
+        camera->setNearClipDistance(NEAR_CLIP);
+        camera->setPosition(Ogre::Vector3(0, -1200, 6000));
+        camera->setOrientation(Ogre::Quaternion::IDENTITY);
+        preview_ = true;
+        running_ = true;
+        Ogre::Root::getSingleton().addFrameListener(this);
+        return true;
+    }
+
+    bool ChocoboModule::Show(const int track){
         Stop();
         if (track < 0 || track > 1 || guides_[track].size() < 2) return false;
         const std::string name = std::string("chocobo_") + TRACK_NAMES[track];
@@ -111,11 +238,21 @@ namespace VGears{
             Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
             for (const char* entity : {"ChocoboTrack", "ChocoboSky"})
                 if (scene->hasEntity(entity)) scene->destroyEntity(entity);
+            // The preview can have many more entities than a race.
+            for (int i = 0; i < 64; ++ i){
+                const std::string name = "ChocoboRacer" + std::to_string(i);
+                for (const char* suffix : {"", "Chocobo", "RiderEntity"})
+                    if (scene->hasEntity(name + suffix)) scene->destroyEntity(name + suffix);
+                if (i < ChocoboRace::RACERS) racer_nodes_[i] = nullptr;
+            }
             root_->removeAndDestroyAllChildren();
             scene->destroySceneNode(root_);
             root_ = nullptr;
             sky_node_ = nullptr;
         }
+        race_.reset();
+        preview_ = false;
+        preview_animations_.clear();
         if (!running_) return;
         running_ = false;
         Ogre::Root::getSingleton().removeFrameListener(this);
@@ -135,8 +272,8 @@ namespace VGears{
             const float fraction = place - first;
             const auto& a = guides[((first % count) + count) % count];
             const auto& b = guides[(((first + 1) % count) + count) % count];
-            const Ogre::Vector3 from = (ToEngine(a[0]) + ToEngine(a[1])) * 0.5f;
-            const Ogre::Vector3 to = (ToEngine(b[0]) + ToEngine(b[1])) * 0.5f;
+            const Ogre::Vector3 from = (ToEngine(a.left) + ToEngine(a.right)) * 0.5f;
+            const Ogre::Vector3 to = (ToEngine(b.left) + ToEngine(b.right)) * 0.5f;
             return from + (to - from) * fraction;
         };
         const Ogre::Vector3 here = middle(position_);
@@ -153,8 +290,92 @@ namespace VGears{
         if (sky_node_ != nullptr) sky_node_->setPosition(eye);
     }
 
+    void ChocoboModule::Animate(const int index, const float seconds){
+        const ChocoboRace::Racer& racer = race_->GetRacer(index);
+        // The animations of the file are run, turbo, win, draw, lose and tired.
+        int wanted = 0;
+        if (racer.finished) wanted = racer.place == 1 ? 2 : (racer.place <= 3 ? 3 : 4);
+        else if (racer.tired) wanted = 5;
+        else if (racer.turbo_timer > 0) wanted = 1;
+        for (Animated& animated : animated_[index]){
+            if (animated.entity == nullptr || !animated.entity->hasSkeleton()) continue;
+            const auto& names = models_.animations[animated.model];
+            // A model with less animations plays the last that it has.
+            if (names.empty()) continue;
+            const int number = std::min<int>(wanted, static_cast<int>(names.size()) - 1);
+            Ogre::Skeleton* skeleton = animated.entity->getSkeleton();
+            if (animated.playing != number){
+                if (animated.playing >= 0){
+                    const std::string& old = names[std::min<int>(animated.playing, static_cast<int>(names.size()) - 1)];
+                    if (skeleton->hasAnimation(old)) animated.entity->getAnimationState(old)->setEnabled(false);
+                }
+                animated.playing = number;
+                if (skeleton->hasAnimation(names[number])){
+                    Ogre::AnimationState* state = animated.entity->getAnimationState(names[number]);
+                    state->setEnabled(true);
+                    state->setLoop(!racer.finished);
+                    state->setTimePosition(0);
+                }
+            }
+            if (skeleton->hasAnimation(names[number])) animated.entity->getAnimationState(names[number])->addTime(seconds);
+        }
+    }
+
+    void ChocoboModule::UpdateRace(){
+        if (!race_) return;
+        for (int i = 0; i < ChocoboRace::RACERS; ++ i){
+            const ChocoboRace::Racer& racer = race_->GetRacer(i);
+            const Ogre::Vector3 position = ToEngine(racer.position);
+            racer_nodes_[i]->setPosition(position + Ogre::Vector3(0, 40, 0));
+            const Ogre::Vector3 forward = HeadingToEngine(racer.heading);
+            racer_nodes_[i]->setOrientation(Ogre::Vector3::UNIT_Z.getRotationTo(forward));
+            Animate(i, frame_seconds_);
+        }
+        const ChocoboRace::Racer& player = race_->GetRacer(0);
+        const Ogre::Vector3 forward = HeadingToEngine(player.heading);
+        const Ogre::Vector3 target = ToEngine(player.position);
+        const Ogre::Vector3 eye = target - forward * CHASE_DISTANCE + Ogre::Vector3(0, CHASE_HEIGHT, 0);
+        Ogre::Vector3 direction = target + forward * CHASE_AHEAD + Ogre::Vector3(0, 100, 0) - eye;
+        direction.normalise();
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera->setPosition(eye);
+        Ogre::Vector3 right = direction.crossProduct(Ogre::Vector3::UNIT_Y);
+        right.normalise();
+        camera->setOrientation(Ogre::Quaternion(right, right.crossProduct(direction), -direction));
+        if (sky_node_ != nullptr) sky_node_->setPosition(eye);
+    }
+
+    Ogre::Vector3 ChocoboModule::HeadingToEngine(const int heading){
+        // The heading is 0 towards -z of the file, which is +z of the engine, and grows towards +x.
+        const float angle = heading * 2.0f * 3.14159265f / 4096.0f;
+        return Ogre::Vector3(std::sin(angle), 0, std::cos(angle));
+    }
+
     bool ChocoboModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_) return true;
+        if (preview_){
+            for (Ogre::AnimationState* state : preview_animations_) state->addTime(event.timeSinceLastFrame);
+            return true;
+        }
+        if (race_){
+            const InputManager& input = InputManager::getSingleton();
+            ChocoboRace::Input buttons;
+            buttons.left = input.IsGameEventPressed("walk_left");
+            buttons.right = input.IsGameEventPressed("walk_right");
+            buttons.accelerate = input.IsGameEventPressed("EXTRA");
+            buttons.brake = input.IsGameEventPressed("CANCEL");
+            buttons.turbo = input.IsGameEventPressed("CONFIRM");
+            race_time_ += std::min(event.timeSinceLastFrame, 0.1f);
+            const float tick = 1.0f / ChocoboRace::TICKS_PER_SECOND;
+            while (race_time_ >= tick){
+                race_time_ -= tick;
+                ++ clock_;
+                if (!frozen_) race_->Tick(buttons);
+            }
+            frame_seconds_ = std::min(event.timeSinceLastFrame, 0.1f);
+            UpdateRace();
+            return true;
+        }
         position_ += std::min(event.timeSinceLastFrame, 0.1f) * GUIDES_PER_SECOND;
         UpdateCamera();
         return true;

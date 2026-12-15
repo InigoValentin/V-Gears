@@ -15,6 +15,7 @@ vgears_sources(
     HighwayData.cpp
     HighwayExe.cpp
     Iso9660Reader.cpp
+    ChocoboExe.cpp
     ChocoboTrack.cpp
     SnowboardExe.cpp
     SnowboardModels.cpp

@@ -1,0 +1,25 @@
+<screen name="ChocoboHud" script="engine/ui/chocobo/chocobo_hud.lua" visible="false">
+    <!--
+    The numbers over the chocobo race: the place of the player, the time and the stamina, and a big text in the
+    middle for the start. The interface of the game is not converted yet.
+    -->
+    <widget name="Container" x="0" y="0" width="100%" height="100%" scale="2 2" visible="true">
+        <widget name="Place" x="8" y="8" width="64" height="22" visible="true">
+            <prototype name="Window" />
+            <text_area name="Value" x="12" y="7" font="FFVIIMenuDigits" visible="true" />
+            <text_area name="Of" x="30" y="5" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Time" x="80" y="8" width="96" height="22" visible="true">
+            <prototype name="Window" />
+            <text_area name="Value" x="12" y="7" font="FFVIIMenuDigits" visible="true" />
+        </widget>
+        <widget name="Stamina" x="184" y="8" width="64" height="22" visible="true">
+            <prototype name="Window" />
+            <text_area name="Value" x="12" y="7" font="FFVIIMenuDigits" visible="true" />
+        </widget>
+        <widget name="Banner" x="50%-40" y="40%" width="80" height="22" visible="false">
+            <prototype name="Window" />
+            <text_area name="Value" x="12" y="5" font="FFVIIFont" visible="true" />
+        </widget>
+    </widget>
+</screen>

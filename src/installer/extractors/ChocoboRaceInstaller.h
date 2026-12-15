@@ -17,6 +17,7 @@
 
 #include <string>
 #include "installer/extractors/WorldArchive.h"
+#include "installer/formats/ChocoboExe.h"
 #include "installer/formats/ChocoboTrack.h"
 
 /**
@@ -26,7 +27,8 @@
  * chocobo_short.mesh, and its sky as chocobo_long_sky.mesh and chocobo_short_sky.mesh, with the coordinates of the
  * file and y and z turned to the ones of the engine. The material of all of them is chocobo.material, with the
  * material chocobo/colour. The guides of the tracks (the left and right side at each place) are written to
- * chocobo.lua.
+ * chocobo.lua, with the lanes of each guide, the stats of the computer racers and the numbers that the race takes from
+ * ff7.exe.
  */
 class ChocoboRaceInstaller{
 
@@ -41,15 +43,17 @@ class ChocoboRaceInstaller{
          * Converts the data. Errors are written to the log.
          *
          * @param[in] archive The archive of the minigame.
+         * @param[in] exe What the race takes from ff7.exe; if it is not valid, the race has no numbers.
          */
-        void Install(WorldArchive& archive);
+        void Install(WorldArchive& archive, const ChocoboExe::Tables& exe);
 
         /**
          * The text of chocobo.lua for some tracks.
          *
          * @param[in] tracks The long track and the short one.
+         * @param[in] exe What the race takes from ff7.exe.
          */
-        static std::string ToLua(const std::array<ChocoboTrack::Track, 2>& tracks);
+        static std::string ToLua(const std::array<ChocoboTrack::Track, 2>& tracks, const ChocoboExe::Tables& exe);
 
     private:
 

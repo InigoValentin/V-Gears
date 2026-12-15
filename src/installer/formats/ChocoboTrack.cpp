@@ -74,7 +74,12 @@ namespace{
             track.guides.push_back(guide);
         }
         reader.Tag("GUIDE", letter);
-        reader.Take(count * 8);
+        const uint8_t* lanes = reader.Take(count * 8);
+        for (size_t i = 0; i < count; ++ i){
+            std::array<uint8_t, 8> lane;
+            std::memcpy(lane.data(), lanes + i * 8, 8);
+            track.lanes.push_back(lane);
+        }
         reader.Tag("MAPPOINTE", letter);
         reader.Take(reader.U16() * 2);
         reader.Tag("MAPTABLE", letter);
