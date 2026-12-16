@@ -91,7 +91,19 @@ tutorial = function(name, number)
         print("There is no tutorial " .. tostring(number) .. " in '" .. name .. "'.")
         return
     end
-    script:request_end_sync(Script.UI, "MainMenu", "show", 0)
+    -- The game is paused while the menu is open, and the scripts of the fields don't run then, so
+    -- the menu plays the tutorial by itself.
+    Tutorial.pending = steps
+    script:request_end_sync(Script.UI, "MainMenu", "play_tutorial", 0)
+end
+
+--- Plays the steps of a tutorial in the main menu. It runs as a script of the menu.
+--
+-- Opens the menu, plays the steps with the keys of the player ignored, and closes the menu.
+--
+-- @param steps The steps of the tutorial.
+Tutorial.run = function(steps)
+    UiContainer.MainMenu:show()
     script:block_input(true)
     local state = {x = 10, y = 10, window = nil}
     for _, step in ipairs(steps) do
@@ -104,5 +116,5 @@ tutorial = function(name, number)
         script:press_button(Config.ACTIONS.CANCEL)
         script:wait(Tutorial.KEY_WAIT / Tutorial.FRAMES)
     end
-    script:request_end_sync(Script.UI, "MainMenu", "hide", 0)
+    UiContainer.MainMenu:hide()
 end
