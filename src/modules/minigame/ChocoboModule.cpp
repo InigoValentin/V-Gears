@@ -416,8 +416,10 @@ namespace VGears{
         if (race_){
             const InputManager& input = InputManager::getSingleton();
             ChocoboRace::Input buttons;
-            buttons.left = input.IsGameEventPressed("walk_left");
-            buttons.right = input.IsGameEventPressed("walk_right");
+            // The "left" edge of a guide of the track is the right one in the view (tested on the phone), and the
+            // left button of the race goes towards it: the buttons are crossed so that each goes where it says.
+            buttons.left = input.IsGameEventPressed("walk_right");
+            buttons.right = input.IsGameEventPressed("walk_left");
             buttons.accelerate = input.IsGameEventPressed("EXTRA");
             buttons.brake = input.IsGameEventPressed("CANCEL");
             buttons.turbo = input.IsGameEventPressed("CONFIRM");
