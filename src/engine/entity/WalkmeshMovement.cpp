@@ -202,6 +202,7 @@ bool WalkmeshMovement::Walk(Entity* entity, const float speed, const float delta
     // Check triggers before set entity position because move line is checked.
     if (player_ == entity) check_lines_(entity, end_point);
     entity->SetPosition(end_point);
+    entity->ClearScriptTriangle();
 
     // If the entity has come to destination point, finish movement.
     const Ogre::Vector3 remaining = entity->GetMovePosition() - end_point;

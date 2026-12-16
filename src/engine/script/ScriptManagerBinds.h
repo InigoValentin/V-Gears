@@ -163,7 +163,7 @@ void ScriptManager::InitBinds(){
       "is_visible", &Entity::IsVisible,
       "set_move_auto_speed", &Entity::SetMoveAutoSpeed,
       "get_move_auto_speed", &Entity::GetMoveAutoSpeed,
-      "get_move_triangle_id", &Entity::GetMoveTriangleId,
+      "get_move_triangle_id", &Entity::ScriptGetMoveTriangleId,
       "set_move_triangle_id", &Entity::SetMoveTriangleId,
       "move_auto_rotation", &Entity::SetMoveAutoRotation,
       "move_auto_animation", &Entity::SetMoveAutoAnimation,
