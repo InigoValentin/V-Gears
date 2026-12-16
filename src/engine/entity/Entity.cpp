@@ -269,6 +269,11 @@ void Entity::ScriptSetPosition(const float x, const float y, const float z){
     move_triangle_id_ = -1;
 }
 
+void Entity::ScriptSetPosition(const float x, const float y, const float z, const int triangle){
+    ScriptSetPosition(x, y, z);
+    script_triangle_ = triangle;
+}
+
 void Entity::ScriptSetPositionXY(const float x, const float y){
     SetPosition(Ogre::Vector3(x, y, GetPosition().z));
     move_triangle_id_ = -1;
@@ -815,6 +820,14 @@ void Entity::ScriptPlayAnimationStop(const char* name, const float start, const 
 }
 
 float Entity::GetAnimationLength(const Ogre::String& animation) const{return 0.0f;}
+
+float Entity::GetAnimationTime() const{return 0.0f;}
+
+void Entity::ScriptPlayAnimationKeep(const char* animation){
+    const Ogre::String name(animation);
+    const float start = (animation_current_name_ == name) ? GetAnimationTime() : 0.0f;
+    PlayAnimation(name, Entity::REQUESTED_ANIMATION, Entity::PLAY_DEFAULT, start, -1);
+}
 
 unsigned int Entity::GetAnimationCount() const{return 0;}
 

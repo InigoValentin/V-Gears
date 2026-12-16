@@ -317,7 +317,12 @@ stops while a movie plays. `MPDSP` hides and shows the picture of the field (0x6
 
 `SBOBJ` and `RESET` are converted: they show and hide the parts of a model, which are numbered in the order of its
 bones (0x64e620). Not tried in the game. ff7.exe hides all the parts first in one field (the map 0x1cd, which seems
-to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe.
+to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe. The operation 7 has no visible effect either: it keeps
+30 bytes in the slot of the model (0xcf2458, 60 bytes per model, shared with other operations), 4 colours and 3 directions
+of lamps, and with a second call it converts them to matrices (0x64e730) in local variables that are dropped, then calls a
+printing function (0x6846b8). Nothing else reads them. Only the rolling stones of the temple (the three stone entities of
+kuro_3) use it, repeating it every frame. It is left as a no-op; the lighting of the models is a different matter (see
+the notes about the lights of the models).
 
 ## Field: tinted models
 

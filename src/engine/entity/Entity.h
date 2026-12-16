@@ -287,6 +287,19 @@ class Entity{
         void ScriptSetPosition(const float x, const float y, const float z);
 
         /**
+         * Sets the position of the entity and the walkmesh triangle that the script says it stands on (XYZI).
+         *
+         * The entity is placed on the walkmesh when it moves, and until then the scripts that ask for its triangle
+         * (the spots of the excavation of the bone village compare it with the one of the player) get this one.
+         *
+         * @param[in] x X coordinate.
+         * @param[in] y Y coordinate.
+         * @param[in] z Z coordinate.
+         * @param[in] triangle Index of the triangle of the walkmesh.
+         */
+        void ScriptSetPosition(const float x, const float y, const float z, const int triangle);
+
+        /**
          * Sets the X and Y position from a script, keeping Z and the visibility, solidity and
          * talkability of the entity. The walkmesh triangle is looked up again on the next move.
          */
@@ -756,6 +769,23 @@ class Entity{
          * @param[in] index Position of the animation, starting at 0.
          */
         void ScriptSetDefaultAnimationIndex(const unsigned int index);
+
+        /**
+         * Plays an animation the way DFANM does: DFANM doesn't start anything in the original, it only changes the
+         * animation that the entity shows when it has nothing else to do. An entity that already shows that animation
+         * (the frame held by an animation that was played once, so the phase of a rotation is not the first one) goes
+         * on from where it is. Any other starts the animation from the beginning.
+         *
+         * @param[in] animation The name of the animation.
+         */
+        void ScriptPlayAnimationKeep(const char* animation);
+
+        /**
+         * Gets the time position of the animation that is playing.
+         *
+         * @return The time in seconds, 0 if the entity has no animation.
+         */
+        virtual float GetAnimationTime() const;
 
         /**
          * Retrieves the duration of an animation.

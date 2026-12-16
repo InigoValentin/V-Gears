@@ -63,6 +63,8 @@ class EntityModel : public Entity{
 
         virtual float GetAnimationLength(const Ogre::String& animation) const;
 
+        virtual float GetAnimationTime() const;
+
         virtual unsigned int GetAnimationCount() const;
         virtual Ogre::String GetAnimationName(const unsigned int index) const;
 
