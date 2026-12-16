@@ -7,7 +7,11 @@ export_character_names()
 -- @param point_name Spawn point name in the target map for the PC.
 load_field_map_request = function(map_name, point_name)
     if type(map_name) == "string" and map_name ~= "" then
-
+        -- While the field fades out its scripts go on running, as the original ones stop at the jump. A script that
+        -- loops (the one that watches the triangle of the player in the hub of the Gold Saucer) would ask again with
+        -- the state that the jump left, and its request would replace this one.
+        if System["MapChanger"].leaving then return end
+        System["MapChanger"].leaving = true
         System["MapChanger"].map_name = map_name
         System["MapChanger"].point_name = point_name
         script:request(Script.SYSTEM, "MapChanger", "ffvii_field", 0)
@@ -780,6 +784,9 @@ System["MapChanger"] = {
 
     world_map_entry = nil,
 
+    --- True from the request of a change until the field has faded out: the requests of the field that goes away are ignored.
+    leaving = false,
+
     --- ID of the current field.
     current_map_name = "",
 
@@ -795,6 +802,7 @@ System["MapChanger"] = {
             local target = self.map_name
             player_lock(true) -- disable menu and pc movement while load map
             script:request_end_sync(Script.UI, "Fade", "fade_out", 0)
+            self.leaving = false
             -- The fields go to the world map as "wm<n>", n being the FIELD.TBL record of the exit.
             local world_record = tonumber(string.match(target, "^wm(%d+)$"))
             if world_record then
@@ -815,6 +823,7 @@ System["MapChanger"] = {
             if self.map_name == target then self.map_name = "" end
             script:request_end_sync(Script.UI, "Fade", "fade_in", 0)
         end
+        self.leaving = false
         return 0
     end,
     

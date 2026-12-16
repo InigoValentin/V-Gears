@@ -257,6 +257,7 @@ const Ogre::String& Entity::GetName() const{return name_;}
 void Entity::SetPosition(const Ogre::Vector3& position){scene_node_->setPosition(position);}
 
 void Entity::ScriptSetPosition(const float x, const float y, const float z){
+    script_triangle_ = -1;
     SetPosition(Ogre::Vector3(x, y, z));
 
     // The position doesn't change if the entity is visible, solid or talkable: the scripts hide an
@@ -417,6 +418,10 @@ void Entity::SetMoveTriangleId(const int triangle){move_triangle_id_ = triangle;
 
 int Entity::GetMoveTriangleId() const{return move_triangle_id_;}
 
+int Entity::ScriptGetMoveTriangleId() const{return script_triangle_ >= 0 ? script_triangle_ : move_triangle_id_;}
+
+void Entity::ClearScriptTriangle(){script_triangle_ = -1;}
+
 void Entity::SetMoveAutoRotation(const bool rotate){move_auto_rotation_ = rotate;}
 
 bool Entity::GetMoveAutoRotation() const{return move_auto_rotation_ && !direction_fixed_;}
@@ -437,6 +442,7 @@ const Ogre::String& Entity::GetMoveAnimationWalkName() const{return move_animati
 const Ogre::String& Entity::GetMoveAnimationRunName() const{return move_animation_run_;}
 
 void Entity::ScriptMoveToPosition(const float x, const float y){
+    script_triangle_ = -1;
     direction_fixed_ = false;
     state_ = Entity::WALKMESH;
     move_position_ = Ogre::Vector3(x, y, 0);
@@ -450,6 +456,7 @@ void Entity::ScriptMoveToPosition(const float x, const float y){
 }
 
 void Entity::ScriptMoveToEntity(Entity* entity){
+    script_triangle_ = -1;
     direction_fixed_ = false;
     state_ = Entity::WALKMESH;
     move_position_ = entity->GetPosition();
@@ -510,6 +517,7 @@ void Entity::SetLinear(
     linear_start_ = GetPosition();
     linear_end_ = end;
     linear_dest_triangle_ = dest_triangle;
+    script_triangle_ = -1;
     // Linear animation.
     animation_auto_play_ = false;
     PlayAnimation(animation, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
@@ -520,6 +528,7 @@ void Entity::SetLinear(
 void Entity::UnsetLinear(){
     state_ = Entity::NONE;
     move_triangle_id_ = linear_dest_triangle_; // Set for NPCs. Playable can end up in two places.
+    script_triangle_ = linear_dest_triangle_;
     animation_auto_play_ = true;
     PlayAnimation(animation_default_, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
     for (size_t i = 0; i < sync_.size(); ++ i)

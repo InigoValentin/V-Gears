@@ -506,6 +506,14 @@ they should not catch a moving player, but the player has been trapped a couple 
 (probably surrounded by solid models). Left as is. If it is looked at again: check how the player
 collides with several solid NPCs that stop around it (`WalkmeshMovement::CheckSolidCollisions`).
 
+## Field: Vincent disappears from the PHS
+
+In a playthrough (2026-12-16), after the Wutai part where Yuffie steals the materia, Vincent was not available in the PHS at the Gold Saucer, although he had been in the party in Wutai. The scene of the theft (yufy1, script_6 of YUFI) hides the characters that are available but not in the party, and shows them again afterwards; it is correct for a character in the party, and nothing in the Gold Saucer fields hides him. Every change of the PHS flags (`set_character_enable`, `set_party_lock`) is now written in the log as `PHS: character N hidden in field "..."`: when it happens again, look for those lines to see which field does it.
+
+## Field: Gold Saucer arena battles
+
+The battles of the arena of the Gold Saucer have to be fixed (they were not checked in the game and are known not to work).
+
 ## Fonts: possible improvements
 
 The fonts are built by the installer from WINDOW.BIN (see `WindowFonts`) and drawn as a texture atlas: the PNG is loaded once, each letter is a quad with its cell as texture coordinates, and the geometry is only rebuilt when the text or the position changes. Converting the fonts to TTF was considered and discarded: an engine that loads TTF files rasterizes them into the same kind of atlas, the FF7 font is a two colour pixel font (glyph and shadow) that an outline format can't keep, and the installer would need a font writing library. Possible improvements, not planned yet:

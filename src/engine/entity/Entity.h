@@ -867,6 +867,19 @@ class Entity{
         int GetMoveTriangleId() const;
 
         /**
+         * The triangle that the scripts see.
+         *
+         * When a linear move ends (a ladder) the entity stands on the triangle that is closest to where it is, but the
+         * scripts (the check after LADER) expect the destination triangle that they gave, which a walkmesh may not have
+         * at the place (the ladder of rcktbas1 gives 151, which is far away). Until the entity moves again this returns
+         * that destination triangle.
+         */
+        int ScriptGetMoveTriangleId() const;
+
+        /** Makes the scripts see the real triangle again. */
+        void ClearScriptTriangle();
+
+        /**
          * Enables or disables autorotation while the entity is moving.
          *
          * @param[in] rotate If true, the entity will rotate automatically
@@ -1659,6 +1672,9 @@ class Entity{
          * Triangle to set the entity on after a linear movement.
          */
         int linear_dest_triangle_;
+
+        /** Destination triangle of the last linear move that ended, or -1 (see ScriptGetMoveTriangleId). */
+        int script_triangle_ = -1;
 
         /**
          * The jump starting point.
