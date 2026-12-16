@@ -227,10 +227,12 @@ Chocobo.bet = function(board, race_class)
     refresh()
     while true do
         script:wait(0)
+        local old_column, old_row = column, row
         if pressed(held, "walk_left") then column = (column + 2) % 3 end
         if pressed(held, "walk_right") then column = (column + 1) % 3 end
         if pressed(held, "walk_up") then row = (row + 4) % 5 end
         if pressed(held, "walk_down") then row = (row + 1) % 5 end
+        if column ~= old_column or row ~= old_row then UiContainer.play_sound("Cursor") end
         if pressed(held, "CONFIRM") then
             local key = column * 5 + row
             if marks[key] then
@@ -314,10 +316,11 @@ Chocobo.play = function(story)
     local first_in = false
     local bumps = chocobo_module:get_bumps()
     while not over() do
-        -- The bumps between racers make a sound (ff7.exe, 0x769d6c: sound 276 or 277 at random).
+        -- The bumps between racers make a sound (ff7.exe, 0x769d6c: sound 276 or 277 at random; the engine numbers
+        -- are the ones of the exe minus one).
         local now_bumps = chocobo_module:get_bumps()
         if now_bumps > bumps then
-            audio_manager:play_sound(tostring(276 + math.random(0, 1)))
+            audio_manager:play_sound(tostring(275 + math.random(0, 1)))
             bumps = now_bumps
         end
         if not first_in and #chocobo_module:get_top_two() >= 1 then
@@ -341,6 +344,8 @@ Chocobo.play = function(story)
     end
     wait_ticks(3 * FRAMES)
     audio_manager:play_music("88")
+    -- The sound of the results (ff7.exe 0x76f05a: sound 0x84, 10 frames into the results screen).
+    audio_manager:play_sound("131")
     local top = chocobo_module:get_top_two()
     local give_up = chocobo_module:get_clock() + 60 * FRAMES
     while #top ~= 2 and chocobo_module:get_clock() < give_up do
