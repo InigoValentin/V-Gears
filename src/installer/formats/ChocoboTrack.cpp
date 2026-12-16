@@ -128,9 +128,15 @@ namespace{
         reader.Tag("SPRITE", letter);
         const size_t sprites = reader.U16();
         bytes = reader.Take(sprites * 40);
-        for (size_t i = 0; i < sprites; ++ i, bytes += 40){
-            std::array<uint8_t, 40> sprite;
-            std::memcpy(sprite.data(), bytes, 40);
+        // The sprites take 22 bytes of the 40 that the file keeps for each; the rest is what was in memory.
+        for (size_t i = 0; i < sprites; ++ i){
+            if ((i + 1) * 22 > sprites * 40) break;
+            const uint8_t* record = bytes + i * 22;
+            ChocoboTrack::Sprite sprite;
+            sprite.position = Point(record);
+            sprite.palette = static_cast<uint16_t>(record[6] | record[7] << 8);
+            sprite.width = S16(record + 10);
+            sprite.height = S16(record + 12);
             track.sprites.push_back(sprite);
         }
         return track;

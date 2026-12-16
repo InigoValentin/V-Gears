@@ -40,7 +40,10 @@
  * - DG4 and a number: quads of 40 bytes: four vertices of 8 bytes, eight bytes of colour and the code (0x38, or
  *   0x3a if it is translucent). The colours of the vertices (ff7.exe, 0x7632c4) are the bytes 36 to 38, 22, 23 and
  *   15, 30, 31 and 35, and 32 to 34.
- * - SPRITE and a number: the sprites of the scenery, 40 bytes each.
+ * - SPRITE and a number: the sprites of the scenery. The file reserves 40 bytes for each, but a sprite takes 22: the
+ *   place (x, y, z), the palette and the page of the texture of the PlayStation, the width and the height (negative
+ *   if it is turned) and the corners of the texture. The race (ff7.exe, 0x7665e4) does not use the texture of the
+ *   file: each sprite has its own image, the one of the slot that a table of the code gives it.
  *
  * The coordinates are the ones of the PlayStation, with y down; the tracks are within 20000 units of the origin.
  */
@@ -56,6 +59,17 @@ namespace ChocoboTrack{
         std::array<std::array<uint8_t, 3>, 4> colours{};
         bool quad = false;
         bool translucent = false;
+    };
+
+    /** A billboard of the scenery: an object that faces the camera. */
+    struct Sprite{
+        /** The place of the center, in the coordinates of the file (y down). */
+        std::array<int16_t, 3> position{};
+        /** The size in the world; the sign is the direction of the image. */
+        int16_t width = 0;
+        int16_t height = 0;
+        /** The palette (the clut of the PlayStation); it tells which texture the object has in the original file. */
+        uint16_t palette = 0;
     };
 
     /** A cross section of the track. */
@@ -76,8 +90,8 @@ namespace ChocoboTrack{
         std::vector<Polygon> polygons;
         /** The sky. */
         std::vector<Polygon> dome;
-        /** The 40 bytes of each sprite of the scenery. */
-        std::vector<std::array<uint8_t, 40>> sprites;
+        /** The sprites of the scenery. */
+        std::vector<Sprite> sprites;
     };
 
     /**

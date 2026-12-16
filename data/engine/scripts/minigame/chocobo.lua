@@ -21,6 +21,7 @@ Chocobo.load = function()
         if track ~= nil then
             for _, guide in ipairs(track.guides) do chocobo_module:add_guide(number, guide) end
             if track.sprint_guide ~= nil then chocobo_module:set_sprint_guide(number, track.sprint_guide) end
+            for _, object in ipairs(track.sprites or {}) do chocobo_module:add_scenery(number, object) end
         end
     end
     for _, stats in ipairs(ChocoboData.classes or {}) do chocobo_module:add_class(stats) end

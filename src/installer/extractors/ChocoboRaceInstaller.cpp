@@ -15,18 +15,23 @@
 
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <Ogre.h>
 #include <OgreMaterialSerializer.h>
 #include <OgreMeshSerializer.h>
 #include "common/ManualObject.h"
 #include "installer/extractors/ChocoboRaceInstaller.h"
+#include "installer/formats/TexFile.h"
 
 namespace{
 
     const char* const COLOUR_MATERIAL = "chocobo/colour";
     const char* const TRACK_NAMES[2] = {"long", "short"};
     const char* const WAT_NAME = "chocobo.wat";
+    const char* const SCENERY_MATERIAL = "chocobo/scenery/";
+
+    std::string SceneryFile(const std::string& name){return "chocobo_scenery_" + name + ".png";}
 }
 
 ChocoboRaceInstaller::ChocoboRaceInstaller(const std::string& data_dir): data_dir_(data_dir){}
@@ -62,8 +67,12 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         }
         Ogre::MaterialSerializer serializer;
         serializer.queueForExport(material);
+        // The objects of the scenery are images that face the camera, with the black of the original as hole.
+        std::vector<Ogre::MaterialPtr> scenery = ConvertScenery(archive, exe);
+        for (const Ogre::MaterialPtr& image : scenery) serializer.queueForExport(image);
         serializer.exportQueued(OutputDir() + "chocobo.material");
         manager.remove(material);
+        for (const Ogre::MaterialPtr& image : scenery) manager.remove(image);
         std::ofstream script(OutputDir() + "chocobo.lua");
         script << ToLua(tracks, exe);
         if (!script) std::cerr << "[ERROR] Could not write chocobo.lua" << std::endl;
@@ -71,6 +80,46 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
     catch (const std::exception& ex){
         std::cerr << "[ERROR] Converting the chocobo race: " << ex.what() << std::endl;
     }
+}
+
+std::vector<Ogre::MaterialPtr> ChocoboRaceInstaller::ConvertScenery(WorldArchive& archive, const ChocoboExe::Tables& exe) const{
+    std::vector<Ogre::MaterialPtr> materials;
+    Ogre::MaterialManager& manager = Ogre::MaterialManager::getSingleton();
+    std::set<std::string> done;
+    for (const ChocoboExe::Scenery& scenery : exe.scenery){
+        for (const std::string& name : scenery.images){
+            if (!done.insert(name).second) continue;
+            bool found = false;
+            for (const VGears::LGPArchive::FileEntry& entry : archive.Entries()){
+                if (WorldArchive::LowerName(entry) != name + ".tex" || !archive.Contains(entry)) continue;
+                try{
+                    TexFile texture(archive.Open(entry));
+                    texture.SavePng(OutputDir() + SceneryFile(name), 0);
+                    found = true;
+                }
+                catch (const std::exception& ex){
+                    std::cerr << "[ERROR] Chocobo race image " << name << ": " << ex.what() << std::endl;
+                }
+            }
+            if (!found) continue;
+            const std::string material_name = SCENERY_MATERIAL + name;
+            if (manager.resourceExists(material_name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME))
+                manager.remove(material_name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
+            Ogre::MaterialPtr material = manager.create(
+              material_name, Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME
+            );
+            Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
+            pass->setLightingEnabled(false);
+            pass->setCullingMode(Ogre::CULL_NONE);
+            pass->setAlphaRejectFunction(Ogre::CMPF_GREATER);
+            pass->setAlphaRejectValue(0);
+            Ogre::TextureUnitState* unit = pass->createTextureUnitState();
+            unit->setTextureName(SceneryFile(name));
+            unit->setNumMipmaps(0);
+            materials.push_back(material);
+        }
+    }
+    return materials;
 }
 
 void ChocoboRaceInstaller::WriteMesh(
@@ -137,7 +186,20 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
             }
             out << ", event = " << int(guide.extra[0]) << ", terrain = " << int(guide.extra[3]) << "},\n";
         }
-        out << "        },\n    },\n";
+        out << "        },\n";
+        const ChocoboExe::Scenery& scenery = exe.scenery[i];
+        if (!scenery.images.empty()){
+            out << "        -- The objects of the scenery: x, y, z, width, height (negative if turned) and the image.\n"
+                << "        sprites = {\n";
+            for (size_t k = 0; k < track.sprites.size() && k < scenery.image_of.size(); ++ k){
+                const ChocoboTrack::Sprite& sprite = track.sprites[k];
+                out << "            {" << sprite.position[0] << ", " << sprite.position[1] << ", " << sprite.position[2]
+                    << ", " << sprite.width << ", " << sprite.height << ", \"" << scenery.images[scenery.image_of[k]]
+                    << "\"},\n";
+            }
+            out << "        },\n";
+        }
+        out << "    },\n";
     }
     out << "}\n";
     if (exe.valid){

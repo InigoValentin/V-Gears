@@ -130,8 +130,9 @@ namespace VGears{
          * - 50: The chocobo race has the board of prizes (ChocoboData.board, from the tables of the game).
          * - 51: The polygons of the tracks of the chocobo race have a colour for each vertex, as in the original, not one
          *   for the whole polygon.
+         * - 52: The tracks of the chocobo race have the objects of their scenery (images that face the camera).
          */
-        const int DATA_VERSION = 51;
+        const int DATA_VERSION = 52;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

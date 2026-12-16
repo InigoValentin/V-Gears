@@ -64,6 +64,20 @@ namespace VGears{
              */
             void AddGuide(const int track, const ChocoboRace::Guide& guide);
 
+            /**
+             * Adds an object of the scenery to a track: an image that faces the camera.
+             *
+             * @param track 0 the long track, 1 the short track.
+             * @param position The center, as the file of the game has it (y down).
+             * @param width The width in the world (the sign is not used).
+             * @param height The height in the world.
+             * @param image The name of the image, as the installer wrote it.
+             */
+            void AddScenery(
+              const int track, const std::array<int, 3>& position, const int width, const int height,
+              const std::string& image
+            );
+
             /** Sets where the racers stop being slowed down by their rank, for a track. */
             void SetSprintGuide(const int track, const int guide);
 
@@ -152,6 +166,9 @@ namespace VGears{
             /** Puts the camera at a place of the track, in guides from the first. */
             void UpdateCamera();
 
+            /** Creates the billboards of the scenery of the track that is being shown. */
+            void ShowScenery(const int track);
+
             /** Draws a track and takes the camera. */
             bool Show(const int track);
 
@@ -167,6 +184,20 @@ namespace VGears{
             );
 
             std::array<std::vector<ChocoboRace::Guide>, 2> guides_;
+
+            /** An object of the scenery. */
+            struct Scenery{
+                std::array<int, 3> position;
+                int width;
+                int height;
+                std::string image;
+            };
+
+            /** The objects of the scenery of each track. */
+            std::array<std::vector<Scenery>, 2> scenery_;
+
+            /** The names of the sets of billboards of the track that is shown. */
+            std::vector<std::string> billboard_sets_;
             std::array<int, 2> sprint_{};
             std::vector<ChocoboRace::ClassStats> classes_;
             std::unique_ptr<ChocoboRace> race_;

@@ -21,6 +21,14 @@ namespace ChocoboExe{
 
     namespace{
 
+        std::string Lower(std::string text){
+            for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return text;
+        }
+    }
+
+    namespace{
+
         const uint32_t CLASS_TABLE = 0x96baa0;
         /** The two "mov eax, number" of the function that returns the guide, for the long and the short track. */
         const uint32_t SPRINT_LONG = 0x7684f9;
@@ -30,14 +38,60 @@ namespace ChocoboExe{
 
     namespace{
 
+        /**
+         * The operands of the code that loads the images of the scenery (0x765b02): the number of images of each
+         * track ("mov [0xe63f6c], n"), the table that gives each sprite its image ("mov [0xe63f68], table") and the
+         * list of names of the images of the high resolution ("mov [ebp-0x88], list").
+         */
+        const uint32_t IMAGES_LONG = 0x765b12;
+        const uint32_t IMAGES_SHORT = 0x765bd3;
+        const uint32_t TABLE_LONG = 0x765bc4;
+        const uint32_t TABLE_SHORT = 0x765c8d;
+        const uint32_t NAMES_LONG = 0x765b4f;
+        const uint32_t NAMES_SHORT = 0x765c10;
+        /** The sprites that a table has. */
+        const int SCENERY_SPRITES = 256;
+
+        /** Reads a text that ends with a zero from the executable. */
+        bool ReadText(const ExeImage& exe, const uint32_t address, std::string& text){
+            for (const ExeImage::Section& section : exe.GetSections()){
+                if (address < section.address || address >= section.address + section.data.size()) continue;
+                text.clear();
+                for (size_t i = address - section.address; i < section.data.size() && text.size() < 40; ++ i){
+                    if (section.data[i] == 0) return !text.empty();
+                    text += static_cast<char>(section.data[i]);
+                }
+            }
+            return false;
+        }
+
+        bool ReadScenery(const ExeImage& exe, const uint32_t images, const uint32_t table, const uint32_t names, Scenery& scenery){
+            const uint32_t count = exe.ReadDword(images);
+            if (count == 0 || count > 64) return false;
+            const uint32_t slots = exe.ReadDword(table);
+            const uint32_t list = exe.ReadDword(names);
+            for (uint32_t i = 0; i < count; ++ i){
+                std::string name;
+                if (!ReadText(exe, exe.ReadDword(list + i * 4), name)) return false;
+                const size_t dot = name.rfind('.');
+                if (dot == std::string::npos || Lower(name.substr(dot)) != ".tim") return false;
+                scenery.images.push_back(Lower(name.substr(0, dot)));
+            }
+            for (int i = 0; i < SCENERY_SPRITES; ++ i){
+                const uint32_t slot = exe.ReadDword(slots + i * 4);
+                if (slot >= count) return false;
+                scenery.image_of.push_back(static_cast<int>(slot));
+            }
+            return true;
+        }
+    }
+
+    namespace{
+
         /** Where the list of the file names of the models starts (the first is CD.hrc) and the most it takes. */
         const uint32_t MODEL_LIST = 0x962808;
         const uint32_t MODEL_LIST_SIZE = 0x400;
 
-        std::string Lower(std::string text){
-            for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return text;
-        }
 
         /** Reads the models: HRC names, each followed by its animations (the names of 2 letters). */
         std::vector<Model> ReadModels(const ExeImage& exe){
@@ -183,6 +237,9 @@ namespace ChocoboExe{
         for (const ClassStats& stats : tables.classes)
             if (stats.dash_base < 1000 || stats.dash_base > 10000 || stats.run_base < 1000 || stats.run_base > 10000)
                 return tables;
+        // The scenery is optional: without it the tracks have no objects.
+        if (!ReadScenery(exe, IMAGES_LONG, TABLE_LONG, NAMES_LONG, tables.scenery[0])) tables.scenery[0] = Scenery();
+        if (!ReadScenery(exe, IMAGES_SHORT, TABLE_SHORT, NAMES_SHORT, tables.scenery[1])) tables.scenery[1] = Scenery();
         tables.models = ReadModels(exe);
         tables.tints = ReadTints(exe);
         if (!ReadBoard(exe, tables.board)) return tables;
