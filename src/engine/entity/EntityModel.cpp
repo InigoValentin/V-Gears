@@ -32,6 +32,9 @@
 #include <OgreRoot.h>
 #include <OgreTextureManager.h>
 #include <OgreHardwarePixelBuffer.h>
+#ifdef __ANDROID__
+#include <OgreShaderGenerator.h>
+#endif
 #include "engine/entity/EntityModel.h"
 #include "engine/entity/EntityManager.h"
 #include "common/Logger.h"
@@ -40,6 +43,27 @@
 #include "engine/script/ScriptManager.h"
 
 namespace{
+
+    /**
+     * Makes the shaders of a material be made again from its current state.
+     *
+     * Where the materials are drawn with generated shaders (Android), the shader of a material is made the first time
+     * it is drawn, and a later change of the blending or the opacity doesn't reach it: the material of a model that was
+     * already drawn kept its first look. Removing the generated technique makes it be made again when it is needed. In
+     * the other platforms the materials are used as they are, and this does nothing.
+     *
+     * @param[in] material The material that was changed.
+     */
+    void RefreshShaders(const Ogre::MaterialPtr& material){
+#ifdef __ANDROID__
+        if (material == nullptr || Ogre::RTShader::ShaderGenerator::getSingletonPtr() == nullptr) return;
+        Ogre::RTShader::ShaderGenerator::getSingleton().removeAllShaderBasedTechniques(
+          material->getName(), material->getGroup()
+        );
+#else
+        (void) material;
+#endif
+    }
 
     /**
      * Makes the lights of the scene shade the colours of the vertices of a model, instead of adding white to them.
@@ -175,6 +199,7 @@ void EntityModel::ScriptSetTexture(const char* texture){
                 pass->setLightingEnabled(false);
             }
         }
+        RefreshShaders(material);
     }
 }
 
@@ -282,6 +307,7 @@ void EntityModel::ScriptSetBlend(const int blend){
                 }
             }
         }
+        RefreshShaders(material);
     }
 }
 
@@ -415,6 +441,7 @@ void EntityModel::ScriptSetTransparent(const bool transparent){
                 }
             }
         }
+        RefreshShaders(material);
     }
 }
 
