@@ -236,6 +236,7 @@ namespace VGears{
             forward -= forward / (index + (racer.ai_style == 2 ? 8 : 7));
         forward -= forward * (racer.terrain & guide.terrain_mask) / 4;
         racer.forward_speed = forward;
+        Collide(index);
         Move(racer);
         // The next guide is passed when the racer crosses the line from the center of that guide to the side.
         for (int i = 0; i < 2; ++ i){
@@ -250,6 +251,34 @@ namespace VGears{
         if (racer.guide > count - FINISH_MARGIN){
             racer.finished = true;
             racer.place = ++ finished_count_;
+        }
+    }
+
+    void ChocoboRace::Collide(const int index){
+        // The racers that are closer than 150 units push each other away (ff7.exe, 0x769b50): each is moved by
+        // the forward speed of the other divided by 128, and the one that is updated loses an eighth of its speed,
+        // to 100 at least.
+        Racer& racer = racers_[index];
+        if (racer.bump_timer >= 0) -- racer.bump_timer;
+        for (int j = 0; j < RACERS; ++ j){
+            if (j == index) continue;
+            Racer& other = racers_[j];
+            const double dx = racer.position[0] - other.position[0];
+            const double dz = racer.position[2] - other.position[2];
+            const double distance = std::sqrt(dx * dx + dz * dz);
+            if (distance >= 150 || distance <= 0) continue;
+            if (other.forward_speed == 0 || racer.forward_speed == 0) continue;
+            if (racer.bump_timer < 0){
+                racer.bump_timer = 30;
+                ++ racer.bumps;
+            }
+            const double ux = dx / distance;
+            const double uz = dz / distance;
+            racer.position[0] += static_cast<int>(ux * other.forward_speed / 128);
+            racer.position[2] += static_cast<int>(uz * other.forward_speed / 128);
+            racer.forward_speed = std::max(racer.forward_speed - racer.forward_speed / 8, 100);
+            other.position[0] -= static_cast<int>(ux * racer.forward_speed / 128);
+            other.position[2] -= static_cast<int>(uz * racer.forward_speed / 128);
         }
     }
 

@@ -121,6 +121,10 @@ namespace VGears{
                 int command = 0;
                 int turbo_timer = 0;
                 int lateral = 128;
+                /** Ticks until the racer can make the sound of a bump again, below 0 when it can. */
+                int bump_timer = -1;
+                /** How many bumps with other racers made a sound. */
+                int bumps = 0;
                 int place = 0;
                 bool finished = false;
                 bool tired = false;
@@ -155,6 +159,7 @@ namespace VGears{
             void SetAi(Racer& racer, const int index);
             void Update(const int index, const Input& input);
             void Move(Racer& racer);
+            void Collide(const int index);
             int Wrap(const int guide) const;
 
             Config config_;

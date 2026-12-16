@@ -312,7 +312,14 @@ Chocobo.play = function(story)
         return chocobo_module:is_player_finished()
     end
     local first_in = false
+    local bumps = chocobo_module:get_bumps()
     while not over() do
+        -- The bumps between racers make a sound (ff7.exe, 0x769d6c: sound 276 or 277 at random).
+        local now_bumps = chocobo_module:get_bumps()
+        if now_bumps > bumps then
+            audio_manager:play_sound(tostring(276 + math.random(0, 1)))
+            bumps = now_bumps
+        end
         if not first_in and #chocobo_module:get_top_two() >= 1 then
             first_in = true
             audio_manager:play_music("59")

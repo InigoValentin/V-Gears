@@ -129,6 +129,12 @@ namespace VGears{
 
             /** The place of the player now, from 1. */
             int GetPlayerRank() const{return race_ ? race_->Ranks()[0] : 0;}
+            /** How many bumps between racers made a sound so far, to play the sound when it grows. */
+            int GetBumps() const{
+                int bumps = 0;
+                if (race_) for (int i = 0; i < ChocoboRace::RACERS; ++ i) bumps += race_->GetRacer(i).bumps;
+                return bumps;
+            }
 
             /** The stamina and the speed of the player, for the interface. */
             int GetPlayerStamina() const{return race_ ? race_->GetRacer(0).stamina : 0;}

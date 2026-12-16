@@ -117,3 +117,15 @@ BOOST_AUTO_TEST_CASE(ChocoboRaceSteeringMovesTheChocoboSideways){
     // The lateral position of the racer is the left side, so its position goes towards x = 300.
     BOOST_CHECK(race.GetRacer(0).position[0] > race.GetRacer(1).position[0] - 600);
 }
+
+BOOST_AUTO_TEST_CASE(ChocoboRaceRacersThatAreCloseBumpAndStillFinish){
+    // The racers start in a row closer than 150 units from each other, so they bump at the start.
+    ChocoboRace race(StraightTrack(), 1);
+    race.SetPlayer(Player());
+    int bumps = 0;
+    for (int i = 0; i < 90; ++ i) race.Tick(ChocoboRace::Input());
+    for (int r = 0; r < ChocoboRace::RACERS; ++ r) bumps += race.GetRacer(r).bumps;
+    BOOST_CHECK(bumps > 0);
+    RunUntilPlayerFinishes(race, ChocoboRace::Input());
+    BOOST_CHECK(race.PlayerFinished());
+}

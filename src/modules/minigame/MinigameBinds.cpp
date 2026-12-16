@@ -489,6 +489,7 @@ namespace VGears{
           "get_clock", &ChocoboModule::GetClock,
           "get_place", &ChocoboModule::GetPlayerPlace,
           "get_rank", &ChocoboModule::GetPlayerRank,
+          "get_bumps", &ChocoboModule::GetBumps,
           "is_player_finished", &ChocoboModule::IsPlayerFinished,
           "get_time", &ChocoboModule::GetRaceTime,
           "get_stamina", &ChocoboModule::GetPlayerStamina,
