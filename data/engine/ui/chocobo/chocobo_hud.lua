@@ -26,7 +26,8 @@ UiContainer.ChocoboHud = {
     --- Writes the numbers.
     --
     -- @param rank The place of the player now.
-    -- @param time The seconds of the race.
+    -- @param time The seconds of the race. The font of the digits has no quote marks, the parts of the time are
+    -- separated with colons.
     -- @param stamina The stamina of the chocobo.
     update = function(self, rank, time, stamina)
         local root = "ChocoboHud.Container."
@@ -36,7 +37,7 @@ UiContainer.ChocoboHud = {
         local seconds = math.floor(time % 60)
         local tenths = math.floor((time * 10) % 10)
         ui_manager:get_widget(root .. "Time.Value"):set_text(
-            UiContainer.zero_pad_value(minutes, 2) .. "'" .. UiContainer.zero_pad_value(seconds, 2) .. "\"" .. tenths
+            UiContainer.zero_pad_value(minutes, 2) .. ":" .. UiContainer.zero_pad_value(seconds, 2) .. ":" .. tenths
         )
         ui_manager:get_widget(root .. "Stamina.Value"):set_text(UiContainer.pad_value(stamina, 4))
     end,
