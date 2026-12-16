@@ -303,7 +303,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         Banks[11][28] = 255
         Inventory.money = math.max(Inventory.money, 5000)
         Banks[11][23] = 1
-        UiContainer.BeginMenu.play_minigame(function() return Chocobo.play(false) end, nil, 1)
+        UiContainer.BeginMenu.play_minigame(function() return Chocobo.play(false) end, nil, 70)
     end,
 
     --- Opens the window with the choices of an entry.

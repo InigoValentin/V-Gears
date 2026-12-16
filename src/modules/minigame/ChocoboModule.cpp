@@ -15,6 +15,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <OgreBillboardSet.h>
+#include <OgreBillboard.h>
 #include <OgreEntity.h>
 #include <OgreMaterialManager.h>
 #include <random>
@@ -56,6 +59,16 @@ namespace VGears{
     void ChocoboModule::Clear(){
         Stop();
         for (auto& track : guides_) track.clear();
+        for (auto& track : scenery_) track.clear();
+    }
+
+    void ChocoboModule::AddScenery(
+      const int track, const std::array<int, 3>& position, const int width, const int height, const std::string& image
+    ){
+        if (track < 0 || track > 1) return;
+        // The sizes of the file are quarters of the world units: the code of the game multiplies the height by 4, and the
+        // objects are as wide as they are tall (ff7.exe, 0x766712).
+        scenery_[track].push_back({position, std::abs(width) * 4, std::abs(height) * 4, image});
     }
 
     void ChocoboModule::AddGuide(const int track, const ChocoboRace::Guide& guide){
@@ -95,6 +108,7 @@ namespace VGears{
         race_time_ = 0;
         clock_ = 0;
         frozen_ = false;
+        camera_forward_ = Ogre::Vector3::ZERO;
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         Ogre::ResourceGroupManager& groups = Ogre::ResourceGroupManager::getSingleton();
         // The racers are boxes if their models are not converted.
@@ -247,6 +261,7 @@ namespace VGears{
             Stop();
             return false;
         }
+        ShowScenery(track);
         track_ = track;
         position_ = 0;
         running_ = true;
@@ -264,9 +279,41 @@ namespace VGears{
         return true;
     }
 
+    void ChocoboModule::ShowScenery(const int track){
+        // One set of billboards for each image: the objects face the camera.
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        std::map<std::string, Ogre::BillboardSet*> sets;
+        for (const Scenery& object : scenery_[track]){
+            const std::string material = std::string("chocobo/scenery/") + object.image;
+            if (!Ogre::MaterialManager::getSingleton().resourceExists(material, RESOURCE_GROUP)) continue;
+            Ogre::BillboardSet*& set = sets[object.image];
+            if (set == nullptr){
+                const std::string name = "ChocoboScenery" + std::to_string(billboard_sets_.size());
+                try{
+                    set = scene->createBillboardSet(name, 64);
+                    set->setMaterialName(material, RESOURCE_GROUP);
+                    set->setDefaultDimensions(object.width, object.height);
+                    set->setAutoextend(true);
+                    root_->attachObject(set);
+                    billboard_sets_.push_back(name);
+                }
+                catch (const Ogre::Exception& exception){
+                    LOG_ERROR("Could not create the chocobo scenery " + object.image + ": " + exception.getDescription());
+                    set = nullptr;
+                    continue;
+                }
+            }
+            Ogre::Billboard* billboard = set->createBillboard(ToEngine(object.position));
+            billboard->setDimensions(static_cast<float>(object.width), static_cast<float>(object.height));
+        }
+    }
+
     void ChocoboModule::Stop(){
         if (root_ != nullptr){
             Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+            for (const std::string& name : billboard_sets_)
+                if (scene->hasBillboardSet(name)) scene->destroyBillboardSet(name);
+            billboard_sets_.clear();
             for (const char* entity : {"ChocoboTrack", "ChocoboSky"})
                 if (scene->hasEntity(entity)) scene->destroyEntity(entity);
             // The preview can have many more entities than a race.
@@ -369,7 +416,25 @@ namespace VGears{
             for (int i = 0; i < ChocoboRace::RACERS; ++ i) if (ranks[i] == 1) followed = i;
         }
         const ChocoboRace::Racer& player = race_->GetRacer(followed);
-        const Ogre::Vector3 forward = HeadingToEngine(player.heading);
+        // The camera looks along the track, not where the chocobo faces: when the chocobo changes lane it moves
+        // sideways in the view instead of turning it. The direction of the track is smoothed over the guides ahead.
+        Ogre::Vector3 forward = HeadingToEngine(player.heading);
+        const int guides = race_->GuideCount();
+        if (guides > 8){
+            const Ogre::Vector3 from = ToEngine(race_->TrackPoint(player.guide, 128));
+            const Ogre::Vector3 to = ToEngine(race_->TrackPoint((player.guide + 6) % guides, 128));
+            Ogre::Vector3 along(to.x - from.x, 0, to.z - from.z);
+            if (along.squaredLength() > 1.0f){
+                along.normalise();
+                if (camera_forward_ == Ogre::Vector3::ZERO) camera_forward_ = along;
+                else{
+                    const float blend = 1.0f - std::exp(-5.0f * std::max(frame_seconds_, 0.001f));
+                    camera_forward_ = camera_forward_ + (along - camera_forward_) * blend;
+                    camera_forward_.normalise();
+                }
+                forward = camera_forward_;
+            }
+        }
         const Ogre::Vector3 target = ToEngine(player.position);
         const Ogre::Vector3 eye = target - forward * CHASE_DISTANCE + Ogre::Vector3(0, CHASE_HEIGHT, 0);
         Ogre::Vector3 direction = target + forward * CHASE_AHEAD + Ogre::Vector3(0, 100, 0) - eye;
@@ -397,8 +462,10 @@ namespace VGears{
         if (race_){
             const InputManager& input = InputManager::getSingleton();
             ChocoboRace::Input buttons;
-            buttons.left = input.IsGameEventPressed("walk_left");
-            buttons.right = input.IsGameEventPressed("walk_right");
+            // The "left" edge of a guide of the track is the right one in the view (tested on the phone), and the
+            // left button of the race goes towards it: the buttons are crossed so that each goes where it says.
+            buttons.left = input.IsGameEventPressed("walk_right");
+            buttons.right = input.IsGameEventPressed("walk_left");
             buttons.accelerate = input.IsGameEventPressed("EXTRA");
             buttons.brake = input.IsGameEventPressed("CANCEL");
             buttons.turbo = input.IsGameEventPressed("CONFIRM");

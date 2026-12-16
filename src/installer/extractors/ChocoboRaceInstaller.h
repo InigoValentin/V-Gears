@@ -16,6 +16,8 @@
 #pragma once
 
 #include <string>
+#include <vector>
+#include <OgreMaterial.h>
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/ChocoboExe.h"
 #include "installer/formats/ChocoboTrack.h"
@@ -56,6 +58,13 @@ class ChocoboRaceInstaller{
         static std::string ToLua(const std::array<ChocoboTrack::Track, 2>& tracks, const ChocoboExe::Tables& exe);
 
     private:
+
+        /**
+         * Converts the images of the scenery to PNG files (chocobo_scenery_NAME.png).
+         *
+         * @return The materials of the images, chocobo/scenery/NAME.
+         */
+        std::vector<Ogre::MaterialPtr> ConvertScenery(WorldArchive& archive, const ChocoboExe::Tables& exe) const;
 
         /** Writes a mesh with some polygons. */
         void WriteMesh(const std::vector<ChocoboTrack::Polygon>& polygons, const std::string& name) const;

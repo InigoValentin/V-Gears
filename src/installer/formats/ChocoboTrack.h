@@ -31,13 +31,19 @@
  * - GUIDE (tag only), the same number of 8 byte entries of the map of the track (the lanes of the racers).
  * - MAPPOINTE and a number: that many 16 bit numbers. MAPTABLE and a number: that many 32 bit numbers.
  * - DOMEG3 and a number: the polygons of the sky, 36 bytes each.
- * - DG3 and a number: triangles of 28 bytes: three vertices of 8 bytes (x, y, z, and two bytes that the race does
- *   not use to draw), the colour (red, green, blue) and the code of the polygon of the PlayStation (0x30, or 0x32
+ * - DG3 and a number: triangles of 28 bytes: three vertices of 8 bytes (x, y, z, and two bytes of colour), the
+ *   colour of the first vertex (red, green, blue) and the code of the polygon of the PlayStation (0x30, or 0x32
  *   if it is translucent). The number is the capacity: the file has the triangles first, and after them what was
- *   in the memory of the tool that wrote it.
- * - DG4 and a number: quads of 40 bytes: four vertices of 8 bytes, four bytes that aren't used, the colour and the
- *   code (0x38, or 0x3a if it is translucent).
- * - SPRITE and a number: the sprites of the scenery, 40 bytes each.
+ *   in the memory of the tool that wrote it. The polygons have no texture: each vertex has its colour, and the
+ *   race (ff7.exe, 0x7630b4) takes them from the bytes of the record: the first vertex from bytes 24 to 26, the
+ *   second from bytes 6, 7 and 14, the third from bytes 22, 23 and 15.
+ * - DG4 and a number: quads of 40 bytes: four vertices of 8 bytes, eight bytes of colour and the code (0x38, or
+ *   0x3a if it is translucent). The colours of the vertices (ff7.exe, 0x7632c4) are the bytes 36 to 38, 22, 23 and
+ *   15, 30, 31 and 35, and 32 to 34.
+ * - SPRITE and a number: the sprites of the scenery. The file reserves 40 bytes for each, but a sprite takes 22: the
+ *   place (x, y, z), the palette and the page of the texture of the PlayStation, the width and the height (negative
+ *   if it is turned) and the corners of the texture. The race (ff7.exe, 0x7665e4) does not use the texture of the
+ *   file: each sprite has its own image, the one of the slot that a table of the code gives it.
  *
  * The coordinates are the ones of the PlayStation, with y down; the tracks are within 20000 units of the origin.
  */
@@ -47,10 +53,23 @@ namespace ChocoboTrack{
     struct Polygon{
         /** The vertices (x, y, z); only the first three are used by a triangle. */
         std::array<std::array<int16_t, 3>, 4> vertices{};
-        /** The colour of the polygon. */
+        /** The colour of the polygon, the one of its first vertex. */
         std::array<uint8_t, 3> colour{};
+        /** The colours of the vertices (red, green, blue); only the first three are used by a triangle. */
+        std::array<std::array<uint8_t, 3>, 4> colours{};
         bool quad = false;
         bool translucent = false;
+    };
+
+    /** A billboard of the scenery: an object that faces the camera. */
+    struct Sprite{
+        /** The place of the center, in the coordinates of the file (y down). */
+        std::array<int16_t, 3> position{};
+        /** The size in the world; the sign is the direction of the image. */
+        int16_t width = 0;
+        int16_t height = 0;
+        /** The palette (the clut of the PlayStation); it tells which texture the object has in the original file. */
+        uint16_t palette = 0;
     };
 
     /** A cross section of the track. */
@@ -71,8 +90,8 @@ namespace ChocoboTrack{
         std::vector<Polygon> polygons;
         /** The sky. */
         std::vector<Polygon> dome;
-        /** The 40 bytes of each sprite of the scenery. */
-        std::vector<std::array<uint8_t, 40>> sprites;
+        /** The sprites of the scenery. */
+        std::vector<Sprite> sprites;
     };
 
     /**

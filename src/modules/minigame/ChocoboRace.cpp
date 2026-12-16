@@ -169,16 +169,26 @@ namespace VGears{
         const int speed_max = racer.max_speed;
         // The command to speed up or slow down.
         if (racer.human){
-            if (input.accelerate) racer.command += 2;
-            if (input.brake) racer.command -= 2;
-            if (input.turbo && racer.stamina > 0) racer.turbo_timer = 2;
+            // The buttons set the command (ff7.exe, 0x76a512): they do not add to it, so holding one does not make
+            // the speed grow or collapse. Nothing works when the stamina is gone.
+            if (racer.stamina > 0){
+                if (input.accelerate) racer.command = 2;
+                if (input.brake) racer.command = -2;
+                if (input.turbo) racer.turbo_timer = 2;
+            }
             if (Random() % 64 < racer.handling){
                 if (input.left) racer.lateral += racer.steer + (racer.handling >> 5);
                 if (input.right) racer.lateral -= racer.steer + (racer.handling >> 5);
             }
-            else if (racer.handling < 100){
-                // A chocobo with low handling sometimes goes the wrong way.
-                racer.lateral += (Random() % 3 - 1) * (racer.steer + 1);
+            // A chocobo with low handling wobbles sideways when any button is pressed (0x76a868), and that costs
+            // stamina now and then, or excites a chocobo of type 2.
+            if ((input.left || input.right || input.accelerate || input.brake || input.turbo) &&
+              racer.handling < static_cast<int>(Random() & 0x1f)){
+                racer.lateral += (static_cast<int>(Random() & 3) - 1) * (25 - racer.handling / 2);
+                if (racer.stamina > 0 && (Random() & 7) == 0){
+                    racer.stamina -= racer.max_stamina / 500;
+                    if (racer.type == 2) racer.turbo_timer = 10;
+                }
             }
         }
         else{
@@ -236,6 +246,7 @@ namespace VGears{
             forward -= forward / (index + (racer.ai_style == 2 ? 8 : 7));
         forward -= forward * (racer.terrain & guide.terrain_mask) / 4;
         racer.forward_speed = forward;
+        Collide(index);
         Move(racer);
         // The next guide is passed when the racer crosses the line from the center of that guide to the side.
         for (int i = 0; i < 2; ++ i){
@@ -250,6 +261,34 @@ namespace VGears{
         if (racer.guide > count - FINISH_MARGIN){
             racer.finished = true;
             racer.place = ++ finished_count_;
+        }
+    }
+
+    void ChocoboRace::Collide(const int index){
+        // The racers that are closer than 150 units push each other away (ff7.exe, 0x769b50): each is moved by
+        // the forward speed of the other divided by 128, and the one that is updated loses an eighth of its speed,
+        // to 100 at least.
+        Racer& racer = racers_[index];
+        if (racer.bump_timer >= 0) -- racer.bump_timer;
+        for (int j = 0; j < RACERS; ++ j){
+            if (j == index) continue;
+            Racer& other = racers_[j];
+            const double dx = racer.position[0] - other.position[0];
+            const double dz = racer.position[2] - other.position[2];
+            const double distance = std::sqrt(dx * dx + dz * dz);
+            if (distance >= 150 || distance <= 0) continue;
+            if (other.forward_speed == 0 || racer.forward_speed == 0) continue;
+            if (racer.bump_timer < 0){
+                racer.bump_timer = 30;
+                ++ racer.bumps;
+            }
+            const double ux = dx / distance;
+            const double uz = dz / distance;
+            racer.position[0] += static_cast<int>(ux * other.forward_speed / 128);
+            racer.position[2] += static_cast<int>(uz * other.forward_speed / 128);
+            racer.forward_speed = std::max(racer.forward_speed - racer.forward_speed / 8, 100);
+            other.position[0] -= static_cast<int>(ux * racer.forward_speed / 128);
+            other.position[2] -= static_cast<int>(uz * racer.forward_speed / 128);
         }
     }
 

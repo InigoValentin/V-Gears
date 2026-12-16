@@ -21,6 +21,7 @@ Chocobo.load = function()
         if track ~= nil then
             for _, guide in ipairs(track.guides) do chocobo_module:add_guide(number, guide) end
             if track.sprint_guide ~= nil then chocobo_module:set_sprint_guide(number, track.sprint_guide) end
+            for _, object in ipairs(track.sprites or {}) do chocobo_module:add_scenery(number, object) end
         end
     end
     for _, stats in ipairs(ChocoboData.classes or {}) do chocobo_module:add_class(stats) end
@@ -227,10 +228,12 @@ Chocobo.bet = function(board, race_class)
     refresh()
     while true do
         script:wait(0)
+        local old_column, old_row = column, row
         if pressed(held, "walk_left") then column = (column + 2) % 3 end
         if pressed(held, "walk_right") then column = (column + 1) % 3 end
         if pressed(held, "walk_up") then row = (row + 4) % 5 end
         if pressed(held, "walk_down") then row = (row + 1) % 5 end
+        if column ~= old_column or row ~= old_row then UiContainer.play_sound("Cursor") end
         if pressed(held, "CONFIRM") then
             local key = column * 5 + row
             if marks[key] then
@@ -289,6 +292,10 @@ Chocobo.play = function(story)
         Inventory.remove_money(cost)
     end
     if hud ~= nil then hud:show() end
+    -- The music of the race (ff7.exe): track 70 at the start (0x773b97; it plays 88 instead if the byte 0xdb2221 of the
+    -- savemap is not 0, which is not known), 59 when the first racer crosses the line, 60 when the player crosses it
+    -- and is not the first (0x76b399), 88 on the results (0x774905).
+    audio_manager:play_music("70")
     -- The count to the start: the race waits, the chocobos stand in the row.
     local FRAMES = 30
     local start = chocobo_module:get_clock()
@@ -307,7 +314,20 @@ Chocobo.play = function(story)
         if spectator then return #chocobo_module:get_top_two() == 2 end
         return chocobo_module:is_player_finished()
     end
+    local first_in = false
+    local bumps = chocobo_module:get_bumps()
     while not over() do
+        -- The bumps between racers make a sound (ff7.exe, 0x769d6c: sound 276 or 277 at random; the engine numbers
+        -- are the ones of the exe minus one).
+        local now_bumps = chocobo_module:get_bumps()
+        if now_bumps > bumps then
+            audio_manager:play_sound(tostring(275 + math.random(0, 1)))
+            bumps = now_bumps
+        end
+        if not first_in and #chocobo_module:get_top_two() >= 1 then
+            first_in = true
+            audio_manager:play_music("59")
+        end
         if hud ~= nil then
             if chocobo_module:get_clock() > banner_end then hud:banner(nil) end
             hud:update(chocobo_module:get_rank(), chocobo_module:get_time(), chocobo_module:get_stamina())
@@ -315,6 +335,8 @@ Chocobo.play = function(story)
         script:wait(0)
     end
     if hud ~= nil and not spectator then hud:banner(tostring(chocobo_module:get_place())) end
+    if not first_in then audio_manager:play_music("59") end
+    if not spectator and chocobo_module:get_place() ~= 1 then audio_manager:play_music("60") end
     -- The others run on for a moment, the player sees the end; the first two have to be in for the prize.
     -- (The clock counts the 30 ticks of a second of the race, whatever the frames are.)
     local function wait_ticks(ticks)
@@ -322,6 +344,9 @@ Chocobo.play = function(story)
         while chocobo_module:get_clock() < until_clock do script:wait(0) end
     end
     wait_ticks(3 * FRAMES)
+    audio_manager:play_music("88")
+    -- The sound of the results (ff7.exe 0x76f05a: sound 0x84, 10 frames into the results screen).
+    audio_manager:play_sound("131")
     local top = chocobo_module:get_top_two()
     local give_up = chocobo_module:get_clock() + 60 * FRAMES
     while #top ~= 2 and chocobo_module:get_clock() < give_up do

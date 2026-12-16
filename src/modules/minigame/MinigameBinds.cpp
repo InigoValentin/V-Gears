@@ -431,6 +431,12 @@ namespace VGears{
               }
               module.AddGuide(track, guide);
           },
+          "add_scenery", [](ChocoboModule& module, const int track, const sol::table& data){
+              module.AddScenery(
+                track, {data[1].get<int>(), data[2].get<int>(), data[3].get<int>()}, data[4].get<int>(),
+                data[5].get<int>(), data[6].get<std::string>()
+              );
+          },
           "set_sprint_guide", &ChocoboModule::SetSprintGuide,
           "add_class", [](ChocoboModule& module, const sol::table& data){
               ChocoboRace::ClassStats stats;
@@ -489,6 +495,7 @@ namespace VGears{
           "get_clock", &ChocoboModule::GetClock,
           "get_place", &ChocoboModule::GetPlayerPlace,
           "get_rank", &ChocoboModule::GetPlayerRank,
+          "get_bumps", &ChocoboModule::GetBumps,
           "is_player_finished", &ChocoboModule::IsPlayerFinished,
           "get_time", &ChocoboModule::GetRaceTime,
           "get_stamina", &ChocoboModule::GetPlayerStamina,

@@ -83,6 +83,14 @@ namespace ChocoboExe{
         int late_progress = 0;
     };
 
+    /** The images of the scenery of a track: which image each sprite of the track has. */
+    struct Scenery{
+        /** For each sprite of the track, the number of its image. */
+        std::vector<int> image_of;
+        /** The name of each image (a file of the archive, in lower case, without extension). */
+        std::vector<std::string> images;
+    };
+
     struct Tables{
         /** The models and their animations, in the order of the code (a list of file names that has them in turn). */
         std::vector<Model> models;
@@ -93,6 +101,8 @@ namespace ChocoboExe{
         float tint_divisor = 256.0f;
         /** For the long track and the short one. */
         std::array<int, 2> sprint_guide{};
+        /** The scenery of the long track and of the short one. */
+        std::array<Scenery, 2> scenery;
         bool valid = false;
     };
 
