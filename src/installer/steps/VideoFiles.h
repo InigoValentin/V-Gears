@@ -39,4 +39,23 @@ namespace VideoFiles{
      */
     bool IsMovie(const std::string& path, std::string* name = nullptr);
 
+    /**
+     * Gets the file name that a video has when it differs between disks. The game disks repeat most of the videos,
+     * but a few have another version in each disk, and the game plays the one of the disk that is inserted. The
+     * engine finds them by this name, so it has to be the same as the one of the engine (MoviePlayer.cpp).
+     *
+     * @param[in] file Name of the file, with the extension ("gold6.avi").
+     * @param[in] disk Number of the disk (1 to 3).
+     * @return The name of the version for that disk ("gold6_disc2.avi").
+     */
+    std::string DiskVersionName(const std::string& file, int disk);
+
+    /**
+     * Gets the name of a video without the version of a disk, to find what the video is.
+     *
+     * @param[in] name Name of the video without the extension ("gold6_disc2").
+     * @return The name without the disk ("gold6"). The name itself if it has none.
+     */
+    std::string WithoutDisk(const std::string& name);
+
 }

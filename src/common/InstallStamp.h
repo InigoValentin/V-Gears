@@ -139,8 +139,10 @@ namespace VGears{
          * - 56: The position command of the field scripts (XYZI) keeps the walkmesh triangle that the script gives, so the
          *   scripts that ask for the triangle of an entity that has not moved get the one of the original (the spots of
          *   the excavation of the bone village were never found).
+         * - 57: The disk change command of the field scripts (DSKCG) sets the disk of the game, to play the version of
+         *   the movies that the original plays from that disk.
          */
-        const int DATA_VERSION = 56;
+        const int DATA_VERSION = 57;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

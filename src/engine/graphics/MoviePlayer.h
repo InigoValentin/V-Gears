@@ -65,6 +65,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void ScriptSet(const char* name, const float field_scale);
 
         /**
+         * Sets the disk of the game, like the DSKCG opcode. A few movies are different in each disk, and the
+         * original plays the one of the disk that is inserted: the movies that are chosen from now on are the
+         * versions of this disk, if the installation has them (the folder of the movie with "_disc" and the number
+         * after the name, "gold6_disc2"), or the only one that there is.
+         *
+         * @param[in] disk Number of the disk (1 to 3).
+         */
+        void ScriptSetDisk(const int disk);
+
+        /**
          * Starts the chosen movie, like the MOVIE opcode. The script that starts it waits until
          * the movie ends. The other scripts go on while it's played.
          *
@@ -237,6 +247,11 @@ class MoviePlayer : public Ogre::RenderQueueListener{
          * Name of the chosen movie.
          */
         std::string name_;
+
+        /**
+         * Disk of the game, to choose the version of the movies that differ between disks.
+         */
+        int disk_ = 1;
 
         /**
          * Frame in the texture, or -1.

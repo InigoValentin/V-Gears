@@ -34,16 +34,20 @@ class DiskVideoExtractor{
          * @param[in] image_path Path of the disk image.
          * @param[in] progress Called with the percentage of the videos that has been copied.
          * @param[in] log Function to write a line to the installation log.
+         * @param[in] disk Number of the disk of the image (1 to 3), to name the videos that it has in another version.
          */
         DiskVideoExtractor(
           const std::string& image_path, const std::function<void(float)>& progress,
-          const std::function<void(const std::string&)>& log
+          const std::function<void(const std::string&)>& log, int disk = 0
         );
 
         /**
          * Copies the videos.
          *
-         * The videos that are already there, with the same size, are not copied again.
+         * The videos that are already there, with the same size, are not copied again. A video that is there with
+         * another size is the version of another disk: this one is copied with the number of its disk in the name
+         * ({@see VideoFiles::DiskVersionName}), so the version of every disk is kept, and the engine plays the one of
+         * the disk that the game is in, or the one without number if there is none for it.
          *
          * @param[in] video_dir Folder to copy the videos to, ending in a slash.
          * @return True if all the videos were copied or were already there.
@@ -100,6 +104,11 @@ class DiskVideoExtractor{
          * Function to write a line to the installation log.
          */
         std::function<void(const std::string&)> log_;
+
+        /**
+         * Number of the disk of the image, 0 if it is not known.
+         */
+        int disk_;
 
         /**
          * Size of all the videos.

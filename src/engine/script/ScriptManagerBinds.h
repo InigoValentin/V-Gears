@@ -450,6 +450,7 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<MoviePlayer>(
       "MoviePlayer",
       "set", &MoviePlayer::ScriptSet,
+      "set_disk", &MoviePlayer::ScriptSetDisk,
       "stop", &MoviePlayer::ScriptStop,
       "set_lock", &MoviePlayer::ScriptSetLock,
       "use_movie_camera", &MoviePlayer::ScriptUseMovieCamera,

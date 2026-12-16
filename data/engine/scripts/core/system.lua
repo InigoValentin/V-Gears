@@ -569,6 +569,19 @@ Inventory.has_key_item = function(item)
     return Inventory.key[item]
 end
 
+--- Disk of the game that is in, 1 to 3. The original plays the videos of the disk that is inserted, and a few of
+-- them are different in each one: the fields change the disk with DSKCG, and the movies are the ones of the last
+-- disk. It is saved with the game.
+Disk = 1
+
+--- Changes the disk of the game (DSKCG).
+--
+-- @param disk Number of the disk (1 to 3).
+set_disk = function(disk)
+    Disk = disk
+    if movie_player ~= nil then movie_player:set_disk(disk) end
+end
+
 --- Adds money.
 --
 -- @param amount The money to add.

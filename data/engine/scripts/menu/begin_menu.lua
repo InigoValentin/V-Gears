@@ -108,6 +108,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         -- 1: New game
         function(self)
             generate_control_key()
+            set_disk(1)
             load_field_map_request("md1stin", "")
             -- console("camera_free false")
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)

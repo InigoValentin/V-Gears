@@ -132,10 +132,18 @@ bool MoviePlayer::ReadInfo(
 
 void MoviePlayer::ScriptSet(const char* name, const float field_scale){
     name_ = name;
+    // The version of the disk. The installer names it as VideoFiles::DiskVersionName does.
+    const std::string version = name_ + "_disc" + std::to_string(disk_);
+    if (std::ifstream(MovieDirectory(version) + "movie.xml").good()) name_ = version;
     field_scale_ = field_scale;
     // A movie that is playing is not interrupted by choosing the next one.
     if (!state_.IsPlaying()) state_.Prepare();
     LOG_TRIVIAL("Movie '" + name_ + "' chosen.");
+}
+
+void MoviePlayer::ScriptSetDisk(const int disk){
+    disk_ = disk;
+    LOG_TRIVIAL("The movies are the ones of the disk " + std::to_string(disk_) + ".");
 }
 
 void MoviePlayer::ReleaseWaiting(){

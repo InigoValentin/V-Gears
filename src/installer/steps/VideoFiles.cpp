@@ -16,6 +16,7 @@
 #include "VideoFiles.h"
 #include <algorithm>
 #include <cctype>
+#include <string>
 
 namespace VideoFiles{
 
@@ -43,6 +44,20 @@ namespace VideoFiles{
         if (file.find('/') != std::string::npos) return false;
         if (name) *name = file;
         return true;
+    }
+
+    std::string DiskVersionName(const std::string& file, const int disk){
+        const std::size_t dot = file.rfind('.');
+        const std::string suffix = "_disc" + std::to_string(disk);
+        if (dot == std::string::npos) return file + suffix;
+        return file.substr(0, dot) + suffix + file.substr(dot);
+    }
+
+    std::string WithoutDisk(const std::string& name){
+        const std::size_t position = name.rfind("_disc");
+        if (position == std::string::npos || position + 6 != name.size()
+          || !std::isdigit(static_cast<unsigned char>(name.back()))) return name;
+        return name.substr(0, position);
     }
 
 }

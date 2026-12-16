@@ -340,7 +340,7 @@ BOOST_AUTO_TEST_CASE(TestFieldModuleRandomEncountersFollowTheOperand){
 BOOST_AUTO_TEST_CASE(TestFieldModuleOthers){
     BOOST_CHECK_EQUAL(Out(OPCODES::GAMEOVER, ""), "game_over()");
     BOOST_CHECK_EQUAL(Out(OPCODES::MPJPO, "B"), "Data.DisableGateways=true");
-    BOOST_CHECK_EQUAL(Out(OPCODES::DSKCG, "B"), "-- DSKCG: there are no disks to change.");
+    BOOST_CHECK_EQUAL(Out(OPCODES::DSKCG, "B"), "set_disk(1)");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldBackgroundAreas){
