@@ -392,10 +392,10 @@ BOOST_AUTO_TEST_CASE(TestFieldModelInstructions){
     BOOST_CHECK_EQUAL(Out(OPCODES::TLKON, "B"), "self.Door:set_talkable(false)");  // TLKON
     BOOST_CHECK_EQUAL(Out(OPCODES::PC, "B"), "set_entity_to_character(\"Door\", 1)");  // PC
     BOOST_CHECK_EQUAL(Out(OPCODES::opCodeCHAR, "B"), "self.Door = entity_manager:get_entity(\"Door\")");  // CHAR
-    BOOST_CHECK_EQUAL(Out(OPCODES::DFANM, "BB"), "self.Door:set_default_animation(\"-1\") -- speed 0.5 self.Door:play_animation(\"-1\")");  // DFANM
+    BOOST_CHECK_EQUAL(Out(OPCODES::DFANM, "BB"), "self.Door:set_default_animation(\"-1\") -- speed 0.5 self.Door:play_animation_keep(\"-1\")");  // DFANM
     BOOST_CHECK_EQUAL(Out(OPCODES::ANIME1, "BB"), "self.Door:play_animation(\"-1\") -- speed 0.5 self.Door:animation_sync()");  // ANIME1
     BOOST_CHECK_EQUAL(Out(OPCODES::VISI, "B"), "self.Door:set_visible(true)");  // VISI
-    BOOST_CHECK_EQUAL(Out(OPCODES::XYZI, "NNsssw"), "self.Door:set_position(0.007812, 0.015625, 0.023438) -- triangle ID 4");  // XYZI
+    BOOST_CHECK_EQUAL(Out(OPCODES::XYZI, "NNsssw"), "self.Door:set_position(0.007812, 0.015625, 0.023438, 4)");  // XYZI
     BOOST_CHECK_EQUAL(Out(OPCODES::XYI, "NNssw"), "self.Door:set_position_xy(0.007812, 0.015625) -- triangle ID 3");  // XYI
     BOOST_CHECK_EQUAL(Out(OPCODES::XYZ, "NNsss"), "self.Door:set_position(0.007812, 0.015625, 0.023438)");  // XYZ
     BOOST_CHECK_EQUAL(Out(OPCODES::MOVE, "Nss"), "self.Door:move_to_position(0.007812, 0.015625) self.Door:move_sync()");  // MOVE

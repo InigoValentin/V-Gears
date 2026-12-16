@@ -291,8 +291,9 @@ void FieldModelInstruction::ProcessDFANM(
       boost::format("self.%1%:set_default_animation(\"%2%\") -- speed %3%")
       % entity % cg->GetFormatter().GetFriendlyAnimationName(char_id, animation_id) % speed
     ).str());
+    // DFANM starts nothing in the original: an entity that shows this animation already goes on with it.
     code_gen->AddOutputLine((
-      boost::format("self.%1%:play_animation(\"%2%\")")
+      boost::format("self.%1%:play_animation_keep(\"%2%\")")
       % entity % cg->GetFormatter().GetFriendlyAnimationName(char_id, animation_id)
     ).str());
 }
@@ -466,7 +467,7 @@ void FieldModelInstruction::ProcessXYZI(CodeGenerator* code_gen, const std::stri
       cg->GetFormatter(), params_[3]->GetUnsigned(), params_[7]->GetUnsigned()
     );
     code_gen->AddOutputLine((
-      boost::format("self.%1%:set_position(%2%, %3%, %4%) -- triangle ID %5%")
+      boost::format("self.%1%:set_position(%2%, %3%, %4%, %5%)")
       % entity % x % y % z % triangle_id
     ).str());
 }

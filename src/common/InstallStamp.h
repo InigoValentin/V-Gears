@@ -134,8 +134,13 @@ namespace VGears{
          * - 53: The short track of the chocobo race has its scenery too.
          * - 54: The party opcode of the field scripts keeps the members it doesn't name (a script that sets the first two
          *   members of the party no longer removes the third).
+         * - 55: The animation command of the field scripts that sets the default animation goes on with the animation
+         *   that the model already shows, as the original does (the rolling stones kept the phase of their rotation).
+         * - 56: The position command of the field scripts (XYZI) keeps the walkmesh triangle that the script gives, so the
+         *   scripts that ask for the triangle of an entity that has not moved get the one of the original (the spots of
+         *   the excavation of the bone village were never found).
          */
-        const int DATA_VERSION = 54;
+        const int DATA_VERSION = 56;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

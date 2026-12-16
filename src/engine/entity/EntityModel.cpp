@@ -144,6 +144,10 @@ void EntityModel::SetVisible(const bool visible){
 
 bool EntityModel::IsVisible() const{return model_->isVisible();}
 
+float EntityModel::GetAnimationTime() const{
+    return animation_current_ != nullptr ? animation_current_->getTimePosition() : 0.0f;
+}
+
 float EntityModel::GetAnimationLength(const Ogre::String& animation) const{
     Ogre::AnimationStateSet* states = model_->getAllAnimationStates();
     if (states == nullptr || states->hasAnimationState(animation) == false) return 0.0f;
