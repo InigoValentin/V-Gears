@@ -53,3 +53,26 @@ test("the leftovers fill 255 in order", function()
     local a, b, c = result(env)
     eq(a, 0) eq(b, 1) eq(c, 3)
 end)
+
+test("the names of the dialogs are updated when a character joins with its own record", function()
+    local f = assert(io.open(SCRIPTS .. "/core/system.lua", "r"))
+    local text = f:read("*a")
+    f:close()
+    local exported = 0
+    local env = setmetatable({
+        Characters = {[6] = {name = "Cloud", enabled = true, locked = false}},
+        Game = {RecruitRecords = {[6] = {name = "Cait Sith"}}},
+        export_character_names = function() exported = exported + 1 end,
+    }, {__index = _G})
+    env.Characters.recalculate_stats = function() end
+    local source = text:match("\nCharacters%.load_recruit_record = function%(.-\nend\n")
+    assert(source, "can't find load_recruit_record")
+    local copy = text:match("\nlocal function copy_table%(.-\nend\n")
+    assert(copy, "can't find copy_table")
+    local chunk = assert(loadstring(copy .. source))
+    setfenv(chunk, env)
+    chunk()
+    env.Characters.load_recruit_record(6)
+    eq(env.Characters[6].name, "Cait Sith")
+    eq(exported, 1)
+end)

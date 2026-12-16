@@ -256,6 +256,7 @@ set_party = function(character1, character2, character3, keep_leader)
     end
     if not keep_leader then Party.leader = character1 end
     name_young_cloud()
+    export_character_names()
     export_party_members()
 end
 
@@ -809,6 +810,8 @@ Characters.load_recruit_record = function(id)
     character.locked = Characters[id].locked
     Characters[id] = character
     Characters.recalculate_stats(id)
+    -- The dialogs have their own copy of the names, that still has the one of young Cloud in the slot of Cait Sith.
+    export_character_names()
 end
 
 --- Sets the level of a character that joins, as in ff7.exe (0x5c72a6). The original does it when the
