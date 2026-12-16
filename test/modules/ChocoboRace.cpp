@@ -129,3 +129,21 @@ BOOST_AUTO_TEST_CASE(ChocoboRaceRacersThatAreCloseBumpAndStillFinish){
     RunUntilPlayerFinishes(race, ChocoboRace::Input());
     BOOST_CHECK(race.PlayerFinished());
 }
+
+BOOST_AUTO_TEST_CASE(ChocoboRaceHoldingBrakeOrAccelerateDoesNotPileUpTheCommand){
+    ChocoboRace race(StraightTrack(), 5);
+    race.SetPlayer(Player());
+    ChocoboRace::Input brake;
+    brake.brake = true;
+    for (int i = 0; i < 90; ++ i){
+        race.Tick(brake);
+        BOOST_CHECK(race.GetRacer(0).command >= -2);
+        BOOST_CHECK(race.GetRacer(0).speed > 0);
+    }
+    ChocoboRace::Input accelerate;
+    accelerate.accelerate = true;
+    for (int i = 0; i < 90; ++ i){
+        race.Tick(accelerate);
+        BOOST_CHECK(race.GetRacer(0).command <= 2);
+    }
+}

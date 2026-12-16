@@ -169,16 +169,26 @@ namespace VGears{
         const int speed_max = racer.max_speed;
         // The command to speed up or slow down.
         if (racer.human){
-            if (input.accelerate) racer.command += 2;
-            if (input.brake) racer.command -= 2;
-            if (input.turbo && racer.stamina > 0) racer.turbo_timer = 2;
+            // The buttons set the command (ff7.exe, 0x76a512): they do not add to it, so holding one does not make
+            // the speed grow or collapse. Nothing works when the stamina is gone.
+            if (racer.stamina > 0){
+                if (input.accelerate) racer.command = 2;
+                if (input.brake) racer.command = -2;
+                if (input.turbo) racer.turbo_timer = 2;
+            }
             if (Random() % 64 < racer.handling){
                 if (input.left) racer.lateral += racer.steer + (racer.handling >> 5);
                 if (input.right) racer.lateral -= racer.steer + (racer.handling >> 5);
             }
-            else if (racer.handling < 100){
-                // A chocobo with low handling sometimes goes the wrong way.
-                racer.lateral += (Random() % 3 - 1) * (racer.steer + 1);
+            // A chocobo with low handling wobbles sideways when any button is pressed (0x76a868), and that costs
+            // stamina now and then, or excites a chocobo of type 2.
+            if ((input.left || input.right || input.accelerate || input.brake || input.turbo) &&
+              racer.handling < static_cast<int>(Random() & 0x1f)){
+                racer.lateral += (static_cast<int>(Random() & 3) - 1) * (25 - racer.handling / 2);
+                if (racer.stamina > 0 && (Random() & 7) == 0){
+                    racer.stamina -= racer.max_stamina / 500;
+                    if (racer.type == 2) racer.turbo_timer = 10;
+                }
             }
         }
         else{

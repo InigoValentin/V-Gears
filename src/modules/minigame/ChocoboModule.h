@@ -192,6 +192,9 @@ namespace VGears{
             float position_ = 0;
             Ogre::SceneNode* root_ = nullptr;
             Ogre::SceneNode* sky_node_ = nullptr;
+
+            /** The direction of the track that the camera looks at, smoothed; (0, 0, 0) until the first frame. */
+            Ogre::Vector3 camera_forward_ = Ogre::Vector3::ZERO;
             Ogre::Vector3 camera_position_;
             Ogre::Quaternion camera_orientation_;
             Ogre::Radian camera_fov_;

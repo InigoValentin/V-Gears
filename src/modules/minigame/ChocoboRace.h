@@ -150,6 +150,9 @@ namespace VGears{
             bool AllFinished() const;
             /** The position of a point of the track at a lateral position, as the race has it. */
             std::array<int, 3> TrackPoint(const int guide, const int lateral) const;
+
+            /** @return The number of guides of the track. */
+            int GuideCount() const{return static_cast<int>(config_.guides.size());}
             /** The rank of each racer now, 1 for the first. */
             std::array<int, RACERS> Ranks() const;
 

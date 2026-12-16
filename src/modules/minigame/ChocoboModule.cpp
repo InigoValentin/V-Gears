@@ -95,6 +95,7 @@ namespace VGears{
         race_time_ = 0;
         clock_ = 0;
         frozen_ = false;
+        camera_forward_ = Ogre::Vector3::ZERO;
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         Ogre::ResourceGroupManager& groups = Ogre::ResourceGroupManager::getSingleton();
         // The racers are boxes if their models are not converted.
@@ -369,7 +370,25 @@ namespace VGears{
             for (int i = 0; i < ChocoboRace::RACERS; ++ i) if (ranks[i] == 1) followed = i;
         }
         const ChocoboRace::Racer& player = race_->GetRacer(followed);
-        const Ogre::Vector3 forward = HeadingToEngine(player.heading);
+        // The camera looks along the track, not where the chocobo faces: when the chocobo changes lane it moves
+        // sideways in the view instead of turning it. The direction of the track is smoothed over the guides ahead.
+        Ogre::Vector3 forward = HeadingToEngine(player.heading);
+        const int guides = race_->GuideCount();
+        if (guides > 8){
+            const Ogre::Vector3 from = ToEngine(race_->TrackPoint(player.guide, 128));
+            const Ogre::Vector3 to = ToEngine(race_->TrackPoint((player.guide + 6) % guides, 128));
+            Ogre::Vector3 along(to.x - from.x, 0, to.z - from.z);
+            if (along.squaredLength() > 1.0f){
+                along.normalise();
+                if (camera_forward_ == Ogre::Vector3::ZERO) camera_forward_ = along;
+                else{
+                    const float blend = 1.0f - std::exp(-5.0f * std::max(frame_seconds_, 0.001f));
+                    camera_forward_ = camera_forward_ + (along - camera_forward_) * blend;
+                    camera_forward_.normalise();
+                }
+                forward = camera_forward_;
+            }
+        }
         const Ogre::Vector3 target = ToEngine(player.position);
         const Ogre::Vector3 eye = target - forward * CHASE_DISTANCE + Ogre::Vector3(0, CHASE_HEIGHT, 0);
         Ogre::Vector3 direction = target + forward * CHASE_AHEAD + Ogre::Vector3(0, 100, 0) - eye;
