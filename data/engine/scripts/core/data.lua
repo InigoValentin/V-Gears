@@ -102,10 +102,20 @@ setmetatable(Characters, {
 --   sort(criteria)
 Inventory = {}
 Inventory.money = 0
-Inventory.key = {}
-for i = 0, 50  do
-    Inventory.key[i] = false
-end
+-- The key items are bits of the bank 1, from the address 64: the scripts of the fields give them with
+-- the bit operations, as in the original, so this table reads and writes those bits.
+Inventory.KEY_BANK = 1
+Inventory.KEY_ADDRESS = 64
+Inventory.key = setmetatable({}, {
+    __index = function(_, id)
+        if type(id) ~= "number" or id < 0 or id > 50 then return nil end
+        return get_bank_bit(Inventory.KEY_BANK, Inventory.KEY_ADDRESS + math.floor(id / 8), id % 8) == 1
+    end,
+    __newindex = function(_, id, value)
+        if type(id) ~= "number" or id < 0 or id > 50 then return end
+        set_bank_bit(Inventory.KEY_BANK, Inventory.KEY_ADDRESS + math.floor(id / 8), id % 8, value and 1 or 0)
+    end
+})
 Inventory.ITEM_TYPE = {
     ITEM = 0,
     WEAPON = 1,

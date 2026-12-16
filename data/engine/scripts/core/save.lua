@@ -292,7 +292,9 @@ load_game = function(slot)
         end
     end
     for id = 0, MAX_KEY_SLOTS do
-        Inventory.key[id] = savemap_manager:get_slot_key_item(slot, key_item_slot(id))
+        -- The banks, already loaded, hold the key items: the saved ones are only added to them
+        -- (the savegames made before the key items were bits had them here).
+        if savemap_manager:get_slot_key_item(slot, key_item_slot(id)) then Inventory.key[id] = true end
     end
     load_characters(slot)
     export_character_names()

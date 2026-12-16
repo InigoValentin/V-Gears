@@ -37,12 +37,13 @@
 #include "Version.h"
 
 /**
- * Prints to the game console.
+ * Prints to the game console and to the log (the standard output goes nowhere on Android).
  *
  * @param[in] text The text to be printed.
  */
 void ScriptPrint(const char* text){
     std::cout << "[SCRIPT] " << text << std::endl;
+    Ogre::LogManager::getSingleton().logMessage(Ogre::String("[SCRIPT] ") + text);
     Console::getSingleton().AddTextToOutput(text);
 }
 
