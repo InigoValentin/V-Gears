@@ -103,6 +103,9 @@ namespace{
             ChocoboTrack::Polygon polygon;
             for (int v = 0; v < 3; ++ v) polygon.vertices[v] = Point(bytes + v * 8);
             polygon.colour = {bytes[24], bytes[25], bytes[26]};
+            polygon.colours[0] = polygon.colour;
+            polygon.colours[1] = {bytes[6], bytes[7], bytes[14]};
+            polygon.colours[2] = {bytes[22], bytes[23], bytes[15]};
             polygon.translucent = bytes[27] == 0x32;
             track.polygons.push_back(polygon);
         }
@@ -115,6 +118,10 @@ namespace{
             polygon.quad = true;
             for (int v = 0; v < 4; ++ v) polygon.vertices[v] = Point(bytes + v * 8);
             polygon.colour = {bytes[36], bytes[37], bytes[38]};
+            polygon.colours[0] = polygon.colour;
+            polygon.colours[1] = {bytes[22], bytes[23], bytes[15]};
+            polygon.colours[2] = {bytes[30], bytes[31], bytes[35]};
+            polygon.colours[3] = {bytes[32], bytes[33], bytes[34]};
             polygon.translucent = bytes[39] == 0x3a;
             track.polygons.push_back(polygon);
         }

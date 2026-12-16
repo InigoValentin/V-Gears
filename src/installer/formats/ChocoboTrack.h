@@ -31,12 +31,15 @@
  * - GUIDE (tag only), the same number of 8 byte entries of the map of the track (the lanes of the racers).
  * - MAPPOINTE and a number: that many 16 bit numbers. MAPTABLE and a number: that many 32 bit numbers.
  * - DOMEG3 and a number: the polygons of the sky, 36 bytes each.
- * - DG3 and a number: triangles of 28 bytes: three vertices of 8 bytes (x, y, z, and two bytes that the race does
- *   not use to draw), the colour (red, green, blue) and the code of the polygon of the PlayStation (0x30, or 0x32
+ * - DG3 and a number: triangles of 28 bytes: three vertices of 8 bytes (x, y, z, and two bytes of colour), the
+ *   colour of the first vertex (red, green, blue) and the code of the polygon of the PlayStation (0x30, or 0x32
  *   if it is translucent). The number is the capacity: the file has the triangles first, and after them what was
- *   in the memory of the tool that wrote it.
- * - DG4 and a number: quads of 40 bytes: four vertices of 8 bytes, four bytes that aren't used, the colour and the
- *   code (0x38, or 0x3a if it is translucent).
+ *   in the memory of the tool that wrote it. The polygons have no texture: each vertex has its colour, and the
+ *   race (ff7.exe, 0x7630b4) takes them from the bytes of the record: the first vertex from bytes 24 to 26, the
+ *   second from bytes 6, 7 and 14, the third from bytes 22, 23 and 15.
+ * - DG4 and a number: quads of 40 bytes: four vertices of 8 bytes, eight bytes of colour and the code (0x38, or
+ *   0x3a if it is translucent). The colours of the vertices (ff7.exe, 0x7632c4) are the bytes 36 to 38, 22, 23 and
+ *   15, 30, 31 and 35, and 32 to 34.
  * - SPRITE and a number: the sprites of the scenery, 40 bytes each.
  *
  * The coordinates are the ones of the PlayStation, with y down; the tracks are within 20000 units of the origin.
@@ -47,8 +50,10 @@ namespace ChocoboTrack{
     struct Polygon{
         /** The vertices (x, y, z); only the first three are used by a triangle. */
         std::array<std::array<int16_t, 3>, 4> vertices{};
-        /** The colour of the polygon. */
+        /** The colour of the polygon, the one of its first vertex. */
         std::array<uint8_t, 3> colour{};
+        /** The colours of the vertices (red, green, blue); only the first three are used by a triangle. */
+        std::array<std::array<uint8_t, 3>, 4> colours{};
         bool quad = false;
         bool translucent = false;
     };

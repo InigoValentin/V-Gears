@@ -48,7 +48,8 @@ namespace{
         // A triangle, and what was in memory.
         for (int v = 0; v < 3; ++ v){
             for (const int c : {100 * v, -50, 3 * v}) Put16(data, c);
-            Put16(data, 0);
+            // The bytes of colour of the vertices: 11 12, 21 22, 31 32.
+            Put16(data, (11 + 10 * v) | (12 + 10 * v) << 8);
         }
         for (const int c : {10, 20, 30, 0x32}) data.push_back(static_cast<uint8_t>(c));
         data.insert(data.end(), 28, 'a');
@@ -87,6 +88,14 @@ BOOST_AUTO_TEST_CASE(TestChocoboTrackReadsBothTracks){
         BOOST_CHECK(track.polygons[0].translucent);
         BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colour[1]), 20);
         BOOST_CHECK_EQUAL(track.polygons[0].vertices[2][0], 200);
+        // The colours of the vertices: the first from bytes 24 to 26, the second from 6, 7 and 14, the third 22, 23, 15.
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[0][2]), 30);
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[1][0]), 11);
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[1][1]), 12);
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[1][2]), 21);
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[2][0]), 31);
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[2][1]), 32);
+        BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[0].colours[2][2]), 22);
         BOOST_CHECK(track.polygons[1].quad);
         BOOST_CHECK(!track.polygons[1].translucent);
         BOOST_CHECK_EQUAL(static_cast<int>(track.polygons[1].colour[0]), 200);

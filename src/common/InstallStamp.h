@@ -128,8 +128,10 @@ namespace VGears{
          * - 48: The models of the chocobo race are converted (game/minigame/chocobo/chocobo_NAME.mesh, with skeletons and animations).
          * - 49: The chocobo race has the tints of its racers (ChocoboData.tints, from the code of the game).
          * - 50: The chocobo race has the board of prizes (ChocoboData.board, from the tables of the game).
+         * - 51: The polygons of the tracks of the chocobo race have a colour for each vertex, as in the original, not one
+         *   for the whole polygon.
          */
-        const int DATA_VERSION = 50;
+        const int DATA_VERSION = 51;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

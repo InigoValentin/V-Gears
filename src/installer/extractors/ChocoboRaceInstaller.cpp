@@ -96,9 +96,8 @@ void ChocoboRaceInstaller::WriteMesh(
                 const auto& vertex = polygon.vertices[order[i]];
                 // The engine has y up and z to the viewer; the PlayStation, y down and z away from it.
                 manual.position(Ogre::Vector3(vertex[0], -vertex[1], -vertex[2]));
-                manual.colour(Ogre::ColourValue(
-                  polygon.colour[0] / 255.0f, polygon.colour[1] / 255.0f, polygon.colour[2] / 255.0f
-                ));
+                const auto& colour = polygon.colours[order[i]];
+                manual.colour(Ogre::ColourValue(colour[0] / 255.0f, colour[1] / 255.0f, colour[2] / 255.0f));
                 manual.index(index ++);
             }
         }
