@@ -338,6 +338,17 @@ remove_party_character = function(character)
     end
 end
 
+--- Writes in the log that a script changed the PHS flags of a character, with the field it was in, to find out which
+-- script does it when a character is not available when it should be.
+--
+-- @param character ID of the character.
+-- @param change "shown", "hidden", "locked" or "unlocked".
+local function log_phs_change(character, change)
+    local changer = System ~= nil and System["MapChanger"] or nil
+    print("PHS: character " .. tostring(character) .. " " .. change .. " in field \""
+      .. tostring(changer ~= nil and changer.current_map_name or "") .. "\"")
+end
+
 --- Locks a character in the party.
 --
 -- Locked characters can't be manually  swapped in or out of the party.
@@ -348,6 +359,7 @@ set_party_lock = function(character, lock)
         print("Tried set/unset party lock to invalid character \"" .. character .. "\".");
         return
     end
+    log_phs_change(character, lock and "locked" or "unlocked")
     if not is_guest_id(character) then Characters[character].locked = lock end
 end
 
@@ -375,6 +387,7 @@ set_character_enable = function(character, enable)
         print("Tried enable/disable invalid character \"" .. character .. "\".");
         return
     end
+    log_phs_change(character, enable and "shown" or "hidden")
     if not is_guest_id(character) then Characters[character].enabled = enable end
     -- As in ff7.exe (0x61c782), a character that is hidden also leaves the party, locked or not.
     if not enable then
@@ -1546,7 +1559,7 @@ end
 
 --- Obtains a bit from an unsigned byte
 --
--- @param value The value (0-254)
+-- @param value The value (0-255)
 -- @param bit The bit to get (0-7)
 -- @return The bit value (1-0)
 function get_byte_nth_bit(value, n)
@@ -1558,7 +1571,7 @@ function get_byte_nth_bit(value, n)
         print("ERROR: Tried to get bit " .. tostring(bit) .. " from negative value " .. tostring(value) .. ".")
         return 0
     end
-    if value > 254 then
+    if value > 255 then
         print("ERROR: Tried to get bit " .. tostring(bit) .. " from value " .. tostring(value) .. " that exceeds byte size.")
         return 0
     end
@@ -1574,7 +1587,7 @@ end
 
 --- Obtains a bit from an unsigned byte
 --
--- @param value The value (0-254)
+-- @param value The value (0-255)
 -- @param bit The bit to get (0-7)
 -- @return The bit value (1-0)
 function set_byte_nth_bit(value, n, bit)
@@ -1590,7 +1603,7 @@ function set_byte_nth_bit(value, n, bit)
         print("ERROR: Tried to set bit " .. tostring(bit) .. " to " .. tostring(bit) .. "from negative value " .. tostring(value) .. ".")
         return value
     end
-    if value > 254 then
+    if value > 255 then
         print("ERROR: Tried to set bit " .. tostring(bit) .. " to " .. tostring(bit) .. "from value " .. tostring(value) .. " that exceeds byte size.")
         return value
     end
