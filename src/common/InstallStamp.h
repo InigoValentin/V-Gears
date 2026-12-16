@@ -132,8 +132,10 @@ namespace VGears{
          *   for the whole polygon.
          * - 52: The tracks of the chocobo race have the objects of their scenery (images that face the camera).
          * - 53: The short track of the chocobo race has its scenery too.
+         * - 54: The party opcode of the field scripts keeps the members it doesn't name (a script that sets the first two
+         *   members of the party no longer removes the third).
          */
-        const int DATA_VERSION = 53;
+        const int DATA_VERSION = 54;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

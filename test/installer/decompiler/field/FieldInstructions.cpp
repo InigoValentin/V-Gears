@@ -249,7 +249,7 @@ BOOST_AUTO_TEST_CASE(TestFieldWindowUnknownMenusAreCommented){
 BOOST_AUTO_TEST_CASE(TestFieldPartyInstructions){
     BOOST_CHECK_EQUAL(Out(OPCODES::PRTYP, "B"), "add_party_character(1)");
     BOOST_CHECK_EQUAL(Out(OPCODES::PRTYM, "B"), "remove_party_character(1)");
-    BOOST_CHECK_EQUAL(Out(OPCODES::PRTYE, "BBB"), "set_party(1, 2, 3)");
+    BOOST_CHECK_EQUAL(Out(OPCODES::PRTYE, "BBB"), "set_field_party(1, 2, 3)");
     BOOST_CHECK_EQUAL(Out(OPCODES::SPTYE, "NNBBB"), "set_party_from_values(1, 2, 3)");
     BOOST_CHECK_EQUAL(Out(OPCODES::HMPMAX1, ""), "restore_party()");
     BOOST_CHECK_EQUAL(Out(OPCODES::MMBUD, "BB"), "set_character_enable(2, true)");
