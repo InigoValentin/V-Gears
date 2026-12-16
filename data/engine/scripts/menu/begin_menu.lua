@@ -49,6 +49,7 @@ local function open_field(name, story, party)
     if DebugData then DebugData.apply() end
     set_party(party[1], party[2], party[3])
     Banks[2][0] = story
+    System["MapChanger"].leaving = false
     load_field_map_request(name, "")
     script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
     MenuSettings.pause_available = true

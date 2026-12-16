@@ -307,6 +307,7 @@ load_game = function(slot)
     end
 
     console("camera_free false")
+    System["MapChanger"].leaving = false -- a game that is loaded is not a field that goes away
     load_field_map_request(savemap_manager:get_slot_location_field(slot), "")
     System["MapChanger"].location_name = savemap_manager:get_slot_location_name(slot)
     System["MapChanger"].current_map_name = savemap_manager:get_slot_location_field(slot)
