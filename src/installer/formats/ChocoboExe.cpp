@@ -79,10 +79,11 @@ namespace ChocoboExe{
             }
             for (int i = 0; i < SCENERY_SPRITES; ++ i){
                 const uint32_t slot = exe.ReadDword(slots + i * 4);
-                if (slot >= count) return false;
+                // The table of the short track has 90 entries and then other data of the executable.
+                if (slot >= count) break;
                 scenery.image_of.push_back(static_cast<int>(slot));
             }
-            return true;
+            return !scenery.image_of.empty();
         }
     }
 
