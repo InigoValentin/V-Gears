@@ -50,6 +50,7 @@ void FieldEncounters::Clear(){
     tables_.clear();
     table_ = 1;
     distance_ = 0.0f;
+    step_frames_ = 0.0f;
     last_position_valid_ = false;
     accumulator_ = 0;
     last_battle_ = -1;
@@ -105,6 +106,15 @@ void FieldEncounters::Update(const Entity* player, const bool player_locked, con
     // Only walking counts: not scripted movements, not jumps to another place, and not pushing against a wall
     // without moving.
     if (!walked || player_locked || distance > 2.0f || distance < 0.0001f) return;
+    // The step counter of the original game (Banks[14][6], used by the glacier fields to make the
+    // player faint) grows once every 8 frames of walking, in every field, with or without encounters.
+    step_frames_ += Timer::getSingleton().GetGameTimeDelta() * 30.0f;
+    while (step_frames_ >= ENCOUNTER_CHECK_FRAMES){
+        step_frames_ -= ENCOUNTER_CHECK_FRAMES;
+        ScriptManager::getSingleton().RunString(
+          "if Banks[14][6] < 65535 then Banks[14][6] = Banks[14][6] + 1 end"
+        );
+    }
     if (!active_ || tables_.empty()) return;
     auto found = tables_.find(table_);
     if (found == tables_.end()) return;
