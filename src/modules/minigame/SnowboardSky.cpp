@@ -137,7 +137,9 @@ namespace VGears{
         bands_ = nullptr;
         panorama_ = nullptr;
         node_ = nullptr;
-        for (const std::string& name : created_materials_) Ogre::MaterialManager::getSingleton().remove(name);
+        // The materials are in the group of the course, not in the default one.
+        for (const std::string& name : created_materials_)
+            Ogre::MaterialManager::getSingleton().remove(name, resource_group_);
         created_materials_.clear();
         CameraManager::getSingleton().getViewport()->setBackgroundColour(viewport_colour_);
     }
