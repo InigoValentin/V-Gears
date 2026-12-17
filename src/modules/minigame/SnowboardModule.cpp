@@ -497,6 +497,11 @@ namespace VGears{
         camera->resetFrustumExtents();
         if (ride_.GetCameraFov() > 0) camera->setFOVy(Ogre::Radian(Ogre::Degree(ride_.GetCameraFov())));
         sky_.Update(ahead);
+        // The end of the story: the picture goes white, and then from white to black.
+        const float fade = ride_.GetEndFade() / 255.0f;
+        sky_.SetFade(
+          ride_.IsEndFadeGrey() ? Ogre::ColourValue(fade, fade, fade, 1.0f) : Ogre::ColourValue(1.0f, 1.0f, 1.0f, fade)
+        );
     }
 
     bool SnowboardModule::frameStarted(const Ogre::FrameEvent& event){

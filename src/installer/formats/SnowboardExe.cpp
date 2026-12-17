@@ -233,6 +233,16 @@ namespace SnowboardExe{
             {"camera_distance", 0x71f9df, FLOAT},
             // The projection of the screen (call 0x67c37e at 0x71910f): the field of view in degrees.
             {"camera_fov", 0x71910b, FLOAT},
+            // The end of the story (0x71a855, 0x71a924, 0x71aa0b): the rider jumps in the last rows of the last block, goes
+            // off the course lifted by a force, and after some frames the picture fades to white, by steps, and then to
+            // black.
+            {"end_jump_cell", 0x71a8c2, BYTE},
+            {"end_jump_state", 0x71a8f5, WORD},
+            {"end_lift", 0x71a934, FLOAT_AT},
+            {"end_wait", 0x71a9d2, BYTE},
+            {"end_fade_in", 0x71a9dd, BYTE},
+            {"end_fade_limit", 0x71a9f9, DWORD},
+            {"end_fade_out", 0x71aa16, BYTE},
             {"camera_start_yaw", 0x71c32b, FLOAT},
             {"camera_rider_lift", 0x71f668, BYTE},
             {"start_state", 0x71974a, BYTE},

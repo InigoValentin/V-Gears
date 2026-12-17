@@ -143,8 +143,10 @@ namespace VGears{
          *   the movies that the original plays from that disk.
          * - 58: The snowboard minigame reads the field of view of its camera from ff7.exe (it showed the race with the
          *   one of the field it was started from).
+         * - 59: The snowboard minigame reads from ff7.exe the numbers of the end of the story (the jump off the end of
+         *   the course, the lift, the wait and the fade to white and to black).
          */
-        const int DATA_VERSION = 58;
+        const int DATA_VERSION = 59;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

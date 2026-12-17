@@ -54,7 +54,8 @@
     X(goal_coast_state) X(goal_stop_state) X(turnaround_slow) X(turnaround_step) X(turnaround_max) \
     X(turnaround_window) X(turnaround_back) X(intro_length) X(intro_fade) X(intro_shift) X(intro_pitch_mul) \
     X(intro_pitch_sub) X(intro_yaw_shift) X(intro_yaw_base) X(intro_height_shift) X(intro_height_base) \
-    X(intro_distance_mul) X(intro_distance_base)
+    X(intro_distance_mul) X(intro_distance_base) X(end_lift) X(end_wait) X(end_fade_in) X(end_fade_limit) \
+    X(end_fade_out) X(end_jump_cell) X(end_jump_state)
 
 namespace VGears{
 
@@ -171,8 +172,23 @@ namespace VGears{
              */
             void SetBoost(const bool boost){boost_ = boost;}
 
-            /** Whether the rider reached the end of the course (in the story; never in the Gold Saucer). */
+            /**
+             * Whether the story is over: the rider went off the end of the course, and the screen faded to white and
+             * then to black (0x71a924, 0x71aa0b). Never in the Gold Saucer.
+             */
             bool IsFinished() const{return finished_;}
+
+            /** Whether the rider went off the end of the course of the story (0xdc92b4). */
+            bool IsTrackEnd() const{return track_end_;}
+
+            /**
+             * The fade of the end of the story, from 0 to 255: white over the picture with that opacity, and then
+             * (when {@see IsEndFadeGrey}) the picture covered with that grey, from white to black.
+             */
+            int GetEndFade() const{return end_fade_;}
+
+            /** Whether the end of the story is in the fade from white to black. */
+            bool IsEndFadeGrey() const{return end_grey_;}
 
             /**
              * Whether the rider has passed the goal of the Gold Saucer. After it, the buttons do nothing, and the
@@ -303,6 +319,9 @@ namespace VGears{
             void Standing(const bool entered);
             void Braking(const bool entered);
             void Coast();
+
+            /** The frames of the story after the goal (0x71a855, 0x71a924, 0x71aa0b). */
+            void StepEnd();
             void TurnAround();
             void Falling(const bool entered, const bool right);
             void Starting();
@@ -325,6 +344,12 @@ namespace VGears{
             uint16_t held_ = 0;
             uint16_t pressed_ = 0;
             bool finished_ = false;
+            bool track_end_ = false;
+            /** The state of the end of the story (0x71a924): the rider flies off the course and the fade comes. */
+            bool end_started_ = false;
+            bool end_grey_ = false;
+            int end_frames_ = 0;
+            int end_fade_ = 0;
             bool goal_ = false;
             bool stopped_ = false;
 

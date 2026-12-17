@@ -104,6 +104,13 @@ namespace VGears{
             /** Draws it for the direction of a camera. */
             void Update(const Ogre::Vector3& direction);
 
+            /**
+             * Covers the whole picture with a colour, over the course: the end of the story (0x723f13, 0x723f95).
+             *
+             * @param colour The colour, with its opacity. Nothing is drawn when it is not opaque at all.
+             */
+            void SetFade(const Ogre::ColourValue& colour);
+
         private:
 
             /** A material of the sky that is drawn behind everything. */
@@ -112,6 +119,8 @@ namespace VGears{
             Settings settings_;
             Ogre::ManualObject* bands_ = nullptr;
             Ogre::ManualObject* panorama_ = nullptr;
+            Ogre::ManualObject* fade_ = nullptr;
+            std::string fade_material_;
             Ogre::SceneNode* node_ = nullptr;
             std::string resource_group_;
             std::string colour_material_;

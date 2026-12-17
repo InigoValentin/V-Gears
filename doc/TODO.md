@@ -601,8 +601,12 @@ and the pause menus (the autopilot only checks that they run). Missing:
   the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
 - The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
   chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
-- The end of the story (0x71a708, 0x71a855): ff7.exe fades with the rider still moving, ours ends at once. Whatever
-  the story sets after the race has not been found (no variables or GP are written by the snowboard code).
+- The end of the story is done (0x71a855, 0x71a924, 0x71aa0b: the rider jumps in the last rows of the last block, goes
+  off the end of the course lifted by a force, and after 60 frames the picture goes white and then black), but the
+  numbers of the fade were only checked by the headless ride and one run in the game with the end forced, and ff7.exe
+  may draw the texts over the white or not. The camera of the end (0x71a708 moves the block of the camera) is not
+  done. Whatever the story sets after the race has not been found (no variables or GP are written by the snowboard
+  code).
 - The objects whose trigger distance is not the same on every side (732c6c, only when fast), the random hopping
   (72dcbb, loops a 49-frame sample) and the walking animals (72b8a5, 72c073, 72c349, 72c8be, 72cb94): no course uses
   the animals. The objects that break into pieces record the pieces the exe makes while one track plays, no more.

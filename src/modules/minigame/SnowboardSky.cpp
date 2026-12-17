@@ -107,6 +107,24 @@ namespace VGears{
         settings_ = settings;
         resource_group_ = resource_group;
         colour_material_ = BackgroundMaterial(COLOUR_MATERIAL, resource_group);
+        fade_material_ = "";
+        {
+            const std::string name = std::string(COLOUR_MATERIAL) + "/fade";
+            Ogre::MaterialManager& materials = Ogre::MaterialManager::getSingleton();
+            if (!materials.resourceExists(name, resource_group)){
+                Ogre::MaterialPtr original = materials.getByName(COLOUR_MATERIAL, resource_group);
+                if (original){
+                    Ogre::MaterialPtr copy = original->clone(name);
+                    copy->setDepthCheckEnabled(false);
+                    copy->setDepthWriteEnabled(false);
+                    copy->setCullingMode(Ogre::CULL_NONE);
+                    copy->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+                    created_materials_.push_back(name);
+                    fade_material_ = name;
+                }
+            }
+            else fade_material_ = name;
+        }
         panorama_materials_.clear();
         for (const std::string& texture : settings.panorama)
             panorama_materials_.push_back(BackgroundMaterial(MATERIAL_PREFIX + texture, resource_group));
@@ -114,10 +132,13 @@ namespace VGears{
         node_ = scene->getRootSceneNode()->createChildSceneNode("SnowboardSky");
         bands_ = scene->createManualObject("SnowboardSkyBands");
         panorama_ = scene->createManualObject("SnowboardSkyPanorama");
+        fade_ = scene->createManualObject("SnowboardSkyFade");
         // The bands behind the panorama, and both behind the course.
         bands_->setRenderQueueGroup(Ogre::RENDER_QUEUE_BACKGROUND);
         panorama_->setRenderQueueGroup(Ogre::RENDER_QUEUE_SKIES_EARLY);
-        for (Ogre::ManualObject* object : {bands_, panorama_}){
+        // The fade of the end is over everything but the interface.
+        fade_->setRenderQueueGroup(Ogre::RENDER_QUEUE_9);
+        for (Ogre::ManualObject* object : {bands_, panorama_, fade_}){
             object->setUseIdentityProjection(true);
             object->setUseIdentityView(true);
             object->setDynamic(true);
@@ -133,6 +154,8 @@ namespace VGears{
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         scene->destroyManualObject(bands_);
         scene->destroyManualObject(panorama_);
+        scene->destroyManualObject(fade_);
+        fade_ = nullptr;
         scene->destroySceneNode(node_);
         bands_ = nullptr;
         panorama_ = nullptr;
@@ -142,6 +165,21 @@ namespace VGears{
             Ogre::MaterialManager::getSingleton().remove(name, resource_group_);
         created_materials_.clear();
         CameraManager::getSingleton().getViewport()->setBackgroundColour(viewport_colour_);
+    }
+
+    void SnowboardSky::SetFade(const Ogre::ColourValue& colour){
+        if (node_ == nullptr || fade_ == nullptr) return;
+        fade_->clear();
+        if (colour.a <= 0 || fade_material_.empty()) return;
+        fade_->begin(fade_material_, Ogre::RenderOperation::OT_TRIANGLE_LIST, resource_group_);
+        const float corners[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
+        for (const auto& corner : corners){
+            fade_->position(corner[0], corner[1], 0);
+            fade_->colour(colour);
+        }
+        fade_->quad(0, 3, 2, 1);
+        fade_->end();
+        fade_->setBoundingBox(Ogre::AxisAlignedBox::BOX_INFINITE);
     }
 
     void SnowboardSky::Update(const Ogre::Vector3& direction){
