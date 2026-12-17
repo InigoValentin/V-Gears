@@ -231,6 +231,8 @@ namespace SnowboardExe{
             {"camera_pitch_step", 0x71f99a, BYTE},
             {"camera_height", 0x71f9d8, FLOAT},
             {"camera_distance", 0x71f9df, FLOAT},
+            // The projection of the screen (call 0x67c37e at 0x71910f): the field of view in degrees.
+            {"camera_fov", 0x71910b, FLOAT},
             {"camera_start_yaw", 0x71c32b, FLOAT},
             {"camera_rider_lift", 0x71f668, BYTE},
             {"start_state", 0x71974a, BYTE},

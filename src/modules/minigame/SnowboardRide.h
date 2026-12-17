@@ -50,7 +50,7 @@
     X(tilt_x_shift) X(tilt_z_shift) X(tilt_air) X(camera_follow_speed) X(camera_clamp) \
     X(camera_rate_shift) X(camera_rate_min) X(camera_jump_pitch) X(camera_air) X(camera_air_pitch) \
     X(camera_slope_pitch) X(camera_pitch_offset) X(camera_pitch_step) X(camera_height) \
-    X(camera_distance) X(camera_start_yaw) X(camera_rider_lift) X(start_state) X(jump_speed) \
+    X(camera_distance) X(camera_fov) X(camera_start_yaw) X(camera_rider_lift) X(start_state) X(jump_speed) \
     X(goal_coast_state) X(goal_stop_state) X(turnaround_slow) X(turnaround_step) X(turnaround_max) \
     X(turnaround_window) X(turnaround_back) X(intro_length) X(intro_fade) X(intro_shift) X(intro_pitch_mul) \
     X(intro_pitch_sub) X(intro_yaw_shift) X(intro_yaw_base) X(intro_height_shift) X(intro_height_base) \
@@ -230,6 +230,12 @@ namespace VGears{
             Ogre::Vector3 GetCameraTarget() const{return camera_target_;}
             Ogre::Matrix3 GetCameraTurn() const;
             Ogre::Vector3 GetCameraOffset() const;
+
+            /**
+             * Retrieves the field of view of the camera, up and down, in degrees (0x71910a), or 0 if the data has none
+             * (installed by an older version).
+             */
+            float GetCameraFov() const{return constants_.camera_fov;}
             /** Where the camera is. */
             Ogre::Vector3 GetCameraPosition() const;
 

@@ -141,8 +141,10 @@ namespace VGears{
          *   the excavation of the bone village were never found).
          * - 57: The disk change command of the field scripts (DSKCG) sets the disk of the game, to play the version of
          *   the movies that the original plays from that disk.
+         * - 58: The snowboard minigame reads the field of view of its camera from ff7.exe (it showed the race with the
+         *   one of the field it was started from).
          */
-        const int DATA_VERSION = 57;
+        const int DATA_VERSION = 58;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

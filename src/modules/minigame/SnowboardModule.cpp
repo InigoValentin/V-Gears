@@ -153,7 +153,9 @@ namespace VGears{
         camera_position_ = camera->getPosition();
         camera_orientation_ = camera->getOrientation();
         camera_fov_ = camera->getFOVy();
-        camera->resetFrustumExtents();
+        // The scroll of the field background moves the projection of the camera while the field is there: the
+        // race has to be drawn without it, with the camera it sets in each frame.
+        CameraManager::getSingleton().SetMovieCamera(camera_position_, camera_orientation_, camera_fov_);
         far_clip_ = camera->getFarClipDistance();
         camera->setFarClipDistance(FAR_CLIP);
         near_clip_ = camera->getNearClipDistance();
@@ -181,6 +183,8 @@ namespace VGears{
         camera->setFOVy(camera_fov_);
         camera->setFarClipDistance(far_clip_);
         camera->setNearClipDistance(near_clip_);
+        // The camera of the field, with its scroll.
+        CameraManager::getSingleton().EndMovieCamera();
         sky_.Destroy();
         DestroyScene();
     }
@@ -487,6 +491,11 @@ namespace VGears{
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
         camera->setPosition(SnowboardCourse::ToEngine(ride_.GetCameraPosition()));
         camera->setOrientation(Ogre::Quaternion(right, up, - ahead));
+        // The camera is the one of the field, that the race was started from: its field of view and the part of the
+        // picture that the scroll of the field shows are not the ones of the race, and the field can change them
+        // while the race goes on (the shake, a scroll that was not over).
+        camera->resetFrustumExtents();
+        if (ride_.GetCameraFov() > 0) camera->setFOVy(Ogre::Radian(Ogre::Degree(ride_.GetCameraFov())));
         sky_.Update(ahead);
     }
 
