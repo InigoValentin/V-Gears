@@ -27,6 +27,7 @@
 #include "engine/entity/EntityManager.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
+#include "engine/Timer.h"
 #include "modules/minigame/SnowboardModule.h"
 
 template<> VGears::SnowboardModule* Ogre::Singleton<VGears::SnowboardModule>::msSingleton = nullptr;
@@ -509,12 +510,15 @@ namespace VGears{
         if (riding_){
             if (!EntityManager::getSingleton().IsPaused() && !paused_){
                 // A long frame (loading) does not skip the ride forward.
-                time_ += std::min(event.timeSinceLastFrame, 0.1f);
+                time_ += ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
                 const float step = 1.0f / SnowboardRide::FRAME_RATE;
                 const uint16_t buttons = ReadButtons();
                 // The time of the race is real time, as ff7.exe takes it (0x723280).
                 if (timing_)
-                    race_time_ = std::min(race_time_ + event.timeSinceLastFrame * 1000.0, double(MAX_RACE_TIME));
+                    race_time_ = std::min(
+                      race_time_ + event.timeSinceLastFrame * ::Timer::getSingleton().GetGameTimeScale() * 1000.0,
+                      double(MAX_RACE_TIME)
+                    );
                 while (time_ >= step && !ride_.IsFinished()){
                     time_ -= step;
                     ride_.Step(buttons);
@@ -546,7 +550,7 @@ namespace VGears{
             return true;
         }
         if (!EntityManager::getSingleton().IsPaused()){
-            rows_ += std::min(event.timeSinceLastFrame, 0.1f) * CAMERA_ROWS_PER_SECOND;
+            rows_ += ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame) * CAMERA_ROWS_PER_SECOND;
             const SnowboardCourse::Track& data = course_.GetTracks()[track_];
             const float length = static_cast<float>(data.placements.size() * BLOCK_ROWS);
             if (rows_ >= length){

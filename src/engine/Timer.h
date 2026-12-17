@@ -103,6 +103,24 @@ class Timer : public Ogre::Singleton<Timer>{
          */
         double GetPlayTime() const;
 
+        /**
+         * The game speed: the one of F3, F4 and F5 (0 when the game is paused).
+         *
+         * @return The multiplier of the time of the game.
+         */
+        float GetGameTimeScale() const;
+
+        /**
+         * The time of a frame for the things that move with their own clock, like the minigames: the real time of the
+         * frame, no longer than a maximum (a frame that took long because it was loading does not skip them forward),
+         * by the game speed.
+         *
+         * @param[in] real_seconds Real time of the frame.
+         * @param[in] maximum Longest real time that counts.
+         * @return The time that passed in the game.
+         */
+        float GetGameFrameTime(const float real_seconds, const float maximum = 0.1f) const;
+
     private:
 
         /**

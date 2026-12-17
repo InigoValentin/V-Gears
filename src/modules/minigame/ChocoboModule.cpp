@@ -26,6 +26,7 @@
 #include "common/Logger.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
+#include "engine/Timer.h"
 #include "modules/minigame/ChocoboModule.h"
 
 template<> VGears::ChocoboModule* Ogre::Singleton<VGears::ChocoboModule>::msSingleton = nullptr;
@@ -456,7 +457,7 @@ namespace VGears{
     bool ChocoboModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_) return true;
         if (preview_){
-            for (Ogre::AnimationState* state : preview_animations_) state->addTime(event.timeSinceLastFrame);
+            for (Ogre::AnimationState* state : preview_animations_) state->addTime(event.timeSinceLastFrame * ::Timer::getSingleton().GetGameTimeScale());
             return true;
         }
         if (race_){
@@ -469,18 +470,18 @@ namespace VGears{
             buttons.accelerate = input.IsGameEventPressed("EXTRA");
             buttons.brake = input.IsGameEventPressed("CANCEL");
             buttons.turbo = input.IsGameEventPressed("CONFIRM");
-            race_time_ += std::min(event.timeSinceLastFrame, 0.1f);
+            race_time_ += ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
             const float tick = 1.0f / ChocoboRace::TICKS_PER_SECOND;
             while (race_time_ >= tick){
                 race_time_ -= tick;
                 ++ clock_;
                 if (!frozen_) race_->Tick(buttons);
             }
-            frame_seconds_ = std::min(event.timeSinceLastFrame, 0.1f);
+            frame_seconds_ = ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
             UpdateRace();
             return true;
         }
-        position_ += std::min(event.timeSinceLastFrame, 0.1f) * GUIDES_PER_SECOND;
+        position_ += ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame) * GUIDES_PER_SECOND;
         UpdateCamera();
         return true;
     }
