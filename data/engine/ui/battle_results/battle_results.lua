@@ -173,9 +173,17 @@ UiContainer.BattleResults = {
                 local materia = popup.type ~= nil
                 ui_manager:get_widget(path .. ".Icon"):set_visible(materia)
                 ui_manager:get_widget(path .. ".Stars"):set_visible(materia)
-                ui_manager:get_widget(path .. ".Text"):set_x(0, materia and 28 or 10)
+                -- A materia has two lines, its name and what happened to it, and under it the icon and the stars. A
+                -- technique that is learned has one.
+                local window = ui_manager:get_widget(path)
+                window:set_height(materia and 46 or 24)
+                window:set_y(100, materia and -47 or -25)
+                ui_manager:get_widget(path .. ".Text"):set_x(0, 10)
                 ui_manager:get_widget(path .. ".Text"):set_text(popup.text)
                 if materia then
+                    ui_manager:get_widget(path .. ".Icon"):set_y(0, 25)
+                    ui_manager:get_widget(path .. ".Stars"):set_x(0, 28)
+                    ui_manager:get_widget(path .. ".Stars"):set_y(0, 25)
                     ui_manager:get_widget(path .. ".Icon"):set_image("icons/materia_" .. tostring(popup.type) .. ".png")
                     for star = 1, 5 do
                         local sprite = ui_manager:get_widget(path .. ".Stars.Star" .. tostring(star))
