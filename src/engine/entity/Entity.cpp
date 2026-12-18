@@ -522,6 +522,7 @@ void Entity::SetLinear(
     linear_start_ = GetPosition();
     linear_end_ = end;
     linear_dest_triangle_ = dest_triangle;
+    linear_start_triangle_ = move_triangle_id_;
     script_triangle_ = -1;
     // Linear animation.
     animation_auto_play_ = false;
@@ -530,10 +531,14 @@ void Entity::SetLinear(
     move_triangle_id_ = -1;
 }
 
-void Entity::UnsetLinear(){
+void Entity::UnsetLinear(const bool at_start){
     state_ = Entity::NONE;
-    move_triangle_id_ = linear_dest_triangle_; // Set for NPCs. Playable can end up in two places.
-    script_triangle_ = linear_dest_triangle_;
+    // Set for NPCs. Playable can end up in two places. A ladder that was climbed back to its start
+    // leaves the entity where it was: the scripts tell the two ends apart by the triangle.
+    const int triangle = (at_start && linear_start_triangle_ >= 0)
+      ? linear_start_triangle_ : linear_dest_triangle_;
+    move_triangle_id_ = triangle;
+    script_triangle_ = triangle;
     linear_arrived_ = true;
     animation_auto_play_ = true;
     PlayAnimation(animation_default_, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
