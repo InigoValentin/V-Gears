@@ -13,17 +13,33 @@
  * GNU General Public License for more details.
  */
 
+#include <boost/algorithm/string/erase.hpp>
 #include <boost/algorithm/string/replace.hpp>
 #include "installer/extractors/KernelTextList.h"
 #include "installer/tables/Characters.h"
 
 KernelTextList::KernelTextList(const File& section): section_(section){}
 
+namespace{
+
+    /**
+     * Gets the text of a character code: the character of the table of English characters, or the one of the
+     * extra characters of the font (like the dot of "A·M Cannon") if the table has none.
+     */
+    std::string CharacterText(const u8 code){
+        if (ENGLISH_CHARS[code] != 0 || code == 0x00) return std::string(1, static_cast<char>(ENGLISH_CHARS[code]));
+        const auto extra = ENGLISH_EXTRA_CHARS.find(code);
+        return extra != ENGLISH_EXTRA_CHARS.end() ? std::string(extra->second) : std::string(1, '\0');
+    }
+}
+
 std::string KernelTextList::NextName(){
     std::string text;
     int offset = section_.readU16LE();
     for (u8 ch = section_.GetU8(offset); ch != 0xFF; ch = section_.GetU8(++ offset))
-        text += ENGLISH_CHARS[ch];
+        text += CharacterText(ch);
+    // The codes with no character leave no trace, a NUL in the middle of a name would cut it for the scripts.
+    boost::erase_all(text, std::string(1, '\0'));
     boost::replace_all(text, "\"", "'");
     return text;
 }
@@ -33,7 +49,7 @@ std::string KernelTextList::NextDescription(){
     int offset = section_.readU16LE();
     for (u8 ch = section_.GetU8(offset); ch != 0xFF; ch = section_.GetU8(++ offset)){
         if (ch != 0xF9){
-            text += ENGLISH_CHARS[ch];
+            text += CharacterText(ch);
             continue;
         }
         // The next byte (in bits, aaoooooo) tells to copy some bytes from before this one: their
@@ -41,9 +57,11 @@ std::string KernelTextList::NextDescription(){
         const u8 reference = section_.GetU8(offset + 1);
         const int size = (reference >> 6) * 2 + 4;
         const int start = offset - 1 - (reference & 63);
-        for (int c = 0; c < size; c ++) text += ENGLISH_CHARS[section_.GetU8(start + c)];
+        for (int c = 0; c < size; c ++) text += CharacterText(section_.GetU8(start + c));
         offset ++;
     }
+    // The codes with no character leave no trace, a NUL in the middle of a name would cut it for the scripts.
+    boost::erase_all(text, std::string(1, '\0'));
     boost::replace_all(text, "\"", "'");
     return text;
 }
