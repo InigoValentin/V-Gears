@@ -5091,18 +5091,27 @@ UiContainer.BattleUi = {
             give_exp(self.party[i].character, math.floor(exp * ((self.party[i].independent or {}).exp_plus or 1)))
             -- AP goes to the materia equipped in the weapon and armor.
             for _, equip in ipairs({char.weapon, char.armor}) do
-                if equip ~= nil and equip.materia ~= nil then
+                -- The growth rate of the weapon or armor multiplies the AP (0: none, 1: normal, 2: double, 3: triple),
+                -- as in ff7.exe (0x5cace0). Enemy Skill doesn't gain AP.
+                local growth = ((equip ~= nil and Game.Items[equip.id]) or {}).growth
+                if growth ~= 0 and growth ~= 2 and growth ~= 3 then growth = 1 end
+                if equip ~= nil and equip.materia ~= nil and growth > 0 then
                     for m = 0, 7 do
                         local materia = equip.materia[m]
-                        if materia ~= nil and Game.Materia[materia.id] ~= nil then
+                        if materia ~= nil and Game.Materia[materia.id] ~= nil and materia.id ~= Materia.ENEMY_SKILL_ID then
                             local data = Game.Materia[materia.id]
                             local levels = data.levels_ap
                             local max_ap = levels ~= nil and levels[#levels] or nil
                             local level_before = self:materia_level(levels, materia.ap or 0)
-                            materia.ap = (materia.ap or 0) + ap
+                            materia.ap = (materia.ap or 0) + ap * growth
                             -- Mastered materia stops gaining AP.
                             if max_ap ~= nil and materia.ap > max_ap then materia.ap = max_ap end
                             local level = self:materia_level(levels, materia.ap)
+                            -- A materia that grows and gets mastered leaves a new one of its kind, without AP, in the
+                            -- inventory. The ones that have a single level (the master ones, Underwater) don't grow.
+                            if level > level_before and level >= #(levels or {}) and #(levels or {}) > 1 then
+                                Materia.add(materia.id, 0)
+                            end
                             if level > level_before and rows[i] ~= nil then
                                 local max_level = #(levels or {})
                                 table.insert(rows[i].materia, {
