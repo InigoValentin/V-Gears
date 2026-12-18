@@ -347,6 +347,26 @@ void ScriptManager::RunEntityScripts(const size_t entity){
 }
 
 bool ScriptManager::StartScript(const size_t entity, const size_t index){
+    // In the original game a jump to another field stops the script that asked for it, and the field changes before
+    // any other trigger of a line is run. Here the triggers that are already queued would run after the jump was
+    // asked for, so a line whose approach and cross scripts are the same (the ones of the winding tunnel, that count
+    // the screens they go through) would do its work twice.
+    if (script_entity_[entity].type == ENTITY){
+        const std::string& function_name = script_entity_[entity].queue[index].function;
+        if (
+          function_name == "on_approach" || function_name == "on_cross" || function_name == "on_near"
+          || function_name == "on_near_once" || function_name == "on_leave"
+        ){
+            const sol::object changer = GetTableByEntityName(SYSTEM, "MapChanger", lua_state_);
+            if (changer.get_type() == sol::type::table){
+                const sol::object leaving = changer.as<sol::table>()["leaving"];
+                if (leaving.get_type() == sol::type::boolean && leaving.as<bool>() == true){
+                    RemoveEntityScript(script_entity_[entity], index);
+                    return false;
+                }
+            }
+        }
+    }
     LOG_TRIVIAL("[SCRIPT] Start " + CurrentScriptDescription() + ".");
     for (const ScriptId& waiting : script_entity_[entity].queue[index].paused_scripts_start)
         ContinueScriptExecution(waiting);

@@ -285,6 +285,14 @@ Not done:
   were not tested. The last move of record 37 (direction 176, facing 48) is a plain move without turning.
 - The speeds of the vehicles that the player drives were tuned by eye.
 
+## Field: the ladder of rcktin1 gets stuck on the phone
+
+Reported on the phone: climbing the ladder of rcktin1 (the one of the shaft, started with the confirm button at its foot) the character gets stuck, and stands in the idle animation. Not reproduced on the desktop: with the climb direction held, the climb up ends and loads rcktin4, and the arrival from rcktin4 climbs down to the floor (both checked by injecting the held direction into the engine). The ladder is driven by the player (up to climb, down to descend), so it only moves while the direction is held. To compare the desktop and the phone with the same save, and to check whether the touch stick gives the walk up and walk down events at the top and the bottom of the ladder, and the log of the phone (files/logs/v-gears.log) when it happens.
+
+## Field: the hanging Cloud in the scene of the crater (trnad_52)
+
+Reported on the phone: in the scene with the line "Sephiroth... So we finally meet again." there is no Cloud model, and it should be there upside down above the party. The scene puts Cloud about 9 units above the floor and never shows him with a script, so his visibility depends only on the party. Checked on the desktop: with Cloud leading (or no party) the model is drawn upside down at the top as expected; with another leader it is hidden (set_entity_to_character hides a playable character who is not the leader, and ff7.exe does the same in PC, 0x61bc47, which clears the visible byte at +0x62). Not known: who led the party in the save of the report, and whether the original has Cloud in the first slot here. If it does, the leader handling is wrong (Party.leader is independent of the order and of the Order menu); if not, the scene needs Cloud forced visible. To check with a save from just before the scene.
+
 ## Field: black corners of diagonal backgrounds (mds5_3)
 
 In mds5_3 the top-right (and bottom-left) corner of the screen can show black when the player walks
@@ -317,7 +325,12 @@ stops while a movie plays. `MPDSP` hides and shows the picture of the field (0x6
 
 `SBOBJ` and `RESET` are converted: they show and hide the parts of a model, which are numbered in the order of its
 bones (0x64e620). Not tried in the game. ff7.exe hides all the parts first in one field (the map 0x1cd, which seems
-to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe.
+to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe. The operation 7 has no visible effect either: it keeps
+30 bytes in the slot of the model (0xcf2458, 60 bytes per model, shared with other operations), 4 colours and 3 directions
+of lamps, and with a second call it converts them to matrices (0x64e730) in local variables that are dropped, then calls a
+printing function (0x6846b8). Nothing else reads them. Only the rolling stones of the temple (the three stone entities of
+kuro_3) use it, repeating it every frame. It is left as a no-op; the lighting of the models is a different matter (see
+the notes about the lights of the models).
 
 ## Field: tinted models
 
@@ -596,8 +609,12 @@ and the pause menus (the autopilot only checks that they run). Missing:
   the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
 - The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
   chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
-- The end of the story (0x71a708, 0x71a855): ff7.exe fades with the rider still moving, ours ends at once. Whatever
-  the story sets after the race has not been found (no variables or GP are written by the snowboard code).
+- The end of the story is done (0x71a855, 0x71a924, 0x71aa0b: the rider jumps in the last rows of the last block, goes
+  off the end of the course lifted by a force, and after 60 frames the picture goes white and then black), but the
+  numbers of the fade were only checked by the headless ride and one run in the game with the end forced, and ff7.exe
+  may draw the texts over the white or not. The camera of the end (0x71a708 moves the block of the camera) is not
+  done. Whatever the story sets after the race has not been found (no variables or GP are written by the snowboard
+  code).
 - The objects whose trigger distance is not the same on every side (732c6c, only when fast), the random hopping
   (72dcbb, loops a 49-frame sample) and the walking animals (72b8a5, 72c073, 72c349, 72c8be, 72cb94): no course uses
   the animals. The objects that break into pieces record the pieces the exe makes while one track plays, no more.

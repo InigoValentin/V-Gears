@@ -247,6 +247,11 @@ namespace VGears{
         if (!ready_) return;
         random_.seed(seed);
         finished_ = false;
+        track_end_ = false;
+        end_started_ = false;
+        end_grey_ = false;
+        end_frames_ = 0;
+        end_fade_ = 0;
         goal_ = false;
         stopped_ = false;
         held_ = 0;
@@ -319,11 +324,28 @@ namespace VGears{
 
     void SnowboardRide::Step(const uint16_t buttons){
         if (!ready_ || finished_) return;
-        if (goal_ && !stopped_) Coast();
+        if (end_grey_){
+            // 0x71aa0b: the rider stays where it is while the picture goes from white to black.
+            end_fade_ -= static_cast<int>(constants_.end_fade_out);
+            if (end_fade_ <= 0){
+                end_fade_ = 0;
+                finished_ = true;
+            }
+            return;
+        }
+        if (!story_ && goal_ && !stopped_) Coast();
         // After the goal, the buttons do nothing.
-        const uint16_t taken = goal_ ? 0 : buttons;
-        pressed_ = taken & ~held_;
+        uint16_t taken = goal_ ? 0 : buttons;
+        if (end_started_){
+            // 0x71a924: the force that lifts the rider off the end of the course, and the jump button held while
+            // it jumps.
+            velocity_.y -= constants_.end_lift;
+            taken = (state_ >= JUMP && state_ <= BIG_JUMP) ? CROSS : 0;
+        }
+        pressed_ = end_started_ ? 0 : taken & ~held_;
         held_ = taken;
+        // The frame that reaches the goal is a frame of the race; the ones after it are the frames of the end.
+        const bool after_goal = goal_;
         ++ step_count_;
         if (intro_ < constants_.intro_length) ++ intro_;
         // 0x71a426: the position at the start of the frame is kept for the bounces and the objects.
@@ -335,12 +357,33 @@ namespace VGears{
         PlayerUpdate();
         SmoothTilt();
         RunState();
-        if (BlockFlags(track_, block_) & BLOCK_GOAL){
-            // The story ends at its goal (0x71a708). In the Gold Saucer, the rider stops after it (0x71a426).
-            if (story_) finished_ = true;
-            else goal_ = true;
+        // After the goal the buttons do nothing. In the story the rider goes on down the course (0x71a855) and
+        // goes off the end of it; in the Gold Saucer it stops (0x71a426).
+        if (BlockFlags(track_, block_) & BLOCK_GOAL) goal_ = true;
+        if (story_ && after_goal) StepEnd();
+        if (!story_ && goal_ && state_ == static_cast<int>(constants_.goal_stop_state)) stopped_ = true;
+    }
+
+    void SnowboardRide::StepEnd(){
+        if (end_started_){
+            // 0x71a924: after some frames, the picture goes white by steps, and then it goes to black.
+            ++ end_frames_;
+            if (end_frames_ > static_cast<int>(constants_.end_wait)){
+                end_fade_ += static_cast<int>(constants_.end_fade_in);
+                if (end_fade_ >= static_cast<int>(constants_.end_fade_limit)) end_grey_ = true;
+            }
+            return;
         }
-        if (goal_ && state_ == static_cast<int>(constants_.goal_stop_state)) stopped_ = true;
+        // 0x71a855: in the last rows of the last block, the rider jumps.
+        const int last = static_cast<int>(course_->GetTracks()[track_].placements.size()) - 1;
+        if (block_ == last && cell_ >= static_cast<int>(constants_.end_jump_cell)){
+            if (state_ == 1 || (state_ > 0x10 && state_ <= 0x12)) SetState(static_cast<int>(constants_.end_jump_state));
+        }
+        if (track_end_){
+            end_started_ = true;
+            end_frames_ = 0;
+            end_fade_ = 0;
+        }
     }
 
     void SnowboardRide::Coast(){
@@ -398,7 +441,6 @@ namespace VGears{
         UpdateNormal();
         MoveHorizontally();
         Track();
-        if (finished_) return;
         UpdateCurve();
         UpdateCameraTarget();
         UpdateCamera();
@@ -512,7 +554,8 @@ namespace VGears{
         ++ tracking.block;
         if (tracking.block >= static_cast<int>(course_->GetTracks()[tracking.track].placements.size())){
             if (!story_) return TRACK_END;
-            finished_ = true;
+            // 0x71df59: the rider goes on, off the end of the course.
+            track_end_ = true;
             return TRACK_IN;
         }
         Local(tracking);
@@ -594,6 +637,8 @@ namespace VGears{
     }
 
     void SnowboardRide::Track(){
+        // Past the end of the course of the story there is nothing to track (0x71aa69).
+        if (track_end_) return;
         // 0x71d7fb: positions are whole numbers of 4096ths, and the rider goes back where it was the frame
         // before when it can't go on.
         Tracking tracking;
@@ -740,6 +785,11 @@ namespace VGears{
     }
 
     void SnowboardRide::UpdateGround(){
+        // Past the end of the course of the story there is no ground (0x71ac72: 2^31).
+        if (track_end_){
+            ground_ = 2147483648.0f;
+            return;
+        }
         // 0x71e78e: the height of the plane of the triangle under the rider. The first row of a block is as
         // high as the last row of the block before it.
         if (cell_ < 0) return;

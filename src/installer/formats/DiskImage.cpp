@@ -128,7 +128,8 @@ bool DiskImage::extractVideos(
   const std::string& output_dir, const std::function<void(float)>& progress,
   const std::function<void(const std::string&)>& log, int* extracted, int* skipped
 ){
-    DiskVideoExtractor extractor(path, progress, log);
+    const int disk_number = disk == DISK_1 ? 1 : disk == DISK_2 ? 2 : disk == DISK_3 ? 3 : 0;
+    DiskVideoExtractor extractor(path, progress, log, disk_number);
     const bool ok = extractor.Extract(output_dir + "video/");
     if (extracted) *extracted = extractor.Extracted();
     if (skipped) *skipped = extractor.Skipped();

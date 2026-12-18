@@ -68,6 +68,28 @@ template<> VGears::Application* Ogre::Singleton<VGears::Application>::msSingleto
 namespace VGears{
 
     namespace bfs = boost::filesystem;
+
+    namespace{
+
+        /**
+         * Keeps out of the log what Ogre says about every resource script it parses and every group it initialises
+         * (thousands of lines on each start), that says nothing about how the game runs.
+         */
+        class ResourceChatterFilter : public Ogre::LogListener{
+            public:
+                void messageLogged(
+                  const Ogre::String& message, Ogre::LogMessageLevel, bool, const Ogre::String&, bool& skip
+                ) override{
+                    if (
+                      message.compare(0, 15, "Parsing script ") == 0
+                      || message.compare(0, 19, "Parsing scripts for") == 0
+                      || message.compare(0, 24, "Finished parsing scripts") == 0
+                      || message.compare(0, 22, "Creating resources for") == 0
+                      || message == "All done"
+                    ) skip = true;
+                }
+        } resource_chatter_filter;
+    }
     namespace bpo = boost::program_options;
     typedef Ogre::ConfigFile::SettingsMultiMap SettingsMultiMap;
 
@@ -123,6 +145,7 @@ namespace VGears{
         );
         assert(default_log);
         default_log->setLogDetail(Ogre::LL_BOREME);
+        default_log->addListener(&resource_chatter_filter);
 
 #ifdef __ANDROID__
         // There is no configuration dialog: the only render system is OpenGL ES, and the window is the one of the
@@ -181,6 +204,7 @@ namespace VGears{
         loadPlugins(true);
         _overlay_system = std::make_unique<Ogre::OverlaySystem>();
         Ogre::LogManager::getSingleton().getDefaultLog()->setLogDetail(Ogre::LL_BOREME);
+        Ogre::LogManager::getSingleton().getDefaultLog()->addListener(&resource_chatter_filter);
         // Without a render system nobody creates the hardware buffer manager, and meshes need one.
         _buffer_manager = std::make_unique<Ogre::DefaultHardwareBufferManager>();
         // What Ogre::Root::initialise and the render system do, except what needs a graphics driver: the

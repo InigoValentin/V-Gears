@@ -37,12 +37,13 @@
 #include "Version.h"
 
 /**
- * Prints to the game console.
+ * Prints to the game console and to the log (the standard output goes nowhere on Android).
  *
  * @param[in] text The text to be printed.
  */
 void ScriptPrint(const char* text){
     std::cout << "[SCRIPT] " << text << std::endl;
+    Ogre::LogManager::getSingleton().logMessage(Ogre::String("[SCRIPT] ") + text);
     Console::getSingleton().AddTextToOutput(text);
 }
 
@@ -117,7 +118,10 @@ void ScriptManager::InitBinds(){
     // Individual entity commands.
     lua.new_usertype<Entity>(
       "Entity",
-      "set_position", &Entity::ScriptSetPosition,
+      "set_position", sol::overload(
+        sol::resolve<void(const float, const float, const float)>(&Entity::ScriptSetPosition),
+        sol::resolve<void(const float, const float, const float, const int)>(&Entity::ScriptSetPosition)
+      ),
       "set_position_xy", &Entity::ScriptSetPositionXY,
       "move_by", &Entity::ScriptMoveBy,
       "get_position", &Entity::ScriptGetPosition,
@@ -192,6 +196,8 @@ void ScriptManager::InitBinds(){
       "get_animation_name", &Entity::GetAnimationName,
       "play_animation_index", &Entity::ScriptPlayAnimationIndex,
       "set_default_animation", &Entity::ScriptSetDefaultAnimation,
+      "play_animation_keep", &Entity::ScriptPlayAnimationKeep,
+      "get_animation_time", &Entity::GetAnimationTime,
       "set_stand_animation", &Entity::ScriptSetStandAnimation,
       "set_walk_animation", &Entity::ScriptSetWalkAnimation,
       "set_run_animation", &Entity::ScriptSetRunAnimation,
@@ -444,6 +450,7 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<MoviePlayer>(
       "MoviePlayer",
       "set", &MoviePlayer::ScriptSet,
+      "set_disk", &MoviePlayer::ScriptSetDisk,
       "stop", &MoviePlayer::ScriptStop,
       "set_lock", &MoviePlayer::ScriptSetLock,
       "use_movie_camera", &MoviePlayer::ScriptUseMovieCamera,

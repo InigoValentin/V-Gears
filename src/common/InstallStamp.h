@@ -132,8 +132,21 @@ namespace VGears{
          *   for the whole polygon.
          * - 52: The tracks of the chocobo race have the objects of their scenery (images that face the camera).
          * - 53: The short track of the chocobo race has its scenery too.
+         * - 54: The party opcode of the field scripts keeps the members it doesn't name (a script that sets the first two
+         *   members of the party no longer removes the third).
+         * - 55: The animation command of the field scripts that sets the default animation goes on with the animation
+         *   that the model already shows, as the original does (the rolling stones kept the phase of their rotation).
+         * - 56: The position command of the field scripts (XYZI) keeps the walkmesh triangle that the script gives, so the
+         *   scripts that ask for the triangle of an entity that has not moved get the one of the original (the spots of
+         *   the excavation of the bone village were never found).
+         * - 57: The disk change command of the field scripts (DSKCG) sets the disk of the game, to play the version of
+         *   the movies that the original plays from that disk.
+         * - 58: The snowboard minigame reads the field of view of its camera from ff7.exe (it showed the race with the
+         *   one of the field it was started from).
+         * - 59: The snowboard minigame reads from ff7.exe the numbers of the end of the story (the jump off the end of
+         *   the course, the lift, the wait and the fade to white and to black).
          */
-        const int DATA_VERSION = 53;
+        const int DATA_VERSION = 59;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

@@ -38,6 +38,7 @@ save_game = function(slot, force)
     savemap_manager:set_party(Party[1] or -1, Party[2] or -1, Party[3] or -1)
     -- The leader of the field is not always the first member of the party.
     savemap_manager:set_setting("field_leader", Party.get_leader() or -1)
+    savemap_manager:set_setting("disk", Disk)
     for i = 1, MAX_INVENTORY_SLOTS do
         if Inventory[i] ~= nil then
             savemap_manager:set_item(i - 1, Inventory[i].item, Inventory[i].quantity)
@@ -247,6 +248,8 @@ load_game = function(slot)
         local leader = savemap_manager:get_slot_setting(slot, "field_leader")
         if leader >= 0 then Party.leader = leader end
     end
+    -- The disk that the game was in, for the videos. The games saved before it was saved are in the first one.
+    set_disk(savemap_manager:is_slot_setting_set(slot, "disk") and savemap_manager:get_slot_setting(slot, "disk") or 1)
     -- The battles and dialogs read the party from the text manager.
     export_party_members()
     -- The inventory and the materia are 1-based in the game, and 0-based in the savemap.
@@ -292,7 +295,9 @@ load_game = function(slot)
         end
     end
     for id = 0, MAX_KEY_SLOTS do
-        Inventory.key[id] = savemap_manager:get_slot_key_item(slot, key_item_slot(id))
+        -- The banks, already loaded, hold the key items: the saved ones are only added to them
+        -- (the savegames made before the key items were bits had them here).
+        if savemap_manager:get_slot_key_item(slot, key_item_slot(id)) then Inventory.key[id] = true end
     end
     load_characters(slot)
     export_character_names()

@@ -94,6 +94,9 @@ void EntityTriggers::CheckLines(
   Entity* entity, const Ogre::Vector3& position, const std::vector<EntityTrigger*>& lines
 ){
     bool is_moving = true;
+    // The end of a ladder leaves the player standing on the line of the top (the choice of ways of the
+    // cliffs), which has to start as if the player had walked to it, whatever way the player faces.
+    const bool arrived = entity->ConsumeLinearArrival();
     if (
       std::fabs(entity->GetPosition().x - position.x) < 0.005f
       && std::fabs(entity->GetPosition().y - position.y) < 0.005f
@@ -101,6 +104,7 @@ void EntityTriggers::CheckLines(
     ){
         is_moving = false;
     }
+    if (arrived) is_moving = true;
 
     for (unsigned int i = 0; i < lines.size(); ++ i){
         ScriptEntity* trigger = ScriptManager::getSingleton().GetScriptEntityByName(
@@ -130,7 +134,7 @@ void EntityTriggers::CheckLines(
             // while the entity is manually moving, and only if not already triggered.
             if (
               square_dist != -1 && square_dist <= solid_radius * solid_radius
-              && angle < Ogre::Degree(180) && angle > Ogre::Degree(0)
+              && ((angle < Ogre::Degree(180) && angle > Ogre::Degree(0)) || arrived)
               && lines[i]->CheckApproached() == false
               && is_moving
             ){

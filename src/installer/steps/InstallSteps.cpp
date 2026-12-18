@@ -17,6 +17,7 @@
 #include <iostream>
 #include <boost/filesystem.hpp>
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
 #include <QtCore/QFile>
@@ -32,6 +33,7 @@
 #include "InstallLog.h"
 #include "InstallSteps.h"
 #include "installer/extractors/MovieCamera.h"
+#include "installer/steps/VideoFiles.h"
 
 #ifndef VGEARS_INSTALLER_VERSION
 #define VGEARS_INSTALLER_VERSION "unknown"
@@ -311,12 +313,16 @@ namespace InstallSteps{
         for (const QString& file : directory.entryList({"*.avi"}, QDir::Files)){
             const std::string name = QFileInfo(file).completeBaseName().toStdString();
             const std::string destination = video_dir + name;
-            if (QFileInfo::exists(QString::fromStdString(destination + "/movie.xml"))) continue;
+            // A video that was converted from another version (the disks have some of them different, and the last
+            // one copied has the name) is converted again.
+            const QFileInfo converted(QString::fromStdString(destination + "/movie.xml"));
+            if (converted.exists() && converted.lastModified() >= QFileInfo(directory.filePath(file)).lastModified())
+                continue;
             InstallLog::Get().Add("Converting " + name + ".avi...");
             std::string error;
             if (ExternalTools::ConvertMovie(
                   ffmpeg.path, video_dir + file.toStdString(), destination, name,
-                  MovieCamera::LoadCamera(video_dir + "moviecam.lgp", name), &error
+                  MovieCamera::LoadCamera(video_dir + "moviecam.lgp", VideoFiles::WithoutDisk(name)), &error
                 ))
                 InstallLog::Get().Add("Converted " + name);
             else InstallLog::Get().Add("[WARNING] Could not convert " + name + ": " + error);

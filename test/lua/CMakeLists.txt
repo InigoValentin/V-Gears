@@ -11,6 +11,7 @@ set(VGEARS_LUA_SPECS
     specs/menu_helpers.lua
     specs/field_map_change.lua
     specs/bank_bits.lua
+    specs/field_party.lua
     specs/character_abilities.lua
     specs/battle_ai_lists.lua
     specs/battle_calculation.lua

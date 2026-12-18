@@ -27,6 +27,7 @@
 #include "engine/entity/EntityManager.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
+#include "engine/Timer.h"
 #include "modules/minigame/SnowboardModule.h"
 
 template<> VGears::SnowboardModule* Ogre::Singleton<VGears::SnowboardModule>::msSingleton = nullptr;
@@ -153,7 +154,9 @@ namespace VGears{
         camera_position_ = camera->getPosition();
         camera_orientation_ = camera->getOrientation();
         camera_fov_ = camera->getFOVy();
-        camera->resetFrustumExtents();
+        // The scroll of the field background moves the projection of the camera while the field is there: the
+        // race has to be drawn without it, with the camera it sets in each frame.
+        CameraManager::getSingleton().SetMovieCamera(camera_position_, camera_orientation_, camera_fov_);
         far_clip_ = camera->getFarClipDistance();
         camera->setFarClipDistance(FAR_CLIP);
         near_clip_ = camera->getNearClipDistance();
@@ -181,6 +184,8 @@ namespace VGears{
         camera->setFOVy(camera_fov_);
         camera->setFarClipDistance(far_clip_);
         camera->setNearClipDistance(near_clip_);
+        // The camera of the field, with its scroll.
+        CameraManager::getSingleton().EndMovieCamera();
         sky_.Destroy();
         DestroyScene();
     }
@@ -487,7 +492,17 @@ namespace VGears{
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
         camera->setPosition(SnowboardCourse::ToEngine(ride_.GetCameraPosition()));
         camera->setOrientation(Ogre::Quaternion(right, up, - ahead));
+        // The camera is the one of the field, that the race was started from: its field of view and the part of the
+        // picture that the scroll of the field shows are not the ones of the race, and the field can change them
+        // while the race goes on (the shake, a scroll that was not over).
+        camera->resetFrustumExtents();
+        if (ride_.GetCameraFov() > 0) camera->setFOVy(Ogre::Radian(Ogre::Degree(ride_.GetCameraFov())));
         sky_.Update(ahead);
+        // The end of the story: the picture goes white, and then from white to black.
+        const float fade = ride_.GetEndFade() / 255.0f;
+        sky_.SetFade(
+          ride_.IsEndFadeGrey() ? Ogre::ColourValue(fade, fade, fade, 1.0f) : Ogre::ColourValue(1.0f, 1.0f, 1.0f, fade)
+        );
     }
 
     bool SnowboardModule::frameStarted(const Ogre::FrameEvent& event){
@@ -495,12 +510,15 @@ namespace VGears{
         if (riding_){
             if (!EntityManager::getSingleton().IsPaused() && !paused_){
                 // A long frame (loading) does not skip the ride forward.
-                time_ += std::min(event.timeSinceLastFrame, 0.1f);
+                time_ += ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
                 const float step = 1.0f / SnowboardRide::FRAME_RATE;
                 const uint16_t buttons = ReadButtons();
                 // The time of the race is real time, as ff7.exe takes it (0x723280).
                 if (timing_)
-                    race_time_ = std::min(race_time_ + event.timeSinceLastFrame * 1000.0, double(MAX_RACE_TIME));
+                    race_time_ = std::min(
+                      race_time_ + event.timeSinceLastFrame * ::Timer::getSingleton().GetGameTimeScale() * 1000.0,
+                      double(MAX_RACE_TIME)
+                    );
                 while (time_ >= step && !ride_.IsFinished()){
                     time_ -= step;
                     ride_.Step(buttons);
@@ -532,7 +550,7 @@ namespace VGears{
             return true;
         }
         if (!EntityManager::getSingleton().IsPaused()){
-            rows_ += std::min(event.timeSinceLastFrame, 0.1f) * CAMERA_ROWS_PER_SECOND;
+            rows_ += ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame) * CAMERA_ROWS_PER_SECOND;
             const SnowboardCourse::Track& data = course_.GetTracks()[track_];
             const float length = static_cast<float>(data.placements.size() * BLOCK_ROWS);
             if (rows_ >= length){

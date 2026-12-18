@@ -189,6 +189,11 @@ export_party_members = function()
         c3 = Party[3]
     end
     text_manager:set_party(c1, c2, c3)
+    -- The field scripts read the party from the variables 9 to 11 of the bank 3, a mirror of the
+    -- members in the savemap that ff7.exe writes (255 is an empty place).
+    Banks[3][9] = c1 < 0 and 255 or c1
+    Banks[3][10] = c2 < 0 and 255 or c2
+    Banks[3][11] = c3 < 0 and 255 or c3
 end
 
 --- Checks if a character is one of the guests of the flashbacks, young Cloud and Sephiroth, whose
@@ -221,6 +226,17 @@ local function is_guest_id(character)
     return character == 9 or character == 10
 end
 
+--- Writes in the log that a script changed the party or the PHS flags, with the field it was in, to find out which
+-- script does it when a character is not where it should be.
+--
+-- @param character ID of the character, or a text for a change of the whole party.
+-- @param change What happened to it, like "shown", "removed from the party" or "set".
+local function log_phs_change(character, change)
+    local changer = System ~= nil and System["MapChanger"] or nil
+    print("PHS: character " .. tostring(character) .. " " .. change .. " in field \""
+      .. tostring(changer ~= nil and changer.current_map_name or "") .. "\"")
+end
+
 --- Sets the current party.
 --
 -- This is what the scripts do (PRTYE and the party selection), so the first character also becomes
@@ -232,6 +248,7 @@ end
 -- @param character3 The third member character ID, can be nil.
 -- @param keep_leader If true, the leader of the field is not changed.
 set_party = function(character1, character2, character3, keep_leader)
+    log_phs_change("party", "set to " .. tostring(character1) .. ", " .. tostring(character2) .. ", " .. tostring(character3))
     Party[1] = character1
     Party[2] = character2
     Party[3] = character3
@@ -244,7 +261,43 @@ set_party = function(character1, character2, character3, keep_leader)
     end
     if not keep_leader then Party.leader = character1 end
     name_young_cloud()
+    export_character_names()
     export_party_members()
+end
+
+--- Sets the party as the PRTYE opcode of the field scripts does (ff7.exe, 0x61c1da).
+--
+-- The characters that the opcode names are moved out of their old places, and the members of the party that it doesn't
+-- name fill the places given as 255, in order. Only 254 is an empty place. So a script that sets the first two members
+-- keeps the third.
+--
+-- @param character1 First member, or 255 to keep a member of the party there, or 254 for no one.
+-- @param character2 Second member, with the same values.
+-- @param character3 Third member, with the same values.
+set_field_party = function(character1, character2, character3)
+    local new = {character1 or 255, character2 or 255, character3 or 255}
+    local old = {Party[1] or 255, Party[2] or 255, Party[3] or 255}
+    for i = 1, 3 do
+        if new[i] ~= 255 then
+            for j = 1, 3 do
+                if old[j] == new[i] then old[j] = 255 end
+            end
+        end
+    end
+    for i = 1, 3 do
+        if old[i] ~= 255 then
+            for j = 1, 3 do
+                if new[j] == 255 then
+                    new[j] = old[i]
+                    break
+                end
+            end
+        end
+    end
+    for i = 1, 3 do
+        if new[i] == 254 or new[i] == 255 then new[i] = nil end
+    end
+    set_party(new[1], new[2], new[3])
 end
 
 --- Gets the leader of the party in the field: the character whose entity the player controls.
@@ -330,23 +383,13 @@ remove_party_character = function(character)
     -- The lock does not stop the scripts either (PRTYM, 0x61bfb5).
     for i = 1, 3 do
         if Party[i] == character then
+            log_phs_change(character, "removed from the party")
             Party[i] = nil
             if Party.leader == character then Party.leader = nil end
             export_party_members()
             return
         end
     end
-end
-
---- Writes in the log that a script changed the PHS flags of a character, with the field it was in, to find out which
--- script does it when a character is not available when it should be.
---
--- @param character ID of the character.
--- @param change "shown", "hidden", "locked" or "unlocked".
-local function log_phs_change(character, change)
-    local changer = System ~= nil and System["MapChanger"] or nil
-    print("PHS: character " .. tostring(character) .. " " .. change .. " in field \""
-      .. tostring(changer ~= nil and changer.current_map_name or "") .. "\"")
 end
 
 --- Locks a character in the party.
@@ -393,6 +436,7 @@ set_character_enable = function(character, enable)
     if not enable then
         for i = 1, 3 do
             if Party[i] == character then
+                log_phs_change(character, "removed from the party by hiding it")
                 Party[i] = nil
                 export_party_members()
             end
@@ -528,6 +572,19 @@ end
 -- @return True if the party has the key item, false otherwise.
 Inventory.has_key_item = function(item)
     return Inventory.key[item]
+end
+
+--- Disk of the game that is in, 1 to 3. The original plays the videos of the disk that is inserted, and a few of
+-- them are different in each one: the fields change the disk with DSKCG, and the movies are the ones of the last
+-- disk. It is saved with the game.
+Disk = 1
+
+--- Changes the disk of the game (DSKCG).
+--
+-- @param disk Number of the disk (1 to 3).
+set_disk = function(disk)
+    Disk = disk
+    if movie_player ~= nil then movie_player:set_disk(disk) end
 end
 
 --- Adds money.
@@ -771,6 +828,8 @@ Characters.load_recruit_record = function(id)
     character.locked = Characters[id].locked
     Characters[id] = character
     Characters.recalculate_stats(id)
+    -- The dialogs have their own copy of the names, that still has the one of young Cloud in the slot of Cait Sith.
+    export_character_names()
 end
 
 --- Sets the level of a character that joins, as in ff7.exe (0x5c72a6). The original does it when the

@@ -213,13 +213,11 @@ void FieldPartyInstruction::ProcessPartyVariables(CodeGenerator* code_gen, const
 }
 
 void FieldPartyInstruction::ProcessPRTYE(CodeGenerator* code_gen){
-    std::string chars[3];
-    for (int i = 0; i < 3; i ++){
-        if (params_[i]->GetUnsigned() < 254) chars[i] = params_[i]->GetString();
-        else chars[i] = "nil";
-    }
+    // 255 is not an empty place: the members of the party that the opcode doesn't name fill those places, in order
+    // (ff7.exe, 0x61c1da). Only 254 is an empty place. The engine does that.
     code_gen->AddOutputLine((
-      boost::format("set_party(%1%, %2%, %3%)") % chars[0] % chars[1] % chars[2]
+      boost::format("set_field_party(%1%, %2%, %3%)")
+      % params_[0]->GetUnsigned() % params_[1]->GetUnsigned() % params_[2]->GetUnsigned()
     ).str());
 }
 

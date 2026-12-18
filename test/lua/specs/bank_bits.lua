@@ -41,3 +41,37 @@ test("a byte over 255 is refused", function()
     eq(env.get_byte_nth_bit(256, 0), 0)
     eq(env.set_byte_nth_bit(256, 0, 1), 256)
 end)
+
+-- The key items are the bits of the bank 1 from the address 64, as the field scripts set them (the harp is the bit 3 of
+-- the address 67). data.lua is taken from its text, with the helpers above.
+local function key_items()
+    local env = helpers()
+    env.Banks[1] = {}
+    for a = 0, 255 do env.Banks[1][a] = 0 end
+    env.Inventory = {}
+    local f = assert(io.open(SCRIPTS .. "/core/data.lua", "r"))
+    local text = f:read("*a")
+    f:close()
+    local source = text:match("\nInventory%.KEY_BANK = 1.-\n}%)\n")
+    assert(source, "can't find the key items")
+    local chunk = assert(loadstring(source))
+    setfenv(chunk, env)
+    chunk()
+    return env
+end
+
+test("a key item that a script gives with a bit is in the inventory", function()
+    local env = key_items()
+    eq(env.Inventory.key[27], false)
+    env.set_bank_bit(1, 67, 3, 1)
+    eq(env.Inventory.key[27], true)
+    eq(env.Inventory.key[26], false)
+end)
+
+test("a key item that is added sets its bit, and removing it clears it", function()
+    local env = key_items()
+    env.Inventory.key[0] = true
+    eq(env.get_bank_bit(1, 64, 0), 1)
+    env.Inventory.key[0] = false
+    eq(env.get_bank_bit(1, 64, 0), 0)
+end)

@@ -24,6 +24,7 @@
 #include "common/Logger.h"
 #include "engine/audio/AudioManager.h"
 #include "engine/entity/EntityManager.h"
+#include "engine/Timer.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/graphics/DebugDraw.h"
 #include "engine/input/InputManager.h"
@@ -228,7 +229,7 @@ namespace VGears{
         float delta_time = 0;
         if (!paused && !game_.IsFinished()){
             // A long frame (loading) does not skip the game forward.
-            delta_time = std::min(event.timeSinceLastFrame, 0.1f);
+            delta_time = ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
             time_ += delta_time;
             const float step = 1.0f / HighwayGame::FRAME_RATE;
             const HighwayGame::Controls controls = ReadControls();
