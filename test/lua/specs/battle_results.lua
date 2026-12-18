@@ -12,6 +12,8 @@ local function new_screen()
             set_colour = function(self, r, g, b) self.colour = {r, g, b} end,
             set_image = function(self, image) self.image = image end,
             set_width = function(self, width) self.width = width end,
+            set_height = function(self, height) self.height = height end,
+            set_y = function(self, percent, y) self.y = y end,
             set_x = function(self, percent, x) self.x = x end,
             play_animation_stop = function() end,
             animation_sync = function() end,
@@ -101,6 +103,10 @@ test("confirming while counting ends it, and the popups of each row come one by 
     confirm()
     eq(widget("Row1.Popup.Text").text, "Fire level up!")
     eq(widget("Row1.Popup.Icon").image, "icons/materia_2.png")
+    -- The icon and the stars are in a second line, under the text, that has a taller window.
+    eq(widget("Row1.Popup").height, 46)
+    eq(widget("Row1.Popup.Icon").y, 25)
+    eq(widget("Row1.Popup.Stars").y, 25)
     eq(widget("Row1.Popup.Stars.Star2").image, "icons/materia_star_2.png")
     eq(widget("Row1.Popup.Stars.Star3").image, "icons/materia_star_empty_2.png")
     eq(widget("Row1.Popup.Stars.Star5").visible, false)
