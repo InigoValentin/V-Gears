@@ -189,6 +189,11 @@ export_party_members = function()
         c3 = Party[3]
     end
     text_manager:set_party(c1, c2, c3)
+    -- The field scripts read the party from the variables 9 to 11 of the bank 3, a mirror of the
+    -- members in the savemap that ff7.exe writes (255 is an empty place).
+    Banks[3][9] = c1 < 0 and 255 or c1
+    Banks[3][10] = c2 < 0 and 255 or c2
+    Banks[3][11] = c3 < 0 and 255 or c3
 end
 
 --- Checks if a character is one of the guests of the flashbacks, young Cloud and Sephiroth, whose

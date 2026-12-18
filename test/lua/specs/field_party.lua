@@ -76,3 +76,22 @@ test("the names of the dialogs are updated when a character joins with its own r
     eq(env.Characters[6].name, "Cait Sith")
     eq(exported, 1)
 end)
+
+test("the variables 9 to 11 of the bank 3 mirror the party, 255 for an empty place", function()
+    local f = assert(io.open(SCRIPTS .. "/core/system.lua", "r"))
+    local text = f:read("*a")
+    f:close()
+    local sets
+    local env = setmetatable({
+        Party = {[1] = 2, [3] = 8},
+        Banks = {[3] = {}},
+        text_manager = {set_party = function(_, a, b, c) sets = {a, b, c} end},
+    }, {__index = _G})
+    local source = text:match("\nexport_party_members = function%(.-\nend\n")
+    assert(source, "can't find export_party_members")
+    local chunk = assert(loadstring(source))
+    setfenv(chunk, env)
+    chunk()
+    env.export_party_members()
+    eq(env.Banks[3][9], 2) eq(env.Banks[3][10], 255) eq(env.Banks[3][11], 8)
+end)
