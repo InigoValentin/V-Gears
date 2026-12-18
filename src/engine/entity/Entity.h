@@ -1075,6 +1075,17 @@ class Entity{
         const int GetLinearDestTriangle() const;
 
         /**
+         * Tells if a linear movement (a ladder) has ended since the last time this was asked, and forgets it.
+         *
+         * The lines of the field (triggers) only start when the player walks to them, but a ladder leaves the
+         * player standing at the end, where the line of the next part of the scene (the choice of ways at the
+         * top of a cliff) can be.
+         *
+         * @return True if a linear movement ended.
+         */
+        bool ConsumeLinearArrival();
+
+        /**
          * Makes the unit jump to a point in the field.
          *
          * @param[in] x X coordinate of the jump destination point.
@@ -1705,6 +1716,9 @@ class Entity{
 
         /** Destination triangle of the last linear move that ended, or -1 (see ScriptGetMoveTriangleId). */
         int script_triangle_ = -1;
+
+        /** A linear movement ended and the lines have not been checked since (see ConsumeLinearArrival). */
+        bool linear_arrived_ = false;
 
         /**
          * The jump starting point.

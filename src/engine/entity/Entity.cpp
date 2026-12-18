@@ -534,6 +534,7 @@ void Entity::UnsetLinear(){
     state_ = Entity::NONE;
     move_triangle_id_ = linear_dest_triangle_; // Set for NPCs. Playable can end up in two places.
     script_triangle_ = linear_dest_triangle_;
+    linear_arrived_ = true;
     animation_auto_play_ = true;
     PlayAnimation(animation_default_, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
     for (size_t i = 0; i < sync_.size(); ++ i)
@@ -548,6 +549,12 @@ const Ogre::Vector3& Entity::GetLinearStart() const{return linear_start_;}
 const Ogre::Vector3& Entity::GetLinearEnd() const{return linear_end_;}
 
 const int Entity::GetLinearDestTriangle() const{return linear_dest_triangle_;}
+
+bool Entity::ConsumeLinearArrival(){
+    const bool arrived = linear_arrived_;
+    linear_arrived_ = false;
+    return arrived;
+}
 
 void Entity::ScriptJumpToPosition(
   const float x, const float y, const float z, const float seconds, const int dest_triangle
