@@ -285,6 +285,10 @@ Not done:
   were not tested. The last move of record 37 (direction 176, facing 48) is a plain move without turning.
 - The speeds of the vehicles that the player drives were tuned by eye.
 
+## Field: the hanging Cloud in the scene of the crater (trnad_52)
+
+Reported on the phone: in the scene with the line "Sephiroth... So we finally meet again." there is no Cloud model, and it should be there upside down above the party. The scene puts Cloud about 9 units above the floor and never shows him with a script, so his visibility depends only on the party. Checked on the desktop: with Cloud leading (or no party) the model is drawn upside down at the top as expected; with another leader it is hidden (set_entity_to_character hides a playable character who is not the leader, and ff7.exe does the same in PC, 0x61bc47, which clears the visible byte at +0x62). Not known: who led the party in the save of the report, and whether the original has Cloud in the first slot here. If it does, the leader handling is wrong (Party.leader is independent of the order and of the Order menu); if not, the scene needs Cloud forced visible. To check with a save from just before the scene.
+
 ## Field: black corners of diagonal backgrounds (mds5_3)
 
 In mds5_3 the top-right (and bottom-left) corner of the screen can show black when the player walks
