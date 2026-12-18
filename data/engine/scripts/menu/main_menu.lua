@@ -347,6 +347,14 @@ UiContainer.MainMenu = UiContainer.Menu.new{
         return 0
     end,
 
+    --- Plays the tutorial that the field script left in Tutorial.pending.
+    play_tutorial = function(self)
+        local steps = Tutorial.pending
+        Tutorial.pending = nil
+        if steps ~= nil then Tutorial.run(steps) end
+        return 0
+    end,
+
     --- Hides the main menu and goes back to the game.
     --
     -- It also unpauses the game.

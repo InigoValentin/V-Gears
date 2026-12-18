@@ -145,8 +145,11 @@ namespace VGears{
          *   one of the field it was started from).
          * - 59: The snowboard minigame reads from ff7.exe the numbers of the end of the story (the jump off the end of
          *   the course, the lift, the wait and the fade to white and to black).
+         * - 60: The names and descriptions of the kernel keep the characters that are not letters (the dot of the
+         *   name of a weapon that was cut at the dot) and don't have
+         *   empty characters in the middle.
          */
-        const int DATA_VERSION = 59;
+        const int DATA_VERSION = 60;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
