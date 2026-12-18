@@ -1043,8 +1043,12 @@ class Entity{
          * Cancels the entity's current linear movement.
          *
          * It also clears the movement sync queue.
+         *
+         * @param at_start True if the entity ended the move back at its start (a ladder that the
+         * player went down again): it is then in the triangle where it started, not in the
+         * destination one.
          */
-        void UnsetLinear();
+        void UnsetLinear(const bool at_start = false);
 
         /**
          * Retrieves the entity's current linear movement.
@@ -1713,6 +1717,11 @@ class Entity{
          * Triangle to set the entity on after a linear movement.
          */
         int linear_dest_triangle_;
+
+        /**
+         * Triangle that the entity was in when the linear movement started, or -1.
+         */
+        int linear_start_triangle_ = -1;
 
         /** Destination triangle of the last linear move that ended, or -1 (see ScriptGetMoveTriangleId). */
         int script_triangle_ = -1;

@@ -540,7 +540,7 @@ void WalkmeshMovement::LinearStep(Entity* entity){
               ? std::max(position.z, start.z) : std::min(position.z, start.z);
             if ((position - start).length() < 0.0001f){
                 position = start;
-                entity->UnsetLinear();
+                entity->UnsetLinear(true);
                 PlaceOnWalkmesh(entity);
             }
         }
