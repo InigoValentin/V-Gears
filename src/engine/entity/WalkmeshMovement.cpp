@@ -187,7 +187,14 @@ bool WalkmeshMovement::Walk(Entity* entity, const float speed, const float delta
     }
     FollowSlope(triangle, start_point, direction);
     // Set the direction for the entity if it has to move.
-    if (entity->GetMoveAutoRotation() == true) FaceDirection(entity, direction);
+    // As in ff7.exe (the step towards the target of a move, 0x636611): when the target is closer
+    // than the step of one frame at 30 fps, or than two units of the field (1/64 of a world unit),
+    // the entity is set on it without turning. The scenes use such moves to place an entity: the
+    // train of the chase moves a few units with the turn on, and has to stay along its rails.
+    const float one_frame_step = speed / 30.0f;
+    const bool arrives = scripted_move
+      && (distance_to_target - stop_distance <= one_frame_step || distance_to_target < 1.0f / 64.0f);
+    if (entity->GetMoveAutoRotation() == true && !arrives) FaceDirection(entity, direction);
 
     Obstacles obstacles;
     Ogre::Vector3 end_point = FindWay(entity, triangle, direction, obstacles);
