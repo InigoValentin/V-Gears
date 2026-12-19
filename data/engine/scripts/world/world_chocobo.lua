@@ -72,6 +72,12 @@ WorldChocobo.apply_colours = function(chocobo, submarine)
     local container = EntityContainer["WorldMapChocobo"]
     if container ~= nil and container.set_color then container:set_color(chocobo or "yellow") end
     colour_entity("WorldMapChocobo", WorldChocobo.COLOURS[chocobo or "yellow"])
+    WorldChocobo.apply_submarine_colour(submarine)
+end
+
+--- Gives the submarine its colour.
+-- @param submarine Name of the colour, or nil for the one of the model.
+WorldChocobo.apply_submarine_colour = function(submarine)
     colour_entity("WorldMapSubmarine", submarine and WorldChocobo.SUBMARINE_COLOURS[submarine])
 end
 
