@@ -237,8 +237,14 @@ Chocobo.bet = function(board, race_class)
         if #pool > 0 then names[number] = table.remove(pool, math.random(#pool)) end
     end
     Chocobo.names = names
+    local viewed = nil
     local function refresh()
         local racers = chocobo_module:get_racers()
+        -- The model of the racer in the big panel of the screen.
+        if viewed ~= racer then
+            viewed = racer
+            chocobo_module:show_racer(racer, 218 / 342, 122 / 256, 100 / 342, 82 / 256)
+        end
         local shown = racers[racer + 1]
         if shown ~= nil then ui:set_racer(racer, math.floor(shown.dash / 34), math.floor(shown.max_stamina / 10), names[racer + 1]) end
         for c = 0, 2 do
@@ -294,6 +300,7 @@ Chocobo.bet = function(board, race_class)
         end
         return false
     end
+    chocobo_module:hide_racer()
     return marked, costs[count + 1]
 end
 

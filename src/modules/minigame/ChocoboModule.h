@@ -123,6 +123,21 @@ namespace VGears{
              */
             bool Preview(const std::vector<std::string>& names, const std::string& animation);
 
+            /**
+             * Shows the model of a racer in a part of the screen, over everything else, with its own camera (the
+             * picture in the screen where who watches the race bets).
+             *
+             * @param racer The racer, from 0.
+             * @param left Left side of the part, as a fraction of the game screen.
+             * @param top Top side of the part, as a fraction of the game screen.
+             * @param width Width of the part, as a fraction of the game screen.
+             * @param height Height of the part, as a fraction of the game screen.
+             */
+            void ShowRacer(int racer, float left, float top, float width, float height);
+
+            /** Hides the model of ShowRacer. */
+            void HideRacer();
+
             /** Removes the track and gives the camera back. */
             void Stop();
 
@@ -229,6 +244,12 @@ namespace VGears{
             float race_time_ = 0;
             bool frozen_ = false;
             bool preview_ = false;
+            /** The model that ShowRacer shows, its camera and its viewport. */
+            Ogre::Entity* view_entity_ = nullptr;
+            Ogre::SceneNode* view_node_ = nullptr;
+            Ogre::Camera* view_camera_ = nullptr;
+            Ogre::Viewport* view_viewport_ = nullptr;
+            Ogre::AnimationState* view_animation_ = nullptr;
             std::vector<Ogre::AnimationState*> preview_animations_;
             int clock_ = 0;
             int track_ = 0;

@@ -24,9 +24,12 @@
 #include <OgreMeshManager.h>
 #include <random>
 #include <OgreRenderSystem.h>
+#include <OgreRenderWindow.h>
+#include <OgreViewport.h>
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
+#include "engine/ApplicationInterface.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
 #include "engine/Timer.h"
@@ -51,6 +54,8 @@ namespace VGears{
         const float PREVIEW_SCALE = 10.0f;
         const float NEAR_CLIP = 16.0f;
         const float FAR_CLIP = 120000.0f;
+        /** Where the model of the picture of the screen of the bets is, high over the track. */
+        const float VIEW_HEIGHT = 60000.0f;
     }
 
     ChocoboModule::~ChocoboModule(){
@@ -355,7 +360,79 @@ namespace VGears{
         }
     }
 
+    void ChocoboModule::HideRacer(){
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        if (view_viewport_ != nullptr){
+            VGears::ApplicationInterface::Get()->getRenderWindow()->removeViewport(view_viewport_->getZOrder());
+            view_viewport_ = nullptr;
+        }
+        if (view_camera_ != nullptr){
+            scene->destroyCamera(view_camera_);
+            view_camera_ = nullptr;
+        }
+        if (view_node_ != nullptr){
+            view_node_->detachAllObjects();
+            scene->destroySceneNode(view_node_);
+            view_node_ = nullptr;
+        }
+        if (view_entity_ != nullptr){
+            scene->destroyEntity(view_entity_);
+            view_entity_ = nullptr;
+        }
+        view_animation_ = nullptr;
+    }
+
+    void ChocoboModule::ShowRacer(const int racer, const float left, const float top, const float width, const float height){
+        HideRacer();
+        if (racer < 0 || racer >= ChocoboRace::RACERS || !running_) return;
+        Ogre::Entity* source = animated_[racer][0].entity;
+        if (source == nullptr) return;
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        view_entity_ = source->clone("ChocoboView");
+        // Far from the track, where the camera of the race does not see it.
+        view_node_ = scene->getRootSceneNode()->createChildSceneNode("ChocoboView", Ogre::Vector3(0, VIEW_HEIGHT, 0));
+        view_node_->setScale(models_.scale, models_.scale, models_.scale);
+        view_node_->attachObject(view_entity_);
+        if (view_entity_->hasSkeleton() && !models_.animations[0].empty()
+          && view_entity_->getSkeleton()->hasAnimation(models_.animations[0][0])){
+            view_animation_ = view_entity_->getAnimationState(models_.animations[0][0]);
+            view_animation_->setEnabled(true);
+            view_animation_->setLoop(true);
+        }
+        // The camera looks at the middle of the model from the side, as far as it takes to fit in.
+        const Ogre::AxisAlignedBox box = view_entity_->getBoundingBox();
+        float radius = box.getHalfSize().length() * models_.scale;
+        Ogre::Vector3 centre = view_node_->getPosition() + box.getCenter() * models_.scale;
+        // The box is bigger than the model in its poses, and the model is in its upper half.
+        centre.y += radius * 0.5f;
+        radius *= 0.65f;
+        view_camera_ = scene->createCamera("ChocoboViewCamera");
+        const Ogre::Radian fov = Ogre::Degree(30);
+        view_camera_->setFOVy(fov);
+        view_camera_->setNearClipDistance(NEAR_CLIP);
+        view_camera_->setFarClipDistance(FAR_CLIP);
+        const float distance = radius / std::sin(fov.valueRadians() / 2.0f);
+        Ogre::Vector3 direction(1.0f, 0.1f, 0.3f);
+        direction.normalise();
+        view_camera_->setPosition(centre + direction * distance);
+        view_camera_->lookAt(centre);
+        // The part of the screen is a part of the 4:3 area of the game.
+        Ogre::Viewport* game = CameraManager::getSingleton().getViewport();
+        const float x = game->getLeft() + left * game->getWidth();
+        const float y = game->getTop() + top * game->getHeight();
+        view_viewport_ = VGears::ApplicationInterface::Get()->getRenderWindow()->addViewport(
+          view_camera_, 5, x, y, width * game->getWidth(), height * game->getHeight()
+        );
+        view_viewport_->setClearEveryFrame(true, Ogre::FBT_DEPTH);
+        view_viewport_->setOverlaysEnabled(false);
+        view_viewport_->setSkiesEnabled(false);
+        view_camera_->setAspectRatio(
+          Ogre::Real(view_viewport_->getActualWidth()) / Ogre::Real(view_viewport_->getActualHeight())
+        );
+    }
+
     void ChocoboModule::Stop(){
+        HideRacer();
         if (root_ != nullptr){
             Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
             for (const std::string& name : billboard_sets_)
@@ -559,6 +636,8 @@ namespace VGears{
 
     bool ChocoboModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_) return true;
+        if (view_animation_ != nullptr)
+            view_animation_->addTime(event.timeSinceLastFrame * ::Timer::getSingleton().GetGameTimeScale());
         if (preview_){
             for (Ogre::AnimationState* state : preview_animations_) state->addTime(event.timeSinceLastFrame * ::Timer::getSingleton().GetGameTimeScale());
             return true;

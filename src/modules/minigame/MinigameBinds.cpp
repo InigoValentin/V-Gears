@@ -493,6 +493,8 @@ namespace VGears{
               for (size_t i = 1; i <= names.size(); ++ i) list.push_back(names[i].get<std::string>());
               return module.Preview(list, animation);
           },
+          "show_racer", &ChocoboModule::ShowRacer,
+          "hide_racer", &ChocoboModule::HideRacer,
           "set_frozen", &ChocoboModule::SetFrozen,
           "get_top_two", [](const ChocoboModule& module, sol::this_state state){
               int first = 0;
