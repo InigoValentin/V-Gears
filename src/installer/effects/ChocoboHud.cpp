@@ -35,6 +35,16 @@ namespace ChocoboHud{
         const uint32_t BOARD_CLASS = 0xe62718;
         /** The racers that the board draws in the order they finished: their place (from 1) and the other one. */
         const uint32_t BOARD_RACER_SOUND = 0x76f5cb;
+        /** The state of the race (the results screen is 5), the lines of the prizes and the two markers of the results. */
+        const uint32_t STATE = 0xe2cd28;
+        const uint32_t STATE_RESULTS = 5;
+        const uint32_t RESULTS_FLUSH = 0x76f61a;
+        const uint32_t RESULTS_PRESENT = 0x77147a;
+        const uint32_t BOARD_PRIZE_LINES = 0xe64928;
+        const uint32_t BOARD_MARKERS = 0xe644dc;
+        const uint32_t BOARD_MARKER_2 = 0xe64da4;
+        /** Where the picture of the first of the two numbers is in the screen of the results. */
+        const size_t RESULTS_NUMBER = 50;
         const uint32_t BOARD_PLACE = 0xe627b0;
         const uint32_t BOARD_NUMBER = 0xe627d2;
         const uint32_t BOARD_RACER_SIZE = 0xa4;
@@ -140,8 +150,12 @@ namespace ChocoboHud{
                         // The board plays sounds and picks its prizes at random.
                         machine_.Replace(SOUND, [](){return 0u;}, 0);
                         // The sound of the position of each racer, and the change of the video mode of the screens.
-                        machine_.Replace(BOARD_RACER_SOUND, [](){return 0u;}, 0);
+                        // It writes a line of text with the font of the race: (text, colour, x, y).
+                        machine_.Replace(BOARD_RACER_SOUND, [this](){Write(); return 0u;}, 0);
                         machine_.Replace(SCREEN_MODE, [](){return 0u;}, 0);
+                        // The end of the frame of the results: the code that puts it on the screen.
+                        machine_.Replace(RESULTS_FLUSH, [](){return 0u;}, 0);
+                        machine_.Replace(RESULTS_PRESENT, [](){return 0u;}, 0);
                         machine_.Replace(RANDOM, [this](){
                             seed_ = seed_ * 1103515245u + 12345u;
                             return (seed_ >> 16) & 0x7fffu;
@@ -251,6 +265,28 @@ namespace ChocoboHud{
                     return scene.sprites[BOARD_CELL_PICTURES];
                 }
 
+                /**
+                 * Draws the screen of the results: the board with the screen of the end of the race over it, and the
+                 * names of the three prizes.
+                 */
+                Scene DrawResults(const uint32_t pair_number = 0){
+                    machine_.WriteDword(STATE, STATE_RESULTS);
+                    machine_.WriteDword(BOARD_PRIZE_LINES, 0);
+                    machine_.WriteDword(BOARD_PRIZE_LINES + 4, 1);
+                    machine_.WriteDword(BOARD_PRIZE_LINES + 8, 2);
+                    // The numbers of the two racers that came first, in the title.
+                    machine_.WriteDword(BOARD_MARKERS, pair_number);
+                    machine_.WriteDword(BOARD_MARKER_2, pair_number);
+                    scene_ = Scene();
+                    machine_.WriteDword(PLAYERS, 1);
+                    machine_.WriteDword(STARTED, 1);
+                    // After the frames in which the board changes.
+                    machine_.WriteDword(BOARD_COUNTER, 0x200);
+                    machine_.Call(DRAW_BOARD, {});
+                    machine_.WriteDword(STATE, 1);
+                    return scene_;
+                }
+
                 /** Draws the board. */
                 Scene DrawBoard(){
                     scene_ = Scene();
@@ -312,6 +348,22 @@ namespace ChocoboHud{
                     }
                     textures_[slot] = text;
                     return X86Machine::SCRATCH + 0x40000 + 0x200 * static_cast<uint32_t>(textures_.size());
+                }
+
+                /** Keeps a line of text. */
+                void Write(){
+                    Text text;
+                    const uint32_t address = machine_.GetArgument(0);
+                    for (uint32_t i = 0; i < 20; ++ i){
+                        const uint8_t code = machine_.ReadByte(address + i);
+                        if (code == 0xff) break;
+                        // The code is the letter in ASCII less 0x20, and 0 is a space.
+                        text.text += static_cast<char>(code + 0x20);
+                    }
+                    text.colour = static_cast<int>(machine_.GetArgument(1));
+                    text.x = static_cast<float>(static_cast<int32_t>(machine_.GetArgument(2)));
+                    text.y = static_cast<float>(static_cast<int32_t>(machine_.GetArgument(3)));
+                    scene_.texts.push_back(text);
                 }
 
                 void Keep(const uint32_t record, const bool plain, const bool tinted = false){
@@ -409,6 +461,13 @@ namespace ChocoboHud{
         hud.board = board.DrawBoard();
         hud.board_screen = board.DrawScreen(hud.board_digits);
         hud.board_font = board.DrawDigits();
+        hud.board_results = board.DrawResults();
+        // The picture of the number of a racer in the title of the results.
+        for (unsigned int racer = 0; racer < RACER_COUNT; ++ racer){
+            const Scene numbers = board.DrawResults(racer);
+            if (numbers.sprites.size() <= RESULTS_NUMBER) throw std::runtime_error("ff7.exe doesn't draw the results as expected");
+            hud.board_pair_numbers.sprites.push_back(numbers.sprites[RESULTS_NUMBER]);
+        }
         // The column of the order of the racers has a picture for each racer and a place for each place.
         for (unsigned int racer = 0; racer < RACER_COUNT; ++ racer)
             hud.board_numbers.sprites.push_back(board.DrawFinished(racer, 0));
@@ -458,6 +517,8 @@ namespace ChocoboHud{
         WriteScene(out, hud, "board_screen", hud.board_screen);
         WriteScene(out, hud, "board_digits", hud.board_digits);
         WriteScene(out, hud, "board_font", hud.board_font);
+        WriteScene(out, hud, "board_results", hud.board_results);
+        WriteScene(out, hud, "board_pair_numbers", hud.board_pair_numbers);
         out << "    }";
         return out.str();
     }

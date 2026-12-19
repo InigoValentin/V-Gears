@@ -56,9 +56,19 @@ namespace ChocoboHud{
         float tint[3] = {1, 1, 1};
     };
 
+    /** A line of text that the race writes with its own font, as it asks to draw it. */
+    struct Text{
+        std::string text;
+        /** The colour of the font, as a number of the code. */
+        int colour = 0;
+        float x = 0;
+        float y = 0;
+    };
+
     /** What is drawn in a moment of the race, in the order of drawing. */
     struct Scene{
         std::vector<Sprite> sprites;
+        std::vector<Text> texts;
     };
 
     struct Hud{
@@ -108,6 +118,10 @@ namespace ChocoboHud{
         Scene board_digits;
         /** The pictures of the digits 0 to 9 that the screen of the bets writes its numbers with. */
         Scene board_font;
+        /** The screen of the results of a race, with the board: the pictures and the texts of the prizes. */
+        Scene board_results;
+        /** The picture of each racer number (from 1) in the title of the results, where the first of the two goes. */
+        Scene board_pair_numbers;
         /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
         int step_x = 0;
         int step_z = 0;

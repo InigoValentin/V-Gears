@@ -164,12 +164,43 @@
             <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
             <sprite name="Hand" image="icons/cursor.png" x="10" y="20" width="24" height="17" visible="false" />
         </widget>
+        <sprite name="Result1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result7" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result8" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result9" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result10" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result11" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result12" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result13" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result14" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result15" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result16" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result17" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result18" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result19" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result20" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result21" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result22" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result23" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result24" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result25" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Order1" x="298" y="56" width="15" height="16" visible="false" />
         <sprite name="Order2" x="298" y="56" width="15" height="16" visible="false" />
         <sprite name="Order3" x="298" y="56" width="15" height="16" visible="false" />
         <sprite name="Order4" x="298" y="56" width="15" height="16" visible="false" />
         <sprite name="Order5" x="298" y="56" width="15" height="16" visible="false" />
         <sprite name="Order6" x="298" y="56" width="15" height="16" visible="false" />
+        <text_area name="OrderName1" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName2" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName3" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName4" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName5" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName6" x="220" y="56" font="FFVIIFont" visible="false" />
         <text_area name="Bets" x="8" y="140" font="FFVIIFont" visible="true" />
         <sprite name="Money1" x="0" y="0" width="16" height="16" visible="false" />
         <sprite name="Money2" x="0" y="0" width="16" height="16" visible="false" />

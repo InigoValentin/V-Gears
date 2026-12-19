@@ -155,7 +155,7 @@ namespace VGears{
          * - 65: The track of the chocobo race has its vertical axis the right way up.
          * - 66: The pictures over the chocobo race (heads, numbers, map, stamina) are recorded from ff7.exe.
          * - 67: The heads of the racers of the chocobo race have the palette (colour) of each racer, and the models have the tints of the game.
-         * - 68: The pictures of the board of the bets of the chocobo race (cells, the racers they are for and the badges of the bets, with the corners of the tiles transparent, the column of the order of the racers, the background and panels of the screen, the digits of its numbers, the names of the racers, and the textures of each class of race) are recorded from ff7.exe.
+         * - 68: The pictures of the board of the bets of the chocobo race (cells, the racers they are for and the badges of the bets, with the corners of the tiles transparent, the column of the order of the racers, the background and panels of the screen, the digits of its numbers, the names of the racers, and the textures of each class of race, and the screen of the results of a race) are recorded from ff7.exe.
          */
         const int DATA_VERSION = 68;
 

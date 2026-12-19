@@ -236,6 +236,7 @@ Chocobo.bet = function(board, race_class)
     for number = 1, 6 do
         if #pool > 0 then names[number] = table.remove(pool, math.random(#pool)) end
     end
+    Chocobo.names = names
     local function refresh()
         local racers = chocobo_module:get_racers()
         local shown = racers[racer + 1]
@@ -412,13 +413,14 @@ Chocobo.play = function(story)
             end)
             local list = {}
             for _, entry in ipairs(order) do table.insert(list, entry.index) end
-            ui:set_order(list)
+            if hud ~= nil then hud:hide() end
+            ui:show()
             local low, high = math.min(top[1], top[2]), math.max(top[1], top[2])
+            ui:show_results(low, high)
+            ui:set_order(list, Chocobo.names)
             for _, pair in ipairs(ChocoboData.board.pairs) do
                 if pair[1] == low and pair[2] == high then ui:set_winner(pair[4], pair[3]) end
             end
-            if hud ~= nil then hud:hide() end
-            ui:show()
         elseif hud ~= nil and spectator then
             hud:banner(tostring(top[1] + 1) .. "-" .. tostring(top[2] + 1))
         end

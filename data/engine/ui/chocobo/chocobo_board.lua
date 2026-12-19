@@ -6,6 +6,11 @@ UiContainer.ChocoboBoard = {
     --- Shows the screen.
     show = function(self)
         self:set_screen()
+        for index = 1, 25 do ui_manager:get_widget("ChocoboBoard.Container.Result" .. index):set_visible(false) end
+        for index = 1, 6 do
+            ui_manager:get_widget("ChocoboBoard.Container.Order" .. index):set_visible(false)
+            ui_manager:get_widget("ChocoboBoard.Container.OrderName" .. index):set_visible(false)
+        end
         ui_manager:get_widget("ChocoboBoard"):set_visible(true)
     end,
 
@@ -27,6 +32,47 @@ UiContainer.ChocoboBoard = {
                 widget:set_y(0, sprite.y)
             end
         end
+    end,
+
+    --- Changes the screen to the one of the results of the race: the order of the racers in a list at the right, the prizes at
+    -- the bottom, and the board with the bets at the left. The panels of the racer and the money are taken away.
+    -- @param low The lower of the two racers that came first, from 0.
+    -- @param high The higher one.
+    show_results = function(self, low, high)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local results = hud ~= nil and hud.board_results or nil
+        for index = 3, 23 do ui_manager:get_widget("ChocoboBoard.Container.Screen" .. index):set_visible(false) end
+        for index = 1, 25 do
+            local widget = ui_manager:get_widget("ChocoboBoard.Container.Result" .. index)
+            local sprite = results ~= nil and results[30 + index] or nil
+            if sprite == nil then
+                widget:set_visible(false)
+            else
+                self:place(widget, sprite)
+                widget:set_x(0, sprite.x)
+                widget:set_y(0, sprite.y)
+            end
+        end
+        -- The numbers of the two racers in the title.
+        local numbers = hud ~= nil and hud.board_pair_numbers or nil
+        for slot, racer in ipairs({low or 0, high or 1}) do
+            local widget = ui_manager:get_widget("ChocoboBoard.Container.Result" .. (20 + slot))
+            local sprite = numbers ~= nil and numbers[racer + 1] or nil
+            if sprite ~= nil then
+                self:place(widget, sprite)
+                widget:set_x(0, slot == 1 and 213 or 243)
+                widget:set_y(0, sprite.y)
+            end
+        end
+        for index = 1, 3 do ui_manager:get_widget("ChocoboBoard.Container.Gift" .. index .. ".Badge"):set_visible(false) end
+        for index = 1, 8 do ui_manager:get_widget("ChocoboBoard.Container.Money" .. index):set_visible(false) end
+        for index = 1, 5 do
+            ui_manager:get_widget("ChocoboBoard.Container.Speed" .. index):set_visible(false)
+            ui_manager:get_widget("ChocoboBoard.Container.Stamina" .. index):set_visible(false)
+        end
+        ui_manager:get_widget("ChocoboBoard.Container.Racer"):set_visible(false)
+        ui_manager:get_widget("ChocoboBoard.Container.RacerName"):set_visible(false)
+        ui_manager:get_widget("ChocoboBoard.Container.Bets"):set_text("")
     end,
 
     --- Hides the screen.
@@ -114,15 +160,22 @@ UiContainer.ChocoboBoard = {
     --- Shows the order in which the racers came in, in the column at the right of the board.
     --
     -- @param order The racers from the first to come in, each a number from 0.
-    set_order = function(self, order)
+    -- @param names The names of the racers, from the first, or nil.
+    set_order = function(self, order, names)
         local hud = ChocoboData ~= nil and ChocoboData.hud or nil
         for place = 1, 6 do
             local widget = ui_manager:get_widget("ChocoboBoard.Container.Order" .. place)
+            local label = ui_manager:get_widget("ChocoboBoard.Container.OrderName" .. place)
             local row = hud ~= nil and hud.board_places ~= nil and hud.board_places[place] or nil
             local number = hud ~= nil and hud.board_numbers ~= nil and order[place] ~= nil and hud.board_numbers[order[place] + 1] or nil
             if row == nil or number == nil then
                 widget:set_visible(false)
+                label:set_visible(false)
             else
+                -- The name goes at the left of the number, on the same line (x 220 in the original).
+                label:set_text(names ~= nil and names[order[place] + 1] or "")
+                label:set_y(0, row.y - 3)
+                label:set_visible(true)
                 local shown = {}
                 for key, value in pairs(number) do shown[key] = value end
                 shown.y = row.y
