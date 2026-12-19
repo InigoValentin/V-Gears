@@ -54,6 +54,7 @@ namespace ChocoboHud{
         const uint32_t SCREEN_BACKGROUND_PUSH = 0x76cb71;
         const uint32_t SCREEN_BACKGROUND_PUSH_2 = 0x76cb7e;
         const uint32_t SCREEN_PICTURE = 0x770552;
+        const uint32_t SCREEN_NUMBER_DRAW = 0xe2d0a4;
         const unsigned int SCREEN_PANEL_COUNT = 10;
         const unsigned int SCREEN_NUMBER_COUNT = 6;
         const uint32_t SPRITE_RECORD_SIZE = 0x48;
@@ -215,6 +216,17 @@ namespace ChocoboHud{
                     for (unsigned int i = 0; i < SCREEN_NUMBER_COUNT; ++ i) Keep(digits + i * SPRITE_RECORD_SIZE, false);
                     numbers = scene_;
                     return result;
+                }
+
+                /**
+                 * Draws the digits that the screen writes its numbers with (the money, the top speed and the
+                 * stamina), as the function of the program that writes a number does, one picture for each digit.
+                 */
+                Scene DrawDigits(){
+                    scene_ = Scene();
+                    const uint32_t draw = machine_.ReadDword(SCREEN_NUMBER_DRAW);
+                    for (unsigned int digit = 0; digit < 10; ++ digit) machine_.Call(draw, {digit, 0, 0});
+                    return scene_;
                 }
 
                 /**
@@ -391,6 +403,7 @@ namespace ChocoboHud{
         board.MakeBoard();
         hud.board = board.DrawBoard();
         hud.board_screen = board.DrawScreen(hud.board_digits);
+        hud.board_font = board.DrawDigits();
         // The column of the order of the racers has a picture for each racer and a place for each place.
         for (unsigned int racer = 0; racer < RACER_COUNT; ++ racer)
             hud.board_numbers.sprites.push_back(board.DrawFinished(racer, 0));
@@ -439,6 +452,7 @@ namespace ChocoboHud{
         WriteScene(out, hud, "board_places", hud.board_places);
         WriteScene(out, hud, "board_screen", hud.board_screen);
         WriteScene(out, hud, "board_digits", hud.board_digits);
+        WriteScene(out, hud, "board_font", hud.board_font);
         out << "    }";
         return out.str();
     }

@@ -273,8 +273,8 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
         // The board of prizes (see Chocobo.make_board).
         const ChocoboExe::Board& board = exe.board;
         out << "-- The board of prizes: the table of each class of race (prize, late, special), the cell of each pair of\n"
-            << "-- racers, the number of each prize for the fields, the cost of 0 to 3 marks and the progress of the story\n"
-            << "-- the late prizes need.\n"
+            << "-- racers, the number of each prize for the fields, the cost of 0 to 3 marks, the progress of the story\n"
+            << "-- the late prizes need and the names of the computer racers.\n"
             << "ChocoboData.board = {\n    late_progress = " << board.late_progress << ",\n    tables = {\n";
         for (const std::vector<ChocoboExe::PrizeEntry>& table : board.prize_tables){
             out << "        {";
@@ -290,6 +290,8 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
         out << "},\n    costs = {";
         for (const std::array<int, 4>& cost : board.costs)
             out << "{" << cost[0] << ", " << cost[1] << ", " << cost[2] << ", " << cost[3] << "}, ";
+        out << "},\n    names = {";
+        for (const std::string& name : board.names) out << "\"" << name << "\", ";
         out << "},\n}\n";
         // The models and their animations, in the order of the code. The first model is the chocobo and its
         // animations are run, turbo, win, draw, lose and tired; the second and third are riders with the same.

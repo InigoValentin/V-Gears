@@ -106,6 +106,8 @@ namespace ChocoboHud{
         /** The screen around the board: its background, panels and texts, and then the pictures of the racer numbers. */
         Scene board_screen;
         Scene board_digits;
+        /** The pictures of the digits 0 to 9 that the screen of the bets writes its numbers with. */
+        Scene board_font;
         /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
         int step_x = 0;
         int step_z = 0;

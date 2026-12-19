@@ -202,6 +202,9 @@ namespace ChocoboExe{
         const uint32_t PRIZE_NUMBERS = 0x96d220;
         const uint32_t COSTS = 0x96bb00;
         const uint32_t LATE_PROGRESS = 0x761b16;
+        const uint32_t RACER_NAMES = 0x96e318;
+        const int NAMES = 45;
+        const int NAME_SIZE = 7;
         const int PAIRS = 15;
         const int PRIZES = 24;
 
@@ -243,6 +246,18 @@ namespace ChocoboExe{
                 std::array<int, 4> cost{};
                 for (int k = 0; k < 4; ++ k) cost[k] = static_cast<int>(exe.ReadDword(COSTS + c * 16 + k * 4));
                 board.costs.push_back(cost);
+            }
+            // The names of the racers: 6 letters at most, each one the code of the letter in ASCII less 0x20.
+            for (int i = 0; i < NAMES; ++ i){
+                std::string name;
+                for (int k = 0; k < NAME_SIZE - 1; ++ k){
+                    const uint32_t address = RACER_NAMES + i * NAME_SIZE + k;
+                    const uint8_t code = static_cast<uint8_t>(exe.ReadDword(address & ~3u) >> ((address & 3u) * 8));
+                    if (code == 0 || code > 0x5e) break;
+                    name += static_cast<char>(code + 0x20);
+                }
+                if (name.empty()) return false;
+                board.names.push_back(name);
             }
             // cmp eax, progress
             if ((exe.ReadDword(LATE_PROGRESS) & 0xff) != 0x3d) return false;

@@ -81,6 +81,8 @@ namespace ChocoboExe{
         std::vector<std::array<int, 4>> costs;
         /** The progress of the story that the late prizes need (Banks[2][0]). */
         int late_progress = 0;
+        /** The names of the computer racers. */
+        std::vector<std::string> names;
     };
 
     /** The images of the scenery of a track: which image each sprite of the track has. */

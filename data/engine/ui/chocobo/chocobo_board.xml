@@ -5,6 +5,7 @@
     (ChocoboData.hud.board_screen), with the list of the three prizes at the bottom left.
     -->
     <widget name="Container" x="0" y="0" width="100%" height="100%" scale="3 3" visible="true">
+        <sprite name="Backdrop" image="chocobo/plain.png" x="0" y="0" width="342" height="256" visible="true" />
         <sprite name="Screen1" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Screen2" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Screen3" x="0" y="0" width="1" height="1" visible="false" />
@@ -170,7 +171,26 @@
         <sprite name="Order5" x="298" y="56" width="15" height="16" visible="false" />
         <sprite name="Order6" x="298" y="56" width="15" height="16" visible="false" />
         <text_area name="Bets" x="8" y="140" font="FFVIIFont" visible="true" />
-        <text_area name="Money" x="236" y="212" font="FFVIIFont" visible="true" />
+        <sprite name="Money1" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money2" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money3" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money4" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money5" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money6" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money7" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money8" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed1" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed2" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed3" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed4" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed5" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina1" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina2" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina3" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina4" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina5" x="0" y="0" width="16" height="16" visible="false" />
+        <text_area name="RacerName" x="240" y="88" font="FFVIIFont" visible="true" />
+        <sprite name="Racer" x="0" y="0" width="16" height="16" visible="false" />
         <widget name="Gift1" x="14" y="169" width="160" height="20" visible="true">
             <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
             <text_area name="Name" x="24" y="6" font="FFVIIFont" visible="true" />

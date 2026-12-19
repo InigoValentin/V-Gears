@@ -513,7 +513,7 @@ namespace VGears{
                   const ChocoboRace::Racer& racer = race->GetRacer(i);
                   racers[i + 1] = lua.create_table_with(
                     "rank", ranks[i], "finished", race->Place(i), "x", racer.position[0], "z", racer.position[2],
-                    "stamina", racer.stamina, "max_stamina", racer.max_stamina, "tired", racer.tired,
+                    "stamina", racer.stamina, "max_stamina", racer.max_stamina, "dash", racer.dash_speed, "tired", racer.tired,
                     "type", racer.type, "colour", racer.colour, "body", racer.body
                   );
               }

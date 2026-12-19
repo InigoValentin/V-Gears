@@ -11,6 +11,9 @@ UiContainer.ChocoboBoard = {
 
     --- Places the background and the panels of the screen from the recorded data.
     set_screen = function(self)
+        -- Black behind it all, as the screen does not cover the 3D track.
+        local backdrop = ui_manager:get_widget("ChocoboBoard.Container.Backdrop")
+        backdrop:set_colour(0, 0, 0)
         local hud = ChocoboData ~= nil and ChocoboData.hud or nil
         local screen = hud ~= nil and hud.board_screen or nil
         for index = 1, 23 do
@@ -143,13 +146,61 @@ UiContainer.ChocoboBoard = {
         self:place(ui_manager:get_widget(root .. "Marked"), marked[1])
     end,
 
+    --- Writes a number with the digits that the original draws, right aligned.
+    --
+    -- @param name The name of the sprites (Money, Speed or Stamina), numbered from the right.
+    -- @param count How many sprites there are.
+    -- @param value The number.
+    -- @param x The place of the first digit from the right, on the screen.
+    -- @param y The place of the digits.
+    set_number = function(self, name, count, value, x, y)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local font = hud ~= nil and hud.board_font or nil
+        local text = tostring(math.max(math.floor(value), 0))
+        for index = 1, count do
+            local widget = ui_manager:get_widget("ChocoboBoard.Container." .. name .. index)
+            local at = #text - index + 1
+            local digit = at >= 1 and string.sub(text, at, at) or ""
+            if font == nil or digit == "" then
+                widget:set_visible(false)
+            else
+                local sprite = font[tonumber(digit) + 1]
+                self:place(widget, sprite)
+                widget:set_x(0, x - 12 * (index - 1) + sprite.x)
+                widget:set_y(0, y + sprite.y)
+            end
+        end
+    end,
+
     --- Writes the money, and the bets and what they cost.
     --
     -- @param money The money of the player.
     -- @param bets A text with the bets and their cost.
     set_info = function(self, money, bets)
-        ui_manager:get_widget("ChocoboBoard.Container.Money"):set_text(tostring(money))
+        self:set_number("Money", 8, money, 276, 214)
         ui_manager:get_widget("ChocoboBoard.Container.Bets"):set_text(bets)
+    end,
+
+    --- Writes the stats of a racer in the panel at the right: the top speed, the stamina and its number.
+    --
+    -- @param racer The number of the racer, from 0.
+    -- @param speed The top speed, as the original shows it.
+    -- @param stamina The stamina, as the original shows it.
+    -- @param name The name of the racer.
+    set_racer = function(self, racer, speed, stamina, name)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        self:set_number("Speed", 5, speed, 284, 43)
+        self:set_number("Stamina", 5, stamina, 284, 66)
+        ui_manager:get_widget("ChocoboBoard.Container.RacerName"):set_text(name or "")
+        local widget = ui_manager:get_widget("ChocoboBoard.Container.Racer")
+        local sprite = hud ~= nil and hud.board_digits ~= nil and hud.board_digits[racer + 1] or nil
+        if sprite == nil then
+            widget:set_visible(false)
+        else
+            self:place(widget, sprite)
+            widget:set_x(0, sprite.x)
+            widget:set_y(0, sprite.y)
+        end
     end,
 
     --- Writes the list of the prizes, with the badge of each.

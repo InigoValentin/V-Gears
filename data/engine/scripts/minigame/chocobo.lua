@@ -228,14 +228,26 @@ Chocobo.bet = function(board, race_class)
         end
         return 1
     end
+    local racer = 0
+    -- Each racer has a name from the table, none repeated (they are picked at random).
+    local names = {}
+    local pool = {}
+    for index, name in ipairs(data.names or {}) do pool[index] = name end
+    for number = 1, 6 do
+        if #pool > 0 then names[number] = table.remove(pool, math.random(#pool)) end
+    end
     local function refresh()
+        local racers = chocobo_module:get_racers()
+        local shown = racers[racer + 1]
+        if shown ~= nil then ui:set_racer(racer, math.floor(shown.dash / 34), math.floor(shown.max_stamina / 10), names[racer + 1]) end
         for c = 0, 2 do
             for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r] ~= nil, c == column and r == row, tier_of(c, r)) end
         end
-        ui:set_info(Inventory.money, "Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1]))
+        -- The money that is shown is what is left after the bets (the original takes the cost from it).
+        ui:set_info(Inventory.money - costs[count + 1], "")
     end
     local held = {}
-    for _, event in ipairs({"walk_up", "walk_down", "walk_left", "walk_right", "CONFIRM", "CANCEL", "EXTRA"}) do
+    for _, event in ipairs({"walk_up", "walk_down", "walk_left", "walk_right", "CONFIRM", "CANCEL", "EXTRA", "L1", "R1"}) do
         held[event] = input_manager:is_game_event_pressed(event)
     end
     ui:show()
@@ -267,6 +279,8 @@ Chocobo.bet = function(board, race_class)
             marks = {}
             count = 0
         end
+        if pressed(held, "R1") then racer = (racer + 1) % 6 end
+        if pressed(held, "L1") then racer = (racer + 5) % 6 end
         local start = pressed(held, "EXTRA")
         refresh()
         if start then break end
