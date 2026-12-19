@@ -15,12 +15,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <OgreBillboardSet.h>
 #include <OgreBillboard.h>
 #include <OgreEntity.h>
 #include <OgreMaterialManager.h>
+#include <OgreMeshManager.h>
 #include <random>
+#include <OgreRenderSystem.h>
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
@@ -36,6 +39,8 @@ namespace VGears{
     namespace{
 
         const char* const RESOURCE_GROUP = "MINIGAME_MODELS";
+        /** About how light the grey of the chocobo is, from 0 to 1. */
+        const float GREY = 0.75f;
         const char* const COLOUR_MATERIAL = "chocobo/colour";
         const char* const TRACK_NAMES[2] = {"long", "short"};
         /** The camera while the race is only shown: guides per second, height over the track, and how far ahead. */
@@ -141,8 +146,15 @@ namespace VGears{
                 Ogre::SceneNode* model_node = racer_nodes_[i]->createChildSceneNode(name + "Model");
                 model_node->setScale(models.scale, models.scale, models.scale);
                 // The models of the file look at +z of the engine: the heading turns the whole node.
+                // The colour of the chocobo: the one of its place, or the one of the player, and the shade of its type.
+                const ChocoboRace::Racer& racer = race_->GetRacer(i);
+                std::array<float, 3> tint = models.racer_tints[i];
+                if (i == 0 && !spectator && racer.body >= 0 && racer.body < static_cast<int>(models.player_tints.size()))
+                    tint = models.player_tints[racer.body];
+                const std::array<float, 3>& shade = models.tints[std::min(std::max(racer.colour, 0), 3)];
+                for (int c = 0; c < 3; ++ c) tint[c] += shade[c];
                 Ogre::Entity* entity = scene->createEntity(name + "Chocobo", chocobo, RESOURCE_GROUP);
-                Tint(entity, race_->GetRacer(i).colour, models.tints);
+                Tint(entity, tint);
                 model_node->attachObject(entity);
                 animated_[i][0] = {entity, 0, -1};
                 if (!rider_name.empty() && groups.resourceExists(RESOURCE_GROUP, rider)){
@@ -163,20 +175,32 @@ namespace VGears{
         return true;
     }
 
-    void ChocoboModule::Tint(
-      Ogre::Entity* entity, const int type, const std::array<std::array<float, 3>, 4>& tints
-    ){
-        // The chocobo is drawn in greys and the game adds the tint of the type of the racer to its light.
-        const std::array<float, 3>& tint = tints[std::min(std::max(type, 0), 3)];
+    void ChocoboModule::Tint(Ogre::Entity* entity, const std::array<float, 3>& tint){
+        // The chocobo is drawn in greys and the game adds the tint to them: what is added is made light of the
+        // material and what is taken away makes the grey darker.
+        const auto percent = [](const float value){return static_cast<int>(std::lround(value * 100.0f));};
+        const std::string key = "/tint" + std::to_string(percent(tint[0])) + "_" + std::to_string(percent(tint[1])) + "_" +
+          std::to_string(percent(tint[2]));
         for (unsigned int i = 0; i < entity->getNumSubEntities(); ++ i){
             Ogre::SubEntity* part = entity->getSubEntity(i);
-            const std::string name = part->getMaterialName() + "/tint" + std::to_string(type);
+            const std::string name = part->getMaterialName() + key;
             Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(name, RESOURCE_GROUP);
             if (!material){
                 material = part->getMaterial()->clone(name);
-                for (unsigned short t = 0; t < material->getNumTechniques(); ++ t)
-                    for (unsigned short p = 0; p < material->getTechnique(t)->getNumPasses(); ++ p)
-                        material->getTechnique(t)->getPass(p)->setSelfIllumination(tint[0], tint[1], tint[2]);
+                Ogre::ColourValue light(0, 0, 0);
+                Ogre::ColourValue grey(1, 1, 1);
+                for (int c = 0; c < 3; ++ c){
+                    light[c] = std::max(tint[c], 0.0f);
+                    grey[c] = std::max(1.0f + std::min(tint[c], 0.0f) / GREY, 0.0f);
+                }
+                for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+                    for (unsigned short p = 0; p < material->getTechnique(t)->getNumPasses(); ++ p){
+                        Ogre::Pass* pass = material->getTechnique(t)->getPass(p);
+                        pass->setSelfIllumination(light);
+                        pass->setDiffuse(grey);
+                        pass->setAmbient(grey);
+                    }
+                }
             }
             part->setMaterial(material);
         }

@@ -98,6 +98,9 @@ std::string ChocoboRaceInstaller::ConvertHud(WorldArchive& archive, const Chocob
             try{
                 TexFile texture(archive.Open(entry));
                 texture.SavePng(images + name + ".png", 0);
+                // The other palettes, which the pictures pick by number: the heads of the racers have a colour each.
+                for (unsigned int palette = 1; palette < texture.GetPaletteCount(); ++ palette)
+                    texture.SavePng(images + name + "_" + std::to_string(palette) + ".png", palette);
                 sizes[name] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
             }
             catch (const std::exception& ex){
@@ -250,6 +253,22 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
             out << "    {" << tint.red / exe.tint_divisor << ", " << tint.green / exe.tint_divisor << ", "
                 << tint.blue / exe.tint_divisor << "},\n";
         out << "}\n";
+        // The tint of the model of each racer, by its place, and of the model of the player by the colour of its chocobo.
+        const auto write_tints = [&out, &exe](const char* comment, const char* name, const std::vector<ChocoboExe::Tint>& tints){
+            out << comment << name << " = {\n";
+            for (const ChocoboExe::Tint& tint : tints)
+                out << "    {" << tint.red / exe.tint_divisor << ", " << tint.green / exe.tint_divisor << ", "
+                    << tint.blue / exe.tint_divisor << "},\n";
+            out << "}\n";
+        };
+        write_tints(
+          "-- The tint of the model of each of the 6 racers (red, green, blue, -1 to 1), added to its colours.\nChocoboData.",
+          "racer_tints", exe.racer_tints
+        );
+        write_tints(
+          "-- The tint of the model of the player for the colour of its chocobo: yellow, green, blue, black and gold.\nChocoboData.",
+          "player_tints", exe.player_tints
+        );
         // The board of prizes (see Chocobo.make_board).
         const ChocoboExe::Board& board = exe.board;
         out << "-- The board of prizes: the table of each class of race (prize, late, special), the cell of each pair of\n"

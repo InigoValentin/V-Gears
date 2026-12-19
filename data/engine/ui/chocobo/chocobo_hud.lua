@@ -91,7 +91,10 @@ UiContainer.ChocoboHud = {
             widget:set_visible(false)
             return
         end
-        widget:set_image(texture.image)
+        -- The textures with more palettes have a file for each: the first has the name of the texture.
+        local image = texture.image
+        if sprite.palette ~= nil and sprite.palette > 0 then image = image:gsub("%.png$", "_" .. sprite.palette .. ".png") end
+        widget:set_image(image)
         widget:set_x(0, sprite.x)
         widget:set_y(0, sprite.y)
         widget:set_width(sprite.width)
@@ -183,11 +186,19 @@ UiContainer.ChocoboHud = {
                     -- A racer that is in has its head from the places of the finish.
                     kind = self.finished.heads[racer.finished] or head
                 else
-                    kind = scene.heads[math.min(racer.colour, 5) + 1] or head
+                    -- The face of a racer shows how it is: tired, or with no breath left at all.
+                    local face = 0
+                    if racer.tired then face = racer.stamina <= 5 and 5 or 1 end
+                    kind = scene.heads[face + 1] or head
+                end
+                -- Each racer has the colour of its chocobo; the player has the one it chose when it steers.
+                local palette = self.hud.palettes[entry.index] or 0
+                if entry.index == 1 and self.manual and racer.body >= 0 then
+                    palette = self.hud.player_palettes[racer.body + 1] or palette
                 end
                 self:place(self:widget("Bubble" .. slot), bubble)
                 local shown = {slot = kind.slot, x = head.x, y = head.y, width = head.width, height = head.height,
-                    u = kind.u, v = kind.v, u_size = kind.u_size, v_size = kind.v_size}
+                    u = kind.u, v = kind.v, u_size = kind.u_size, v_size = kind.v_size, palette = palette}
                 self:place(self:widget("Head" .. slot), shown)
             else
                 self:widget("Bubble" .. slot):set_visible(false)

@@ -56,6 +56,7 @@ Chocobo.player_stats = function()
     local stats = {
         dash = Banks[12][10], run = Banks[12][12], response = Banks[11][14], handling = Banks[11][15],
         cunning = Banks[11][16], type = Banks[11][18], terrain = terrain[Banks[11][17]] or 3,
+        colour = Banks[11][17],
         stamina = Banks[12][26]
     }
     -- Without a chocobo (the debug room) the race has these.
@@ -77,7 +78,8 @@ Chocobo.models = function()
     return {
         chocobo = models[1].name, player_rider = models[3].name, opponent_rider = models[2].name,
         animations = {models[1].animations, models[3].animations, models[2].animations},
-        tints = ChocoboData.tints, scale = Chocobo.model_scale, rider_offset = Chocobo.rider_offset,
+        tints = ChocoboData.tints, racer_tints = ChocoboData.racer_tints, player_tints = ChocoboData.player_tints,
+        scale = Chocobo.model_scale, rider_offset = Chocobo.rider_offset,
     }
 end
 

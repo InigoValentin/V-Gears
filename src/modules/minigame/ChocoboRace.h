@@ -79,6 +79,8 @@ namespace VGears{
                 int cunning = 50;
                 int type = 0;
                 int terrain = 0;
+                /** The colour of the chocobo: 0 yellow, 1 green, 2 blue, 3 black, 4 gold. */
+                int colour = 0;
                 int stamina = 3200;
             };
 
@@ -115,6 +117,8 @@ namespace VGears{
                 int ai_style = 0;
                 /** The type of the racer that gives the tint of its model, 0 to 3 (random). */
                 int colour = 0;
+                /** The colour of the chocobo of the player (see PlayerStats::colour); -1 for the others. */
+                int body = -1;
                 int terrain = 0;
                 int stamina = 0;
                 int max_stamina = 0;

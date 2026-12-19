@@ -45,6 +45,9 @@ namespace VGears{
                 std::array<std::vector<std::string>, 3> animations;
                 /** The tint of each of the 4 types of racer, red, green and blue from 0 to 1. */
                 std::array<std::array<float, 3>, 4> tints{};
+                /** The tint of the model of each of the 6 racers, and of the player for each colour of its chocobo. */
+                std::array<std::array<float, 3>, 6> racer_tints{};
+                std::array<std::array<float, 3>, 5> player_tints{};
                 float scale = 5;
                 /** Where the rider is on the chocobo, in units of the model. */
                 Ogre::Vector3 rider_offset = Ogre::Vector3::ZERO;
@@ -189,10 +192,8 @@ namespace VGears{
             /** Puts the camera behind the chocobo of the player and moves the boxes. */
             void UpdateRace();
 
-            /** Gives the materials of a chocobo the tint of a type of racer. */
-            static void Tint(
-              Ogre::Entity* entity, int type, const std::array<std::array<float, 3>, 4>& tints
-            );
+            /** Gives the materials of a chocobo a tint added to their colours (red, green and blue, from -1 to 1). */
+            static void Tint(Ogre::Entity* entity, const std::array<float, 3>& tint);
 
             std::array<std::vector<ChocoboRace::Guide>, 2> guides_;
 

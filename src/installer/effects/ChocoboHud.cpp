@@ -38,7 +38,7 @@ namespace ChocoboHud{
         /** What the race does besides the pictures: the models, the sounds, the track, the cameras... Not needed. */
         const uint32_t SKIPPED[] = {
           0x763696, 0x673d06, 0x765360, 0x673c7e, 0x673d79, 0x766110, 0x765ad0, 0x661436, 0x6614dc, 0x7634c6, 0x76272e,
-          0x7643df, 0x7621cf, 0x765069, 0x675c8b
+          0x7643df, 0x7621cf, 0x675c8b
         };
 
         /** The state of the race that the code reads. */
@@ -66,6 +66,11 @@ namespace ChocoboHud{
         const uint32_t RACER_PLACE = 0x82;
         const uint32_t RACER_PLACE_2 = 0x80;
         const uint32_t RACER_LOOK = 0x92;
+        /** Sets the palette of the head of each racer; the colour of the chocobo of the player is a byte of the save. */
+        const uint32_t SET_PALETTES = 0x765069;
+        const uint32_t PALETTES = 0xe62e08;
+        const uint32_t PLAYER_COLOUR = 0xdb20d5;
+        const unsigned int PLAYER_COLOURS = 5;
         /** The bits of the clock that make the stamina flicker and the dot of the player flash. */
         const uint32_t CLOCK_FLICKER = 4;
         const uint32_t CLOCK_FLASH = 8;
@@ -101,6 +106,16 @@ namespace ChocoboHud{
                 }
 
                 const std::map<int, std::string>& Textures() const{return textures_;}
+
+                /** The palettes of the heads of the racers when the chocobo of the player has a colour. */
+                std::vector<int> Palettes(const unsigned int colour){
+                    machine_.WriteByte(PLAYER_COLOUR, static_cast<uint8_t>(colour));
+                    machine_.Call(SET_PALETTES, {});
+                    std::vector<int> palettes;
+                    for (unsigned int i = 0; i < RACER_COUNT; ++ i)
+                        palettes.push_back(static_cast<int>(machine_.ReadDword(PALETTES + i * 4)));
+                    return palettes;
+                }
 
                 /** Draws the race with the racers in the places 1 to 6 in order. */
                 Scene Draw(
@@ -158,6 +173,7 @@ namespace ChocoboHud{
                     sprite.u_size = ToFloat(machine_.ReadDword(record + SPRITE_U_SIZE));
                     sprite.v_size = ToFloat(machine_.ReadDword(record + SPRITE_V_SIZE));
                     sprite.colour = machine_.ReadDword(record + SPRITE_COLOUR);
+                    sprite.palette = machine_.ReadByte(record + SPRITE_PALETTE);
                     scene_.sprites.push_back(sprite);
                 }
 
@@ -168,6 +184,7 @@ namespace ChocoboHud{
                 static const uint32_t SPRITE_COLOUR = 0x4;
                 static const uint32_t SPRITE_U = 0xc;
                 static const uint32_t SPRITE_V = 0x10;
+                static const uint32_t SPRITE_PALETTE = 0x30;
                 static const uint32_t SPRITE_X = 0x14;
                 static const uint32_t SPRITE_Y = 0x16;
                 static const uint32_t SPRITE_WIDTH = 0x28;
@@ -190,7 +207,7 @@ namespace ChocoboHud{
             }
             else{
                 out << ", u = " << sprite.u << ", v = " << sprite.v << ", u_size = " << sprite.u_size << ", v_size = "
-                  << sprite.v_size;
+                  << sprite.v_size << ", palette = " << sprite.palette;
             }
             out << "}";
             (void) hud;
@@ -222,6 +239,9 @@ namespace ChocoboHud{
         hud.manual_sequence = manual.Draw(STAMINA, false, 0, true);
         hud.manual_finished = manual.Draw(STAMINA, false, 0, false, true);
         for (const auto& texture : manual.Textures()) hud.textures[texture.first] = texture.second;
+        hud.palettes = automatic.Palettes(0);
+        for (unsigned int colour = 0; colour < PLAYER_COLOURS; ++ colour)
+            hud.player_palettes.push_back(manual.Palettes(colour).front());
         if (hud.automatic.sprites.size() < RACER_COUNT || hud.manual.sprites.size() <= hud.automatic.sprites.size()
           || hud.manual_tired.sprites.empty() || hud.textures.empty()){
             throw std::runtime_error("ff7.exe doesn't draw the chocobo race as expected");
@@ -238,7 +258,11 @@ namespace ChocoboHud{
             out << "            [" << texture.first << "] = {image = \"" << images << texture.second << ".png\", width = "
               << pixels.first << ", height = " << pixels.second << "},\n";
         }
-        out << "        },\n        step_x = " << hud.step_x << ",\n        step_z = " << hud.step_z << ",\n";
+        out << "        },\n        palettes = {";
+        for (const int palette : hud.palettes) out << palette << ", ";
+        out << "},\n        player_palettes = {";
+        for (const int palette : hud.player_palettes) out << palette << ", ";
+        out << "},\n        step_x = " << hud.step_x << ",\n        step_z = " << hud.step_z << ",\n";
         WriteScene(out, hud, "automatic", hud.automatic);
         WriteScene(out, hud, "manual", hud.manual);
         WriteScene(out, hud, "manual_empty", hud.manual_empty);

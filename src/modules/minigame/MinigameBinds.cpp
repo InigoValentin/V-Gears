@@ -460,6 +460,7 @@ namespace VGears{
               player.cunning = data.get_or("cunning", player.cunning);
               player.type = data.get_or("type", player.type);
               player.terrain = data.get_or("terrain", player.terrain);
+              player.colour = data.get_or("colour", player.colour);
               player.stamina = data.get_or("stamina", player.stamina);
               ChocoboModule::RacerModels racers;
               racers.chocobo = models.get_or<std::string>("chocobo", "");
@@ -473,6 +474,12 @@ namespace VGears{
               const sol::optional<sol::table> tints = models["tints"];
               if (tints) for (int t = 0; t < 4; ++ t) for (int c = 0; c < 3; ++ c)
                   racers.tints[t][c] = tints.value()[t + 1][c + 1].get_or(0.0f);
+              const sol::optional<sol::table> racer_tints = models["racer_tints"];
+              if (racer_tints) for (int t = 0; t < 6; ++ t) for (int c = 0; c < 3; ++ c)
+                  racers.racer_tints[t][c] = racer_tints.value()[t + 1][c + 1].get_or(0.0f);
+              const sol::optional<sol::table> player_tints = models["player_tints"];
+              if (player_tints) for (int t = 0; t < 5; ++ t) for (int c = 0; c < 3; ++ c)
+                  racers.player_tints[t][c] = player_tints.value()[t + 1][c + 1].get_or(0.0f);
               for (int k = 0; k < 3; ++ k){
                   const sol::optional<sol::table> names = models["animations"][k + 1];
                   if (!names) continue;
@@ -507,7 +514,7 @@ namespace VGears{
                   racers[i + 1] = lua.create_table_with(
                     "rank", ranks[i], "finished", race->Place(i), "x", racer.position[0], "z", racer.position[2],
                     "stamina", racer.stamina, "max_stamina", racer.max_stamina, "tired", racer.tired,
-                    "type", racer.type, "colour", racer.colour
+                    "type", racer.type, "colour", racer.colour, "body", racer.body
                   );
               }
               return racers;

@@ -49,6 +49,8 @@ namespace ChocoboHud{
         float v_size = 0;
         /** RGB, 0xff being the full intensity; only for the plain rectangles. */
         uint32_t colour = 0;
+        /** The palette of the texture that the picture is drawn with. */
+        int palette = 0;
     };
 
     /** What is drawn in a moment of the race, in the order of drawing. */
@@ -74,6 +76,12 @@ namespace ChocoboHud{
         Scene manual_sequence;
         /** The race when every racer has finished: the racer of the place N (from 0) is drawn in it as the N + 1th. */
         Scene manual_finished;
+        /**
+         * The palette of the heads of each racer (0 is the player) when the player doesn't steer, and the palette of the
+         * head of the player for each colour of its chocobo (yellow, green, blue, black and gold) when it does.
+         */
+        std::vector<int> palettes;
+        std::vector<int> player_palettes;
         /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
         int step_x = 0;
         int step_z = 0;

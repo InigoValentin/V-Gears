@@ -97,6 +97,12 @@ namespace ChocoboExe{
         std::vector<ClassStats> classes;
         /** The tints of the 4 types of racer, and the number the tint is divided by. */
         std::vector<Tint> tints;
+        /**
+         * The tint that the model of each of the 6 racers gets (signed, over the same divisor), and the one of the
+         * model of the player for each of the 5 colours of its chocobo: yellow, green, blue, black and gold.
+         */
+        std::vector<Tint> racer_tints;
+        std::vector<Tint> player_tints;
         Board board;
         float tint_divisor = 256.0f;
         /** For the long track and the short one. */
