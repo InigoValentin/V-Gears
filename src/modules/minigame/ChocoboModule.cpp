@@ -63,8 +63,9 @@ namespace VGears{
       const int track, const std::array<int, 3>& position, const int width, const int height, const std::string& image
     ){
         if (track < 0 || track > 1) return;
-        // The sizes of the file are quarters of the world units: the code of the game multiplies the height by 4, and the
-        // objects are as wide as they are tall (ff7.exe, 0x766712).
+        // The sizes of the file are quarters of the world units: the code of the game multiplies the height by 4 (0x7665e4),
+        // and the images are square, so the objects are as wide as they are tall (the width that the code of the game
+        // gives them was not found to be four times the one of the file).
         scenery_[track].push_back({position, std::abs(width) * 4, std::abs(height) * 4, image});
     }
 
@@ -294,6 +295,9 @@ namespace VGears{
                     set->setMaterialName(material, RESOURCE_GROUP);
                     set->setDefaultDimensions(object.width, object.height);
                     set->setAutoextend(true);
+                    // The position of an object is where it stands: ff7.exe (0x7665e4) draws it from there up, by four times
+                    // its height, and not around it.
+                    set->setBillboardOrigin(Ogre::BBO_BOTTOM_CENTER);
                     root_->attachObject(set);
                     billboard_sets_.push_back(name);
                 }
