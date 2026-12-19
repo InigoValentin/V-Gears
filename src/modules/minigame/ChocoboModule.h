@@ -81,6 +81,9 @@ namespace VGears{
             /** Sets where the racers stop being slowed down by their rank, for a track. */
             void SetSprintGuide(const int track, const int guide);
 
+            /** Sets the vertical field of view of the camera of the race, in degrees (0 keeps the one of the game). */
+            void SetCameraFov(const float degrees){camera_fov_race_ = degrees;}
+
             /** Adds the stats of the computer racers of a class of race. */
             void AddClass(const ChocoboRace::ClassStats& stats){classes_.push_back(stats);}
 
@@ -229,6 +232,8 @@ namespace VGears{
             Ogre::Vector3 camera_position_;
             Ogre::Quaternion camera_orientation_;
             Ogre::Radian camera_fov_;
+            /** The field of view of the race in degrees, 0 if the data has none. */
+            float camera_fov_race_ = 0;
             float far_clip_ = 0;
             float near_clip_ = 0;
     };

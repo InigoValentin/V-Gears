@@ -438,6 +438,7 @@ namespace VGears{
               );
           },
           "set_sprint_guide", &ChocoboModule::SetSprintGuide,
+          "set_camera_fov", &ChocoboModule::SetCameraFov,
           "add_class", [](ChocoboModule& module, const sol::table& data){
               ChocoboRace::ClassStats stats;
               stats.dash_base = data["dash"][1];

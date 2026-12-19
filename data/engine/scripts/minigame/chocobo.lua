@@ -25,6 +25,7 @@ Chocobo.load = function()
         end
     end
     for _, stats in ipairs(ChocoboData.classes or {}) do chocobo_module:add_class(stats) end
+    chocobo_module:set_camera_fov(ChocoboData.camera_fov or 0)
     return true
 end
 

@@ -101,6 +101,8 @@ namespace ChocoboExe{
         float tint_divisor = 256.0f;
         /** For the long track and the short one. */
         std::array<int, 2> sprint_guide{};
+        /** The vertical field of view of the race, in degrees, from the projection of its screen. */
+        float camera_fov = 0;
         /** The scenery of the long track and of the short one. */
         std::array<Scenery, 2> scenery;
         bool valid = false;

@@ -148,8 +148,9 @@ namespace VGears{
          * - 60: The names and descriptions of the kernel keep the characters that are not letters (the dot of the
          *   name of a weapon that was cut at the dot) and don't have
          *   empty characters in the middle.
+         * - 61: The data of the chocobo race has the field of view of its screen.
          */
-        const int DATA_VERSION = 60;
+        const int DATA_VERSION = 61;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

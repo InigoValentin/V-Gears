@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cmath>
 #include <cstring>
 #include <cctype>
 #include "installer/formats/ChocoboExe.h"
@@ -30,6 +31,13 @@ namespace ChocoboExe{
     namespace{
 
         const uint32_t CLASS_TABLE = 0x96baa0;
+        /**
+         * The setup of the screen of the race (0x761d55): push of the half of the height, push of the centre of the
+         * width and push of the projection distance, as the geometry offset and screen of the original library.
+         */
+        const uint32_t SCREEN_HALF_HEIGHT = 0x761d55;
+        const uint32_t SCREEN_CENTRE_X = 0x761d57;
+        const uint32_t SCREEN_DISTANCE = 0x761d64;
         /** The two "mov eax, number" of the function that returns the guide, for the long and the short track. */
         const uint32_t SPRINT_LONG = 0x7684f9;
         const uint32_t SPRINT_SHORT = 0x768500;
@@ -241,6 +249,13 @@ namespace ChocoboExe{
         // The scenery is optional: without it the tracks have no objects.
         if (!ReadScenery(exe, IMAGES_LONG, TABLE_LONG, NAMES_LONG, tables.scenery[0])) tables.scenery[0] = Scenery();
         if (!ReadScenery(exe, IMAGES_SHORT, TABLE_SHORT, NAMES_SHORT, tables.scenery[1])) tables.scenery[1] = Scenery();
+        // The field of view: the projection distance and the half of the height of the screen.
+        if ((exe.ReadDword(SCREEN_HALF_HEIGHT) & 0xff) == 0x6a && (exe.ReadDword(SCREEN_CENTRE_X) & 0xff) == 0x68
+            && (exe.ReadDword(SCREEN_DISTANCE) & 0xff) == 0x68){
+            const float half = static_cast<float>((exe.ReadDword(SCREEN_HALF_HEIGHT) >> 8) & 0xff);
+            const float distance = static_cast<float>(exe.ReadDword(SCREEN_DISTANCE + 1));
+            if (half > 0 && distance > 0) tables.camera_fov = 2.0f * std::atan(half / distance) * 180.0f / 3.14159265f;
+        }
         tables.models = ReadModels(exe);
         tables.tints = ReadTints(exe);
         if (!ReadBoard(exe, tables.board)) return tables;

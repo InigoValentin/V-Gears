@@ -221,6 +221,7 @@ namespace VGears{
         camera_orientation_ = camera->getOrientation();
         camera_fov_ = camera->getFOVy();
         camera->resetFrustumExtents();
+        if (camera_fov_race_ > 0) camera->setFOVy(Ogre::Radian(Ogre::Degree(camera_fov_race_)));
         far_clip_ = camera->getFarClipDistance();
         near_clip_ = camera->getNearClipDistance();
         camera->setFarClipDistance(FAR_CLIP);
@@ -271,6 +272,7 @@ namespace VGears{
         camera_orientation_ = camera->getOrientation();
         camera_fov_ = camera->getFOVy();
         camera->resetFrustumExtents();
+        if (camera_fov_race_ > 0) camera->setFOVy(Ogre::Radian(Ogre::Degree(camera_fov_race_)));
         far_clip_ = camera->getFarClipDistance();
         camera->setFarClipDistance(FAR_CLIP);
         near_clip_ = camera->getNearClipDistance();
