@@ -1,5 +1,68 @@
 # Changelog
 
+## Unreleased
+
+Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, the Gold Saucer and the Junon minigames), the chocobo race, the snowboard, the battles (rules, materia and damage) and the menus, plus the fixes found playing the game on a phone.
+
+### Battle
+- The physical attacks of the party add the attack of the weapon to the strength, as the menus show: the battle did not read it, so they did much less damage.
+- A materia that reaches its last level in a battle leaves a new one of its kind with no AP in the inventory, as in the original (not the ones with a single level, like Master Magic). The AP won are multiplied by the growth rate of the weapon or armor: none, normal, double or triple (Enemy Skill materia never gets AP). The slots of one equipment that have no growth are not kept by the installer.
+- In the screen of the results, the messages of a materia that gains a level or is mastered are in two lines (the name and what happened, and under it the icon and the stars) and don't overlap the ones of the next character.
+- Consecutive battles are fought in the same scene, with one results screen for all of them at the end. Melee attacks and Steal don't reach the far rows without Long Range, and short range attacks at a covered enemy go to one that isn't. The reach rules are read from ff7.exe (the kernel data has to be installed again).
+- The installer reads from ff7.exe where each layout places both sides. Some side attacks were installed as pincer attacks, with the party inside the enemies.
+- Enemy skills are learned when an enemy uses them on a character with Enemy Skill materia, with a turn of the character and the message "<skill> learned!". A command that several materia give appears once in the command window.
+- The All materia has a limited number of uses again: the spells it can widen were taken for spells that always hit all the targets, so no use was counted.
+- The battles of the flashback play again: the young Cloud had no battle model, so every battle with them was cancelled; they use the one of Cloud and take his name.
+- The battle against Reno and Rude in Gongaga ends 1.5 seconds after the last Turk is down or gone, without waiting for the end of the flee animation.
+
+### Menus
+- The limit, status and magic menus change to the previous or next character of the party with L1 and R1, as the equip and materia menus do. In the magic menu, switching goes back to the choice of magic, summons or enemy skills, because the new character may not have the same ones.
+- The exchange menu doesn't list young Cloud and Sephiroth, the guests of the flashbacks: their equipment and materia can't be changed in the other menus either (they can still be checked, and the materia arranged and trashed). The guests don't enable Cait Sith and Vincent, whose slots they use, and saves made before are repaired when loaded.
+- The exchange menu can select and swap whole weapons, armors and characters, and the menu button unequips the materia of the cursor. The materia that don't have a slot in the other weapon or armor go to the inventory.
+- The portraits of the characters on the right of the PHS screen (the ones that are not in the party) have the same proportion as the ones on the left, and were too tall.
+- The names and descriptions of the kernel keep the characters that are not letters, like the dot of the A·M Cannon of Barret, whose name was cut to "A". The kernel data has to be installed again (data version 60).
+- Cure heals the same from the magic menu as in battle, (magic + level) * 6 + power * 22, and two thirds of it when cast on several characters.
+- The Fury and Sadness texts don't overlap the level of the character. The dialog to change the limit level fits its window, has two lines of text, and the cursor matches its options.
+- The tutorials of the menus are played by the menu itself, so they run while the game is paused.
+- Changing the colour of a text applies to what is already written: in the shops each new stat had the colour of the item highlighted before.
+
+### Minigames
+- The pause menu of the game is off while the snowboard race is running: the race has its own pause on START, and the two got out of step (the race stayed paused after closing the menu).
+- The snowboard race uses the field of view of the original and a camera that the scroll of the field background does not move. At the goal of the story the rider goes on without the buttons, jumps in the last rows, goes off the end of the course and, after a wait, the picture goes white and then black before the next field loads. The sky materials are removed when the race ends, so the next field loads instead of staying hidden.
+- The motorbike chase, the chocobo race and the snowboard follow the game speed, and stop when the game is paused.
+- The chocobo race is playable, from the begin menu (long or short track) and from the fields of the Gold Saucer, which now play the real race (it was counted as won). The tracks have a colour for each vertex and their scenery (flowers, trees, animals), the racers are simulated with the movement of the original, are tinted by their type and bump into each other, the camera looks along the track, the left and right keys change lane, and it plays the music and sounds of the original. Who watches a race can bet on the first two racers on a board of prizes, and the prize is given when the player comes first or second. The data comes from the game files (field models data).
+
+### Fields
+- The triggers of a line that are still waiting are dropped once a jump to another field has been asked for, as the original stops the script at the jump. The winding tunnels count each screen once and the way out opens (the counter grew by two).
+- The step counter of the original game grows while the player walks, in every field, so the cold of the snow fields makes the player faint and wake up in the cabin after enough steps.
+- The party is mirrored in the variables 9 to 11 of the bank 3 as the original does, so the scripts that check who leads the party (the crew member of the Highwind who opens the character menu) work for every character. The party command of the scripts keeps the members it doesn't name, and the names of the characters in the dialogs are refreshed when a character joins, so the dialogs of the third recruit no longer show the name of the first.
+- The line at the top of a ladder starts when the player ends the climb on it. A ladder that is climbed back to its start leaves the character in the triangle where it started, and the ladders whose script checks the destination triangle take the player to the next map. The winding tunnels send the player back instead of forward.
+- A scripted move that reaches its target within one frame, or that is under two field units, doesn't turn the character, so the vehicle that is nudged into place in the motorbike chase keeps facing along its track.
+- A field that is fading out can't replace the change of field that is being made, and a map change that a field asks for while the previous one is still fading in is not lost any more (the first visit to Cosmo Canyon left the player locked at the entrance).
+- The disk change command of the scripts sets the disk of the game, which is saved, and the movies that are different in each disk play the version of the disk the game is in. The installer keeps every version of them (the videos have to be installed again).
+- The key items that the scripts give with the bits of the game variables are in the key items menu, and loading a game keeps them. The prints of the scripts and the party changes are written in the log, as the standard output goes nowhere on Android.
+- The animation of a model keeps its place when the script changes the default animation (the rolling stones turn in step with their flags), and the placement command keeps the walkmesh triangle (the excavation spots are found). The player stands with the right animation after walking on the maps where it isn't the one called Idle.
+- The models with their own scale are drawn at their real size: the pickup of the Junon hotel is a small figure. The counter of the Junon weapon shop has no green areas or dark squares, and the chocobos of the pen of the chocobo farm are yellow.
+- The send-off minigame of the Junon dock can be won: the president's mood goes up when the soldiers turn and move together.
+- The exits of the Corel prison map with the save point work, and going through the maps with the gateways turned off no longer leaves them off in the next map.
+- The colours a script paints on the background don't stay after leaving the map (the shelves of the Shinra mansion library were black after the reading scene).
+- The numbers of the dial of the safe in the Shinra mansion show all their digits, and the field scripts that wait a frame run at 30 frames per second as in the original, so the dial can be controlled on a fast screen.
+- Talking to an entity or pushing it doesn't cancel its scripts that only poll (in pillar_3 Barret runs around in a loop until he is talked to).
+
+### World map
+- The submarine that is driven under the water has the colour that the map asks for, red or blue, and not always the grey of the model.
+- The wake of the Midgar Zolom and the particles go down with the ground that bends away, like the models, and don't float over the far ground when the camera flies high.
+- The Junon cannon is turned the right way, with the barrel pointing out to the sea.
+
+### Android
+- The models that become see-through, change their blend or get another texture show it, as the generated shader of their material is made again.
+
+### Engine
+- The log no longer lists every resource script that Ogre parses and every resource group it creates (about 80% of the lines of the log of a phone).
+
+### Installer
+- The battle data part has the version 38, the one that changed it last. It had 36, so installations with a data version 36 or 37 were not asked to install it again.
+
 ## 1.1.0
 
 Changes since 1.0.0. Most of the work went into the battles (the camera, the lights, the reels and the rules of the

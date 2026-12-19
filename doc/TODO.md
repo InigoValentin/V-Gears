@@ -136,6 +136,12 @@ experience counting up, the level ups, the windows of the limits and the materia
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 
+## Battle: materia and AP, what is open
+
+- The growth rate is read from the whole weapon or armor. The original also has slots with no growth (the raw slot values 5 to 7), which the installer doesn't keep, so those slots give AP as the others.
+- A new materia that a mastered one leaves (`Materia.add`) is lost without a message if the inventory is full.
+- Not checked in the game: the damage of the physical attacks of the party after the weapon attack was added to the strength (it was not counted before), and the AP with the growth rates.
+
 ## Battle: rules that are estimates
 
 - Escaping: a formation can't be escaped from if its scene has an escape counter of 9 or more (the story and boss
@@ -262,6 +268,12 @@ chosen by eye.
 - The submarine surfacing by itself the first time, and the world loading again after the Ultimate Weapon falls.
 - Winning against a weapon (see above).
 - The textures of WM2 and WM3, which looked wrong in an earlier test.
+
+## World map: shading of the models
+
+The models of the world map have flat vertex colours, and the ones that are very dark in the data (the rocket of Rocket Town, whose texture has a single palette of dark olive colours) look almost black. ff7.exe lights them with Direct3D lights (a directional light of 0x6e6e6e and an ambient of 0x6e, at 0x754cdd) and shades them by their normals, so they are as dark or darker in the original, and nothing brightens them. V-Gears doesn't shade by normals. It could, if the dark look is not liked, but it would be an addition, not a fix.
+
+The wake of the Midgar Zolom and the particles were lowered with the bend of the ground (they floated when the camera flew high): not checked in the game.
 
 ## World map: drawing of the terrain
 
@@ -579,6 +591,9 @@ data of the credits is in data/cd/cr_us.lgp: the staff list (people.bin), its fo
 opening credits (name*, ff7logo*, opback*). ff7.exe runs it as a module of its own, not reversed yet.
 
 ## Menus: not checked in the game
+
+- The dot of the name of the A·M Cannon of Barret (a character of the kernel names that was cut before, data version 60): not known if the font of the menu has it, or shows a gap.
+- L1 and R1 in the limit, status and magic menus, and the exchange menu without the guests of the flashbacks.
 
 These passed only tests outside the game:
 
