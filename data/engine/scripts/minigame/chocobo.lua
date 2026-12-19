@@ -255,10 +255,11 @@ Chocobo.bet = function(board, race_class)
     while true do
         script:wait(0)
         local old_column, old_row = column, row
-        if pressed(held, "walk_left") then column = (column + 2) % 3 end
-        if pressed(held, "walk_right") then column = (column + 1) % 3 end
-        if pressed(held, "walk_up") then row = (row + 4) % 5 end
-        if pressed(held, "walk_down") then row = (row + 1) % 5 end
+        -- A column of the board is a line of 5 cells across the screen, and a row goes down the screen: 3 lines of 5.
+        if pressed(held, "walk_left") then row = (row + 4) % 5 end
+        if pressed(held, "walk_right") then row = (row + 1) % 5 end
+        if pressed(held, "walk_up") then column = (column + 2) % 3 end
+        if pressed(held, "walk_down") then column = (column + 1) % 3 end
         if column ~= old_column or row ~= old_row then UiContainer.play_sound("Cursor") end
         if pressed(held, "CONFIRM") then
             local key = column * 5 + row
