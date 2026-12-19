@@ -113,6 +113,7 @@ namespace VGears{
         frozen_ = false;
         camera_forward_ = Ogre::Vector3::ZERO;
         chase_started_ = false;
+        finish_ticks_ = 0.0f;
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         Ogre::ResourceGroupManager& groups = Ogre::ResourceGroupManager::getSingleton();
         // The racers are boxes if their models are not converted.
@@ -467,30 +468,54 @@ namespace VGears{
         const float seconds = std::max(frame_seconds_, 0.001f);
         const float ticks = seconds * 30.0f;
         const auto keep = [&](const float weight){return std::pow(weight, ticks);};
-        if (!chase_started_){
-            chase_started_ = true;
-            chase_ground_ = target.y;
-            chase_eye_target_ = Ogre::Vector3(target.x - forward.x * distance, target.y + chase_height_, target.z - forward.z * distance);
-            chase_eye_ = chase_eye_target_;
-            chase_look_target_ = Ogre::Vector3(target.x, target.y + chase_look_, target.z);
-            chase_look_at_ = chase_look_target_;
+        const bool finished = !spectator_ && race_->PlayerFinished();
+        if (finished && chase_started_){
+            // When the player has finished, ff7.exe (0x768000) puts the camera over the chocobo (800 units up, looking at 200
+            // over its feet) and takes it around it at 683 units (4096 / 6), 16 4096ths of a turn each update. The first
+            // smoothing step is skipped.
+            finish_ticks_ += ticks;
+            const float angle = finish_ticks_ * 16.0f * 2.0f * 3.14159265f / 4096.0f;
+            const float radius = 4096.0f / 6.0f;
+            const Ogre::Vector3 eye_target(target.x - std::sin(angle) * radius, target.y + 800.0f, target.z + std::cos(angle) * radius);
+            const Ogre::Vector3 look_target(target.x, target.y + 200.0f, target.z);
+            const float around = keep(0.75f);
+            const float up = keep(0.875f);
+            chase_eye_.x = chase_eye_.x * around + eye_target.x * (1.0f - around);
+            chase_eye_.z = chase_eye_.z * around + eye_target.z * (1.0f - around);
+            chase_eye_.y = chase_eye_.y * up + eye_target.y * (1.0f - up);
+            chase_look_at_.x = chase_look_at_.x * around + look_target.x * (1.0f - around);
+            chase_look_at_.z = chase_look_at_.z * around + look_target.z * (1.0f - around);
+            chase_look_at_.y = chase_look_at_.y * up + look_target.y * (1.0f - up);
+            // The chase keeps going from here if the race starts again: its targets follow the eye.
+            chase_eye_target_ = chase_eye_;
+            chase_look_target_ = chase_look_at_;
         }
-        chase_ground_ = chase_ground_ * keep(0.875f) + target.y * (1.0f - keep(0.875f));
-        const float half = keep(0.5f);
-        chase_eye_target_.x = chase_eye_target_.x * half + (target.x - forward.x * distance) * (1.0f - half);
-        chase_eye_target_.z = chase_eye_target_.z * half + (target.z - forward.z * distance) * (1.0f - half);
-        chase_eye_target_.y = chase_ground_ + chase_height_;
-        chase_look_target_.x = target.x;
-        chase_look_target_.z = target.z;
-        chase_look_target_.y = chase_look_target_.y * keep(0.75f) + (target.y + chase_look_) * (1.0f - keep(0.75f));
-        const float horizontal = keep(0.75f);
-        const float vertical = keep(0.875f);
-        chase_eye_.x = chase_eye_.x * horizontal + chase_eye_target_.x * (1.0f - horizontal);
-        chase_eye_.z = chase_eye_.z * horizontal + chase_eye_target_.z * (1.0f - horizontal);
-        chase_eye_.y = chase_eye_.y * vertical + chase_eye_target_.y * (1.0f - vertical);
-        chase_look_at_.x = chase_look_at_.x * horizontal + chase_look_target_.x * (1.0f - horizontal);
-        chase_look_at_.z = chase_look_at_.z * horizontal + chase_look_target_.z * (1.0f - horizontal);
-        chase_look_at_.y = chase_look_at_.y * vertical + chase_look_target_.y * (1.0f - vertical);
+        else{
+            if (!chase_started_){
+                chase_started_ = true;
+                chase_ground_ = target.y;
+                chase_eye_target_ = Ogre::Vector3(target.x - forward.x * distance, target.y + chase_height_, target.z - forward.z * distance);
+                chase_eye_ = chase_eye_target_;
+                chase_look_target_ = Ogre::Vector3(target.x, target.y + chase_look_, target.z);
+                chase_look_at_ = chase_look_target_;
+            }
+            chase_ground_ = chase_ground_ * keep(0.875f) + target.y * (1.0f - keep(0.875f));
+            const float half = keep(0.5f);
+            chase_eye_target_.x = chase_eye_target_.x * half + (target.x - forward.x * distance) * (1.0f - half);
+            chase_eye_target_.z = chase_eye_target_.z * half + (target.z - forward.z * distance) * (1.0f - half);
+            chase_eye_target_.y = chase_ground_ + chase_height_;
+            chase_look_target_.x = target.x;
+            chase_look_target_.z = target.z;
+            chase_look_target_.y = chase_look_target_.y * keep(0.75f) + (target.y + chase_look_) * (1.0f - keep(0.75f));
+            const float horizontal = keep(0.75f);
+            const float vertical = keep(0.875f);
+            chase_eye_.x = chase_eye_.x * horizontal + chase_eye_target_.x * (1.0f - horizontal);
+            chase_eye_.z = chase_eye_.z * horizontal + chase_eye_target_.z * (1.0f - horizontal);
+            chase_eye_.y = chase_eye_.y * vertical + chase_eye_target_.y * (1.0f - vertical);
+            chase_look_at_.x = chase_look_at_.x * horizontal + chase_look_target_.x * (1.0f - horizontal);
+            chase_look_at_.z = chase_look_at_.z * horizontal + chase_look_target_.z * (1.0f - horizontal);
+            chase_look_at_.y = chase_look_at_.y * vertical + chase_look_target_.y * (1.0f - vertical);
+        }
         const Ogre::Vector3 eye = chase_eye_;
         Ogre::Vector3 direction = chase_look_at_ - eye;
         direction.normalise();

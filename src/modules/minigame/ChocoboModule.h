@@ -240,6 +240,8 @@ namespace VGears{
             int chase_look_ = 0;
             int chase_shift_ = 0;
             bool chase_started_ = false;
+            /** The updates (30 each second) since the player finished the race, for the camera that goes around the chocobo. */
+            float finish_ticks_ = 0.0f;
             Ogre::Vector3 chase_eye_ = Ogre::Vector3::ZERO;
             Ogre::Vector3 chase_eye_target_ = Ogre::Vector3::ZERO;
             Ogre::Vector3 chase_look_at_ = Ogre::Vector3::ZERO;
