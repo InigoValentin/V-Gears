@@ -83,7 +83,7 @@ end
 
 -- How big the models are drawn and where the riders sit, in units of the model.
 Chocobo.model_scale = 6
-Chocobo.rider_offset = {0, 12, 0}
+Chocobo.rider_offset = {0, 0, 0}
 
 --- Builds the board of prizes of a race, as the code of the game does.
 --
