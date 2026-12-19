@@ -150,8 +150,9 @@ namespace VGears{
          *   empty characters in the middle.
          * - 61: The data of the chocobo race has the field of view of its screen.
          * - 62: The data of the chocobo race has the numbers of its chase camera.
+         * - 63: The track of the chocobo race doesn't draw the faces that look away.
          */
-        const int DATA_VERSION = 62;
+        const int DATA_VERSION = 63;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

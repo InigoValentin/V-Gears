@@ -60,7 +60,9 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
         // The polygons aren't lit: they have the colours that the file gives them.
         pass->setLightingEnabled(false);
-        pass->setCullingMode(Ogre::CULL_NONE);
+        // The faces of the track that look away are not drawn, as in the original: the ones of the dome of the water
+        // would hide the track from inside.
+        pass->setCullingMode(Ogre::CULL_CLOCKWISE);
         for (int i = 0; i < 2; ++ i){
             WriteMesh(tracks[i].polygons, std::string("chocobo_") + TRACK_NAMES[i]);
             WriteMesh(tracks[i].dome, std::string("chocobo_") + TRACK_NAMES[i] + "_sky");
