@@ -29,6 +29,18 @@ namespace ChocoboHud{
         const uint32_t DRAW_HUD = 0x764460;
         const uint32_t SET_UP_SCREEN = 0x7634d0;
         const uint32_t SET_UP_SCREEN_MODE = 2;
+        /** The board of prizes: the function that makes it, the one that draws it and what its cells have. */
+        const uint32_t MAKE_BOARD = 0x76d45e;
+        const uint32_t DRAW_BOARD = 0x76ee0d;
+        const uint32_t BOARD_CLASS = 0xe62718;
+        /** The counter of the board: some of its frames write to the race data, which is not there. */
+        const uint32_t BOARD_COUNTER = 0xe64d98;
+        /** Draws a picture tinted, and the one that does it when the screen is filtered (cdecl, the record). */
+        const uint32_t DRAW_TINTED = 0x770a4f;
+        const uint32_t DRAW_FILTERED = 0x770de5;
+        /** Plays a sound or music (cdecl), and a random number. */
+        const uint32_t SOUND = 0x736f40;
+        const uint32_t RANDOM = 0x7a49c0;
         /** Draws a picture, and a rectangle of one colour (cdecl, the record of the picture). */
         const uint32_t DRAW_SPRITE = 0x770619;
         const uint32_t DRAW_PLAIN = 0x770980;
@@ -90,7 +102,17 @@ namespace ChocoboHud{
             public:
 
                 /** @param manual True to have the textures and the pictures of the player steering. */
-                Recorder(const ExeImage& exe, const bool manual): machine_(exe), manual_(manual){
+                Recorder(const ExeImage& exe, const bool manual, const bool board = false): machine_(exe), manual_(manual){
+                    if (board){
+                        // The board plays sounds and picks its prizes at random.
+                        machine_.Replace(SOUND, [](){return 0u;}, 0);
+                        machine_.Replace(RANDOM, [this](){
+                            seed_ = seed_ * 1103515245u + 12345u;
+                            return (seed_ >> 16) & 0x7fffu;
+                        }, 0);
+                    }
+                    machine_.Replace(DRAW_TINTED, [this](){Keep(machine_.GetArgument(0), false, true); return 0u;}, 0);
+                    machine_.Replace(DRAW_FILTERED, [](){return 0u;}, 0);
                     machine_.Replace(DRAW_SPRITE, [this](){Keep(machine_.GetArgument(0), false); return 0u;}, 0);
                     machine_.Replace(DRAW_PLAIN, [this](){Keep(machine_.GetArgument(0), true); return 0u;}, 0);
                     machine_.Replace(LOAD_TEXTURE, [this](){return Load();}, 0);
@@ -106,6 +128,23 @@ namespace ChocoboHud{
                 }
 
                 const std::map<int, std::string>& Textures() const{return textures_;}
+
+                /** Makes the board of prizes (the prizes are picked at random, with the first class of race). */
+                void MakeBoard(){
+                    machine_.WriteDword(MANUAL, 0xFFFFFFFFu);
+                    machine_.WriteDword(BOARD_CLASS, 0);
+                    machine_.Call(MAKE_BOARD, {});
+                }
+
+                /** Draws the board. */
+                Scene DrawBoard(){
+                    scene_ = Scene();
+                    machine_.WriteDword(PLAYERS, 1);
+                    machine_.WriteDword(STARTED, 1);
+                    machine_.WriteDword(BOARD_COUNTER, 0);
+                    machine_.Call(DRAW_BOARD, {});
+                    return scene_;
+                }
 
                 /** The palettes of the heads of the racers when the chocobo of the player has a colour. */
                 std::vector<int> Palettes(const unsigned int colour){
@@ -160,8 +199,14 @@ namespace ChocoboHud{
                     return X86Machine::SCRATCH + 0x40000 + 0x200 * static_cast<uint32_t>(textures_.size());
                 }
 
-                void Keep(const uint32_t record, const bool plain){
+                void Keep(const uint32_t record, const bool plain, const bool tinted = false){
                     Sprite sprite;
+                    if (tinted){
+                        // The three bytes after the slot are doubled (up to 255) to be the colour that is drawn.
+                        sprite.tinted = true;
+                        for (uint32_t c = 0; c < 3; ++ c)
+                            sprite.tint[c] = std::min(255u, machine_.ReadByte(record + 4 + c) * 2u) / 255.0f;
+                    }
                     sprite.slot = static_cast<int>(machine_.ReadDword(record + SPRITE_SLOT));
                     sprite.plain = plain;
                     sprite.x = static_cast<int16_t>(machine_.ReadWord(record + SPRITE_X));
@@ -193,6 +238,7 @@ namespace ChocoboHud{
                 static const uint32_t SPRITE_V_SIZE = 0x38;
 
                 X86Machine machine_;
+                uint32_t seed_ = 12345;
                 bool manual_;
                 std::map<int, std::string> textures_;
                 Scene scene_;
@@ -208,6 +254,9 @@ namespace ChocoboHud{
             else{
                 out << ", u = " << sprite.u << ", v = " << sprite.v << ", u_size = " << sprite.u_size << ", v_size = "
                   << sprite.v_size << ", palette = " << sprite.palette;
+                if (sprite.tinted){
+                    out << ", tint = {" << sprite.tint[0] << ", " << sprite.tint[1] << ", " << sprite.tint[2] << "}";
+                }
             }
             out << "}";
             (void) hud;
@@ -239,6 +288,9 @@ namespace ChocoboHud{
         hud.manual_sequence = manual.Draw(STAMINA, false, 0, true);
         hud.manual_finished = manual.Draw(STAMINA, false, 0, false, true);
         for (const auto& texture : manual.Textures()) hud.textures[texture.first] = texture.second;
+        Recorder board(exe, true, true);
+        board.MakeBoard();
+        hud.board = board.DrawBoard();
         hud.palettes = automatic.Palettes(0);
         for (unsigned int colour = 0; colour < PLAYER_COLOURS; ++ colour)
             hud.player_palettes.push_back(manual.Palettes(colour).front());
@@ -270,6 +322,7 @@ namespace ChocoboHud{
         WriteScene(out, hud, "manual_flash", hud.manual_flash);
         WriteScene(out, hud, "manual_sequence", hud.manual_sequence);
         WriteScene(out, hud, "manual_finished", hud.manual_finished);
+        WriteScene(out, hud, "board", hud.board);
         out << "    }";
         return out.str();
     }

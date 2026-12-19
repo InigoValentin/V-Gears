@@ -214,15 +214,15 @@ Chocobo.bet = function(board, race_class)
     local column = 0
     local row = 0
     for _, pair in ipairs(data.pairs) do
-        ui:set_cell(pair[4], pair[3], tostring(pair[1] + 1) .. "-" .. tostring(pair[2] + 1),
-            prize_name(data.prizes[board[pair[4] + 1][pair[3] + 1] + 1]))
+        ui:set_cell(pair[4], pair[3], tostring(pair[1] + 1) .. "-" .. tostring(pair[2] + 1))
     end
     local function refresh()
         for c = 0, 2 do
             for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r] == true, c == column and r == row) end
         end
         ui:set_texts("Bet on the first two",
-            "Money " .. tostring(Inventory.money) .. "   Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1]),
+            "Money " .. tostring(Inventory.money) .. "   Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1])
+            .. "   Prize " .. prize_name(data.prizes[board[column + 1][row + 1] + 1]),
             "Confirm: bet   Cancel: clear   Extra: start")
     end
     local held = {}

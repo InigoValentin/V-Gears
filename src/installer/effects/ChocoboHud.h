@@ -51,6 +51,9 @@ namespace ChocoboHud{
         uint32_t colour = 0;
         /** The palette of the texture that the picture is drawn with. */
         int palette = 0;
+        /** For the pictures that are tinted when they are drawn: red, green and blue from 0 to 1. */
+        bool tinted = false;
+        float tint[3] = {1, 1, 1};
     };
 
     /** What is drawn in a moment of the race, in the order of drawing. */
@@ -82,6 +85,12 @@ namespace ChocoboHud{
          */
         std::vector<int> palettes;
         std::vector<int> player_palettes;
+        /**
+         * The board where who watches a race bets: for each of its 15 cells, in the order of the board (the 5 of the
+         * first row from the left, then the next row...), the background of the cell and then the picture that says
+         * which racers it is for.
+         */
+        Scene board;
         /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
         int step_x = 0;
         int step_z = 0;
