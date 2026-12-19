@@ -418,8 +418,18 @@ Chocobo.play = function(story)
             local low, high = math.min(top[1], top[2]), math.max(top[1], top[2])
             ui:show_results(low, high)
             ui:set_order(list, Chocobo.names)
+            -- The tile of the cell that won comes up, in eight steps like the animation of the original.
             for _, pair in ipairs(ChocoboData.board.pairs) do
-                if pair[1] == low and pair[2] == high then ui:set_winner(pair[4], pair[3]) end
+                if pair[1] == low and pair[2] == high then
+                    local tier = 1
+                    for t = 1, 3 do
+                        if board.chosen[t] == board[pair[4] + 1][pair[3] + 1] then tier = t end
+                    end
+                    for step = 0, 8 do
+                        ui:set_winner(pair[4], pair[3], tier, step / 8)
+                        script:wait(50)
+                    end
+                end
             end
         elseif hud ~= nil and spectator then
             hud:banner(tostring(top[1] + 1) .. "-" .. tostring(top[2] + 1))

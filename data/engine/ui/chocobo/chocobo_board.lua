@@ -187,16 +187,36 @@ UiContainer.ChocoboBoard = {
         end
     end,
 
-    --- Shows the cell of the pair that came in first and second with the badge of the winners.
+    --- Shows the cell of the pair that came in first and second coming up: its tile and badge go from where they are
+    -- in a cell with a bet to where the original puts them in the cell that won.
     --
     -- @param column Column of the cell, from 0.
     -- @param row Row of the cell, from 0.
-    set_winner = function(self, column, row)
+    -- @param tier The place of its prize in the list (1 to 3), for the badge.
+    -- @param progress How far the animation is, from 0 to 1 (1 if nil).
+    set_winner = function(self, column, row, tier, progress)
         local root = "ChocoboBoard.Container.Cell" .. (column * 5 + row + 1) .. "."
         local hud = ChocoboData ~= nil and ChocoboData.hud or nil
         local marked = hud ~= nil and hud.board_marked or nil
+        local won = hud ~= nil and hud.board_winner or nil
         if marked == nil then return end
-        self:place(ui_manager:get_widget(root .. "Marked"), marked[1])
+        progress = progress or 1
+        tier = tier or 1
+        local tile = ui_manager:get_widget(root .. "Marked")
+        local badge = ui_manager:get_widget(root .. "Badge")
+        if won == nil or won[1] == nil or won[tier + 1] == nil then
+            self:place(tile, marked[1])
+            return
+        end
+        local from_tile, to_tile = marked[1], won[1]
+        local from_badge, to_badge = marked[tier + 1], won[tier + 1]
+        -- The tile of the winner replaces the one of the bet once it starts to move.
+        self:place(tile, progress > 0 and to_tile or from_tile)
+        self:place(badge, to_badge)
+        tile:set_x(0, (to_tile.x - from_tile.x) * progress)
+        tile:set_y(0, (to_tile.y - from_tile.y) * progress)
+        badge:set_x(0, (to_badge.x - from_badge.x) * progress)
+        badge:set_y(0, (to_badge.y - from_badge.y) * progress)
     end,
 
     --- Writes a number with the digits that the original draws, right aligned.

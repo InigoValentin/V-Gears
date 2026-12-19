@@ -71,6 +71,9 @@ namespace ChocoboHud{
         /** The first cell of the board, its state when it has a bet, and the bytes of the bet (3 is set when it has). */
         const uint32_t BOARD_CELLS = 0xe62650;
         const uint16_t BOARD_STATE_MARKED = 1;
+        /** The state of the cell that won, and the value of its counter when the animation is over. */
+        const uint16_t BOARD_STATE_WON = 2;
+        const unsigned int BOARD_WON_COUNTER = 16;
         const uint32_t BOARD_CELL_MARK = 3;
         const uint32_t BOARD_CELL_BET = 7;
         /** The counter of the board: some of its frames write to the race data, which is not there. */
@@ -193,6 +196,23 @@ namespace ChocoboHud{
                  *
                  * @return The tile that a cell with a bet has, and then the badge of the bet.
                  */
+                Scene DrawCell(unsigned s, unsigned counter, unsigned face, unsigned mark, unsigned bet){
+                    const uint32_t cell = BOARD_CELLS;
+                    machine_.WriteWord(cell, s);
+                    machine_.WriteByte(cell + 2, counter);
+                    machine_.WriteByte(cell + 3, mark);
+                    machine_.WriteByte(cell + 4, face);
+                    machine_.WriteByte(cell + 5, 1);
+                    machine_.WriteByte(cell + 7, bet);
+                    Scene scene = DrawBoard();
+                    machine_.WriteWord(cell, 0);
+                    machine_.WriteByte(cell + 2, 0);
+                    machine_.WriteByte(cell + 3, 0);
+                    machine_.WriteByte(cell + 4, 0);
+                    machine_.WriteByte(cell + 5, 0);
+                    return scene;
+                }
+
                 Scene DrawMarked(const unsigned int bet){
                     const uint32_t cell = BOARD_CELLS;
                     machine_.WriteWord(cell, BOARD_STATE_MARKED);
@@ -478,6 +498,11 @@ namespace ChocoboHud{
             if (marked.sprites.size() < 2) throw std::runtime_error("ff7.exe doesn't draw the bets as expected");
             if (bet == 0) hud.board_marked.sprites.push_back(marked.sprites[0]);
             hud.board_marked.sprites.push_back(marked.sprites[1]);
+            // The cell that won: the tile and the badge when the cell has come up at the end of its animation.
+            const Scene won = board.DrawCell(BOARD_STATE_WON, BOARD_WON_COUNTER, 0, 1, bet);
+            if (won.sprites.size() < 3) throw std::runtime_error("ff7.exe doesn't draw the winner as expected");
+            if (bet == 0) hud.board_winner.sprites.push_back(won.sprites[0]);
+            hud.board_winner.sprites.push_back(won.sprites[2]);
         }
         hud.palettes = automatic.Palettes(0);
         for (unsigned int colour = 0; colour < PLAYER_COLOURS; ++ colour)
@@ -512,6 +537,7 @@ namespace ChocoboHud{
         WriteScene(out, hud, "manual_finished", hud.manual_finished);
         WriteScene(out, hud, "board", hud.board);
         WriteScene(out, hud, "board_marked", hud.board_marked);
+        WriteScene(out, hud, "board_winner", hud.board_winner);
         WriteScene(out, hud, "board_numbers", hud.board_numbers);
         WriteScene(out, hud, "board_places", hud.board_places);
         WriteScene(out, hud, "board_screen", hud.board_screen);

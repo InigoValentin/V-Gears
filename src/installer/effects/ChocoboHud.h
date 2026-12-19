@@ -106,6 +106,8 @@ namespace ChocoboHud{
          * three bets, over it, all of them placed in the first cell.
          */
         Scene board_marked;
+        /** The tile of the cell that won and the badges over it, like the marked ones. */
+        Scene board_winner;
         /**
          * After the race the board has a column on its right with the racers in the order they came in. These are the
          * pictures of the numbers of the 6 racers, and the places of the 6 rows (the first has the place of the first
