@@ -299,8 +299,9 @@ Chocobo.play = function(story)
     if hud ~= nil then hud:show(not spectator) end
     -- The music of the race (ff7.exe): track 70 at the start (0x773b97; it plays 88 instead if the byte 0xdb2221 of the
     -- savemap is not 0, which is not known), 59 when the first racer crosses the line, 60 when the player crosses it
-    -- and is not the first (0x76b399), 88 on the results (0x774905).
-    audio_manager:play_music("70")
+    -- and is not the first (0x76b399), 88 on the results (0x774905). ff7.exe numbers the tracks one more than their
+    -- files (the world map does the same), so the files are those numbers minus one.
+    audio_manager:play_music("69")
     -- The count to the start: the race waits, the chocobos stand in the row.
     local FRAMES = 30
     local start = chocobo_module:get_clock()
@@ -331,7 +332,7 @@ Chocobo.play = function(story)
         end
         if not first_in and #chocobo_module:get_top_two() >= 1 then
             first_in = true
-            audio_manager:play_music("59")
+            audio_manager:play_music("58")
         end
         if hud ~= nil then
             if chocobo_module:get_clock() > banner_end then hud:banner(nil) end
@@ -340,8 +341,8 @@ Chocobo.play = function(story)
         script:wait(0)
     end
     if hud ~= nil and not spectator then hud:banner(tostring(chocobo_module:get_place())) end
-    if not first_in then audio_manager:play_music("59") end
-    if not spectator and chocobo_module:get_place() ~= 1 then audio_manager:play_music("60") end
+    if not first_in then audio_manager:play_music("58") end
+    if not spectator and chocobo_module:get_place() ~= 1 then audio_manager:play_music("59") end
     -- The others run on for a moment, the player sees the end; the first two have to be in for the prize.
     -- (The clock counts the 30 ticks of a second of the race, whatever the frames are.)
     local function wait_ticks(ticks)
@@ -349,7 +350,7 @@ Chocobo.play = function(story)
         while chocobo_module:get_clock() < until_clock do script:wait(0) end
     end
     wait_ticks(3 * FRAMES)
-    audio_manager:play_music("88")
+    audio_manager:play_music("87")
     -- The sound of the results (ff7.exe 0x76f05a: sound 0x84, 10 frames into the results screen).
     audio_manager:play_sound("131")
     local top = chocobo_module:get_top_two()
