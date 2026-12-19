@@ -201,13 +201,15 @@ end
 --- The bets of who watches a race: the board of prizes, where up to three pairs of racers are marked.
 --
 -- The cursor moves with the directions, the confirm button marks a pair or takes the mark away (each mark costs
--- more, ChocoboData.board.costs, and the player needs the money), the extra button starts the race and cancel
+-- more, ChocoboData.board.costs, and the player needs the money), the start button starts the race and cancel
 -- takes all the marks away. Must be called from a script. The caller shows the screen behind.
 --
 -- @param board A board of Chocobo.make_board.
 -- @param race_class The class of the race.
+-- @param view_only True when the player rides: the cells of the pairs with the chocobo of the player are marked, no cursor
+-- is shown, and the only things to do are to look at the racers (L1 and R1) and start.
 -- @return A function that tells if a pair (the lower racer, the higher one) is marked, and the cost of the bets.
-Chocobo.bet = function(board, race_class)
+Chocobo.bet = function(board, race_class, view_only)
     local data = ChocoboData.board
     local ui = UiContainer.ChocoboBoard
     local costs = data.costs[race_class + 1]
@@ -227,6 +229,11 @@ Chocobo.bet = function(board, race_class)
             if board.chosen[tier] == board[c + 1][r + 1] then return tier end
         end
         return 1
+    end
+    if view_only then
+        for _, pair in ipairs(data.pairs) do
+            if pair[1] == 0 then marks[pair[4] * 5 + pair[3]] = 1 end
+        end
     end
     local racer = 0
     -- Each racer has a name from the table, none repeated (they are picked at random).
@@ -248,13 +255,13 @@ Chocobo.bet = function(board, race_class)
         local shown = racers[racer + 1]
         if shown ~= nil then ui:set_racer(racer, math.floor(shown.dash / 34), math.floor(shown.max_stamina / 10), names[racer + 1]) end
         for c = 0, 2 do
-            for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r] ~= nil, c == column and r == row, tier_of(c, r)) end
+            for r = 0, 4 do ui:set_state(c, r, not view_only and marks[c * 5 + r] ~= nil, not view_only and c == column and r == row, tier_of(c, r)) end
         end
         -- The money that is shown is what is left after the bets (the original takes the cost from it).
         ui:set_info(Inventory.money - costs[count + 1], "")
     end
     local held = {}
-    for _, event in ipairs({"walk_up", "walk_down", "walk_left", "walk_right", "CONFIRM", "CANCEL", "EXTRA", "L1", "R1"}) do
+    for _, event in ipairs({"walk_up", "walk_down", "walk_left", "walk_right", "CONFIRM", "CANCEL", "START", "L1", "R1"}) do
         held[event] = input_manager:is_game_event_pressed(event)
     end
     ui:show()
@@ -263,12 +270,14 @@ Chocobo.bet = function(board, race_class)
         script:wait(0)
         local old_column, old_row = column, row
         -- A column of the board is a line of 5 cells across the screen, and a row goes down the screen: 3 lines of 5.
-        if pressed(held, "walk_left") then row = (row + 4) % 5 end
-        if pressed(held, "walk_right") then row = (row + 1) % 5 end
-        if pressed(held, "walk_up") then column = (column + 2) % 3 end
-        if pressed(held, "walk_down") then column = (column + 1) % 3 end
+        if not view_only then
+            if pressed(held, "walk_left") then row = (row + 4) % 5 end
+            if pressed(held, "walk_right") then row = (row + 1) % 5 end
+            if pressed(held, "walk_up") then column = (column + 2) % 3 end
+            if pressed(held, "walk_down") then column = (column + 1) % 3 end
+        end
         if column ~= old_column or row ~= old_row then UiContainer.play_sound("Cursor") end
-        if pressed(held, "CONFIRM") then
+        if not view_only and pressed(held, "CONFIRM") then
             local key = column * 5 + row
             if marks[key] then
                 -- The bets after it move up one.
@@ -283,13 +292,13 @@ Chocobo.bet = function(board, race_class)
                 marks[key] = count
             end
         end
-        if pressed(held, "CANCEL") then
+        if not view_only and pressed(held, "CANCEL") then
             marks = {}
             count = 0
         end
         if pressed(held, "R1") then racer = (racer + 1) % 6 end
         if pressed(held, "L1") then racer = (racer + 5) % 6 end
-        local start = pressed(held, "EXTRA")
+        local start = pressed(held, "START")
         refresh()
         if start then break end
     end
@@ -332,10 +341,15 @@ Chocobo.play = function(story)
     if ChocoboData.board ~= nil then board = Chocobo.make_board(race_class, Banks[2][0]) end
     local marked = nil
     screen_fade:fade(1, 0, 0, 0, 8)
-    if spectator and board ~= nil and UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil then
-        local cost = 0
-        marked, cost = Chocobo.bet(board, race_class)
-        Inventory.remove_money(cost)
+    if board ~= nil and UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil then
+        if spectator then
+            local cost = 0
+            marked, cost = Chocobo.bet(board, race_class)
+            Inventory.remove_money(cost)
+        else
+            -- The player rides: the board is shown with the cells of its chocobo marked, and nothing can be chosen.
+            Chocobo.bet(board, race_class, true)
+        end
     end
     if hud ~= nil then hud:show(not spectator) end
     -- The music of the race (ff7.exe): track 70 at the start (0x773b97; it plays 88 instead if the byte 0xdb2221 of the
@@ -403,10 +417,11 @@ Chocobo.play = function(story)
     if not spectator then Banks[11][25] = chocobo_module:get_place() - 1 end
     -- The prize (the field reads it from Banks[11][28], 255 is none): the player's if it is one of the first two,
     -- the bet's if who watches marked their pair.
+    local results_shown = false
     if #top == 2 and board ~= nil then
         local prize = Chocobo.prize(board, top[1], top[2], marked)
         if prize ~= nil then Banks[11][28] = prize end
-        if spectator and UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil and ChocoboData.hud ~= nil then
+        if UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil and ChocoboData.hud ~= nil then
             -- The board shows the order the racers came in and the pair that won; the bets stay marked.
             local ui = UiContainer.ChocoboBoard
             local racers = chocobo_module:get_racers()
@@ -421,6 +436,7 @@ Chocobo.play = function(story)
             local list = {}
             for _, entry in ipairs(order) do table.insert(list, entry.index) end
             if hud ~= nil then hud:hide() end
+            results_shown = true
             ui:show()
             local low, high = math.min(top[1], top[2]), math.max(top[1], top[2])
             ui:show_results(low, high)
@@ -441,7 +457,14 @@ Chocobo.play = function(story)
         elseif hud ~= nil and spectator then
             hud:banner(tostring(top[1] + 1) .. "-" .. tostring(top[2] + 1))
         end
-        if spectator then wait_ticks(3 * FRAMES) end
+        if results_shown then
+            -- The results stay until the start button is pressed (not before a second, so a press for the race does not close them).
+            wait_ticks(FRAMES)
+            local held = {START = true}
+            repeat
+                script:wait(0)
+            until pressed(held, "START")
+        end
     end
     screen_fade:fade(2, 0, 0, 0, 8)
     screen_fade:wait()

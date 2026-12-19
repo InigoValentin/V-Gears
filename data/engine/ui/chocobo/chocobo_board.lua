@@ -42,6 +42,8 @@ UiContainer.ChocoboBoard = {
         local hud = ChocoboData ~= nil and ChocoboData.hud or nil
         local results = hud ~= nil and hud.board_results or nil
         for index = 3, 23 do ui_manager:get_widget("ChocoboBoard.Container.Screen" .. index):set_visible(false) end
+        -- The cursor of the bets is gone.
+        for index = 1, 15 do ui_manager:get_widget("ChocoboBoard.Container.Cell" .. index .. ".Hand"):set_visible(false) end
         for index = 1, 25 do
             local widget = ui_manager:get_widget("ChocoboBoard.Container.Result" .. index)
             local sprite = results ~= nil and results[30 + index] or nil
@@ -123,6 +125,8 @@ UiContainer.ChocoboBoard = {
         text:set_text("")
         self:place(ui_manager:get_widget(root .. "Background"), background)
         self:place(ui_manager:get_widget(root .. "Icon"), label)
+        self.base_tints = self.base_tints or {}
+        self.base_tints[index] = {background.tint or {1, 1, 1}, label.tint or {1, 1, 1}}
     end,
 
     --- Shows or hides the bet of a cell, and the cursor in it.
@@ -131,7 +135,7 @@ UiContainer.ChocoboBoard = {
     -- @param row Row of the cell, from 0.
     -- @param bet True if the player bet on it.
     -- @param cursor True if the cursor is in it.
-    -- @param tier The place of its prize in the list (1 to 3), for the badge.
+    -- @param tier The place of its prize in the list (1 to 3), for the badge; 0 for none.
     set_state = function(self, column, row, bet, cursor, tier)
         local root = "ChocoboBoard.Container.Cell" .. (column * 5 + row + 1) .. "."
         local hud = ChocoboData ~= nil and ChocoboData.hud or nil
@@ -139,20 +143,18 @@ UiContainer.ChocoboBoard = {
         local tile = ui_manager:get_widget(root .. "Marked")
         local badge = ui_manager:get_widget(root .. "Badge")
         local mark = ui_manager:get_widget(root .. "Mark")
-        if bet and marked ~= nil and marked[tier + 1] ~= nil then
-            self:place(tile, marked[1])
-            self:place(badge, marked[tier + 1])
-            mark:set_visible(false)
-        elseif bet then
-            tile:set_visible(false)
-            badge:set_visible(false)
-            mark:set_text(tostring(tier))
-            mark:set_visible(true)
-        else
-            tile:set_visible(false)
-            badge:set_visible(false)
-            mark:set_visible(false)
+        -- A cell with a bet is darker, with no icon over it.
+        local base = self.base_tints ~= nil and self.base_tints[column * 5 + row] or nil
+        local dark = bet and 0.45 or 1
+        if base ~= nil then
+            local background = ui_manager:get_widget(root .. "Background")
+            local icon = ui_manager:get_widget(root .. "Icon")
+            background:set_colour(base[1][1] * dark, base[1][2] * dark, base[1][3] * dark)
+            icon:set_colour(base[2][1] * dark, base[2][2] * dark, base[2][3] * dark)
         end
+        tile:set_visible(false)
+        badge:set_visible(false)
+        mark:set_visible(false)
         local hand = ui_manager:get_widget(root .. "Hand")
         hand:set_visible(cursor)
     end,
