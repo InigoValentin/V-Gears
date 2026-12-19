@@ -448,6 +448,9 @@ Snowboard.play = function(story)
     if not Snowboard.set_up_ride(rider) then Snowboard.set_up_ride(1) end
     if not snowboard_module:start(story and "ev" or "gs") then return false end
     entity_manager:set_field_display(false)
+    -- The race has its own pause on START: the pause menu of the game would pause it a second time.
+    local pause_was_available = MenuSettings.pause_available
+    MenuSettings.pause_available = false
     -- Data installed by an older version has no texts over the race.
     local hud = SnowboardData.hud ~= nil and UiContainer ~= nil and UiContainer.SnowboardHud or nil
     if hud ~= nil then hud:show(SnowboardData.hud, story) end
@@ -485,5 +488,6 @@ Snowboard.play = function(story)
     if hud ~= nil then hud:hide() end
     snowboard_module:stop()
     entity_manager:set_field_display(true)
+    MenuSettings.pause_available = pause_was_available
     return true
 end
