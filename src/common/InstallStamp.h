@@ -153,8 +153,9 @@ namespace VGears{
          * - 63: The track of the chocobo race doesn't draw the faces that look away.
          * - 64: The track of the chocobo race draws both sides of its polygons again, and the sky is drawn behind everything.
          * - 65: The track of the chocobo race has its vertical axis the right way up.
+         * - 66: The pictures over the chocobo race (heads, numbers, map, stamina) are recorded from ff7.exe.
          */
-        const int DATA_VERSION = 65;
+        const int DATA_VERSION = 66;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

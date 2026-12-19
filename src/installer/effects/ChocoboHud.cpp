@@ -1,0 +1,252 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#include <algorithm>
+#include <cstring>
+#include <sstream>
+#include <stdexcept>
+#include "installer/effects/ChocoboHud.h"
+#include "installer/effects/X86Machine.h"
+
+namespace ChocoboHud{
+
+    namespace{
+
+        /** The code that is run. */
+        const uint32_t INIT_RACE = 0x761cad;
+        const uint32_t DRAW_HUD = 0x764460;
+        const uint32_t SET_UP_SCREEN = 0x7634d0;
+        const uint32_t SET_UP_SCREEN_MODE = 2;
+        /** Draws a picture, and a rectangle of one colour (cdecl, the record of the picture). */
+        const uint32_t DRAW_SPRITE = 0x770619;
+        const uint32_t DRAW_PLAIN = 0x770980;
+        /** Loads a texture (cdecl, 5 arguments); the name is the fourth. */
+        const uint32_t LOAD_TEXTURE = 0x670a6f;
+        const uint32_t LOAD_TEXTURE_NAME = 3;
+        /** What the race does besides the pictures: the models, the sounds, the track, the cameras... Not needed. */
+        const uint32_t SKIPPED[] = {
+          0x763696, 0x673d06, 0x765360, 0x673c7e, 0x673d79, 0x766110, 0x765ad0, 0x661436, 0x6614dc, 0x7634c6, 0x76272e,
+          0x7643df, 0x7621cf, 0x765069, 0x675c8b
+        };
+
+        /** The state of the race that the code reads. */
+        const uint32_t RACE_DATA = 0xe626d8;
+        const uint32_t CAMERA_DATA = 0xe62714;
+        const uint32_t CAMERA_EVENTS = 0x96b7e0;
+        const uint32_t MANUAL = 0xe62710;
+        const uint32_t MANUAL_LOADS = 0xe2cd2c;
+        const uint32_t PLAYERS = 0xe626e0;
+        const uint32_t STARTED = 0xe62620;
+        const uint32_t PLAYER_RACER = 0xe62c0c;
+        const uint32_t CLOCK = 0xe62600;
+        const uint32_t RACERS = 0xe62740;
+        const uint32_t RACER_SIZE = 0xa4;
+        const unsigned int RACER_COUNT = 6;
+        /** What the code reads in a racer. */
+        const uint32_t RACER_X = 0x10;
+        const uint32_t RACER_Z = 0x14;
+        const uint32_t RACER_TIRED = 0x48;
+        const uint32_t RACER_FINISHED = 0x7e;
+        const uint32_t RACER_SEQUENCE = 0x60;
+        const uint32_t RACER_STAMINA = 0x68;
+        const uint32_t RACER_STAMINA_MAX = 0x6c;
+        const uint32_t RACER_PLACE_FINISHED = 0x70;
+        const uint32_t RACER_PLACE = 0x82;
+        const uint32_t RACER_PLACE_2 = 0x80;
+        const uint32_t RACER_LOOK = 0x92;
+        /** The bits of the clock that make the stamina flicker and the dot of the player flash. */
+        const uint32_t CLOCK_FLICKER = 4;
+        const uint32_t CLOCK_FLASH = 8;
+        /** The places of the racers in the scenes, as steps. */
+        const int STEP_X = 6500;
+        const int STEP_Z = 6100;
+        const int STAMINA = 4000;
+
+        float ToFloat(const uint32_t value){
+            float result = 0;
+            std::memcpy(&result, &value, sizeof(result));
+            return result;
+        }
+
+        /** Runs the code and keeps the pictures it draws. */
+        class Recorder{
+            public:
+
+                /** @param manual True to have the textures and the pictures of the player steering. */
+                Recorder(const ExeImage& exe, const bool manual): machine_(exe), manual_(manual){
+                    machine_.Replace(DRAW_SPRITE, [this](){Keep(machine_.GetArgument(0), false); return 0u;}, 0);
+                    machine_.Replace(DRAW_PLAIN, [this](){Keep(machine_.GetArgument(0), true); return 0u;}, 0);
+                    machine_.Replace(LOAD_TEXTURE, [this](){return Load();}, 0);
+                    machine_.Call(SET_UP_SCREEN, {0, SET_UP_SCREEN_MODE});
+                    machine_.WriteDword(RACE_DATA, X86Machine::SCRATCH);
+                    for (const uint32_t address : SKIPPED) machine_.Replace(address, [](){return 0u;}, 0);
+                    // The race is started with its data empty: the picture of the textures and of the map are set up.
+                    machine_.WriteDword(MANUAL_LOADS, manual ? 0xFFFFFFFFu : 0);
+                    machine_.WriteDword(X86Machine::SCRATCH + 0x20000, 0);
+                    machine_.WriteDword(CAMERA_DATA, X86Machine::SCRATCH + 0x30000);
+                    machine_.WriteDword(X86Machine::SCRATCH + 0x30038, CAMERA_EVENTS);
+                    machine_.Call(INIT_RACE, {X86Machine::SCRATCH + 0x20100, X86Machine::SCRATCH + 0x20000});
+                }
+
+                const std::map<int, std::string>& Textures() const{return textures_;}
+
+                /** Draws the race with the racers in the places 1 to 6 in order. */
+                Scene Draw(
+                  const int stamina, const bool tired, const uint32_t clock, const bool sequence, const bool finished = false
+                ){
+                    scene_ = Scene();
+                    machine_.WriteDword(MANUAL, manual_ ? 0xFFFFFFFFu : 0);
+                    machine_.WriteDword(PLAYERS, 1);
+                    machine_.WriteDword(STARTED, 1);
+                    machine_.WriteDword(PLAYER_RACER, 0);
+                    machine_.WriteDword(CLOCK, clock);
+                    for (unsigned int i = 0; i < RACER_COUNT; ++ i){
+                        const uint32_t racer = RACERS + i * RACER_SIZE;
+                        for (const uint32_t field : {RACER_PLACE, RACER_LOOK, RACER_PLACE_FINISHED, RACER_PLACE_2})
+                            machine_.WriteWord(racer + field, static_cast<uint16_t>(i));
+                        machine_.WriteWord(racer + RACER_X, static_cast<uint16_t>(STEP_X * i));
+                        machine_.WriteWord(racer + RACER_Z, static_cast<uint16_t>(STEP_Z * i));
+                        machine_.WriteWord(racer + RACER_TIRED, tired ? 1 : 0);
+                        machine_.WriteWord(racer + RACER_FINISHED, finished ? 1 : 0);
+                        machine_.WriteWord(racer + RACER_SEQUENCE, sequence ? 1 : 0);
+                        machine_.WriteDword(racer + RACER_STAMINA, static_cast<uint32_t>(stamina));
+                        machine_.WriteDword(racer + RACER_STAMINA_MAX, STAMINA);
+                    }
+                    machine_.Call(DRAW_HUD, {});
+                    return scene_;
+                }
+
+            private:
+
+                uint32_t Load(){
+                    const uint32_t name = machine_.GetArgument(LOAD_TEXTURE_NAME);
+                    const int slot = static_cast<int>(machine_.ReadDword(LOADING_SLOT));
+                    // A texture with no name is one that the race draws itself.
+                    if (name == 0) return 0;
+                    std::string text;
+                    for (uint32_t address = name; machine_.ReadByte(address) != 0 && text.size() < 16; ++ address){
+                        const char c = static_cast<char>(machine_.ReadByte(address));
+                        if (c == '.') break;
+                        text += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    }
+                    textures_[slot] = text;
+                    return X86Machine::SCRATCH + 0x40000 + 0x200 * static_cast<uint32_t>(textures_.size());
+                }
+
+                void Keep(const uint32_t record, const bool plain){
+                    Sprite sprite;
+                    sprite.slot = static_cast<int>(machine_.ReadDword(record + SPRITE_SLOT));
+                    sprite.plain = plain;
+                    sprite.x = static_cast<int16_t>(machine_.ReadWord(record + SPRITE_X));
+                    sprite.y = static_cast<int16_t>(machine_.ReadWord(record + SPRITE_Y));
+                    sprite.width = static_cast<float>(static_cast<int32_t>(machine_.ReadDword(record + SPRITE_WIDTH)));
+                    sprite.height = static_cast<float>(static_cast<int32_t>(machine_.ReadDword(record + SPRITE_HEIGHT)));
+                    sprite.u = ToFloat(machine_.ReadDword(record + SPRITE_U));
+                    sprite.v = ToFloat(machine_.ReadDword(record + SPRITE_V));
+                    sprite.u_size = ToFloat(machine_.ReadDword(record + SPRITE_U_SIZE));
+                    sprite.v_size = ToFloat(machine_.ReadDword(record + SPRITE_V_SIZE));
+                    sprite.colour = machine_.ReadDword(record + SPRITE_COLOUR);
+                    scene_.sprites.push_back(sprite);
+                }
+
+                /** Where the number of the texture being loaded is. */
+                static const uint32_t LOADING_SLOT = 0xe643f4;
+                /** Where the record of a picture has what the code draws. */
+                static const uint32_t SPRITE_SLOT = 0x0;
+                static const uint32_t SPRITE_COLOUR = 0x4;
+                static const uint32_t SPRITE_U = 0xc;
+                static const uint32_t SPRITE_V = 0x10;
+                static const uint32_t SPRITE_X = 0x14;
+                static const uint32_t SPRITE_Y = 0x16;
+                static const uint32_t SPRITE_WIDTH = 0x28;
+                static const uint32_t SPRITE_HEIGHT = 0x2c;
+                static const uint32_t SPRITE_U_SIZE = 0x34;
+                static const uint32_t SPRITE_V_SIZE = 0x38;
+
+                X86Machine machine_;
+                bool manual_;
+                std::map<int, std::string> textures_;
+                Scene scene_;
+        };
+
+        void WriteSprite(std::ostream& out, const Hud& hud, const Sprite& sprite){
+            out << "{slot = " << sprite.slot << ", x = " << sprite.x << ", y = " << sprite.y << ", width = "
+              << sprite.width << ", height = " << sprite.height;
+            if (sprite.plain){
+                out << ", colour = {" << ((sprite.colour >> 16) & 0xFF) / 255.0f << ", "
+                  << ((sprite.colour >> 8) & 0xFF) / 255.0f << ", " << (sprite.colour & 0xFF) / 255.0f << "}";
+            }
+            else{
+                out << ", u = " << sprite.u << ", v = " << sprite.v << ", u_size = " << sprite.u_size << ", v_size = "
+                  << sprite.v_size;
+            }
+            out << "}";
+            (void) hud;
+        }
+
+        void WriteScene(std::ostream& out, const Hud& hud, const char* name, const Scene& scene){
+            out << "        " << name << " = {\n";
+            for (const Sprite& sprite : scene.sprites){
+                out << "            ";
+                WriteSprite(out, hud, sprite);
+                out << ",\n";
+            }
+            out << "        },\n";
+        }
+    }
+
+    Hud Read(const ExeImage& exe){
+        Hud hud;
+        hud.step_x = STEP_X;
+        hud.step_z = STEP_Z;
+        Recorder automatic(exe, false);
+        hud.automatic = automatic.Draw(STAMINA / 2, false, 0, false);
+        hud.textures = automatic.Textures();
+        Recorder manual(exe, true);
+        hud.manual = manual.Draw(STAMINA, false, 0, false);
+        hud.manual_empty = manual.Draw(0, false, 0, false);
+        hud.manual_tired = manual.Draw(STAMINA / 2, true, CLOCK_FLICKER, false);
+        hud.manual_flash = manual.Draw(STAMINA, false, CLOCK_FLASH, false);
+        hud.manual_sequence = manual.Draw(STAMINA, false, 0, true);
+        hud.manual_finished = manual.Draw(STAMINA, false, 0, false, true);
+        for (const auto& texture : manual.Textures()) hud.textures[texture.first] = texture.second;
+        if (hud.automatic.sprites.size() < RACER_COUNT || hud.manual.sprites.size() <= hud.automatic.sprites.size()
+          || hud.manual_tired.sprites.empty() || hud.textures.empty()){
+            throw std::runtime_error("ff7.exe doesn't draw the chocobo race as expected");
+        }
+        return hud;
+    }
+
+    std::string ToLua(const Hud& hud, const std::map<std::string, std::pair<int, int>>& sizes, const std::string& images){
+        std::ostringstream out;
+        out << "{\n        textures = {\n";
+        for (const auto& texture : hud.textures){
+            const auto size = sizes.find(texture.second);
+            const std::pair<int, int> pixels = size == sizes.end() ? std::make_pair(0, 0) : size->second;
+            out << "            [" << texture.first << "] = {image = \"" << images << texture.second << ".png\", width = "
+              << pixels.first << ", height = " << pixels.second << "},\n";
+        }
+        out << "        },\n        step_x = " << hud.step_x << ",\n        step_z = " << hud.step_z << ",\n";
+        WriteScene(out, hud, "automatic", hud.automatic);
+        WriteScene(out, hud, "manual", hud.manual);
+        WriteScene(out, hud, "manual_empty", hud.manual_empty);
+        WriteScene(out, hud, "manual_tired", hud.manual_tired);
+        WriteScene(out, hud, "manual_flash", hud.manual_flash);
+        WriteScene(out, hud, "manual_sequence", hud.manual_sequence);
+        WriteScene(out, hud, "manual_finished", hud.manual_finished);
+        out << "    }";
+        return out.str();
+    }
+}

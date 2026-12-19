@@ -22,6 +22,7 @@
 #include <OgreMeshSerializer.h>
 #include "common/ManualObject.h"
 #include "installer/extractors/ChocoboRaceInstaller.h"
+#include <boost/filesystem.hpp>
 #include "installer/formats/TexFile.h"
 
 namespace{
@@ -38,7 +39,7 @@ ChocoboRaceInstaller::ChocoboRaceInstaller(const std::string& data_dir): data_di
 
 std::string ChocoboRaceInstaller::OutputDir() const{return data_dir_ + "minigame/chocobo/";}
 
-void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe){
+void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe, const ChocoboHud::Hud* hud){
     try{
         std::array<ChocoboTrack::Track, 2> tracks;
         bool found = false;
@@ -77,11 +78,38 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         for (const Ogre::MaterialPtr& image : scenery) manager.remove(image);
         std::ofstream script(OutputDir() + "chocobo.lua");
         script << ToLua(tracks, exe);
+        if (hud != nullptr) script << "ChocoboData.hud = " << ConvertHud(archive, *hud) << "\n";
         if (!script) std::cerr << "[ERROR] Could not write chocobo.lua" << std::endl;
     }
     catch (const std::exception& ex){
         std::cerr << "[ERROR] Converting the chocobo race: " << ex.what() << std::endl;
     }
+}
+
+std::string ChocoboRaceInstaller::ConvertHud(WorldArchive& archive, const ChocoboHud::Hud& hud) const{
+    const std::string images = data_dir_ + "ui/images/chocobo/";
+    boost::filesystem::create_directories(images);
+    std::map<std::string, std::pair<int, int>> sizes;
+    for (const auto& slot : hud.textures){
+        const std::string& name = slot.second;
+        if (sizes.count(name) > 0) continue;
+        for (const VGears::LGPArchive::FileEntry& entry : archive.Entries()){
+            if (WorldArchive::LowerName(entry) != name + ".tex" || !archive.Contains(entry)) continue;
+            try{
+                TexFile texture(archive.Open(entry));
+                texture.SavePng(images + name + ".png", 0);
+                sizes[name] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
+            }
+            catch (const std::exception& ex){
+                std::cerr << "[ERROR] Chocobo race picture " << name << ": " << ex.what() << std::endl;
+            }
+        }
+    }
+    // The rectangles of one colour (the dots of the map, the bar of the stamina) are a white pixel with a colour.
+    Ogre::Image plain(Ogre::PF_R8G8B8A8_UINT, 2, 2);
+    plain.setTo(Ogre::ColourValue::White);
+    plain.save(images + "plain.png");
+    return ChocoboHud::ToLua(hud, sizes, "chocobo/");
 }
 
 std::vector<Ogre::MaterialPtr> ChocoboRaceInstaller::ConvertScenery(WorldArchive& archive, const ChocoboExe::Tables& exe) const{

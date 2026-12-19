@@ -1,0 +1,92 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+#include "installer/effects/ExeImage.h"
+
+/**
+ * The pictures that ff7.exe draws over the chocobo race: the heads of the racers in the order of the race, with the
+ * number of each, the crowns of the first two, the map with a dot for each racer, and, when the player steers the
+ * chocobo, the stamina and a label.
+ *
+ * They are recorded by running the code of ff7.exe that draws them (and the code that loads their textures), which
+ * places every picture in a screen of 320 x 240 and takes it from a part of a texture of the archive of the race.
+ */
+namespace ChocoboHud{
+
+    /** A picture, as ff7.exe asks to draw it. */
+    struct Sprite{
+        /** The slot of its texture, in the list of the textures that the race loads. */
+        int slot = 0;
+        /** True for a rectangle of one colour, which has no texture. */
+        bool plain = false;
+        float x = 0;
+        float y = 0;
+        float width = 0;
+        float height = 0;
+        /** The part of the texture, as fractions of it. */
+        float u = 0;
+        float v = 0;
+        float u_size = 0;
+        float v_size = 0;
+        /** RGB, 0xff being the full intensity; only for the plain rectangles. */
+        uint32_t colour = 0;
+    };
+
+    /** What is drawn in a moment of the race, in the order of drawing. */
+    struct Scene{
+        std::vector<Sprite> sprites;
+    };
+
+    struct Hud{
+        /** The names of the textures that the race loads (without extension, lowercase), by slot. */
+        std::map<int, std::string> textures;
+        /**
+         * The racers 0 (the player) to 5 are drawn in the places 1 to 6 of the race. The automatic scene is the race
+         * when the player doesn't steer; the others are the race when the player steers (manual), at the beginning,
+         * with no stamina left, tired (the picture of the stamina is the other one of the two it flickers between),
+         * in the part of the flicker of the map where the dot of the player has its full colour, and with the
+         * chocobo of the player going on its own (the label is another one), and with all of them in.
+         */
+        Scene automatic;
+        Scene manual;
+        Scene manual_empty;
+        Scene manual_tired;
+        Scene manual_flash;
+        Scene manual_sequence;
+        /** The race when every racer has finished: the racer of the place N (from 0) is drawn in it as the N + 1th. */
+        Scene manual_finished;
+        /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
+        int step_x = 0;
+        int step_z = 0;
+    };
+
+    Hud Read(const ExeImage& exe);
+
+    /**
+     * The text of the table that the scripts read.
+     *
+     * @param[in] hud What Read returned.
+     * @param[in] sizes The size in pixels of each texture, by name.
+     * @param[in] images Folder of the images, relative to the one of the interface, with a slash at the end.
+     */
+    std::string ToLua(const Hud& hud, const std::map<std::string, std::pair<int, int>>& sizes, const std::string& images);
+}

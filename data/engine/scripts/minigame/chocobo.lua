@@ -294,7 +294,7 @@ Chocobo.play = function(story)
         marked, cost = Chocobo.bet(board, race_class)
         Inventory.remove_money(cost)
     end
-    if hud ~= nil then hud:show() end
+    if hud ~= nil then hud:show(not spectator) end
     -- The music of the race (ff7.exe): track 70 at the start (0x773b97; it plays 88 instead if the byte 0xdb2221 of the
     -- savemap is not 0, which is not known), 59 when the first racer crosses the line, 60 when the player crosses it
     -- and is not the first (0x76b399), 88 on the results (0x774905).
@@ -306,7 +306,7 @@ Chocobo.play = function(story)
         local clock = chocobo_module:get_clock() - start
         if hud ~= nil then
             hud:banner(clock < 3 * FRAMES and tostring(3 - math.floor(clock / FRAMES)) or "GO")
-            hud:update(chocobo_module:get_rank(), 0, chocobo_module:get_stamina())
+            hud:update(chocobo_module:get_racers(), chocobo_module:get_clock())
         end
         script:wait(0)
     end
@@ -333,7 +333,7 @@ Chocobo.play = function(story)
         end
         if hud ~= nil then
             if chocobo_module:get_clock() > banner_end then hud:banner(nil) end
-            hud:update(chocobo_module:get_rank(), chocobo_module:get_time(), chocobo_module:get_stamina())
+            hud:update(chocobo_module:get_racers(), chocobo_module:get_clock())
         end
         script:wait(0)
     end

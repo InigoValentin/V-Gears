@@ -158,6 +158,9 @@ namespace VGears{
                 return bumps;
             }
 
+            /** The race being run, null when there is none. */
+            const ChocoboRace* GetRace() const{return race_.get();}
+
             /** The stamina and the speed of the player, for the interface. */
             int GetPlayerStamina() const{return race_ ? race_->GetRacer(0).stamina : 0;}
 

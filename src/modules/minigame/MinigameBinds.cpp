@@ -494,6 +494,24 @@ namespace VGears{
               if (!module.GetTopTwo(first, second)) return sol::table(lua.create_table());
               return sol::table(lua.create_table_with(1, first, 2, second));
           },
+          // The racers for the interface, from 0 (the player): their place now (from 1), the place they finished in
+          // (0 before), where they are on the track, the stamina, if they are tired and their type.
+          "get_racers", [](const ChocoboModule& module, sol::this_state state){
+              sol::state_view lua(state);
+              sol::table racers = lua.create_table();
+              const ChocoboRace* race = module.GetRace();
+              if (race == nullptr) return racers;
+              const auto ranks = race->Ranks();
+              for (int i = 0; i < ChocoboRace::RACERS; ++ i){
+                  const ChocoboRace::Racer& racer = race->GetRacer(i);
+                  racers[i + 1] = lua.create_table_with(
+                    "rank", ranks[i], "finished", race->Place(i), "x", racer.position[0], "z", racer.position[2],
+                    "stamina", racer.stamina, "max_stamina", racer.max_stamina, "tired", racer.tired,
+                    "type", racer.type, "colour", racer.colour
+                  );
+              }
+              return racers;
+          },
           "get_clock", &ChocoboModule::GetClock,
           "get_place", &ChocoboModule::GetPlayerPlace,
           "get_rank", &ChocoboModule::GetPlayerRank,

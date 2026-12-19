@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include <OgreMaterial.h>
+#include "installer/effects/ChocoboHud.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/ChocoboExe.h"
 #include "installer/formats/ChocoboTrack.h"
@@ -46,8 +47,9 @@ class ChocoboRaceInstaller{
          *
          * @param[in] archive The archive of the minigame.
          * @param[in] exe What the race takes from ff7.exe; if it is not valid, the race has no numbers.
+         * @param[in] hud The pictures drawn over the race, or null if they couldn't be recorded.
          */
-        void Install(WorldArchive& archive, const ChocoboExe::Tables& exe);
+        void Install(WorldArchive& archive, const ChocoboExe::Tables& exe, const ChocoboHud::Hud* hud);
 
         /**
          * The text of chocobo.lua for some tracks.
@@ -58,6 +60,9 @@ class ChocoboRaceInstaller{
         static std::string ToLua(const std::array<ChocoboTrack::Track, 2>& tracks, const ChocoboExe::Tables& exe);
 
     private:
+
+        /** Saves the textures of the pictures over the race and returns the text of their table. */
+        std::string ConvertHud(WorldArchive& archive, const ChocoboHud::Hud& hud) const;
 
         /**
          * Converts the images of the scenery to PNG files (chocobo_scenery_NAME.png).
