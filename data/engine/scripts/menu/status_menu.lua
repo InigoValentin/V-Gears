@@ -90,8 +90,32 @@ UiContainer.StatusMenu = UiContainer.Menu.new{
             cancel = function(self)
                 script:request_end_sync(Script.UI, "StatusMenu", "hide", 0)
             end,
+            -- L1 and R1 show the previous or next character of the party, on the same page.
+            buttons = {
+                [Config.ACTIONS.L1] = function(self, event)
+                    if event == "Press" then self:change_character(-1) end
+                end,
+                [Config.ACTIONS.R1] = function(self, event)
+                    if event == "Press" then self:change_character(1) end
+                end,
+            },
         },
     },
+
+    --- Shows the previous or next character of the party (L1 and R1).
+    --
+    -- @param delta -1 for the previous one, 1 for the next one.
+    change_character = function(self, delta)
+        local id = UiContainer.party_member(self.char_id, delta)
+        if id == nil then
+            UiContainer.play_sound("Error")
+            return
+        end
+        UiContainer.play_sound("Cursor")
+        self.char_id = id
+        UiContainer.current_character_id = id
+        self:populate()
+    end,
 
     --- Shows a page and hides the others.
     show_page = function(self, page)
