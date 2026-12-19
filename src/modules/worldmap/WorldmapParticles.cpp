@@ -14,6 +14,7 @@
  */
 
 #include "modules/worldmap/WorldmapParticles.h"
+#include "modules/worldmap/WorldmapBend.h"
 #include "modules/worldmap/WorldmapTerrain.h"
 #include <algorithm>
 #include <cmath>
@@ -295,8 +296,21 @@ namespace VGears {
         object->end();
     }
 
+    void WorldmapParticles::SetBend(const float start, const float pixels_per_unit){
+        bend_start_ = start;
+        bend_pixels_ = pixels_per_unit;
+    }
+
     void WorldmapParticles::Draw(const Camera* camera){
         if (camera == nullptr) return;
+        // The ground goes down further away, and what is on it goes with it.
+        const Matrix4& view = camera->getViewMatrix();
+        const auto lower = [this, &view](Vector3 (&corners)[4]){
+            for (Vector3& corner : corners){
+                const Vector3 seen = view * corner;
+                if (-seen.z > 0.0f) corner.y -= WorldmapBend::Drop(-seen.z, seen.x, bend_start_, bend_pixels_);
+            }
+        };
         if (particles_.empty() && wake_.size() < WAKE_LENGTH / 4){
             Hide();
             return;
@@ -322,10 +336,11 @@ namespace VGears {
                 const Vector3 forward = Turn(Vector3(0, 0, WAKE_HALF_SIZE), wake.heading);
                 const Vector3 right = Turn(Vector3(WAKE_HALF_SIZE, 0, 0), wake.heading);
                 const Vector3 centre = wake.position + Vector3(0, 0.005f, 0);
-                const Vector3 corners[4] = {
+                Vector3 corners[4] = {
                     centre - forward - right, centre - forward + right, centre + forward + right,
                     centre + forward - right
                 };
+                lower(corners);
                 AddQuad(
                   object_, SheetMaterial(WAKE_PALETTE, false), corners, image * 16 / 256.0f, 0.0f,
                   (image * 16 + 16) / 256.0f, 16 / 256.0f, ColourValue(1, 1, 1, 1)
@@ -344,10 +359,11 @@ namespace VGears {
                     across = Turn(Vector3(w, 0, 0), p.heading);
                     down = Turn(Vector3(0, 0, h), p.heading);
                 }
-                const Vector3 corners[4] = {
+                Vector3 corners[4] = {
                     p.position - across - down, p.position + across - down, p.position + across + down,
                     p.position - across + down
                 };
+                lower(corners);
                 // The sheet is added to the picture: the brightness is how much of it.
                 const float light = p.brightness / 128.0f;
                 AddQuad(

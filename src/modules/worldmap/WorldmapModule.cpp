@@ -432,6 +432,7 @@ namespace VGears {
         // PC, which is 480 high.
         const float bend_start = CAMERA_BEND_START + (CAMERA_FLIGHT_BEND_START - CAMERA_BEND_START) * flight;
         WorldmapBend::Set(bend_start, 2.0f * projection);
+        particles_.SetBend(bend_start, 2.0f * projection);
         ApplyScreenShake(camera);
         // The sky is placed on the screen by the camera of this frame.
         if (map_id_ == 0) sky_.Update(camera, target, bend_start);

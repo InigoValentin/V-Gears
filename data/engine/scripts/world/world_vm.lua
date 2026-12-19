@@ -441,6 +441,10 @@ WorldVM.place_models = function(map_id)
         local owned = WorldVM.loaded_types and WorldVM.loaded_types[19]
         WorldChocobo.apply_colours(owned and WorldVM.chocobo_colour or nil, WorldVM.submarine_colour)
     end
+    if map_id == 1 and WorldChocobo then
+        -- The submarine that the player drives under the water is of the colour that the init of the map asks for too.
+        WorldChocobo.apply_submarine_colour(WorldVM.submarine_colour)
+    end
     WorldVM.start_scene(map_id)
     if map_id == 0 then
         WorldVM.restore_kept_vehicles()
