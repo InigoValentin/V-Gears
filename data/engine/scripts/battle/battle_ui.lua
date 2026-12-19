@@ -2830,7 +2830,11 @@ UiContainer.BattleUi = {
             local char = Characters[self.party[index].character]
             local stats = char.stats
             local str = stats.str.total or stats.str.base or 1
-            if char.weapon ~= nil and char.weapon.attack ~= nil then str = str + char.weapon.attack end
+            -- The attack of the weapon is added to the strength (Characters.recalculate_stats: stats.atk).
+            if stats.atk ~= nil then str = stats.atk
+            elseif char.weapon ~= nil and Game.Items[char.weapon.id] ~= nil then
+                str = str + (Game.Items[char.weapon.id].power or 0)
+            end
             -- Defense, magic defense and the evasions include the armor (Characters.recalculate_stats).
             local result = {
                 level = char.level or 1, str = str,

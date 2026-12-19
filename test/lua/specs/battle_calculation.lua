@@ -66,6 +66,8 @@ local function make_scenario(rnd)
             hp = {current = p.hp, base = p.hp_max}, mp = {current = p.mp, base = p.mp_max},
         },
     }
+    -- Characters.recalculate_stats: the attack is the strength plus the attack of the weapon.
+    env.Characters[1].stats.atk = p.str + env.Characters[1].weapon.attack
     local weak = {[0] = 1, 2, 0.5, 0, -1, 10, -10}
     local enemy_factor = weak[rnd(7)]
     ui.party = {{
