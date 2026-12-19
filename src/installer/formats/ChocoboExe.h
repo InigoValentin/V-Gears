@@ -103,6 +103,10 @@ namespace ChocoboExe{
         std::array<int, 2> sprint_guide{};
         /** The vertical field of view of the race, in degrees, from the projection of its screen. */
         float camera_fov = 0;
+        /** The chase camera (preset of 0x96b7c8): height of the eye over the ground, height of the point it looks at over the racer, and the shift that divides the distance behind (4096 >> shift). */
+        int camera_height = 0;
+        int camera_look = 0;
+        int camera_shift = 0;
         /** The scenery of the long track and of the short one. */
         std::array<Scenery, 2> scenery;
         bool valid = false;

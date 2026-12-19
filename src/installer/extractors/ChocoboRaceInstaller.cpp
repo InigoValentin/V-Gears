@@ -168,6 +168,7 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
         << "-- guide does when it is passed and which terrain bits slow the racers down.\n"
         << "ChocoboData = ChocoboData or {}\n"
         << "ChocoboData.camera_fov = " << (exe.valid ? exe.camera_fov : 0.0f) << "\n"
+        << "ChocoboData.camera = {height = " << exe.camera_height << ", look = " << exe.camera_look << ", shift = " << exe.camera_shift << "}\n"
         << "ChocoboData.tracks = {\n";
     for (int i = 0; i < 2; ++ i){
         const ChocoboTrack::Track& track = tracks[i];

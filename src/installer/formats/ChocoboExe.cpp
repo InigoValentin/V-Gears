@@ -38,6 +38,9 @@ namespace ChocoboExe{
         const uint32_t SCREEN_HALF_HEIGHT = 0x761d55;
         const uint32_t SCREEN_CENTRE_X = 0x761d57;
         const uint32_t SCREEN_DISTANCE = 0x761d64;
+        /** The presets of the camera, 6 bytes each (three words), and the "mov [0xe62634], preset" that picks the one of the race. */
+        const uint32_t CAMERA_TABLE = 0x96b7c8;
+        const uint32_t CAMERA_PRESET = 0x761bd7;
         /** The two "mov eax, number" of the function that returns the guide, for the long and the short track. */
         const uint32_t SPRINT_LONG = 0x7684f9;
         const uint32_t SPRINT_SHORT = 0x768500;
@@ -255,6 +258,17 @@ namespace ChocoboExe{
             const float half = static_cast<float>((exe.ReadDword(SCREEN_HALF_HEIGHT) >> 8) & 0xff);
             const float distance = static_cast<float>(exe.ReadDword(SCREEN_DISTANCE + 1));
             if (half > 0 && distance > 0) tables.camera_fov = 2.0f * std::atan(half / distance) * 180.0f / 3.14159265f;
+        }
+        // The chase camera: the preset that the race starts with.
+        if ((exe.ReadDword(CAMERA_PRESET) & 0xffff) == 0x05c7){
+            const uint32_t preset = exe.ReadDword(CAMERA_PRESET + 6);
+            if (preset < 4){
+                const uint32_t low = exe.ReadDword(CAMERA_TABLE + preset * 6);
+                const uint32_t high = exe.ReadDword(CAMERA_TABLE + preset * 6 + 2);
+                tables.camera_height = static_cast<int16_t>(low & 0xffff);
+                tables.camera_look = static_cast<int16_t>(high & 0xffff);
+                tables.camera_shift = static_cast<int16_t>(high >> 16);
+            }
         }
         tables.models = ReadModels(exe);
         tables.tints = ReadTints(exe);

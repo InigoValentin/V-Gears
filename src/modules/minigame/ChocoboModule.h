@@ -84,6 +84,11 @@ namespace VGears{
             /** Sets the vertical field of view of the camera of the race, in degrees (0 keeps the one of the game). */
             void SetCameraFov(const float degrees){camera_fov_race_ = degrees;}
 
+            /** Sets the numbers of the chase camera of the race (see ChocoboExe::Tables). */
+            void SetChaseCamera(const int height, const int look, const int shift){
+                chase_height_ = height; chase_look_ = look; chase_shift_ = shift;
+            }
+
             /** Adds the stats of the computer racers of a class of race. */
             void AddClass(const ChocoboRace::ClassStats& stats){classes_.push_back(stats);}
 
@@ -229,6 +234,16 @@ namespace VGears{
 
             /** The direction of the track that the camera looks at, smoothed; (0, 0, 0) until the first frame. */
             Ogre::Vector3 camera_forward_ = Ogre::Vector3::ZERO;
+            /** The chase camera: the numbers from the data, and what is smoothed between frames. */
+            int chase_height_ = 0;
+            int chase_look_ = 0;
+            int chase_shift_ = 0;
+            bool chase_started_ = false;
+            Ogre::Vector3 chase_eye_ = Ogre::Vector3::ZERO;
+            Ogre::Vector3 chase_eye_target_ = Ogre::Vector3::ZERO;
+            Ogre::Vector3 chase_look_at_ = Ogre::Vector3::ZERO;
+            Ogre::Vector3 chase_look_target_ = Ogre::Vector3::ZERO;
+            float chase_ground_ = 0;
             Ogre::Vector3 camera_position_;
             Ogre::Quaternion camera_orientation_;
             Ogre::Radian camera_fov_;

@@ -149,8 +149,9 @@ namespace VGears{
          *   name of a weapon that was cut at the dot) and don't have
          *   empty characters in the middle.
          * - 61: The data of the chocobo race has the field of view of its screen.
+         * - 62: The data of the chocobo race has the numbers of its chase camera.
          */
-        const int DATA_VERSION = 61;
+        const int DATA_VERSION = 62;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

@@ -46,10 +46,6 @@ namespace VGears{
         const float PREVIEW_SCALE = 10.0f;
         const float NEAR_CLIP = 16.0f;
         const float FAR_CLIP = 120000.0f;
-        /** The camera of the race: distance behind the chocobo of the player, height and how far ahead it looks. */
-        const float CHASE_DISTANCE = 1900.0f;
-        const float CHASE_HEIGHT = 1000.0f;
-        const float CHASE_AHEAD = 1500.0f;
     }
 
     ChocoboModule::~ChocoboModule(){
@@ -110,6 +106,7 @@ namespace VGears{
         clock_ = 0;
         frozen_ = false;
         camera_forward_ = Ogre::Vector3::ZERO;
+        chase_started_ = false;
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         Ogre::ResourceGroupManager& groups = Ogre::ResourceGroupManager::getSingleton();
         // The racers are boxes if their models are not converted.
@@ -438,9 +435,42 @@ namespace VGears{
                 forward = camera_forward_;
             }
         }
+        // The chase camera of ff7.exe (0x767a60, the default mode, and 0x768269): at 30 updates per second the eye goes
+        // towards a point behind the racer (4096 >> shift units, over the ground by "height") and the point that the
+        // camera looks at towards the racer ("look" over it), each in two smoothing steps. The weights are the ones of
+        // the code: the eye and the point at the first step half and half for the horizontal and seven eighths for the
+        // heights, and at the second step three quarters and seven eighths.
         const Ogre::Vector3 target = ToEngine(player.position);
-        const Ogre::Vector3 eye = target - forward * CHASE_DISTANCE + Ogre::Vector3(0, CHASE_HEIGHT, 0);
-        Ogre::Vector3 direction = target + forward * CHASE_AHEAD + Ogre::Vector3(0, 100, 0) - eye;
+        const float distance = static_cast<float>(4096 >> std::max(0, chase_shift_));
+        const float seconds = std::max(frame_seconds_, 0.001f);
+        const float ticks = seconds * 30.0f;
+        const auto keep = [&](const float weight){return std::pow(weight, ticks);};
+        if (!chase_started_){
+            chase_started_ = true;
+            chase_ground_ = target.y;
+            chase_eye_target_ = Ogre::Vector3(target.x - forward.x * distance, target.y + chase_height_, target.z - forward.z * distance);
+            chase_eye_ = chase_eye_target_;
+            chase_look_target_ = Ogre::Vector3(target.x, target.y + chase_look_, target.z);
+            chase_look_at_ = chase_look_target_;
+        }
+        chase_ground_ = chase_ground_ * keep(0.875f) + target.y * (1.0f - keep(0.875f));
+        const float half = keep(0.5f);
+        chase_eye_target_.x = chase_eye_target_.x * half + (target.x - forward.x * distance) * (1.0f - half);
+        chase_eye_target_.z = chase_eye_target_.z * half + (target.z - forward.z * distance) * (1.0f - half);
+        chase_eye_target_.y = chase_ground_ + chase_height_;
+        chase_look_target_.x = target.x;
+        chase_look_target_.z = target.z;
+        chase_look_target_.y = chase_look_target_.y * keep(0.75f) + (target.y + chase_look_) * (1.0f - keep(0.75f));
+        const float horizontal = keep(0.75f);
+        const float vertical = keep(0.875f);
+        chase_eye_.x = chase_eye_.x * horizontal + chase_eye_target_.x * (1.0f - horizontal);
+        chase_eye_.z = chase_eye_.z * horizontal + chase_eye_target_.z * (1.0f - horizontal);
+        chase_eye_.y = chase_eye_.y * vertical + chase_eye_target_.y * (1.0f - vertical);
+        chase_look_at_.x = chase_look_at_.x * horizontal + chase_look_target_.x * (1.0f - horizontal);
+        chase_look_at_.z = chase_look_at_.z * horizontal + chase_look_target_.z * (1.0f - horizontal);
+        chase_look_at_.y = chase_look_at_.y * vertical + chase_look_target_.y * (1.0f - vertical);
+        const Ogre::Vector3 eye = chase_eye_;
+        Ogre::Vector3 direction = chase_look_at_ - eye;
         direction.normalise();
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
         camera->setPosition(eye);
