@@ -96,6 +96,16 @@ namespace ChocoboHud{
          * three bets, over it, all of them placed in the first cell.
          */
         Scene board_marked;
+        /**
+         * After the race the board has a column on its right with the racers in the order they came in. These are the
+         * pictures of the numbers of the 6 racers, and the places of the 6 rows (the first has the place of the first
+         * racer).
+         */
+        Scene board_numbers;
+        Scene board_places;
+        /** The screen around the board: its background, panels and texts, and then the pictures of the racer numbers. */
+        Scene board_screen;
+        Scene board_digits;
         /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
         int step_x = 0;
         int step_z = 0;

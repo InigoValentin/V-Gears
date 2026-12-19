@@ -1,14 +1,33 @@
 <screen name="ChocoboBoard" script="engine/ui/chocobo/chocobo_board.lua" visible="false">
     <!--
     The board of prizes of the chocobo race, where who watches a race bets on the two racers that will come first:
-    15 cells, one for each pair of the 6 racers, each with the icon of its prize, in the grid of ff7.exe: 5 across and 3 down.
-    The cells are placed from the data that the installer records (ChocoboData.hud.board_cells), these places are the ones it has.
+    15 cells, one for each pair of the 6 racers, in the grid of ff7.exe: 5 across and 3 down, over the background and panels that the installer records
+    (ChocoboData.hud.board_screen), with the list of the three prizes at the bottom left.
     -->
     <widget name="Container" x="0" y="0" width="100%" height="100%" scale="3 3" visible="true">
-        <widget name="Title" x="7" y="1" width="306" height="17" visible="true">
-            <prototype name="Window" />
-            <text_area name="Value" x="8" y="3" font="FFVIIFont" visible="true" />
-        </widget>
+        <sprite name="Screen1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen7" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen8" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen9" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen10" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen11" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen12" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen13" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen14" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen15" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen16" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen17" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen18" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen19" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen20" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen21" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen22" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen23" x="0" y="0" width="1" height="1" visible="false" />
         <widget name="Cell1" x="21" y="37" width="34" height="34" visible="true">
             <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
             <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
@@ -144,13 +163,25 @@
             <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
             <sprite name="Hand" image="icons/cursor.png" x="10" y="20" width="24" height="17" visible="false" />
         </widget>
-        <widget name="Info" x="7" y="150" width="306" height="22" visible="true">
-            <prototype name="Window" />
-            <text_area name="Value" x="8" y="7" font="FFVIIFont" visible="true" />
+        <sprite name="Order1" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order2" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order3" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order4" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order5" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order6" x="298" y="56" width="15" height="16" visible="false" />
+        <text_area name="Bets" x="8" y="140" font="FFVIIFont" visible="true" />
+        <text_area name="Money" x="236" y="212" font="FFVIIFont" visible="true" />
+        <widget name="Gift1" x="14" y="169" width="160" height="20" visible="true">
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Name" x="24" y="6" font="FFVIIFont" visible="true" />
         </widget>
-        <widget name="Help" x="7" y="176" width="306" height="22" visible="true">
-            <prototype name="Window" />
-            <text_area name="Value" x="8" y="7" font="FFVIIFont" visible="true" />
+        <widget name="Gift2" x="14" y="189" width="160" height="20" visible="true">
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Name" x="24" y="6" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Gift3" x="14" y="209" width="160" height="20" visible="true">
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Name" x="24" y="6" font="FFVIIFont" visible="true" />
         </widget>
     </widget>
 </screen>

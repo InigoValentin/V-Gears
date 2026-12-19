@@ -5,7 +5,25 @@ UiContainer.ChocoboBoard = {
 
     --- Shows the screen.
     show = function(self)
+        self:set_screen()
         ui_manager:get_widget("ChocoboBoard"):set_visible(true)
+    end,
+
+    --- Places the background and the panels of the screen from the recorded data.
+    set_screen = function(self)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local screen = hud ~= nil and hud.board_screen or nil
+        for index = 1, 23 do
+            local widget = ui_manager:get_widget("ChocoboBoard.Container.Screen" .. index)
+            local sprite = screen ~= nil and screen[index] or nil
+            if sprite == nil then
+                widget:set_visible(false)
+            else
+                self:place(widget, sprite)
+                widget:set_x(0, sprite.x)
+                widget:set_y(0, sprite.y)
+            end
+        end
     end,
 
     --- Hides the screen.
@@ -62,23 +80,24 @@ UiContainer.ChocoboBoard = {
     --
     -- @param column Column of the cell, from 0.
     -- @param row Row of the cell, from 0.
-    -- @param bet The number of the bet on the cell (1 to 3), nil if the player didn't bet on it.
+    -- @param bet True if the player bet on it.
     -- @param cursor True if the cursor is in it.
-    set_state = function(self, column, row, bet, cursor)
+    -- @param tier The place of its prize in the list (1 to 3), for the badge.
+    set_state = function(self, column, row, bet, cursor, tier)
         local root = "ChocoboBoard.Container.Cell" .. (column * 5 + row + 1) .. "."
         local hud = ChocoboData ~= nil and ChocoboData.hud or nil
         local marked = hud ~= nil and hud.board_marked or nil
         local tile = ui_manager:get_widget(root .. "Marked")
         local badge = ui_manager:get_widget(root .. "Badge")
         local mark = ui_manager:get_widget(root .. "Mark")
-        if bet ~= nil and marked ~= nil and marked[bet + 1] ~= nil then
+        if bet and marked ~= nil and marked[tier + 1] ~= nil then
             self:place(tile, marked[1])
-            self:place(badge, marked[bet + 1])
+            self:place(badge, marked[tier + 1])
             mark:set_visible(false)
-        elseif bet ~= nil then
+        elseif bet then
             tile:set_visible(false)
             badge:set_visible(false)
-            mark:set_text(tostring(bet))
+            mark:set_text(tostring(tier))
             mark:set_visible(true)
         else
             tile:set_visible(false)
@@ -89,14 +108,65 @@ UiContainer.ChocoboBoard = {
         hand:set_visible(cursor)
     end,
 
-    --- Writes the texts of the screen.
+    --- Shows the order in which the racers came in, in the column at the right of the board.
     --
-    -- @param title The text over the board.
-    -- @param info The line of the money and the cost.
-    -- @param help The line of the buttons.
-    set_texts = function(self, title, info, help)
-        ui_manager:get_widget("ChocoboBoard.Container.Title.Value"):set_text(title)
-        ui_manager:get_widget("ChocoboBoard.Container.Info.Value"):set_text(info)
-        ui_manager:get_widget("ChocoboBoard.Container.Help.Value"):set_text(help)
+    -- @param order The racers from the first to come in, each a number from 0.
+    set_order = function(self, order)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        for place = 1, 6 do
+            local widget = ui_manager:get_widget("ChocoboBoard.Container.Order" .. place)
+            local row = hud ~= nil and hud.board_places ~= nil and hud.board_places[place] or nil
+            local number = hud ~= nil and hud.board_numbers ~= nil and order[place] ~= nil and hud.board_numbers[order[place] + 1] or nil
+            if row == nil or number == nil then
+                widget:set_visible(false)
+            else
+                local shown = {}
+                for key, value in pairs(number) do shown[key] = value end
+                shown.y = row.y
+                self:place(widget, shown)
+                -- The rows are placed on the screen, not in a cell.
+                widget:set_x(0, row.x)
+                widget:set_y(0, row.y)
+            end
+        end
+    end,
+
+    --- Shows the cell of the pair that came in first and second with the badge of the winners.
+    --
+    -- @param column Column of the cell, from 0.
+    -- @param row Row of the cell, from 0.
+    set_winner = function(self, column, row)
+        local root = "ChocoboBoard.Container.Cell" .. (column * 5 + row + 1) .. "."
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local marked = hud ~= nil and hud.board_marked or nil
+        if marked == nil then return end
+        self:place(ui_manager:get_widget(root .. "Marked"), marked[1])
+    end,
+
+    --- Writes the money, and the bets and what they cost.
+    --
+    -- @param money The money of the player.
+    -- @param bets A text with the bets and their cost.
+    set_info = function(self, money, bets)
+        ui_manager:get_widget("ChocoboBoard.Container.Money"):set_text(tostring(money))
+        ui_manager:get_widget("ChocoboBoard.Container.Bets"):set_text(bets)
+    end,
+
+    --- Writes the list of the prizes, with the badge of each.
+    --
+    -- @param names The names of the three prizes, in order.
+    set_gifts = function(self, names)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local marked = hud ~= nil and hud.board_marked or nil
+        for index = 1, 3 do
+            local root = "ChocoboBoard.Container.Gift" .. index .. "."
+            ui_manager:get_widget(root .. "Name"):set_text(names[index] or "")
+            local badge = ui_manager:get_widget(root .. "Badge")
+            if marked ~= nil and marked[index + 1] ~= nil then
+                self:place(badge, marked[index + 1])
+            else
+                badge:set_visible(false)
+            end
+        end
     end,
 }

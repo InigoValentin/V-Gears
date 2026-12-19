@@ -139,6 +139,8 @@ Chocobo.make_board = function(race_class, progress)
         board[column] = {}
         for row = 1, 5 do board[column][row] = slots[(column - 1) * 5 + row] end
     end
+    -- The three prizes, in the order of the list of the screen (the badges I, II and III).
+    board.chosen = chosen
     return board
 end
 
@@ -216,14 +218,21 @@ Chocobo.bet = function(board, race_class)
     for _, pair in ipairs(data.pairs) do
         ui:set_cell(pair[4], pair[3], tostring(pair[1] + 1) .. "-" .. tostring(pair[2] + 1))
     end
+    local gifts = {}
+    for tier = 1, 3 do gifts[tier] = prize_name(data.prizes[board.chosen[tier] + 1]) end
+    ui:set_gifts(gifts)
+    -- The badge of a cell is the place of its prize in the list.
+    local function tier_of(c, r)
+        for tier = 1, 3 do
+            if board.chosen[tier] == board[c + 1][r + 1] then return tier end
+        end
+        return 1
+    end
     local function refresh()
         for c = 0, 2 do
-            for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r], c == column and r == row) end
+            for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r] ~= nil, c == column and r == row, tier_of(c, r)) end
         end
-        ui:set_texts("Bet on the first two",
-            "Money " .. tostring(Inventory.money) .. "   Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1])
-            .. "   Prize " .. prize_name(data.prizes[board[column + 1][row + 1] + 1]),
-            "Confirm: bet   Cancel: clear   Extra: start")
+        ui:set_info(Inventory.money, "Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1]))
     end
     local held = {}
     for _, event in ipairs({"walk_up", "walk_down", "walk_left", "walk_right", "CONFIRM", "CANCEL", "EXTRA"}) do
@@ -370,12 +379,36 @@ Chocobo.play = function(story)
     if #top == 2 and board ~= nil then
         local prize = Chocobo.prize(board, top[1], top[2], marked)
         if prize ~= nil then Banks[11][28] = prize end
-        if hud ~= nil and spectator then hud:banner(tostring(top[1] + 1) .. "-" .. tostring(top[2] + 1)) end
+        if spectator and UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil and ChocoboData.hud ~= nil then
+            -- The board shows the order the racers came in and the pair that won; the bets stay marked.
+            local ui = UiContainer.ChocoboBoard
+            local racers = chocobo_module:get_racers()
+            local order = {}
+            for index, racer in ipairs(racers) do
+                table.insert(order, {index = index - 1, key = racer.finished > 0 and racer.finished or racer.rank + 10})
+            end
+            table.sort(order, function(a, b)
+                if a.key ~= b.key then return a.key < b.key end
+                return a.index < b.index
+            end)
+            local list = {}
+            for _, entry in ipairs(order) do table.insert(list, entry.index) end
+            ui:set_order(list)
+            local low, high = math.min(top[1], top[2]), math.max(top[1], top[2])
+            for _, pair in ipairs(ChocoboData.board.pairs) do
+                if pair[1] == low and pair[2] == high then ui:set_winner(pair[4], pair[3]) end
+            end
+            if hud ~= nil then hud:hide() end
+            ui:show()
+        elseif hud ~= nil and spectator then
+            hud:banner(tostring(top[1] + 1) .. "-" .. tostring(top[2] + 1))
+        end
         if spectator then wait_ticks(3 * FRAMES) end
     end
     screen_fade:fade(2, 0, 0, 0, 8)
     screen_fade:wait()
     if hud ~= nil then hud:hide() end
+    if UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil then UiContainer.ChocoboBoard:hide() end
     chocobo_module:stop()
     entity_manager:set_field_display(true)
     return true

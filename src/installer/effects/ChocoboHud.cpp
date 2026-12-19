@@ -33,6 +33,30 @@ namespace ChocoboHud{
         const uint32_t MAKE_BOARD = 0x76d45e;
         const uint32_t DRAW_BOARD = 0x76ee0d;
         const uint32_t BOARD_CLASS = 0xe62718;
+        /** The racers that the board draws in the order they finished: their place (from 1) and the other one. */
+        const uint32_t BOARD_RACER_SOUND = 0x76f5cb;
+        const uint32_t BOARD_PLACE = 0xe627b0;
+        const uint32_t BOARD_NUMBER = 0xe627d2;
+        const uint32_t BOARD_RACER_SIZE = 0xa4;
+        const size_t BOARD_CELL_PICTURES = 30;
+        /**
+         * What the screen of the bets has around the board: the function that sets its tables up (the video mode and
+         * the kind of screen are its arguments), the function that changes the video mode, the tables of pictures
+         * that it sets (the panels, the texts and the numbers of the racers) and the records of the background,
+         * which are the arguments of the pushes at the start of the drawing, and the function that sets up a picture.
+         */
+        const uint32_t SCREEN_SETUP = 0x7634d0;
+        const uint32_t SCREEN_MODE = 0x763696;
+        const uint32_t SCREEN_PANELS = 0xe2d08c;
+        const uint32_t SCREEN_TEXTS = 0xe2d084;
+        const uint32_t SCREEN_TEXT_COUNT = 0xe2d078;
+        const uint32_t SCREEN_NUMBERS = 0xe2d094;
+        const uint32_t SCREEN_BACKGROUND_PUSH = 0x76cb71;
+        const uint32_t SCREEN_BACKGROUND_PUSH_2 = 0x76cb7e;
+        const uint32_t SCREEN_PICTURE = 0x770552;
+        const unsigned int SCREEN_PANEL_COUNT = 10;
+        const unsigned int SCREEN_NUMBER_COUNT = 6;
+        const uint32_t SPRITE_RECORD_SIZE = 0x48;
         /** The first cell of the board, its state when it has a bet, and the bytes of the bet (3 is set when it has). */
         const uint32_t BOARD_CELLS = 0xe62650;
         const uint16_t BOARD_STATE_MARKED = 1;
@@ -111,6 +135,9 @@ namespace ChocoboHud{
                     if (board){
                         // The board plays sounds and picks its prizes at random.
                         machine_.Replace(SOUND, [](){return 0u;}, 0);
+                        // The sound of the position of each racer, and the change of the video mode of the screens.
+                        machine_.Replace(BOARD_RACER_SOUND, [](){return 0u;}, 0);
+                        machine_.Replace(SCREEN_MODE, [](){return 0u;}, 0);
                         machine_.Replace(RANDOM, [this](){
                             seed_ = seed_ * 1103515245u + 12345u;
                             return (seed_ >> 16) & 0x7fffu;
@@ -162,6 +189,50 @@ namespace ChocoboHud{
                         result.sprites.push_back(scene.sprites[2]);
                     }
                     return result;
+                }
+
+                /**
+                 * Draws the screen around the board: the background, the panels, the texts on them, and the pictures
+                 * of the numbers of the racers (in another scene).
+                 */
+                Scene DrawScreen(Scene& numbers){
+                    scene_ = Scene();
+                    // The screen of the high resolution, which is the one with the textures that the race loads.
+                    machine_.Call(SCREEN_SETUP, {0, 2});
+                    for (const uint32_t push : {SCREEN_BACKGROUND_PUSH, SCREEN_BACKGROUND_PUSH_2}){
+                        const uint32_t record = machine_.ReadDword(push);
+                        machine_.Call(SCREEN_PICTURE, {record});
+                        Keep(record, false);
+                    }
+                    const uint32_t panels = machine_.ReadDword(SCREEN_PANELS);
+                    for (unsigned int i = 0; i < SCREEN_PANEL_COUNT; ++ i) Keep(panels + i * SPRITE_RECORD_SIZE, false);
+                    const uint32_t texts = machine_.ReadDword(SCREEN_TEXTS);
+                    const uint32_t text_count = machine_.ReadDword(SCREEN_TEXT_COUNT);
+                    for (unsigned int i = 0; i < text_count; ++ i) Keep(texts + i * SPRITE_RECORD_SIZE, false);
+                    Scene result = scene_;
+                    scene_ = Scene();
+                    const uint32_t digits = machine_.ReadDword(SCREEN_NUMBERS);
+                    for (unsigned int i = 0; i < SCREEN_NUMBER_COUNT; ++ i) Keep(digits + i * SPRITE_RECORD_SIZE, false);
+                    numbers = scene_;
+                    return result;
+                }
+
+                /**
+                 * Draws the board with a racer that has come in a place, and the others not.
+                 *
+                 * @return The picture that the board draws for it, in the column of the order of the racers.
+                 */
+                Sprite DrawFinished(const unsigned int racer, const unsigned int place){
+                    for (unsigned int i = 0; i < RACER_COUNT; ++ i){
+                        machine_.WriteWord(BOARD_PLACE + i * BOARD_RACER_SIZE, i == racer ? place + 1 : 0);
+                        machine_.WriteWord(BOARD_NUMBER + i * BOARD_RACER_SIZE, static_cast<uint16_t>(i));
+                    }
+                    const Scene scene = DrawBoard();
+                    // After the cells, which are the first 30 pictures.
+                    if (scene.sprites.size() <= BOARD_CELL_PICTURES){
+                        throw std::runtime_error("ff7.exe doesn't draw the order of the racers as expected");
+                    }
+                    return scene.sprites[BOARD_CELL_PICTURES];
                 }
 
                 /** Draws the board. */
@@ -319,6 +390,12 @@ namespace ChocoboHud{
         Recorder board(exe, true, true);
         board.MakeBoard();
         hud.board = board.DrawBoard();
+        hud.board_screen = board.DrawScreen(hud.board_digits);
+        // The column of the order of the racers has a picture for each racer and a place for each place.
+        for (unsigned int racer = 0; racer < RACER_COUNT; ++ racer)
+            hud.board_numbers.sprites.push_back(board.DrawFinished(racer, 0));
+        for (unsigned int place = 0; place < RACER_COUNT; ++ place)
+            hud.board_places.sprites.push_back(board.DrawFinished(0, place));
         for (unsigned int bet = 0; bet < 3; ++ bet){
             const Scene marked = board.DrawMarked(bet);
             if (marked.sprites.size() < 2) throw std::runtime_error("ff7.exe doesn't draw the bets as expected");
@@ -358,6 +435,10 @@ namespace ChocoboHud{
         WriteScene(out, hud, "manual_finished", hud.manual_finished);
         WriteScene(out, hud, "board", hud.board);
         WriteScene(out, hud, "board_marked", hud.board_marked);
+        WriteScene(out, hud, "board_numbers", hud.board_numbers);
+        WriteScene(out, hud, "board_places", hud.board_places);
+        WriteScene(out, hud, "board_screen", hud.board_screen);
+        WriteScene(out, hud, "board_digits", hud.board_digits);
         out << "    }";
         return out.str();
     }
