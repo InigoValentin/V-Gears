@@ -66,7 +66,11 @@ namespace VGears{
         // The sizes of the file are quarters of the world units: the code of the game multiplies the height by 4 (0x7665e4),
         // and the images are square, so the objects are as wide as they are tall (the width that the code of the game
         // gives them was not found to be four times the one of the file).
-        scenery_[track].push_back({position, std::abs(width) * 4, std::abs(height) * 4, image});
+        // ff7.exe (0x7665e4) draws an object between its position and a point four times its height lower (up, if the size is
+        // negative), and picks the other texture coordinates for exactly the negative ones (0x766835), so the image is the
+        // same way up for both. The positions of the file agree: the negative ones are on the floor and the others are
+        // four times their height above it.
+        scenery_[track].push_back({position, std::abs(width) * 4, std::abs(height) * 4, image, width < 0 || height < 0});
     }
 
     void ChocoboModule::AddGuide(const int track, const ChocoboRace::Guide& guide){
@@ -79,8 +83,9 @@ namespace VGears{
     }
 
     Ogre::Vector3 ChocoboModule::ToEngine(const std::array<int, 3>& point){
-        // The engine has y up and z to the viewer; the PlayStation, y down and z away from it.
-        return Ogre::Vector3(static_cast<float>(point[0]), -static_cast<float>(point[1]), -static_cast<float>(point[2]));
+        // The file has y up (the camera of the race adds its height to the ground) and z away from the viewer; the engine has
+        // z to the viewer.
+        return Ogre::Vector3(static_cast<float>(point[0]), static_cast<float>(point[1]), -static_cast<float>(point[2]));
     }
 
     bool ChocoboModule::Start(const int track){
@@ -253,7 +258,21 @@ namespace VGears{
             root_->attachObject(scene->createEntity("ChocoboTrack", name + ".mesh", RESOURCE_GROUP));
             if (groups.resourceExists(RESOURCE_GROUP, name + "_sky.mesh")){
                 sky_node_ = root_->createChildSceneNode("ChocoboSky");
-                sky_node_->attachObject(scene->createEntity("ChocoboSky", name + "_sky.mesh", RESOURCE_GROUP));
+                Ogre::Entity* sky = scene->createEntity("ChocoboSky", name + "_sky.mesh", RESOURCE_GROUP);
+                // The sky is drawn first and doesn't hide anything: the camera is inside of it.
+                sky->setRenderQueueGroup(Ogre::RENDER_QUEUE_BACKGROUND);
+                if (material){
+                    const std::string sky_material = std::string(COLOUR_MATERIAL) + "/sky";
+                    Ogre::MaterialManager& materials = Ogre::MaterialManager::getSingleton();
+                    if (!materials.resourceExists(sky_material, RESOURCE_GROUP)){
+                        Ogre::MaterialPtr copy = material->clone(sky_material);
+                        Ogre::Pass* pass = copy->getTechnique(0)->getPass(0);
+                        pass->setDepthWriteEnabled(false);
+                        pass->setDepthCheckEnabled(false);
+                    }
+                    sky->setMaterialName(sky_material, RESOURCE_GROUP);
+                }
+                sky_node_->attachObject(sky);
             }
         }
         catch (const Ogre::Exception& exception){
@@ -287,7 +306,7 @@ namespace VGears{
         for (const Scenery& object : scenery_[track]){
             const std::string material = std::string("chocobo/scenery/") + object.image;
             if (!Ogre::MaterialManager::getSingleton().resourceExists(material, RESOURCE_GROUP)) continue;
-            Ogre::BillboardSet*& set = sets[object.image];
+            Ogre::BillboardSet*& set = sets[object.image + (object.turned ? "#" : "")];
             if (set == nullptr){
                 const std::string name = "ChocoboScenery" + std::to_string(billboard_sets_.size());
                 try{
@@ -295,9 +314,8 @@ namespace VGears{
                     set->setMaterialName(material, RESOURCE_GROUP);
                     set->setDefaultDimensions(object.width, object.height);
                     set->setAutoextend(true);
-                    // The position of an object is where it stands: ff7.exe (0x7665e4) draws it from there up, by four times
-                    // its height, and not around it.
-                    set->setBillboardOrigin(Ogre::BBO_BOTTOM_CENTER);
+                    // The position of an object is its top, or its bottom if the size is negative, and not its center.
+                    set->setBillboardOrigin(object.turned ? Ogre::BBO_BOTTOM_CENTER : Ogre::BBO_TOP_CENTER);
                     root_->attachObject(set);
                     billboard_sets_.push_back(name);
                 }

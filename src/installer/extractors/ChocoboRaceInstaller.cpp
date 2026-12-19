@@ -60,9 +60,9 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
         // The polygons aren't lit: they have the colours that the file gives them.
         pass->setLightingEnabled(false);
-        // The faces of the track that look away are not drawn, as in the original: the ones of the dome of the water
-        // would hide the track from inside.
-        pass->setCullingMode(Ogre::CULL_CLOCKWISE);
+        // The polygons come from the PlayStation, which draws both sides of them, and many are wound the wrong way
+        // for the camera (the inside of the tunnels).
+        pass->setCullingMode(Ogre::CULL_NONE);
         for (int i = 0; i < 2; ++ i){
             WriteMesh(tracks[i].polygons, std::string("chocobo_") + TRACK_NAMES[i]);
             WriteMesh(tracks[i].dome, std::string("chocobo_") + TRACK_NAMES[i] + "_sky");
@@ -145,8 +145,9 @@ void ChocoboRaceInstaller::WriteMesh(
             const int* order = polygon.quad ? QUAD : TRIANGLE;
             for (int i = 0; i < (polygon.quad ? 6 : 3); ++ i){
                 const auto& vertex = polygon.vertices[order[i]];
-                // The engine has y up and z to the viewer; the PlayStation, y down and z away from it.
-                manual.position(Ogre::Vector3(vertex[0], -vertex[1], -vertex[2]));
+                // The file has y up, as the camera of the race adds its height to the ground, and z away from the viewer; the
+                // engine has z to the viewer.
+                manual.position(Ogre::Vector3(vertex[0], vertex[1], -vertex[2]));
                 const auto& colour = polygon.colours[order[i]];
                 manual.colour(Ogre::ColourValue(colour[0] / 255.0f, colour[1] / 255.0f, colour[2] / 255.0f));
                 manual.index(index ++);

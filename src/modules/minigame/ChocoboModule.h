@@ -199,6 +199,7 @@ namespace VGears{
                 int width;
                 int height;
                 std::string image;
+                bool turned;
             };
 
             /** The objects of the scenery of each track. */
