@@ -84,7 +84,8 @@ UiContainer.ExchangeMenu = UiContainer.Menu.new{
         self.chars = {}
         for char_id = 0, 8 do
             local character = Characters[char_id]
-            if type(character) == "table" and character.enabled == true then
+            -- The equipment and materia of the guests of the flashbacks can't be changed.
+            if type(character) == "table" and character.enabled == true and not Characters.is_guest(char_id) then
                 self.chars[#self.chars + 1] = char_id
             end
         end
