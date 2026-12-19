@@ -104,7 +104,19 @@ namespace VGears {
             /// Stops drawing them.
             void Hide();
 
+            /**
+             * Tells where the ground bends down, so the wake and the particles go down with it instead of floating
+             * over the far ground.
+             *
+             * @param[in] start Where the ground starts to bend, as in {@see WorldmapBend::Set}.
+             * @param[in] pixels_per_unit Pixels of the screen for a unit of x / depth, as in {@see WorldmapBend::Set}.
+             */
+            void SetBend(const float start, const float pixels_per_unit);
+
         private:
+            float bend_start_ = 1.0e9f;
+            float bend_pixels_ = 0.0f;
+
 
             struct Frame{
                 /// Frames that it lasts, with the bit 7 set in the first one of a sequence.
