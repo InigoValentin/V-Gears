@@ -58,19 +58,34 @@ UiContainer.ChocoboBoard = {
         self:place(ui_manager:get_widget(root .. "Icon"), label)
     end,
 
-    --- Shows or hides the mark of a cell, and the cursor in it.
+    --- Shows or hides the bet of a cell, and the cursor in it.
     --
     -- @param column Column of the cell, from 0.
     -- @param row Row of the cell, from 0.
-    -- @param marked True if the player bet on it.
+    -- @param bet The number of the bet on the cell (1 to 3), nil if the player didn't bet on it.
     -- @param cursor True if the cursor is in it.
-    set_state = function(self, column, row, marked, cursor)
+    set_state = function(self, column, row, bet, cursor)
         local root = "ChocoboBoard.Container.Cell" .. (column * 5 + row + 1) .. "."
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local marked = hud ~= nil and hud.board_marked or nil
+        local tile = ui_manager:get_widget(root .. "Marked")
+        local badge = ui_manager:get_widget(root .. "Badge")
         local mark = ui_manager:get_widget(root .. "Mark")
-        mark:set_text("*")
-        mark:set_visible(marked)
+        if bet ~= nil and marked ~= nil and marked[bet + 1] ~= nil then
+            self:place(tile, marked[1])
+            self:place(badge, marked[bet + 1])
+            mark:set_visible(false)
+        elseif bet ~= nil then
+            tile:set_visible(false)
+            badge:set_visible(false)
+            mark:set_text(tostring(bet))
+            mark:set_visible(true)
+        else
+            tile:set_visible(false)
+            badge:set_visible(false)
+            mark:set_visible(false)
+        end
         local hand = ui_manager:get_widget(root .. "Hand")
-        hand:set_text(">")
         hand:set_visible(cursor)
     end,
 

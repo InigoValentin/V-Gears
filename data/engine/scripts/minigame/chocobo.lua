@@ -218,7 +218,7 @@ Chocobo.bet = function(board, race_class)
     end
     local function refresh()
         for c = 0, 2 do
-            for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r] == true, c == column and r == row) end
+            for r = 0, 4 do ui:set_state(c, r, marks[c * 5 + r], c == column and r == row) end
         end
         ui:set_texts("Bet on the first two",
             "Money " .. tostring(Inventory.money) .. "   Bets " .. tostring(count) .. "   Cost " .. tostring(costs[count + 1])
@@ -242,11 +242,16 @@ Chocobo.bet = function(board, race_class)
         if pressed(held, "CONFIRM") then
             local key = column * 5 + row
             if marks[key] then
+                -- The bets after it move up one.
+                local order = marks[key]
                 marks[key] = nil
+                for other, number in pairs(marks) do
+                    if number > order then marks[other] = number - 1 end
+                end
                 count = count - 1
             elseif count < 3 and Inventory.money >= costs[count + 2] then
-                marks[key] = true
                 count = count + 1
+                marks[key] = count
             end
         end
         if pressed(held, "CANCEL") then
@@ -260,7 +265,7 @@ Chocobo.bet = function(board, race_class)
     ui:hide()
     local function marked(low, high)
         for _, pair in ipairs(data.pairs) do
-            if pair[1] == low and pair[2] == high then return marks[pair[4] * 5 + pair[3]] == true end
+            if pair[1] == low and pair[2] == high then return marks[pair[4] * 5 + pair[3]] ~= nil end
         end
         return false
     end

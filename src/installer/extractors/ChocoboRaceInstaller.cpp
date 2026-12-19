@@ -97,6 +97,7 @@ std::string ChocoboRaceInstaller::ConvertHud(WorldArchive& archive, const Chocob
             if (WorldArchive::LowerName(entry) != name + ".tex" || !archive.Contains(entry)) continue;
             try{
                 TexFile texture(archive.Open(entry));
+                texture.ApplyColourKey();
                 texture.SavePng(images + name + ".png", 0);
                 // The other palettes, which the pictures pick by number: the heads of the racers have a colour each.
                 for (unsigned int palette = 1; palette < texture.GetPaletteCount(); ++ palette)

@@ -91,6 +91,11 @@ namespace ChocoboHud{
          * which racers it is for.
          */
         Scene board;
+        /**
+         * What a cell with a bet has: the tile that replaces the one of the cell and then the badge of each of the
+         * three bets, over it, all of them placed in the first cell.
+         */
+        Scene board_marked;
         /** The racers of the scenes are at these places of the track (x and z of the exe), 1 to 5 times these. */
         int step_x = 0;
         int step_z = 0;
