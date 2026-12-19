@@ -39,7 +39,7 @@ ChocoboRaceInstaller::ChocoboRaceInstaller(const std::string& data_dir): data_di
 
 std::string ChocoboRaceInstaller::OutputDir() const{return data_dir_ + "minigame/chocobo/";}
 
-void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe, const ChocoboHud::Hud* hud){
+void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe, const std::vector<ChocoboHud::Hud>* huds){
     try{
         std::array<ChocoboTrack::Track, 2> tracks;
         bool found = false;
@@ -78,7 +78,10 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         for (const Ogre::MaterialPtr& image : scenery) manager.remove(image);
         std::ofstream script(OutputDir() + "chocobo.lua");
         script << ToLua(tracks, exe);
-        if (hud != nullptr) script << "ChocoboData.hud = " << ConvertHud(archive, *hud) << "\n";
+        if (huds != nullptr){
+            // The pictures of each class; the race takes the ones of its class (Chocobo.play sets ChocoboData.hud).
+            script << "ChocoboData.huds = " << ConvertHuds(archive, *huds) << "\nChocoboData.hud = ChocoboData.huds[1]\n";
+        }
         if (!script) std::cerr << "[ERROR] Could not write chocobo.lua" << std::endl;
     }
     catch (const std::exception& ex){
@@ -86,26 +89,29 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
     }
 }
 
-std::string ChocoboRaceInstaller::ConvertHud(WorldArchive& archive, const ChocoboHud::Hud& hud) const{
+std::string ChocoboRaceInstaller::ConvertHuds(WorldArchive& archive, const std::vector<ChocoboHud::Hud>& huds) const{
     const std::string images = data_dir_ + "ui/images/chocobo/";
     boost::filesystem::create_directories(images);
     std::map<std::string, std::pair<int, int>> sizes;
-    for (const auto& slot : hud.textures){
-        const std::string& name = slot.second;
-        if (sizes.count(name) > 0) continue;
-        for (const VGears::LGPArchive::FileEntry& entry : archive.Entries()){
-            if (WorldArchive::LowerName(entry) != name + ".tex" || !archive.Contains(entry)) continue;
-            try{
-                TexFile texture(archive.Open(entry));
-                texture.ApplyColourKey();
-                texture.SavePng(images + name + ".png", 0);
-                // The other palettes, which the pictures pick by number: the heads of the racers have a colour each.
-                for (unsigned int palette = 1; palette < texture.GetPaletteCount(); ++ palette)
-                    texture.SavePng(images + name + "_" + std::to_string(palette) + ".png", palette);
-                sizes[name] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
-            }
-            catch (const std::exception& ex){
-                std::cerr << "[ERROR] Chocobo race picture " << name << ": " << ex.what() << std::endl;
+    for (const ChocoboHud::Hud& hud : huds){
+        for (const auto& slot : hud.textures){
+            const std::string& name = slot.second;
+            // The classes share some of their textures.
+            if (sizes.count(name) > 0) continue;
+            for (const VGears::LGPArchive::FileEntry& entry : archive.Entries()){
+                if (WorldArchive::LowerName(entry) != name + ".tex" || !archive.Contains(entry)) continue;
+                try{
+                    TexFile texture(archive.Open(entry));
+                    texture.ApplyColourKey();
+                    texture.SavePng(images + name + ".png", 0);
+                    // The other palettes, which the pictures pick by number: the heads of the racers have a colour each.
+                    for (unsigned int palette = 1; palette < texture.GetPaletteCount(); ++ palette)
+                        texture.SavePng(images + name + "_" + std::to_string(palette) + ".png", palette);
+                    sizes[name] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
+                }
+                catch (const std::exception& ex){
+                    std::cerr << "[ERROR] Chocobo race picture " << name << ": " << ex.what() << std::endl;
+                }
             }
         }
     }
@@ -113,7 +119,9 @@ std::string ChocoboRaceInstaller::ConvertHud(WorldArchive& archive, const Chocob
     Ogre::Image plain(Ogre::PF_R8G8B8A8_UINT, 2, 2);
     plain.setTo(Ogre::ColourValue::White);
     plain.save(images + "plain.png");
-    return ChocoboHud::ToLua(hud, sizes, "chocobo/");
+    std::string result = "{\n";
+    for (const ChocoboHud::Hud& hud : huds) result += "    " + ChocoboHud::ToLua(hud, sizes, "chocobo/") + ",\n";
+    return result + "}";
 }
 
 std::vector<Ogre::MaterialPtr> ChocoboRaceInstaller::ConvertScenery(WorldArchive& archive, const ChocoboExe::Tables& exe) const{

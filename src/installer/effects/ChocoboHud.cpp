@@ -89,6 +89,8 @@ namespace ChocoboHud{
         const uint32_t CAMERA_EVENTS = 0x96b7e0;
         const uint32_t MANUAL = 0xe62710;
         const uint32_t MANUAL_LOADS = 0xe2cd2c;
+        /** The class of the race that the loader of the textures reads, 0 to 3, and the one the board reads. */
+        const uint32_t RACE_CLASS = 0xe2cd30;
         const uint32_t PLAYERS = 0xe626e0;
         const uint32_t STARTED = 0xe62620;
         const uint32_t PLAYER_RACER = 0xe62c0c;
@@ -132,7 +134,8 @@ namespace ChocoboHud{
             public:
 
                 /** @param manual True to have the textures and the pictures of the player steering. */
-                Recorder(const ExeImage& exe, const bool manual, const bool board = false): machine_(exe), manual_(manual){
+                Recorder(const ExeImage& exe, const bool manual, const bool board, const unsigned int race_class):
+                  machine_(exe), manual_(manual), race_class_(race_class){
                     if (board){
                         // The board plays sounds and picks its prizes at random.
                         machine_.Replace(SOUND, [](){return 0u;}, 0);
@@ -154,6 +157,7 @@ namespace ChocoboHud{
                     for (const uint32_t address : SKIPPED) machine_.Replace(address, [](){return 0u;}, 0);
                     // The race is started with its data empty: the picture of the textures and of the map are set up.
                     machine_.WriteDword(MANUAL_LOADS, manual ? 0xFFFFFFFFu : 0);
+                    machine_.WriteDword(RACE_CLASS, race_class);
                     machine_.WriteDword(X86Machine::SCRATCH + 0x20000, 0);
                     machine_.WriteDword(CAMERA_DATA, X86Machine::SCRATCH + 0x30000);
                     machine_.WriteDword(X86Machine::SCRATCH + 0x30038, CAMERA_EVENTS);
@@ -165,7 +169,7 @@ namespace ChocoboHud{
                 /** Makes the board of prizes (the prizes are picked at random, with the first class of race). */
                 void MakeBoard(){
                     machine_.WriteDword(MANUAL, 0xFFFFFFFFu);
-                    machine_.WriteDword(BOARD_CLASS, 0);
+                    machine_.WriteDword(BOARD_CLASS, race_class_);
                     machine_.Call(MAKE_BOARD, {});
                 }
 
@@ -351,6 +355,7 @@ namespace ChocoboHud{
                 X86Machine machine_;
                 uint32_t seed_ = 12345;
                 bool manual_;
+                unsigned int race_class_ = 0;
                 std::map<int, std::string> textures_;
                 Scene scene_;
         };
@@ -384,14 +389,14 @@ namespace ChocoboHud{
         }
     }
 
-    Hud Read(const ExeImage& exe){
+    Hud Read(const ExeImage& exe, const unsigned int race_class){
         Hud hud;
         hud.step_x = STEP_X;
         hud.step_z = STEP_Z;
-        Recorder automatic(exe, false);
+        Recorder automatic(exe, false, false, race_class);
         hud.automatic = automatic.Draw(STAMINA / 2, false, 0, false);
         hud.textures = automatic.Textures();
-        Recorder manual(exe, true);
+        Recorder manual(exe, true, false, race_class);
         hud.manual = manual.Draw(STAMINA, false, 0, false);
         hud.manual_empty = manual.Draw(0, false, 0, false);
         hud.manual_tired = manual.Draw(STAMINA / 2, true, CLOCK_FLICKER, false);
@@ -399,7 +404,7 @@ namespace ChocoboHud{
         hud.manual_sequence = manual.Draw(STAMINA, false, 0, true);
         hud.manual_finished = manual.Draw(STAMINA, false, 0, false, true);
         for (const auto& texture : manual.Textures()) hud.textures[texture.first] = texture.second;
-        Recorder board(exe, true, true);
+        Recorder board(exe, true, true, race_class);
         board.MakeBoard();
         hud.board = board.DrawBoard();
         hud.board_screen = board.DrawScreen(hud.board_digits);

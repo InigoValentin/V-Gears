@@ -307,6 +307,10 @@ Chocobo.play = function(story)
     -- Who does not ride (Banks[11][8] and Banks[11][9] are 0) watches the race and bets on it.
     local spectator = Banks[11][8] == 0 and Banks[11][9] == 0
     local race_class = math.min(Banks[11][23], 3)
+    -- Each class has its own textures for the screens and the pictures over the race.
+    if ChocoboData.huds ~= nil and ChocoboData.huds[race_class + 1] ~= nil then
+        ChocoboData.hud = ChocoboData.huds[race_class + 1]
+    end
     local stats = Chocobo.player_stats()
     stats.spectator = spectator
     if not chocobo_module:start_race(track, stats, race_class, 0, Chocobo.models()) then

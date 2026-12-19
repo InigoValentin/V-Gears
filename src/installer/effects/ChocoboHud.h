@@ -113,7 +113,13 @@ namespace ChocoboHud{
         int step_z = 0;
     };
 
-    Hud Read(const ExeImage& exe);
+    /**
+     * Records the pictures of the race of a class: each class has its own textures (its own colours and styles).
+     *
+     * @param[in] exe The program.
+     * @param[in] race_class The class of the race, 0 to 3.
+     */
+    Hud Read(const ExeImage& exe, unsigned int race_class);
 
     /**
      * The text of the table that the scripts read.
