@@ -442,6 +442,8 @@ void DialogsManager::SetCursor(const char* d_name, const int first_row, const in
         return;
     }
     messages_[id]->show_cursor = true;
+    // Nothing is chosen until the player does: a window that the script closes leaves no choice.
+    messages_[id]->cursor_row_selected = -1;
     messages_[id]->cursor_row_current = first_row;
     messages_[id]->cursor_row_first = first_row;
     messages_[id]->cursor_row_last = last_row;
