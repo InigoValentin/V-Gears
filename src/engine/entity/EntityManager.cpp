@@ -423,7 +423,6 @@ void EntityManager::ClearField(){
     if (field_display_hidden_) background_2d_.Show();
     field_display_hidden_ = false;
     movie_player_.ScriptSetLock(false);
-    movie_player_.ReleaseHeldFrame();
     entities_hidden_by_battle_.clear();
     triggers_.ClearContacts();
     walkmesh_.Clear();

@@ -95,9 +95,14 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void ScriptSetLock(const bool lock);
 
         /**
-         * Stops holding the last frame of a movie. Run when a field is unloaded.
+         * Asks for the screen to fade to black while the next movie ends, so the movie finishes
+         * with the screen black. The scripts ask for it when the next thing after the movie is a
+         * change of map, which would fade out after the movie. It only counts for the next movie.
+         *
+         * @param[in] fade True to fade.
          */
-        void ReleaseHeldFrame();
+        void ScriptSetFadeAtEnd(const bool fade);
+
 
         /**
          * Retrieves the frame being shown, like the MVIEF opcode.
@@ -274,26 +279,24 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         int loaded_frame_ = -1;
 
         /**
-         * Whether the frame in the texture is almost black.
+         * The next movie has to end with the screen black.
          */
-        bool loaded_frame_dark_ = false;
+        bool fade_at_end_ = false;
 
         /**
-         * The movie ended with a black frame, which stays on the screen so the field is not seen
-         * before the scene goes on (it ends when the fade of the next scene covers the field, when
-         * a movie starts, when the field is unloaded or after a few seconds).
+         * The movie that plays has to fade out before it ends, and it has not started to.
          */
-        bool held_ = false;
+        bool fade_pending_ = false;
 
         /**
-         * Frame that is held.
+         * Number of frames of the movie that plays.
          */
-        int held_frame_ = 0;
+        int movie_frames_ = 0;
 
         /**
-         * Seconds the last frame has been held.
+         * Frames per second of the movie that plays.
          */
-        float held_time_ = 0;
+        float movie_fps_ = 15;
 
         /**
          * Scene manager.

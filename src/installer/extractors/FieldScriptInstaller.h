@@ -71,6 +71,21 @@ class FieldScriptInstaller{
         static std::string FieldScriptHeader(const int field_id = -1);
 
         /**
+         * Marks the movies that are followed by a change of map, so the screen fades out while
+         * they end and they finish with the screen black.
+         *
+         * A movie is marked, with a call to movie_player:set_fade_at_end before it plays, when
+         * the next thing in its script that does something that shows is the change of map. The
+         * lines between them can only be the ones that change the music or the sounds, set
+         * variables, stop the movie camera or end the game (a movie that is followed by anything
+         * else is left as it was, since the script does something else with the screen).
+         *
+         * @param[in] script The script of the field.
+         * @return The script with the marks.
+         */
+        static std::string MarkMoviesBeforeMapChange(const std::string& script);
+
+        /**
          * Makes the chocobos of the pen of the chocobo farm (farm) yellow. To call when all the
          * fields are written.
          *

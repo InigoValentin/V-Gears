@@ -14,6 +14,8 @@
  */
 
 #include <fstream>
+#include <regex>
+#include <sstream>
 #include <stdexcept>
 #include "FieldScriptFormatters.h"
 #include "FieldScriptInstaller.h"
@@ -39,6 +41,7 @@ FieldDecompiler::DecompiledScript FieldScriptInstaller::Install(const VGears::FL
           field->getName(), raw_script, formatter, trigger_scripts,
           FieldScriptHeader(static_cast<int>(FieldData::FieldId(field->getName(), map_list_)))
         );
+        decompiled.luaScript = MarkMoviesBeforeMapChange(decompiled.luaScript);
         const std::string dir = data_dir_ + "/" + FieldData::MAPS_DIR + "/" + field->getName();
         std::ofstream script_file(dir + "/script.lua");
         if (script_file.is_open()){
@@ -57,6 +60,34 @@ FieldDecompiler::DecompiledScript FieldScriptInstaller::Install(const VGears::FL
         );
     }
     return decompiled;
+}
+
+std::string FieldScriptInstaller::MarkMoviesBeforeMapChange(const std::string& script){
+    // The lines that can be between a movie and the change of map without changing what the screen
+    // shows.
+    static const std::regex ignored(
+      "^\\s*(movie_player:use_movie_camera\\(|field_sound\\(|field_sounds\\(|play_map_music\\(|audio_manager:"
+      "|music_lock\\(|set_bank_bit\\(|Banks\\[\\d+\\]\\[\\d+\\][^=]*= "
+      "|if \\(get_bank_bit\\([^)]*\\) == 1\\) then|game_over\\(\\)|end\\s*$|--|$)"
+    );
+    std::vector<std::string> lines;
+    std::istringstream stream(script);
+    for (std::string line; std::getline(stream, line);) lines.push_back(line);
+    std::vector<std::string> result;
+    for (size_t i = 0; i < lines.size(); ++ i){
+        if (lines[i].find("movie_player:play()") != std::string::npos){
+            size_t next = i + 1;
+            while (next < lines.size() && std::regex_search(lines[next], ignored)) ++ next;
+            if (next < lines.size() && lines[next].find("load_field_map_request(") != std::string::npos){
+                const std::string indentation = lines[i].substr(0, lines[i].find_first_not_of(" \t"));
+                result.push_back(indentation + "movie_player:set_fade_at_end(true)");
+            }
+        }
+        result.push_back(lines[i]);
+    }
+    std::string marked;
+    for (const std::string& line : result) marked += line + "\n";
+    return marked;
 }
 
 std::string FieldScriptInstaller::FieldScriptHeader(const int field_id){

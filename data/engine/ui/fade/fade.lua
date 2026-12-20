@@ -3,7 +3,23 @@ if UiContainer == nil then UiContainer = {} end
 
 
 UiContainer.Fade = {
+    --- True while the screen is black because of {@see fade_before_map_change}: the fade out of the
+    -- change of map that follows doesn't start again.
+    covered = false,
+
+    --- Fades to black before the end of a movie that is followed by a change of map (the movie is
+    -- asked for it with set_fade_at_end), so it ends with the screen black.
+    fade_before_map_change = function( self )
+        local fade = ui_manager:get_widget( "Fade.Screen" )
+        UiContainer.Fade.covered = true
+        fade:play_animation_stop( "FadeOut" )
+        fade:animation_sync()
+
+        return 0;
+    end,
+
     fade_in = function( self )
+        UiContainer.Fade.covered = false
         local fade = ui_manager:get_widget( "Fade.Screen" )
         fade:play_animation_stop( "FadeIn" )
         fade:animation_sync()
@@ -52,6 +68,7 @@ UiContainer.Fade = {
     end,
 
     fade_out = function( self )
+        if UiContainer.Fade.covered then return 0 end
         local fade = ui_manager:get_widget( "Fade.Screen" )
         fade:play_animation_stop( "FadeOut" )
         fade:animation_sync()

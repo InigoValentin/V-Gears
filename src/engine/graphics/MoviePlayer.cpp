@@ -35,13 +35,10 @@
 
 namespace{
 
-    // Seconds that the black last frame of a movie is held at most.
-    const float HELD_FRAME_SECONDS = 3.0f;
-
-    // Average level, from 0 to 255, under which a frame is black.
-    const unsigned long DARK_FRAME_LEVEL = 24;
-
     // Size of the frames of the original movies.
+    // Duration of the fade that precedes a change of map, which has to end with the movie.
+    const float END_FADE_SECONDS = 1.0f;
+
     const int FRAME_WIDTH = 320;
     const int FRAME_HEIGHT = 224;
 
@@ -193,9 +190,11 @@ int MoviePlayer::ScriptPlay(){
     int frames = 0;
     float fps = 15;
     loaded_frame_ = -1;
-    held_ = false;
     int camera_frame = -1;
     int release_frame = -1;
+    const bool fade_at_end = fade_at_end_;
+    fade_at_end_ = false;
+    fade_pending_ = false;
     if (locked_){
         state_.Start(0, fps);
         return 1;
@@ -207,6 +206,9 @@ int MoviePlayer::ScriptPlay(){
     }
     LOG_TRIVIAL("Movie '" + name_ + "' starts, " + std::to_string(frames) + " frames.");
     state_.Start(frames, fps);
+    fade_pending_ = fade_at_end;
+    movie_frames_ = frames;
+    movie_fps_ = fps;
     // The scenes of the fields that play over a movie are timed to start when the models can be
     // drawn with the camera of the movie, so the script that plays it goes on from there.
     release_frame_ = release_frame;
@@ -276,7 +278,7 @@ void MoviePlayer::ScriptStop(){
 
 void MoviePlayer::ScriptSetLock(const bool lock){locked_ = lock;}
 
-void MoviePlayer::ReleaseHeldFrame(){held_ = false;}
+void MoviePlayer::ScriptSetFadeAtEnd(const bool fade){fade_at_end_ = fade;}
 
 int MoviePlayer::ScriptGetFrame() const{return state_.GetFrame();}
 
@@ -290,20 +292,16 @@ void MoviePlayer::Update(const float delta){
         ReleaseWaiting();
     }
     UpdateCamera();
-    if (held_){
-        held_time_ += delta;
-        if (held_time_ > HELD_FRAME_SECONDS || EntityManager::getSingleton().GetScreenFade()->IsCoveringBlack())
-            held_ = false;
+    if (fade_pending_ && !state_.IsPlaying()) fade_pending_ = false;
+    if (
+      fade_pending_ && movie_fps_ > 0
+      && static_cast<float>(movie_frames_ - state_.GetFrame()) / movie_fps_ <= END_FADE_SECONDS
+    ){
+        fade_pending_ = false;
+        ScriptManager::getSingleton().ScriptRequest(ScriptManager::UI, "Fade", "fade_before_map_change", 0);
     }
     if (ended){
         LOG_TRIVIAL("Movie '" + name_ + "' ended.");
-        // A movie that fades out to black leaves the screen black, not the field.
-        // The clock is past the last frame when it ends.
-        const int last = std::max(0, state_.GetFrame() - 1);
-        held_frame_ = last;
-        if (last != loaded_frame_) LoadFrame(last);
-        held_ = loaded_frame_dark_;
-        held_time_ = 0;
         AudioManager::getSingleton().MovieStop();
         ReleaseWaiting();
     }
@@ -311,7 +309,6 @@ void MoviePlayer::Update(const float delta){
 
 void MoviePlayer::LoadFrame(const int frame){
     loaded_frame_ = frame;
-    loaded_frame_dark_ = false;
     std::ifstream file(FramePath(name_, frame), std::ios::binary);
     if (!file) return;
     std::vector<unsigned char> bytes(
@@ -325,19 +322,6 @@ void MoviePlayer::LoadFrame(const int frame){
     catch (const Ogre::Exception& e){
         LOG_WARNING("Frame " + std::to_string(frame) + " of the movie can't be read: " + e.what());
         return;
-    }
-    // Almost black: the average of a sample of the pixels.
-    {
-        const Ogre::PixelBox box = image.getPixelBox();
-        unsigned long total = 0, count = 0;
-        for (size_t y = 0; y < image.getHeight(); y += 4){
-            for (size_t x = 0; x < image.getWidth(); x += 4){
-                const Ogre::ColourValue pixel = box.getColourAt(x, y, 0);
-                total += static_cast<unsigned long>((pixel.r + pixel.g + pixel.b) * 255.0f);
-                count += 3;
-            }
-        }
-        loaded_frame_dark_ = count > 0 && total / count < DARK_FRAME_LEVEL;
     }
     const Ogre::Box area(0, 0, image.getWidth(), image.getHeight());
     texture_->getBuffer()->blitFromMemory(image.getPixelBox(), area);
@@ -414,7 +398,7 @@ void MoviePlayer::DrawBars(){
 
 void MoviePlayer::DrawQuad(){
     DrawBars();
-    const int frame = state_.IsPlaying() ? state_.GetFrame() : held_frame_;
+    const int frame = state_.GetFrame();
     if (frame != loaded_frame_) LoadFrame(frame);
 
 #ifdef __ANDROID__
@@ -439,13 +423,8 @@ void MoviePlayer::DrawQuad(){
 void MoviePlayer::renderQueueStarted(
   Ogre::uint8 queue_group_id, const Ogre::String& invocation, bool& skip_this_invocation
 ){
-    if (!state_.IsPlaying() && !held_) return;
+    if (!state_.IsPlaying()) return;
     if (!EntityManager::getSingleton().IsFieldModule()) return;
-    // The black frame that is held covers everything, models included.
-    if (!state_.IsPlaying()){
-        if (queue_group_id == Ogre::RENDER_QUEUE_OVERLAY) DrawQuad();
-        return;
-    }
     if (!camera_data_.empty() || movie_camera_){
         // Behind the models, which come in the main queue. They are only drawn if the movie has a
         // camera in the frame, or they would be in the wrong place. They are hidden with the

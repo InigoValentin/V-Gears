@@ -208,3 +208,29 @@ BOOST_AUTO_TEST_CASE(TestFieldScriptTintsTheFarmChocobosWithTheTintOfTheOtherMap
     BOOST_CHECK(script.find("entity:set_colour_fade(unpack(yellow))") != std::string::npos);
     boost::filesystem::remove_all(dir);
 }
+
+BOOST_AUTO_TEST_CASE(TestFieldScriptMovieBeforeMapChangeFadesAtItsEnd){
+    const std::string script =
+      "        movie_player:set(\"a\", 1)\n"
+      "        movie_player:play()\n"
+      "        movie_player:use_movie_camera(false)\n"
+      "        if (get_bank_bit(1, 225, 7) == 1) then\n"
+      "            game_over()\n"
+      "        end\n"
+      "        field_sound(2, 64, 0)\n"
+      "        load_field_map_request(\"b\", \"c\")\n";
+    const std::string marked = FieldScriptInstaller::MarkMoviesBeforeMapChange(script);
+    BOOST_CHECK(marked.find("        movie_player:set_fade_at_end(true)\n        movie_player:play()") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldScriptMovieBeforeAnythingElseDoesNotFadeAtItsEnd){
+    const std::string script =
+      "        movie_player:play()\n"
+      "        screen_fade:fade(4, 0, 0, 0, 1)\n"
+      "        load_field_map_request(\"b\", \"c\")\n"
+      "        movie_player:play()\n"
+      "        script:wait(1)\n";
+    BOOST_CHECK(
+      FieldScriptInstaller::MarkMoviesBeforeMapChange(script).find("set_fade_at_end") == std::string::npos
+    );
+}
