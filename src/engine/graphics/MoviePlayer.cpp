@@ -220,7 +220,9 @@ void MoviePlayer::UpdateCamera(){
         camera_valid_ = frame.valid;
         if (frame.valid){
             camera_in_use_ = true;
-            CameraManager::getSingleton().SetMovieCamera(frame.position, frame.orientation, frame.fov);
+            CameraManager::getSingleton().SetMovieCamera(
+              frame.position, frame.orientation, frame.fov, frame.offset
+            );
         }
     }
     SetModelsHidden(!camera_valid_);

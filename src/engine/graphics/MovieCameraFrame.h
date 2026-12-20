@@ -54,6 +54,13 @@ struct MovieCameraFrame{
     Ogre::Radian fov;
 
     /**
+     * Offset of the centre of the projection, in pixels of the 320x240 screen of the original game.
+     * It's the scroll of the field when the movie starts, so the models are drawn where the field
+     * had them.
+     */
+    Ogre::Vector2 offset = Ogre::Vector2::ZERO;
+
+    /**
      * Reads the camera of a frame.
      *
      * @param[in] data The SIZE bytes of the frame.

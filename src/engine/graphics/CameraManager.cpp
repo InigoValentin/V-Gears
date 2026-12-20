@@ -350,15 +350,19 @@ void CameraManager::EndBattleCamera(){
 }
 
 void CameraManager::SetMovieCamera(
-  const Ogre::Vector3& position, const Ogre::Quaternion& orientation, const Ogre::Radian& fov
+  const Ogre::Vector3& position, const Ogre::Quaternion& orientation, const Ogre::Radian& fov,
+  const Ogre::Vector2& offset
 ){
     movie_camera_ = true;
     camera_->setPosition(position);
     camera_->setOrientation(orientation);
     camera_->setFOVy(fov);
-    // The movie fills the screen: it doesn't scroll, nor has the projection of the world map moved.
+    // The projection of the world map has no offset in the movie.
     camera_->setFrustumOffset(Ogre::Vector2::ZERO);
-    camera_->resetFrustumExtents();
+    // The centre of the projection is moved as the scroll of the field was (the movie has the
+    // frame the field showed), or the models would jump when the movie starts.
+    const float scale = static_cast<float>(viewport_->getActualHeight()) / 240.0f;
+    ApplyScroll(Ogre::Vector2(-offset.x * scale, offset.y * scale));
 }
 
 void CameraManager::EndMovieCamera(){
@@ -374,6 +378,10 @@ void CameraManager::Set2DScroll(const Ogre::Vector2& position){
     d2_scroll_ = position;
     if (movie_camera_) return;
     if(camera_free_ == true) return;
+    ApplyScroll(position);
+}
+
+void CameraManager::ApplyScroll(const Ogre::Vector2& position){
     float width = static_cast<float>(viewport_->getActualWidth());
     float height = static_cast<float>(viewport_->getActualHeight());
     float left, right, top, bottom;

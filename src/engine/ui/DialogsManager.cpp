@@ -493,6 +493,10 @@ void DialogsManager::ShowMessage(
         messages_[id]->window->SetVisible(true);
         messages_[id]->window->PlayAnimation("Show", UiAnimation::ONCE, 0, -1);
     }
+    // The geometry is not updated while a widget is hidden: without this the window would be drawn
+    // once with the size and position it had when it was hidden (or the whole limit area, the first
+    // time) before the next update, a flash across the screen.
+    messages_[id]->widget->UpdateTransformationTree();
     messages_[id]->state = MS_SHOW_WINDOW;
 }
 

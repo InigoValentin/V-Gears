@@ -236,6 +236,14 @@ class UiWidget{
         virtual void UpdateTransformation();
 
         /**
+         * Recalculates the geometry of the widget and its descendants that need it, visible or not.
+         *
+         * The widgets that are not visible are not updated, so one that is made visible with a new
+         * size would be drawn once with its old geometry before the next update.
+         */
+        void UpdateTransformationTree();
+
+        /**
          * Horizontal alignment of the widget.
          */
         enum Align{

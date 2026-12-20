@@ -60,6 +60,9 @@ MovieCameraFrame MovieCameraFrame::Parse(const uint8_t* data, const float field_
     frame.position = position / (field_scale > 0 ? field_scale : 1.0f);
     frame.orientation = Ogre::Quaternion(matrix);
     frame.fov = Ogre::Radian(2 * Ogre::Math::ATan(SCREEN_HEIGHT / (2 * focal_length)));
+    frame.offset = Ogre::Vector2(
+      static_cast<float>(ReadS16(data, 32)), static_cast<float>(ReadS16(data, 34))
+    );
     frame.valid = true;
     return frame;
 }
