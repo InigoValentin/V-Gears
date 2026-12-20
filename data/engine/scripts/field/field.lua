@@ -136,8 +136,8 @@ set_entity_to_character = function(entity_name, character_id)
     -- their models when they need them. Models are visible by default, so the ones of the
     -- characters that are not the leader, such as Cid in mds6_1 or Aerith in mrkt2 after the
     -- first scene, have to be hidden here. With no party at all (a new game that has not set it
-    -- yet) nothing is hidden.
-    if character_id ~= Party.get_leader() and entity_name ~= "" and Party.get_leader() ~= nil then
+    -- yet) all of them are hidden, as ff7.exe does with the PC opcode (Barret in the opening of the game).
+    if character_id ~= Party.get_leader() and entity_name ~= "" then
         local entity = entity_manager:get_entity(entity_name)
         if entity ~= nil then
             entity:set_visible(false)
