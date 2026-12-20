@@ -66,7 +66,13 @@ UiContainer.ChocoboBoard = {
                 widget:set_y(0, sprite.y)
             end
         end
-        for index = 1, 3 do ui_manager:get_widget("ChocoboBoard.Container.Gift" .. index .. ".Badge"):set_visible(false) end
+        -- The two hands the original draws at the left of the list of places are of no use here.
+        for index = 11, 12 do ui_manager:get_widget("ChocoboBoard.Container.Result" .. index):set_visible(false) end
+        -- The names of the prizes go in line with the icons of the screen (21 apart).
+        for index = 1, 3 do
+            ui_manager:get_widget("ChocoboBoard.Container.Gift" .. index .. ".Badge"):set_visible(false)
+            ui_manager:get_widget("ChocoboBoard.Container.Gift" .. index):set_y(0, 143 + 21 * index)
+        end
         for index = 1, 8 do ui_manager:get_widget("ChocoboBoard.Container.Money" .. index):set_visible(false) end
         for index = 1, 5 do
             ui_manager:get_widget("ChocoboBoard.Container.Speed" .. index):set_visible(false)
@@ -214,11 +220,34 @@ UiContainer.ChocoboBoard = {
         local from_badge, to_badge = marked[tier + 1], won[tier + 1]
         -- The tile of the winner replaces the one of the bet once it starts to move.
         self:place(tile, progress > 0 and to_tile or from_tile)
-        self:place(badge, to_badge)
+        -- The prizes are not shown yet: the cell that won is darker until reveal_prizes.
+        badge:set_visible(false)
         tile:set_x(0, (to_tile.x - from_tile.x) * progress)
         tile:set_y(0, (to_tile.y - from_tile.y) * progress)
-        badge:set_x(0, (to_badge.x - from_badge.x) * progress)
-        badge:set_y(0, (to_badge.y - from_badge.y) * progress)
+    end,
+
+    --- Shows the icon of the prize over each cell, as the results screen does a couple of seconds after the winner is marked.
+    -- The tile of the cell that won goes back to normal.
+    --
+    -- @param tiers A table of 3 columns of 5 rows (tiers[column + 1][row + 1]) with the place of the prize in the list, 1 to 3.
+    reveal_prizes = function(self, tiers)
+        local hud = ChocoboData ~= nil and ChocoboData.hud or nil
+        local marked = hud ~= nil and hud.board_marked or nil
+        if marked == nil then return end
+        for column = 0, 2 do
+            for row = 0, 4 do
+                local root = "ChocoboBoard.Container.Cell" .. (column * 5 + row + 1) .. "."
+                local tile = ui_manager:get_widget(root .. "Marked")
+                local badge = ui_manager:get_widget(root .. "Badge")
+                tile:set_visible(false)
+                local sprite = marked[tiers[column + 1][row + 1] + 1]
+                if sprite ~= nil then
+                    self:place(badge, sprite)
+                    badge:set_x(0, 0)
+                    badge:set_y(0, 0)
+                end
+            end
+        end
     end,
 
     --- Writes a number with the digits that the original draws, right aligned.
@@ -286,6 +315,7 @@ UiContainer.ChocoboBoard = {
         local marked = hud ~= nil and hud.board_marked or nil
         for index = 1, 3 do
             local root = "ChocoboBoard.Container.Gift" .. index .. "."
+            ui_manager:get_widget("ChocoboBoard.Container.Gift" .. index):set_y(0, 142 + 18 * index)
             ui_manager:get_widget(root .. "Name"):set_text(names[index] or "")
             local badge = ui_manager:get_widget(root .. "Badge")
             if marked ~= nil and marked[index + 1] ~= nil then

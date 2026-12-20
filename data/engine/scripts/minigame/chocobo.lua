@@ -450,8 +450,22 @@ Chocobo.play = function(story)
                     end
                     for step = 0, 8 do
                         ui:set_winner(pair[4], pair[3], tier, step / 8)
-                        script:wait(50)
+                        script:wait(0.05)
                     end
+                    -- A couple of seconds later the icons of the prizes come up over all the cells.
+                    script:wait(2)
+                    local tiers = {}
+                    for c = 0, 2 do
+                        tiers[c + 1] = {}
+                        for r = 0, 4 do
+                            local tier = 1
+                            for t = 1, 3 do
+                                if board.chosen[t] == board[c + 1][r + 1] then tier = t end
+                            end
+                            tiers[c + 1][r + 1] = tier
+                        end
+                    end
+                    ui:reveal_prizes(tiers)
                 end
             end
         elseif hud ~= nil and spectator then
@@ -459,7 +473,7 @@ Chocobo.play = function(story)
         end
         if results_shown then
             -- The results stay until the start button is pressed (not before a second, so a press for the race does not close them).
-            wait_ticks(FRAMES)
+            script:wait(1)
             local held = {START = true}
             repeat
                 script:wait(0)
