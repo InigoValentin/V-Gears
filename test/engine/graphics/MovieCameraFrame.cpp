@@ -72,6 +72,17 @@ BOOST_AUTO_TEST_CASE(TestMovieCameraFrameHasTheOffsetOfTheProjection){
     BOOST_CHECK_EQUAL(frame.offset.y, -60.0f);
 }
 
+BOOST_AUTO_TEST_CASE(TestMovieCameraFrameMarkedAsAnotherShotIsNotValid){
+    uint8_t data[MovieCameraFrame::SIZE] = {};
+    const int16_t one = 4096;
+    for (int i = 0; i < 3; ++ i) std::memcpy(data + (i * 3 + i) * 2, &one, 2);
+    const uint16_t focal = 386;
+    std::memcpy(data + 36, &focal, 2);
+    BOOST_CHECK(MovieCameraFrame::Parse(data, 1.0f).valid);
+    data[38] = 1;
+    BOOST_CHECK(!MovieCameraFrame::Parse(data, 1.0f).valid);
+}
+
 BOOST_AUTO_TEST_CASE(TestMovieCameraFrameTranslationIsScaledByTheField){
     uint8_t data[MovieCameraFrame::SIZE] = {};
     const int16_t one = 4096;
