@@ -148,8 +148,16 @@ namespace VGears{
          * - 60: The names and descriptions of the kernel keep the characters that are not letters (the dot of the
          *   name of a weapon that was cut at the dot) and don't have
          *   empty characters in the middle.
+         * - 61: The data of the chocobo race has the field of view of its screen.
+         * - 62: The data of the chocobo race has the numbers of its chase camera.
+         * - 63: The track of the chocobo race doesn't draw the faces that look away.
+         * - 64: The track of the chocobo race draws both sides of its polygons again, and the sky is drawn behind everything.
+         * - 65: The track of the chocobo race has its vertical axis the right way up.
+         * - 66: The pictures over the chocobo race (heads, numbers, map, stamina) are recorded from ff7.exe.
+         * - 67: The heads of the racers of the chocobo race have the palette (colour) of each racer, and the models have the tints of the game.
+         * - 68: The pictures of the board of the bets of the chocobo race (cells, the racers they are for and the badges of the bets, with the corners of the tiles transparent, the column of the order of the racers, the background and panels of the screen, the digits of its numbers, the names of the racers, and the textures of each class of race, and the screen of the results of a race) are recorded from ff7.exe.
          */
-        const int DATA_VERSION = 60;
+        const int DATA_VERSION = 68;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

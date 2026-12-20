@@ -19,6 +19,9 @@
 #include <iostream>
 #include <cctype>
 #include <algorithm>
+#include <OgreRenderSystem.h>
+#include <OgreViewport.h>
+#include "engine/graphics/CameraManager.h"
 #include "engine/graphics/DebugDraw.h"
 #include "common/Logger.h"
 #include "engine/script/ScriptManager.h"
@@ -162,6 +165,9 @@ void UiManager::renderQueueEnded(
   Ogre::uint8 queueGroupId, const Ogre::String& invocation, bool& repeatThisInvocation
 ){
     if (queueGroupId == Ogre::RENDER_QUEUE_OVERLAY){
+        // The widgets are for the game screen, not for the other viewports (a model shown in a part of it).
+        Ogre::Viewport* current = Ogre::Root::getSingletonPtr()->getRenderSystem()->_getViewport();
+        if (current != nullptr && current != CameraManager::getSingleton().getViewport()) return;
         Ogre::Root::getSingletonPtr()->getRenderSystem()->clearFrameBuffer(Ogre::FBT_DEPTH);
         for (unsigned int i = 0; i < widgets_.size(); ++ i) widgets_[i]->Render();
         if (DebugDraw::getSingletonPtr() != nullptr) DebugDraw::getSingleton().RenderOverlay();

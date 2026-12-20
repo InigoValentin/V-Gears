@@ -81,6 +81,8 @@ namespace ChocoboExe{
         std::vector<std::array<int, 4>> costs;
         /** The progress of the story that the late prizes need (Banks[2][0]). */
         int late_progress = 0;
+        /** The names of the computer racers. */
+        std::vector<std::string> names;
     };
 
     /** The images of the scenery of a track: which image each sprite of the track has. */
@@ -97,10 +99,22 @@ namespace ChocoboExe{
         std::vector<ClassStats> classes;
         /** The tints of the 4 types of racer, and the number the tint is divided by. */
         std::vector<Tint> tints;
+        /**
+         * The tint that the model of each of the 6 racers gets (signed, over the same divisor), and the one of the
+         * model of the player for each of the 5 colours of its chocobo: yellow, green, blue, black and gold.
+         */
+        std::vector<Tint> racer_tints;
+        std::vector<Tint> player_tints;
         Board board;
         float tint_divisor = 256.0f;
         /** For the long track and the short one. */
         std::array<int, 2> sprint_guide{};
+        /** The vertical field of view of the race, in degrees, from the projection of its screen. */
+        float camera_fov = 0;
+        /** The chase camera (preset of 0x96b7c8): height of the eye over the ground, height of the point it looks at over the racer, and the shift that divides the distance behind (4096 >> shift). */
+        int camera_height = 0;
+        int camera_look = 0;
+        int camera_shift = 0;
         /** The scenery of the long track and of the short one. */
         std::array<Scenery, 2> scenery;
         bool valid = false;

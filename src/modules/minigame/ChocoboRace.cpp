@@ -101,6 +101,7 @@ namespace VGears{
         racer.cunning = stats.cunning;
         racer.type = stats.type;
         racer.colour = Random() & 3;
+        racer.body = stats.colour;
         racer.terrain = stats.terrain;
         racer.max_stamina = racer.stamina = stats.stamina;
         racer.speed = racer.max_speed;

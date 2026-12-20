@@ -607,10 +607,21 @@ void DataInstaller::ConvertChocoboRace(){
     }
     Say("Converting the chocobo race...");
     ChocoboExe::Tables exe;
+    std::unique_ptr<std::vector<ChocoboHud::Hud>> huds;
     const auto exe_path = disk_image_.filePath("ff7.exe");
     if (exe_path){
         try{
-            exe = ChocoboExe::Read(ExeImage(*exe_path));
+            const ExeImage image(*exe_path);
+            exe = ChocoboExe::Read(image);
+            try{
+                // Each class of race has its own textures.
+                huds = std::make_unique<std::vector<ChocoboHud::Hud>>();
+                for (unsigned int race_class = 0; race_class < 4; ++ race_class)
+                    huds->push_back(ChocoboHud::Read(image, race_class));
+            }
+            catch (const std::exception& ex){
+                Say(std::string("WARNING: ") + ex.what() + ": the pictures over the chocobo race won't be drawn.");
+            }
         }
         catch (const std::exception& ex){
             Say(std::string("Could not read ff7.exe for the chocobo race: ") + ex.what());
@@ -618,7 +629,7 @@ void DataInstaller::ConvertChocoboRace(){
     }
     if (!exe.valid) Say("ff7.exe not found or not the expected version: the chocobo race will have no numbers.");
     WorldArchive archive(*archive_path);
-    ChocoboRaceInstaller(data_dir_).Install(archive, exe);
+    ChocoboRaceInstaller(data_dir_).Install(archive, exe, huds.get());
     if (!exe.valid) return;
     UseModelParts("temp/chocobo_models/");
     ChocoboModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe);

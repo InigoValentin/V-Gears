@@ -22,6 +22,7 @@
 #include <OgreMeshSerializer.h>
 #include "common/ManualObject.h"
 #include "installer/extractors/ChocoboRaceInstaller.h"
+#include <boost/filesystem.hpp>
 #include "installer/formats/TexFile.h"
 
 namespace{
@@ -38,7 +39,7 @@ ChocoboRaceInstaller::ChocoboRaceInstaller(const std::string& data_dir): data_di
 
 std::string ChocoboRaceInstaller::OutputDir() const{return data_dir_ + "minigame/chocobo/";}
 
-void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe){
+void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tables& exe, const std::vector<ChocoboHud::Hud>* huds){
     try{
         std::array<ChocoboTrack::Track, 2> tracks;
         bool found = false;
@@ -60,6 +61,8 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
         // The polygons aren't lit: they have the colours that the file gives them.
         pass->setLightingEnabled(false);
+        // The polygons come from the PlayStation, which draws both sides of them, and many are wound the wrong way
+        // for the camera (the inside of the tunnels).
         pass->setCullingMode(Ogre::CULL_NONE);
         for (int i = 0; i < 2; ++ i){
             WriteMesh(tracks[i].polygons, std::string("chocobo_") + TRACK_NAMES[i]);
@@ -75,11 +78,50 @@ void ChocoboRaceInstaller::Install(WorldArchive& archive, const ChocoboExe::Tabl
         for (const Ogre::MaterialPtr& image : scenery) manager.remove(image);
         std::ofstream script(OutputDir() + "chocobo.lua");
         script << ToLua(tracks, exe);
+        if (huds != nullptr){
+            // The pictures of each class; the race takes the ones of its class (Chocobo.play sets ChocoboData.hud).
+            script << "ChocoboData.huds = " << ConvertHuds(archive, *huds) << "\nChocoboData.hud = ChocoboData.huds[1]\n";
+        }
         if (!script) std::cerr << "[ERROR] Could not write chocobo.lua" << std::endl;
     }
     catch (const std::exception& ex){
         std::cerr << "[ERROR] Converting the chocobo race: " << ex.what() << std::endl;
     }
+}
+
+std::string ChocoboRaceInstaller::ConvertHuds(WorldArchive& archive, const std::vector<ChocoboHud::Hud>& huds) const{
+    const std::string images = data_dir_ + "ui/images/chocobo/";
+    boost::filesystem::create_directories(images);
+    std::map<std::string, std::pair<int, int>> sizes;
+    for (const ChocoboHud::Hud& hud : huds){
+        for (const auto& slot : hud.textures){
+            const std::string& name = slot.second;
+            // The classes share some of their textures.
+            if (sizes.count(name) > 0) continue;
+            for (const VGears::LGPArchive::FileEntry& entry : archive.Entries()){
+                if (WorldArchive::LowerName(entry) != name + ".tex" || !archive.Contains(entry)) continue;
+                try{
+                    TexFile texture(archive.Open(entry));
+                    texture.ApplyColourKey();
+                    texture.SavePng(images + name + ".png", 0);
+                    // The other palettes, which the pictures pick by number: the heads of the racers have a colour each.
+                    for (unsigned int palette = 1; palette < texture.GetPaletteCount(); ++ palette)
+                        texture.SavePng(images + name + "_" + std::to_string(palette) + ".png", palette);
+                    sizes[name] = {static_cast<int>(texture.GetWidth()), static_cast<int>(texture.GetHeight())};
+                }
+                catch (const std::exception& ex){
+                    std::cerr << "[ERROR] Chocobo race picture " << name << ": " << ex.what() << std::endl;
+                }
+            }
+        }
+    }
+    // The rectangles of one colour (the dots of the map, the bar of the stamina) are a white pixel with a colour.
+    Ogre::Image plain(Ogre::PF_R8G8B8A8_UINT, 2, 2);
+    plain.setTo(Ogre::ColourValue::White);
+    plain.save(images + "plain.png");
+    std::string result = "{\n";
+    for (const ChocoboHud::Hud& hud : huds) result += "    " + ChocoboHud::ToLua(hud, sizes, "chocobo/") + ",\n";
+    return result + "}";
 }
 
 std::vector<Ogre::MaterialPtr> ChocoboRaceInstaller::ConvertScenery(WorldArchive& archive, const ChocoboExe::Tables& exe) const{
@@ -143,8 +185,9 @@ void ChocoboRaceInstaller::WriteMesh(
             const int* order = polygon.quad ? QUAD : TRIANGLE;
             for (int i = 0; i < (polygon.quad ? 6 : 3); ++ i){
                 const auto& vertex = polygon.vertices[order[i]];
-                // The engine has y up and z to the viewer; the PlayStation, y down and z away from it.
-                manual.position(Ogre::Vector3(vertex[0], -vertex[1], -vertex[2]));
+                // The file has y up, as the camera of the race adds its height to the ground, and z away from the viewer; the
+                // engine has z to the viewer.
+                manual.position(Ogre::Vector3(vertex[0], vertex[1], -vertex[2]));
                 const auto& colour = polygon.colours[order[i]];
                 manual.colour(Ogre::ColourValue(colour[0] / 255.0f, colour[1] / 255.0f, colour[2] / 255.0f));
                 manual.index(index ++);
@@ -167,6 +210,8 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
         << "-- racers of each skill level prefer, speed the change of their speed (1024ths), event and terrain what the\n"
         << "-- guide does when it is passed and which terrain bits slow the racers down.\n"
         << "ChocoboData = ChocoboData or {}\n"
+        << "ChocoboData.camera_fov = " << (exe.valid ? exe.camera_fov : 0.0f) << "\n"
+        << "ChocoboData.camera = {height = " << exe.camera_height << ", look = " << exe.camera_look << ", shift = " << exe.camera_shift << "}\n"
         << "ChocoboData.tracks = {\n";
     for (int i = 0; i < 2; ++ i){
         const ChocoboTrack::Track& track = tracks[i];
@@ -217,11 +262,27 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
             out << "    {" << tint.red / exe.tint_divisor << ", " << tint.green / exe.tint_divisor << ", "
                 << tint.blue / exe.tint_divisor << "},\n";
         out << "}\n";
+        // The tint of the model of each racer, by its place, and of the model of the player by the colour of its chocobo.
+        const auto write_tints = [&out, &exe](const char* comment, const char* name, const std::vector<ChocoboExe::Tint>& tints){
+            out << comment << name << " = {\n";
+            for (const ChocoboExe::Tint& tint : tints)
+                out << "    {" << tint.red / exe.tint_divisor << ", " << tint.green / exe.tint_divisor << ", "
+                    << tint.blue / exe.tint_divisor << "},\n";
+            out << "}\n";
+        };
+        write_tints(
+          "-- The tint of the model of each of the 6 racers (red, green, blue, -1 to 1), added to its colours.\nChocoboData.",
+          "racer_tints", exe.racer_tints
+        );
+        write_tints(
+          "-- The tint of the model of the player for the colour of its chocobo: yellow, green, blue, black and gold.\nChocoboData.",
+          "player_tints", exe.player_tints
+        );
         // The board of prizes (see Chocobo.make_board).
         const ChocoboExe::Board& board = exe.board;
         out << "-- The board of prizes: the table of each class of race (prize, late, special), the cell of each pair of\n"
-            << "-- racers, the number of each prize for the fields, the cost of 0 to 3 marks and the progress of the story\n"
-            << "-- the late prizes need.\n"
+            << "-- racers, the number of each prize for the fields, the cost of 0 to 3 marks, the progress of the story\n"
+            << "-- the late prizes need and the names of the computer racers.\n"
             << "ChocoboData.board = {\n    late_progress = " << board.late_progress << ",\n    tables = {\n";
         for (const std::vector<ChocoboExe::PrizeEntry>& table : board.prize_tables){
             out << "        {";
@@ -237,6 +298,8 @@ std::string ChocoboRaceInstaller::ToLua(const std::array<ChocoboTrack::Track, 2>
         out << "},\n    costs = {";
         for (const std::array<int, 4>& cost : board.costs)
             out << "{" << cost[0] << ", " << cost[1] << ", " << cost[2] << ", " << cost[3] << "}, ";
+        out << "},\n    names = {";
+        for (const std::string& name : board.names) out << "\"" << name << "\", ";
         out << "},\n}\n";
         // The models and their animations, in the order of the code. The first model is the chocobo and its
         // animations are run, turbo, win, draw, lose and tired; the second and third are riders with the same.

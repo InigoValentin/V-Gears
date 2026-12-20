@@ -45,6 +45,9 @@ namespace VGears{
                 std::array<std::vector<std::string>, 3> animations;
                 /** The tint of each of the 4 types of racer, red, green and blue from 0 to 1. */
                 std::array<std::array<float, 3>, 4> tints{};
+                /** The tint of the model of each of the 6 racers, and of the player for each colour of its chocobo. */
+                std::array<std::array<float, 3>, 6> racer_tints{};
+                std::array<std::array<float, 3>, 5> player_tints{};
                 float scale = 5;
                 /** Where the rider is on the chocobo, in units of the model. */
                 Ogre::Vector3 rider_offset = Ogre::Vector3::ZERO;
@@ -81,6 +84,14 @@ namespace VGears{
             /** Sets where the racers stop being slowed down by their rank, for a track. */
             void SetSprintGuide(const int track, const int guide);
 
+            /** Sets the vertical field of view of the camera of the race, in degrees (0 keeps the one of the game). */
+            void SetCameraFov(const float degrees){camera_fov_race_ = degrees;}
+
+            /** Sets the numbers of the chase camera of the race (see ChocoboExe::Tables). */
+            void SetChaseCamera(const int height, const int look, const int shift){
+                chase_height_ = height; chase_look_ = look; chase_shift_ = shift;
+            }
+
             /** Adds the stats of the computer racers of a class of race. */
             void AddClass(const ChocoboRace::ClassStats& stats){classes_.push_back(stats);}
 
@@ -111,6 +122,21 @@ namespace VGears{
              * @param animation The name of an animation to play on all of them, empty for none.
              */
             bool Preview(const std::vector<std::string>& names, const std::string& animation);
+
+            /**
+             * Shows the model of a racer in a part of the screen, over everything else, with its own camera (the
+             * picture in the screen where who watches the race bets).
+             *
+             * @param racer The racer, from 0.
+             * @param left Left side of the part, as a fraction of the game screen.
+             * @param top Top side of the part, as a fraction of the game screen.
+             * @param width Width of the part, as a fraction of the game screen.
+             * @param height Height of the part, as a fraction of the game screen.
+             */
+            void ShowRacer(int racer, float left, float top, float width, float height);
+
+            /** Hides the model of ShowRacer. */
+            void HideRacer();
 
             /** Removes the track and gives the camera back. */
             void Stop();
@@ -150,6 +176,9 @@ namespace VGears{
                 return bumps;
             }
 
+            /** The race being run, null when there is none. */
+            const ChocoboRace* GetRace() const{return race_.get();}
+
             /** The stamina and the speed of the player, for the interface. */
             int GetPlayerStamina() const{return race_ ? race_->GetRacer(0).stamina : 0;}
 
@@ -178,10 +207,8 @@ namespace VGears{
             /** Puts the camera behind the chocobo of the player and moves the boxes. */
             void UpdateRace();
 
-            /** Gives the materials of a chocobo the tint of a type of racer. */
-            static void Tint(
-              Ogre::Entity* entity, int type, const std::array<std::array<float, 3>, 4>& tints
-            );
+            /** Gives the materials of a chocobo a tint added to their colours (red, green and blue, from -1 to 1). */
+            static void Tint(Ogre::Entity* entity, const std::array<float, 3>& tint);
 
             std::array<std::vector<ChocoboRace::Guide>, 2> guides_;
 
@@ -191,6 +218,7 @@ namespace VGears{
                 int width;
                 int height;
                 std::string image;
+                bool turned;
             };
 
             /** The objects of the scenery of each track. */
@@ -216,6 +244,12 @@ namespace VGears{
             float race_time_ = 0;
             bool frozen_ = false;
             bool preview_ = false;
+            /** The model that ShowRacer shows, its camera and its viewport. */
+            Ogre::Entity* view_entity_ = nullptr;
+            Ogre::SceneNode* view_node_ = nullptr;
+            Ogre::Camera* view_camera_ = nullptr;
+            Ogre::Viewport* view_viewport_ = nullptr;
+            Ogre::AnimationState* view_animation_ = nullptr;
             std::vector<Ogre::AnimationState*> preview_animations_;
             int clock_ = 0;
             int track_ = 0;
@@ -226,9 +260,23 @@ namespace VGears{
 
             /** The direction of the track that the camera looks at, smoothed; (0, 0, 0) until the first frame. */
             Ogre::Vector3 camera_forward_ = Ogre::Vector3::ZERO;
+            /** The chase camera: the numbers from the data, and what is smoothed between frames. */
+            int chase_height_ = 0;
+            int chase_look_ = 0;
+            int chase_shift_ = 0;
+            bool chase_started_ = false;
+            /** The updates (30 each second) since the player finished the race, for the camera that goes around the chocobo. */
+            float finish_ticks_ = 0.0f;
+            Ogre::Vector3 chase_eye_ = Ogre::Vector3::ZERO;
+            Ogre::Vector3 chase_eye_target_ = Ogre::Vector3::ZERO;
+            Ogre::Vector3 chase_look_at_ = Ogre::Vector3::ZERO;
+            Ogre::Vector3 chase_look_target_ = Ogre::Vector3::ZERO;
+            float chase_ground_ = 0;
             Ogre::Vector3 camera_position_;
             Ogre::Quaternion camera_orientation_;
             Ogre::Radian camera_fov_;
+            /** The field of view of the race in degrees, 0 if the data has none. */
+            float camera_fov_race_ = 0;
             float far_clip_ = 0;
             float near_clip_ = 0;
     };

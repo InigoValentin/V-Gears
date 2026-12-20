@@ -123,6 +123,12 @@ class TexFile{
         /**
          * @return The number of palettes, 0 if the image doesn't have any.
          */
+        /**
+         * Makes the colour with the index 0 of a palette transparent, when the texture says it is the colour key,
+         * which is what the game does (the palette itself says it is opaque).
+         */
+        void ApplyColourKey(){apply_colour_key_ = colour_key_ != 0;}
+
         unsigned int GetPaletteCount() const{return has_palette_ == 0 ? 0 : palette_count_;}
 
         /**
@@ -155,6 +161,9 @@ class TexFile{
          * Color key flag. 4 bytes.
          */
         u32 colour_key_;
+
+        /** True to have the colour with the index 0 transparent. */
+        bool apply_colour_key_ = false;
 
         /**
          * Unknown data. 4 bytes.

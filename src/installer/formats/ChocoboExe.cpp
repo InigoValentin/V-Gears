@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cmath>
 #include <cstring>
 #include <cctype>
 #include "installer/formats/ChocoboExe.h"
@@ -30,6 +31,16 @@ namespace ChocoboExe{
     namespace{
 
         const uint32_t CLASS_TABLE = 0x96baa0;
+        /**
+         * The setup of the screen of the race (0x761d55): push of the half of the height, push of the centre of the
+         * width and push of the projection distance, as the geometry offset and screen of the original library.
+         */
+        const uint32_t SCREEN_HALF_HEIGHT = 0x761d55;
+        const uint32_t SCREEN_CENTRE_X = 0x761d57;
+        const uint32_t SCREEN_DISTANCE = 0x761d64;
+        /** The presets of the camera, 6 bytes each (three words), and the "mov [0xe62634], preset" that picks the one of the race. */
+        const uint32_t CAMERA_TABLE = 0x96b7c8;
+        const uint32_t CAMERA_PRESET = 0x761bd7;
         /** The two "mov eax, number" of the function that returns the guide, for the long and the short track. */
         const uint32_t SPRINT_LONG = 0x7684f9;
         const uint32_t SPRINT_SHORT = 0x768500;
@@ -163,11 +174,37 @@ namespace ChocoboExe{
 
     namespace{
 
+        /** The tints of the models of the racers by their place, and the ones of the player by the colour of its chocobo. */
+        const uint32_t RACER_TINTS = 0x95f7b0;
+        const uint32_t PLAYER_TINTS = 0x95f7c8;
+        const int RACERS = 6;
+        const int PLAYER_COLOURS = 5;
+
+        /** Reads a table of tints: a dword for each, with a signed byte for red, green and blue. */
+        std::vector<Tint> ReadTintTable(const ExeImage& exe, const uint32_t address, const int count){
+            std::vector<Tint> tints;
+            for (int i = 0; i < count; ++ i){
+                const uint32_t value = exe.ReadDword(address + i * 4);
+                Tint tint;
+                tint.red = static_cast<int8_t>(value & 0xff);
+                tint.green = static_cast<int8_t>((value >> 8) & 0xff);
+                tint.blue = static_cast<int8_t>((value >> 16) & 0xff);
+                tints.push_back(tint);
+            }
+            return tints;
+        }
+    }
+
+    namespace{
+
         const uint32_t BOARD_CLASS_JUMPS = 0x76df94;
         const uint32_t PAIR_CELLS = 0x96cb30;
         const uint32_t PRIZE_NUMBERS = 0x96d220;
         const uint32_t COSTS = 0x96bb00;
         const uint32_t LATE_PROGRESS = 0x761b16;
+        const uint32_t RACER_NAMES = 0x96e318;
+        const int NAMES = 45;
+        const int NAME_SIZE = 7;
         const int PAIRS = 15;
         const int PRIZES = 24;
 
@@ -210,6 +247,18 @@ namespace ChocoboExe{
                 for (int k = 0; k < 4; ++ k) cost[k] = static_cast<int>(exe.ReadDword(COSTS + c * 16 + k * 4));
                 board.costs.push_back(cost);
             }
+            // The names of the racers: 6 letters at most, each one the code of the letter in ASCII less 0x20.
+            for (int i = 0; i < NAMES; ++ i){
+                std::string name;
+                for (int k = 0; k < NAME_SIZE - 1; ++ k){
+                    const uint32_t address = RACER_NAMES + i * NAME_SIZE + k;
+                    const uint8_t code = static_cast<uint8_t>(exe.ReadDword(address & ~3u) >> ((address & 3u) * 8));
+                    if (code == 0 || code > 0x5e) break;
+                    name += static_cast<char>(code + 0x20);
+                }
+                if (name.empty()) return false;
+                board.names.push_back(name);
+            }
             // cmp eax, progress
             if ((exe.ReadDword(LATE_PROGRESS) & 0xff) != 0x3d) return false;
             board.late_progress = static_cast<int>(exe.ReadDword(LATE_PROGRESS + 1));
@@ -241,8 +290,28 @@ namespace ChocoboExe{
         // The scenery is optional: without it the tracks have no objects.
         if (!ReadScenery(exe, IMAGES_LONG, TABLE_LONG, NAMES_LONG, tables.scenery[0])) tables.scenery[0] = Scenery();
         if (!ReadScenery(exe, IMAGES_SHORT, TABLE_SHORT, NAMES_SHORT, tables.scenery[1])) tables.scenery[1] = Scenery();
+        // The field of view: the projection distance and the half of the height of the screen.
+        if ((exe.ReadDword(SCREEN_HALF_HEIGHT) & 0xff) == 0x6a && (exe.ReadDword(SCREEN_CENTRE_X) & 0xff) == 0x68
+            && (exe.ReadDword(SCREEN_DISTANCE) & 0xff) == 0x68){
+            const float half = static_cast<float>((exe.ReadDword(SCREEN_HALF_HEIGHT) >> 8) & 0xff);
+            const float distance = static_cast<float>(exe.ReadDword(SCREEN_DISTANCE + 1));
+            if (half > 0 && distance > 0) tables.camera_fov = 2.0f * std::atan(half / distance) * 180.0f / 3.14159265f;
+        }
+        // The chase camera: the preset that the race starts with.
+        if ((exe.ReadDword(CAMERA_PRESET) & 0xffff) == 0x05c7){
+            const uint32_t preset = exe.ReadDword(CAMERA_PRESET + 6);
+            if (preset < 4){
+                const uint32_t low = exe.ReadDword(CAMERA_TABLE + preset * 6);
+                const uint32_t high = exe.ReadDword(CAMERA_TABLE + preset * 6 + 2);
+                tables.camera_height = static_cast<int16_t>(low & 0xffff);
+                tables.camera_look = static_cast<int16_t>(high & 0xffff);
+                tables.camera_shift = static_cast<int16_t>(high >> 16);
+            }
+        }
         tables.models = ReadModels(exe);
         tables.tints = ReadTints(exe);
+        tables.racer_tints = ReadTintTable(exe, RACER_TINTS, RACERS);
+        tables.player_tints = ReadTintTable(exe, PLAYER_TINTS, PLAYER_COLOURS);
         if (!ReadBoard(exe, tables.board)) return tables;
         const uint32_t divisor = exe.ReadDword(TINT_DIVISOR);
         std::memcpy(&tables.tint_divisor, &divisor, 4);

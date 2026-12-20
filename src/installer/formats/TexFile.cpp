@@ -141,6 +141,7 @@ Ogre::ColourValue TexFile::ColourAt(const int index, const unsigned int palette)
     if (index < 0 || static_cast<size_t>(index) >= pixel_ref_.size() || palette >= palettes_.size()) return Ogre::ColourValue::ZERO;
     const std::vector<Ogre::ColourValue>& colours = palettes_[palette];
     if (colours.size() <= pixel_ref_[index]) return Ogre::ColourValue::ZERO;
+    if (apply_colour_key_ && pixel_ref_[index] == 0) return Ogre::ColourValue::ZERO;
     return colours[pixel_ref_[index]];
 }
 

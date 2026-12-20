@@ -438,6 +438,8 @@ namespace VGears{
               );
           },
           "set_sprint_guide", &ChocoboModule::SetSprintGuide,
+          "set_camera_fov", &ChocoboModule::SetCameraFov,
+          "set_chase_camera", &ChocoboModule::SetChaseCamera,
           "add_class", [](ChocoboModule& module, const sol::table& data){
               ChocoboRace::ClassStats stats;
               stats.dash_base = data["dash"][1];
@@ -458,6 +460,7 @@ namespace VGears{
               player.cunning = data.get_or("cunning", player.cunning);
               player.type = data.get_or("type", player.type);
               player.terrain = data.get_or("terrain", player.terrain);
+              player.colour = data.get_or("colour", player.colour);
               player.stamina = data.get_or("stamina", player.stamina);
               ChocoboModule::RacerModels racers;
               racers.chocobo = models.get_or<std::string>("chocobo", "");
@@ -471,6 +474,12 @@ namespace VGears{
               const sol::optional<sol::table> tints = models["tints"];
               if (tints) for (int t = 0; t < 4; ++ t) for (int c = 0; c < 3; ++ c)
                   racers.tints[t][c] = tints.value()[t + 1][c + 1].get_or(0.0f);
+              const sol::optional<sol::table> racer_tints = models["racer_tints"];
+              if (racer_tints) for (int t = 0; t < 6; ++ t) for (int c = 0; c < 3; ++ c)
+                  racers.racer_tints[t][c] = racer_tints.value()[t + 1][c + 1].get_or(0.0f);
+              const sol::optional<sol::table> player_tints = models["player_tints"];
+              if (player_tints) for (int t = 0; t < 5; ++ t) for (int c = 0; c < 3; ++ c)
+                  racers.player_tints[t][c] = player_tints.value()[t + 1][c + 1].get_or(0.0f);
               for (int k = 0; k < 3; ++ k){
                   const sol::optional<sol::table> names = models["animations"][k + 1];
                   if (!names) continue;
@@ -484,6 +493,8 @@ namespace VGears{
               for (size_t i = 1; i <= names.size(); ++ i) list.push_back(names[i].get<std::string>());
               return module.Preview(list, animation);
           },
+          "show_racer", &ChocoboModule::ShowRacer,
+          "hide_racer", &ChocoboModule::HideRacer,
           "set_frozen", &ChocoboModule::SetFrozen,
           "get_top_two", [](const ChocoboModule& module, sol::this_state state){
               int first = 0;
@@ -491,6 +502,24 @@ namespace VGears{
               sol::state_view lua(state);
               if (!module.GetTopTwo(first, second)) return sol::table(lua.create_table());
               return sol::table(lua.create_table_with(1, first, 2, second));
+          },
+          // The racers for the interface, from 0 (the player): their place now (from 1), the place they finished in
+          // (0 before), where they are on the track, the stamina, if they are tired and their type.
+          "get_racers", [](const ChocoboModule& module, sol::this_state state){
+              sol::state_view lua(state);
+              sol::table racers = lua.create_table();
+              const ChocoboRace* race = module.GetRace();
+              if (race == nullptr) return racers;
+              const auto ranks = race->Ranks();
+              for (int i = 0; i < ChocoboRace::RACERS; ++ i){
+                  const ChocoboRace::Racer& racer = race->GetRacer(i);
+                  racers[i + 1] = lua.create_table_with(
+                    "rank", ranks[i], "finished", race->Place(i), "x", racer.position[0], "z", racer.position[2],
+                    "stamina", racer.stamina, "max_stamina", racer.max_stamina, "dash", racer.dash_speed, "tired", racer.tired,
+                    "type", racer.type, "colour", racer.colour, "body", racer.body
+                  );
+              }
+              return racers;
           },
           "get_clock", &ChocoboModule::GetClock,
           "get_place", &ChocoboModule::GetPlayerPlace,
