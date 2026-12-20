@@ -2476,12 +2476,22 @@ UiContainer.BattleUi = {
     --- Decodes a text of the FF7 encoding.
     ai_decode_text = function(self, bytes)
         local text = {}
-        for i = 1, #bytes do
+        local i = 1
+        while i <= #bytes do
             local code = bytes:byte(i)
             -- Characters are the ASCII ones minus 0x20. The other codes are control codes.
-            if code <= 0x5F then table.insert(text, string.char(code + 0x20))
+            if code == 0xEA then
+                -- The name of a member of the party: 0xEA, 0x00 and the index of the member (the first
+                -- of the list is 0). The two bytes are not part of the text.
+                local member = (bytes:byte(i + 2) or 0) + 1
+                if self.party ~= nil and self.party[member] ~= nil then
+                    table.insert(text, self:get_combatant_name(Battle.TargetGroup.PARTY, member))
+                end
+                i = i + 2
+            elseif code <= 0x5F then table.insert(text, string.char(code + 0x20))
             elseif code == 0xE0 or code == 0xE1 then table.insert(text, " ")
             end
+            i = i + 1
         end
         return table.concat(text)
     end,
@@ -2506,7 +2516,10 @@ UiContainer.BattleUi = {
         function host:text(owner, bytes)
             local text = ui:ai_decode_text(bytes)
             print("AI text: " .. text)
-            ui:show_message(text)
+            -- The text is an action of the queue, shown after the actions that were requested
+            -- before it in the script. Some scripts follow it with an action of type 0x24, which
+            -- does nothing more.
+            ui:ai_queue_text(owner, text)
         end
         function host:memory_bank(write, offset)
             -- Access to the game variables (the same addresses as Read and Write of the world map):
@@ -2522,6 +2535,23 @@ UiContainer.BattleUi = {
         return host
     end,
 
+    --- Queues a text of an AI script, to be shown in its turn in the queue.
+    ai_queue_text = function(self, owner, text)
+        local side, index = self:ai_combatant_of(owner)
+        if side == nil then return end
+        local text_action = {
+            actor = index, actor_side = side, text = text, no_atb = true,
+            allow_dead = self.ai_counter == true, is_counter = self.ai_counter == true,
+        }
+        if self.ai_counter then
+            local position = self.ai_counter_count + 1
+            table.insert(self.action_queue, math.min(position, #self.action_queue + 1), text_action)
+            self.ai_counter_count = position
+        else table.insert(self.action_queue, text_action)
+        end
+        self.ai_queued = (self.ai_queued or 0) + 1
+    end,
+
     --- Handles an action requested by a script.
     ai_action = function(self, owner, kind, id)
         local side, index = self:ai_combatant_of(owner)
@@ -2530,6 +2560,7 @@ UiContainer.BattleUi = {
             self:ai_run(owner, id)
             do return end
         end
+        if kind == BattleAI.ACTION.SHOW_TEXT then do return end end
         if kind ~= BattleAI.ACTION.ENEMY_ATTACK then do return end end
         -- Targets: the actors of the mask, all of the side of the first one.
         local mask = math.floor(self.ai_targets or 0)
@@ -2676,6 +2707,19 @@ UiContainer.BattleUi = {
         self.ai_last_elements = elements
         -- Counterattacks go before everything else in the queue.
         self.ai_counter = true
+        -- An enemy doesn't counterattack while the actions of its own turn are still waiting in the
+        -- queue: the Guard Scorpion would use the laser before it has raised its tail.
+        local busy = false
+        for _, queued in ipairs(self.action_queue) do
+            if queued.actor == target_index and (queued.actor_side or Battle.TargetGroup.PARTY) == Battle.TargetGroup.ENEMIES
+              and not queued.is_counter then
+                busy = true
+            end
+        end
+        if busy and not dead then
+            self.ai_counter = false
+            return
+        end
         if not dead then
             self:ai_run(owner, BattleAI.SLOT.COUNTER_GENERAL)
             if formula == 1 then self:ai_run(owner, BattleAI.SLOT.COUNTER_PHYSICAL)
@@ -6054,6 +6098,20 @@ UiContainer.BattleUi = {
         -- Once someone acts, held ATBs start to fill.
         self:release_hold()
 
+        -- A text of an enemy script: it is shown and the next action waits until it goes away.
+        if action.text ~= nil then
+            self.current_action = nil
+            self:show_message(action.text)
+            table.insert(self.delayed_calls, {
+                time = (self.message_until or timer:get_game_time_total()) + 0.2,
+                call = function()
+                    self.action_executing = false
+                    self:check_battle_end()
+                end,
+            })
+            return
+        end
+
         local actor_side = action.actor_side or Battle.TargetGroup.PARTY
         local actors = actor_side == Battle.TargetGroup.PARTY and self.party or self.enemies
         local actor = actors[action.actor]
@@ -7044,8 +7102,12 @@ UiContainer.BattleUi = {
                 local formula = attack.damage.formula
                 self:party_counter(t, current.side, action.actor, formula == 1 or formula == 11)
             end
-            -- The AI of enemies can counterattack, but a counterattack never triggers another one.
-            if target_group == Battle.TargetGroup.ENEMIES and result.hit and attack.id ~= nil and not action.is_counter then
+            -- The AI of enemies can counterattack, but a counterattack never triggers another one, and
+            -- neither do the actions that an enemy does on itself (the Guard Scorpion raising its tail
+            -- would otherwise counterattack with its own laser).
+            local on_itself = current.side == target_group and action.actor == t
+            if target_group == Battle.TargetGroup.ENEMIES and result.hit and attack.id ~= nil and not action.is_counter
+              and not on_itself then
                 self:ai_after_hit(attack, current.side, action.actor, t, dead)
             end
             -- Only damage makes the target react.
