@@ -41,6 +41,8 @@ MovieCameraFrame MovieCameraFrame::Parse(const uint8_t* data, const float field_
     MovieCameraFrame frame;
     // The projection (the last 8 bytes) can be set even if there isn't a camera.
     if (std::all_of(data, data + 32, [](uint8_t byte){return byte == 0;})) return frame;
+    // The shots that don't match the field are marked: nothing is drawn over them.
+    if (ReadS16(data, 38) != 0) return frame;
     // Same steps as the installer takes with the camera of a field.
     Ogre::Matrix3 matrix;
     for (int column = 0; column < 3; ++ column)

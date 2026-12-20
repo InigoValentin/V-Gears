@@ -95,6 +95,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void ScriptSetLock(const bool lock);
 
         /**
+         * Asks for the screen to fade to black while the next movie ends, so the movie finishes
+         * with the screen black. The scripts ask for it when the next thing after the movie is a
+         * change of map, which would fade out after the movie. It only counts for the next movie.
+         *
+         * @param[in] fade True to fade.
+         */
+        void ScriptSetFadeAtEnd(const bool fade);
+
+
+        /**
          * Retrieves the frame being shown, like the MVIEF opcode.
          *
          * @return The frame. If the chosen movie isn't installed, a number high enough to be
@@ -229,6 +239,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void WriteQuad();
 
         /**
+         * Writes the two black bars that cover the part of the field that the movie leaves free.
+         */
+        void WriteBars();
+
+        /**
+         * Draws the bars, before the movie.
+         */
+        void DrawBars();
+
+        /**
          * The scripts that wait for the end of the movie.
          */
         std::vector<ScriptId> waiting_;
@@ -259,6 +279,26 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         int loaded_frame_ = -1;
 
         /**
+         * The next movie has to end with the screen black.
+         */
+        bool fade_at_end_ = false;
+
+        /**
+         * The movie that plays has to fade out before it ends, and it has not started to.
+         */
+        bool fade_pending_ = false;
+
+        /**
+         * Number of frames of the movie that plays.
+         */
+        int movie_frames_ = 0;
+
+        /**
+         * Frames per second of the movie that plays.
+         */
+        float movie_fps_ = 15;
+
+        /**
          * Scene manager.
          */
         Ogre::SceneManager* scene_manager_;
@@ -287,4 +327,19 @@ class MoviePlayer : public Ogre::RenderQueueListener{
          * Vertex buffer of the quad.
          */
         Ogre::HardwareVertexBufferSharedPtr vertex_buffer_;
+
+        /**
+         * Material of the black bars above and below the movie.
+         */
+        Ogre::MaterialPtr bars_material_;
+
+        /**
+         * Render operation of the bars.
+         */
+        Ogre::RenderOperation bars_op_;
+
+        /**
+         * Vertex buffer of the bars.
+         */
+        Ogre::HardwareVertexBufferSharedPtr bars_buffer_;
 };

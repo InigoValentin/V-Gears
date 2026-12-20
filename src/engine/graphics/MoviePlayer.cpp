@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -35,6 +36,9 @@
 namespace{
 
     // Size of the frames of the original movies.
+    // Duration of the fade that precedes a change of map, which has to end with the movie.
+    const float END_FADE_SECONDS = 1.0f;
+
     const int FRAME_WIDTH = 320;
     const int FRAME_HEIGHT = 224;
 
@@ -102,12 +106,43 @@ MoviePlayer::MoviePlayer(){
     render_op_.useIndexes = false;
     WriteQuad();
 
+    // The bars: a flat black, without texture.
+    bars_material_ = Ogre::MaterialManager::getSingleton().create("MovieBars", RESOURCE_GROUP);
+    Ogre::Pass* bars_pass = bars_material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Apply(bars_pass, false);
+#endif
+    bars_pass->setVertexColourTracking(Ogre::TVC_AMBIENT);
+    bars_pass->setCullingMode(Ogre::CULL_NONE);
+    bars_pass->setDepthCheckEnabled(false);
+    bars_pass->setDepthWriteEnabled(false);
+    bars_pass->setLightingEnabled(false);
+    bars_op_.vertexData = new Ogre::VertexData;
+    bars_op_.vertexData->vertexStart = 0;
+    bars_op_.vertexData->vertexCount = 2 * QUAD_VERTEX_COUNT;
+    Ogre::VertexDeclaration* bars_declaration = bars_op_.vertexData->vertexDeclaration;
+    size_t bars_offset = 0;
+    bars_declaration->addElement(0, 0, Ogre::VET_FLOAT3, Ogre::VES_POSITION);
+    bars_offset += Ogre::VertexElement::getTypeSize(Ogre::VET_FLOAT3);
+    bars_declaration->addElement(0, bars_offset, Ogre::VET_FLOAT4, Ogre::VES_DIFFUSE);
+    bars_offset += Ogre::VertexElement::getTypeSize(Ogre::VET_FLOAT4);
+    bars_declaration->addElement(0, bars_offset, Ogre::VET_FLOAT2, Ogre::VES_TEXTURE_COORDINATES);
+    bars_buffer_ = Ogre::HardwareBufferManager::getSingletonPtr()->createVertexBuffer(
+      bars_declaration->getVertexSize(0), 2 * QUAD_VERTEX_COUNT,
+      Ogre::HardwareBuffer::HBU_DYNAMIC_WRITE_ONLY, false
+    );
+    bars_op_.vertexData->vertexBufferBinding->setBinding(0, bars_buffer_);
+    bars_op_.operationType = Ogre::RenderOperation::OT_TRIANGLE_LIST;
+    bars_op_.useIndexes = false;
+    WriteBars();
+
     scene_manager_->addRenderQueueListener(this);
 }
 
 MoviePlayer::~MoviePlayer(){
     scene_manager_->removeRenderQueueListener(this);
     delete render_op_.vertexData;
+    delete bars_op_.vertexData;
 }
 
 bool MoviePlayer::ReadInfo(
@@ -157,6 +192,9 @@ int MoviePlayer::ScriptPlay(){
     loaded_frame_ = -1;
     int camera_frame = -1;
     int release_frame = -1;
+    const bool fade_at_end = fade_at_end_;
+    fade_at_end_ = false;
+    fade_pending_ = false;
     if (locked_){
         state_.Start(0, fps);
         return 1;
@@ -168,6 +206,9 @@ int MoviePlayer::ScriptPlay(){
     }
     LOG_TRIVIAL("Movie '" + name_ + "' starts, " + std::to_string(frames) + " frames.");
     state_.Start(frames, fps);
+    fade_pending_ = fade_at_end;
+    movie_frames_ = frames;
+    movie_fps_ = fps;
     // The scenes of the fields that play over a movie are timed to start when the models can be
     // drawn with the camera of the movie, so the script that plays it goes on from there.
     release_frame_ = release_frame;
@@ -237,6 +278,8 @@ void MoviePlayer::ScriptStop(){
 
 void MoviePlayer::ScriptSetLock(const bool lock){locked_ = lock;}
 
+void MoviePlayer::ScriptSetFadeAtEnd(const bool fade){fade_at_end_ = fade;}
+
 int MoviePlayer::ScriptGetFrame() const{return state_.GetFrame();}
 
 bool MoviePlayer::ScriptIsPlaying() const{return state_.IsPlaying();}
@@ -249,6 +292,14 @@ void MoviePlayer::Update(const float delta){
         ReleaseWaiting();
     }
     UpdateCamera();
+    if (fade_pending_ && !state_.IsPlaying()) fade_pending_ = false;
+    if (
+      fade_pending_ && movie_fps_ > 0
+      && static_cast<float>(movie_frames_ - state_.GetFrame()) / movie_fps_ <= END_FADE_SECONDS
+    ){
+        fade_pending_ = false;
+        ScriptManager::getSingleton().ScriptRequest(ScriptManager::UI, "Fade", "fade_before_map_change", 0);
+    }
     if (ended){
         LOG_TRIVIAL("Movie '" + name_ + "' ended.");
         AudioManager::getSingleton().MovieStop();
@@ -300,7 +351,53 @@ void MoviePlayer::WriteQuad(){
     vertex_buffer_->unlock();
 }
 
+void MoviePlayer::WriteBars(){
+    const float half_height = FRAME_HEIGHT / FIELD_HEIGHT;
+    // Top bar, then bottom bar: from the edge of the movie to the edge of the screen.
+    const float edges[2][2] = {{half_height, 1.0f}, {-1.0f, -half_height}};
+    float* write_iterator
+      = static_cast<float*>(bars_buffer_->lock(Ogre::HardwareBuffer::HBL_DISCARD));
+    for (const auto& edge : edges){
+        const float corners[QUAD_VERTEX_COUNT][2] = {
+          {-1, edge[1]}, {1, edge[1]}, {1, edge[0]}, {-1, edge[1]}, {1, edge[0]}, {-1, edge[0]}
+        };
+        for (unsigned int i = 0; i < QUAD_VERTEX_COUNT; ++ i){
+            *write_iterator ++ = corners[i][0];
+            *write_iterator ++ = corners[i][1];
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 1;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+        }
+    }
+    bars_buffer_->unlock();
+}
+
+void MoviePlayer::DrawBars(){
+    Ogre::Pass* pass = bars_material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Use(*scene_manager_, *render_system_, pass);
+#else
+    Ogre::GpuProgramParametersPtr rs_params = render_system_->getFixedFunctionParams(
+      Ogre::TVC_NONE, Ogre::FOG_NONE
+    );
+    rs_params->setConstant(Ogre::GpuProgramParameters::ACT_WORLD_MATRIX, Ogre::Matrix4::IDENTITY);
+    rs_params->setConstant(
+      Ogre::GpuProgramParameters::ACT_PROJECTION_MATRIX, Ogre::Matrix4::IDENTITY
+    );
+    render_system_->_setViewMatrix(Ogre::Matrix4::IDENTITY);
+    rs_params->setConstant(Ogre::GpuProgramParameters::ACT_VIEW_MATRIX, Ogre::Matrix4::IDENTITY);
+    render_system_->applyFixedFunctionParams(rs_params, Ogre::GPV_GLOBAL);
+    scene_manager_->_setPass(pass, true, false);
+#endif
+    render_system_->_render(bars_op_);
+}
+
 void MoviePlayer::DrawQuad(){
+    DrawBars();
     const int frame = state_.GetFrame();
     if (frame != loaded_frame_) LoadFrame(frame);
 

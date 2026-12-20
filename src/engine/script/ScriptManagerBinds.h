@@ -453,6 +453,7 @@ void ScriptManager::InitBinds(){
       "set_disk", &MoviePlayer::ScriptSetDisk,
       "stop", &MoviePlayer::ScriptStop,
       "set_lock", &MoviePlayer::ScriptSetLock,
+      "set_fade_at_end", &MoviePlayer::ScriptSetFadeAtEnd,
       "use_movie_camera", &MoviePlayer::ScriptUseMovieCamera,
       "get_frame", &MoviePlayer::ScriptGetFrame,
       "is_playing", &MoviePlayer::ScriptIsPlaying

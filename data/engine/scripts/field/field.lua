@@ -770,7 +770,11 @@ dialog_ask = function(window_id, message_id, first, last, bank, address)
     -- A dialog with no text is not shown, and nothing is chosen.
     if dialog:is_closed(window_id) then return end
     dialog:dialog_wait_for_close(window_id)
-    Banks[bank][address] = dialog:get_cursor(window_id)
+    -- If the script closes the window before the player chooses (the timed choices of the soldiers of
+    -- the bridge of sector 8), the variable keeps the value that the script set before the question,
+    -- which is the line of the option that is taken by default.
+    local selected = dialog:get_cursor(window_id)
+    if selected >= 0 then Banks[bank][address] = selected end
 end
 
 --- Utility to change fields and enter battles.

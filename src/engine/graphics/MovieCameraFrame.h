@@ -34,7 +34,8 @@ struct MovieCameraFrame{
 
     /**
      * Whether the frame has a camera. The frames without one are all zero, and no model can be
-     * drawn over them.
+     * drawn over them. Neither can they in the frames that are marked, with a flag after the focal
+     * length, as the ones where the movie has left the view of the field (a cut to another shot).
      */
     bool valid = false;
 

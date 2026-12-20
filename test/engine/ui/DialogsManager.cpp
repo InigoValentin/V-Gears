@@ -181,7 +181,8 @@ BOOST_AUTO_TEST_CASE(TheCursorMovesWithTheKeysAndSelectsARow){
     dialogs.OpenDialog("0", 8, 8, 200, 40);
     dialogs.SetCursor("0", 1, 3);
     dialogs.SetText("0", "hello");
-    BOOST_CHECK_EQUAL(dialogs.GetCursor("0"), 0);
+    // Nothing is chosen until the player confirms a row.
+    BOOST_CHECK_EQUAL(dialogs.GetCursor("0"), -1);
     Frames(10);
     Press("message_down");
     Frame();

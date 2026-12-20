@@ -469,7 +469,7 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
          * Gets the cursor position in a dialog.
          *
          * @param[in] d_name Dialog name.
-         * @return Position of the cursor in the dialog, including unselectable
+         * @return -1 if the dialog has a choice that has not been made, or the position of the cursor in the dialog, including unselectable
          * lines (0-index). 0 if the dialog doesn't exist.
          */
         int GetCursor(const char* d_name) const;
