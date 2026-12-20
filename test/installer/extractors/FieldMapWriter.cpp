@@ -314,8 +314,8 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterEntrancesAreEntityPointsWithTheDirectionO
     const auto points = Children(doc->RootElement(), "entity_point");
     BOOST_REQUIRE_EQUAL(points.size(), 1u);
     BOOST_CHECK_EQUAL(Attr(points[0], "name"), "Spawn_other_3");
-    // The height is the one of the first point of the triangle: 10.
-    BOOST_CHECK_EQUAL(Attr(points[0], "position"), "2 1 10");
+    // The height is the one of the floor of the triangle at that point, not the one of its first vertex (10).
+    BOOST_CHECK_EQUAL(Attr(points[0], "position"), "2 1 10.3125");
     BOOST_CHECK_CLOSE(std::stof(Attr(points[0], "rotation")), 90.0f, 0.01f);
 }
 
@@ -340,7 +340,7 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterLooksForTheTriangleOfAnEntranceThatHasNon
     f.Writer().WriteMap(f.field, FieldDecompiler::DecompiledScript());
     BOOST_CHECK(f.log.empty());
     std::unique_ptr<TiXmlDocument> doc = f.Load("map.xml");
-    BOOST_CHECK_EQUAL(Attr(Children(doc->RootElement(), "entity_point")[0], "position"), "0.5 0.5 10");
+    BOOST_CHECK_EQUAL(Attr(Children(doc->RootElement(), "entity_point")[0], "position"), "0.5 0.5 10.1172");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldMapWriterWarnsOfAnEntranceThatIsNotOnTheWalkmesh){
@@ -429,7 +429,7 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterModelsOfTheFieldAreEntitiesWithTheirAnima
     BOOST_REQUIRE_EQUAL(models.size(), 2u);
     BOOST_CHECK_EQUAL(Attr(models[0], "name"), "Cloud");
     BOOST_CHECK_EQUAL(Attr(models[0], "index"), "1");
-    BOOST_CHECK_EQUAL(Attr(models[0], "position"), "2 1 10");
+    BOOST_CHECK_EQUAL(Attr(models[0], "position"), "2 1 10.3125");
     BOOST_CHECK_EQUAL(Attr(models[0], "scale"), "0.03125 0.03125 0.03125");
     BOOST_CHECK_EQUAL(Attr(models[1], "name"), "Guard");
     BOOST_CHECK_EQUAL(Attr(models[1], "position"), "0 0 0");
