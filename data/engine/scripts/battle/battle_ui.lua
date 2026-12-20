@@ -1574,6 +1574,7 @@ UiContainer.BattleUi = {
         end
         if self:update_escape(now, delta) then return end
         self:update_animations(now)
+        self:update_status_tints(now)
         self:update_following()
         self:update_target_cursors()
         self:update_active_marker(now)
@@ -5582,6 +5583,7 @@ UiContainer.BattleUi = {
         local steps = script
         if type(script) ~= "table" then steps = BattleAnimations.get_scripts(self:get_model_name(side, index))[script] end
         if steps == nil or #steps == 0 then return false end
+        self:stop_spin(side, index)
         -- A new script replaces the previous one of the combatant.
         local key = tostring(side) .. "_" .. tostring(index)
         local previous = self.animation_queues[key]
@@ -5623,6 +5625,104 @@ UiContainer.BattleUi = {
     end,
 
     --- Advances the animation scripts being played.
+    --- Statuses that tint the model, in the order they are looked at, with the colour added at the peak (-255 to 255).
+    STATUS_TINTS = {
+        {id = BattleStatus.POISON, colour = {0, 90, 0}},
+        {id = BattleStatus.BERSERK, colour = {110, 0, 0}},
+        {id = BattleStatus.DARKNESS, colour = {-70, -70, -70}},
+        {id = BattleStatus.REGEN, colour = {110, 55, 0}},
+    },
+
+    --- How the statuses change the speed of the idle animation: the first one that the combatant has counts.
+    STATUS_SPEEDS = {
+        {id = BattleStatus.STOP, factor = 0},
+        {id = BattleStatus.PARALYSIS, factor = 0},
+        {id = BattleStatus.SLOW, factor = 0.5},
+        {id = BattleStatus.HASTE, factor = 2},
+    },
+
+    --- Degrees per second that a confused combatant spins at.
+    CONFUSION_SPIN = 360,
+
+    --- Puts a combatant that was spinning (confusion) facing as before, when an animation of a script starts.
+    stop_spin = function(self, side, index)
+        local key = tostring(side) .. "_" .. tostring(index)
+        if self.spins == nil or self.spins[key] == nil then return end
+        local entity = self:get_entity(side, index)
+        if entity ~= nil then entity:set_rotation(self.spins[key]) end
+        self.spins[key] = nil
+    end,
+
+    --- Seconds that the tint of a status takes to go up and down once.
+    STATUS_TINT_PERIOD = 1.5,
+
+    --- Makes the models of the combatants with a status tinted pulse in the colour of the status.
+    update_status_tints = function(self, now)
+        local phase = 0.5 - 0.5 * math.cos(2 * math.pi * now / self.STATUS_TINT_PERIOD)
+        self.tinted = self.tinted or {}
+        for side = 0, 1 do
+            local list = side == Battle.TargetGroup.PARTY and self.party or self.enemies
+            for index = 1, #list do
+                local key = tostring(side) .. "_" .. tostring(index)
+                local colour = nil
+                if not list[index].dead then
+                    -- With several statuses, each pulse has the colour of the next one.
+                    local colours = {}
+                    for _, tint in ipairs(self.STATUS_TINTS) do
+                        if self:has_status(side, index, tint.id) then table.insert(colours, tint.colour) end
+                    end
+                    if #colours > 0 then
+                        colour = colours[math.floor(now / self.STATUS_TINT_PERIOD) % #colours + 1]
+                    end
+                end
+                -- The idle animation goes at the speed of the status, the ones of the scripts always at the normal one.
+                local factor = 1
+                if not list[index].dead and self.animation_queues[key] == nil then
+                    for _, change in ipairs(self.STATUS_SPEEDS) do
+                        if self:has_status(side, index, change.id) then factor = change.factor break end
+                    end
+                end
+                self.speeds = self.speeds or {}
+                if (self.speeds[key] or 1) ~= factor then
+                    local entity = self:get_entity(side, index)
+                    if entity ~= nil then
+                        entity:set_animation_speed(BattleAnimations.SPEED * factor)
+                        self.speeds[key] = factor
+                    end
+                end
+                -- A confused combatant spins while it is idle.
+                self.spins = self.spins or {}
+                local spin = not list[index].dead and self.animation_queues[key] == nil
+                  and self:has_status(side, index, BattleStatus.CONFUSION)
+                if spin or self.spins[key] ~= nil then
+                    local entity = self:get_entity(side, index)
+                    if entity ~= nil then
+                        if spin then
+                            if self.spins[key] == nil then self.spins[key] = entity:get_rotation() end
+                            entity:set_rotation(self.spins[key] + (now * self.CONFUSION_SPIN) % 360)
+                        else
+                            entity:set_rotation(self.spins[key])
+                            self.spins[key] = nil
+                        end
+                    else self.spins[key] = nil
+                    end
+                end
+                if colour ~= nil or self.tinted[key] then
+                    local entity = self:get_entity(side, index)
+                    if entity ~= nil then
+                        if colour ~= nil then
+                            entity:set_colour_offset(
+                              math.floor(colour[1] * phase), math.floor(colour[2] * phase), math.floor(colour[3] * phase)
+                            )
+                        else entity:set_colour_offset(0, 0, 0)
+                        end
+                    end
+                    self.tinted[key] = colour ~= nil
+                end
+            end
+        end
+    end,
+
     update_animations = function(self, now)
         -- Callbacks can start other scripts, so iterate over a copy of the keys.
         local keys = {}
