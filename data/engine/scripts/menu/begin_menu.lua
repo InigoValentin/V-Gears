@@ -257,6 +257,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             {text = "Grunts and Mono Drives", run = function(self) start_battle(317, {CLOUD, TIFA, YUFFIE}, 8) end},
             {text = "Chuse Tanks and Grashtrikes", run = function(self) start_battle(338, {CLOUD, CAIT, VINCENT}, 10) end},
             {text = "Six Adamantaimais", run = function(self) start_battle(27, {CLOUD, CID, RED}, 30) end},
+            {text = "Zombie Dragon (final attack)", run = function(self) start_battle(881, {CLOUD, TIFA, BARRET}, 50) end},
         },
         -- 7: Mini games.
         [7] = {

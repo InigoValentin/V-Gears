@@ -243,6 +243,8 @@ UiContainer.BattleUi = {
     -- which would make the battle endless. This is not taken from the original.
     is_in_battle = function(self, index)
         local enemy = self.enemies[index]
+        -- One that is dead but has not done its final attack yet is still in the battle.
+        if enemy.final_wait then return true end
         if self:is_defeated(index) then return false end
         if enemy.targetable ~= false then return true end
         if enemy.active == false then return false end
@@ -2677,8 +2679,18 @@ UiContainer.BattleUi = {
             end
         else
             self:ai_run(owner, BattleAI.SLOT.COUNTER_DEATH)
+            -- The script of the death queues the final attack of the enemy: it stays until it is done.
+            if self:has_queued_action(Battle.TargetGroup.ENEMIES, target_index) then enemy.final_wait = true end
         end
         self.ai_counter = false
+    end,
+
+    --- Tells if there is an action in the queue for a combatant.
+    has_queued_action = function(self, side, index)
+        for _, queued in ipairs(self.action_queue) do
+            if queued.actor == index and (queued.actor_side or Battle.TargetGroup.PARTY) == side then return true end
+        end
+        return false
     end,
 
     --- Queues an attack for an enemy whose ATB is full.
@@ -6950,7 +6962,7 @@ UiContainer.BattleUi = {
                 current.pending = current.pending + 1
                 local function die()
                     local function done() current.pending = current.pending - 1 end
-                    if enemy.dead then self:start_enemy_death(t, done) else done() end
+                    if enemy.dead and not enemy.final_wait then self:start_enemy_death(t, done) else done() end
                 end
                 if not self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, die) then die() end
             end
@@ -7035,12 +7047,23 @@ UiContainer.BattleUi = {
             local fallen = current.fallen
             current.fallen = {}
             for t in pairs(fallen) do
-                if self.enemies[t].dead then
+                if self.enemies[t].dead and not self.enemies[t].final_wait then
                     current.pending = current.pending + 1
                     self:start_enemy_death(t, function() current.pending = current.pending - 1 end)
                 end
             end
             if current.pending > 0 then return end
+        end
+
+        -- An enemy that is dead dies for good once it has done its final attack.
+        local doer = current.side == Battle.TargetGroup.ENEMIES and self.enemies[current.action.actor] or nil
+        if doer ~= nil and doer.final_wait and not self:has_queued_action(current.side, current.action.actor) then
+            doer.final_wait = nil
+            if doer.dead then
+                current.pending = current.pending + 1
+                self:start_enemy_death(current.action.actor, function() current.pending = current.pending - 1 end)
+                return
+            end
         end
 
         local action = current.action
@@ -7144,6 +7167,14 @@ UiContainer.BattleUi = {
             if self.enemies[i].death_pending then
                 self.enemies[i].death_pending = false
                 if self.enemies[i].dead then self:start_enemy_death(i) end
+            end
+            -- The final attack never came (the queue was cleared): the enemy dies now.
+            local enemy = self.enemies[i]
+            if enemy.final_wait and not self:has_queued_action(Battle.TargetGroup.ENEMIES, i)
+              and not (self.action_executing and self.current_action ~= nil and self.current_action.side == Battle.TargetGroup.ENEMIES
+                and self.current_action.action.actor == i) then
+                enemy.final_wait = nil
+                if enemy.dead then self:start_enemy_death(i) end
             end
         end
     end,
