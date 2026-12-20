@@ -427,6 +427,8 @@ void AudioManager::UpdateBattle(){
     UpdateRamps();
     UpdateChannels();
     battle_music_.Update();
+    // The music of the field goes on in a battle that starts with it locked: it has no battle music.
+    if (!battle_music_.IsPlaying()) music_.Update();
     fx_.Update();
     movie_.Update();
 }
