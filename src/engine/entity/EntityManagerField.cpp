@@ -156,9 +156,15 @@ void EntityManager::UpdateWalkingEntity(Entity* entity){
     }
     if (entity->GetMoveAutoAnimation() == false) return;
     if (moved){
+        // The player runs when the run key is pressed, at 4 times the walking speed. The scripts
+        // move the entities at their own speeds, which are above that of the player walking and
+        // are mostly walks (the flower girl of the church walks away with a speed twice the one of
+        // the player, and the animation of her run doesn't move her legs), so they only run at the
+        // speed at which the player does.
+        const bool scripted = player_lock_ || player_entity_ != entity;
+        const float run_speed = scripted ? entity->GetMoveWalkSpeed() * 4 : entity->GetMoveRunSpeed();
         entity->PlayAnimationContinue(
-          speed >= entity->GetMoveRunSpeed()
-            ? entity->GetMoveAnimationRunName() : entity->GetMoveAnimationWalkName()
+          speed >= run_speed ? entity->GetMoveAnimationRunName() : entity->GetMoveAnimationWalkName()
         );
     }
     else if (entity->GetAnimationState() != Entity::REQUESTED_ANIMATION)
