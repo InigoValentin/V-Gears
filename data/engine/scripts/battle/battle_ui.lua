@@ -8749,7 +8749,12 @@ UiContainer.BattleUi = {
             end
         end
         BattleMusic.next = nil
-        audio_manager:play_music(track or BattleMusic.battle)
+        if music_locked then
+            -- The field locked its music (MULCK): the battle goes on with it, and nothing restarts when it ends.
+            audio_manager:set_resume_music("")
+        else
+            audio_manager:play_music(track or BattleMusic.battle)
+        end
         for i = 1, #self.party do self:update_party_bars(i) end
         self:show_message("")
         ui_manager:get_widget("BattleUi.Container.Help"):set_visible(self.help_visible ~= false)
