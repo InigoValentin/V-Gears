@@ -157,8 +157,9 @@ namespace VGears{
          * - 67: The heads of the racers of the chocobo race have the palette (colour) of each racer, and the models have the tints of the game.
          * - 68: The pictures of the board of the bets of the chocobo race (cells, the racers they are for and the badges of the bets, with the corners of the tiles transparent, the column of the order of the racers, the background and panels of the screen, the digits of its numbers, the names of the racers, and the textures of each class of race, and the screen of the results of a race) are recorded from ff7.exe.
          * - 69: The background triggers (doors that open when the player is near) have their area, layer and behavior in the map file.
+         * - 70: The entrances to a field (spawn points) are at the height of the floor of their triangle, not at the one of its first vertex.
          */
-        const int DATA_VERSION = 69;
+        const int DATA_VERSION = 70;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
