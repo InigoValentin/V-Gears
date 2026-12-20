@@ -104,6 +104,50 @@ class EntityTrigger{
         bool GetSlip() const{return slip_;}
 
         /**
+         * Makes the line change an area of the background, as the background triggers of the
+         * original game (the doors that open when the player is near them).
+         *
+         * @param[in] area Area of the background.
+         * @param[in] state Layer of the area that is turned on or off.
+         * @param[in] behavior What the line does, from 0 to 5: 0 turns the layer on when the player
+         * is near, 1 turns it off, 2 turns it on near and off away, 3 off near and on away, and 4
+         * and 5 are as 2 and 3, but only when the player is away on the minus side of the line.
+         */
+        void SetBackground(const int area, const int state, const int behavior){
+            background_area_ = area;
+            background_state_ = state;
+            background_behavior_ = behavior;
+        }
+
+        /**
+         * Checks if the line changes an area of the background.
+         *
+         * @return True if it does.
+         */
+        bool HasBackground() const{return background_behavior_ >= 0;}
+
+        /**
+         * Retrieves the area of the background the line changes.
+         *
+         * @return The area.
+         */
+        int GetBackgroundArea() const{return background_area_;}
+
+        /**
+         * Retrieves the layer of the area of the background the line changes.
+         *
+         * @return The layer.
+         */
+        int GetBackgroundState() const{return background_state_;}
+
+        /**
+         * Retrieves what the line does to the background, as {@see SetBackground}.
+         *
+         * @return The behavior.
+         */
+        int GetBackgroundBehavior() const{return background_behavior_;}
+
+        /**
          * Sets the vertices of the line that acts as the trigger.
          *
          * @param[in] point1 One of the vertices of the line.
@@ -248,6 +292,21 @@ class EntityTrigger{
         Ogre::Vector3 point_2_;
 
     private:
+
+        /**
+         * Area of the background the line changes.
+         */
+        int background_area_ = 0;
+
+        /**
+         * Layer of the area of the background the line changes.
+         */
+        int background_state_ = 0;
+
+        /**
+         * What the line does to the background, -1 if it does nothing.
+         */
+        int background_behavior_ = -1;
 
         /**
          * Frames to cooldown after triggering on_near event

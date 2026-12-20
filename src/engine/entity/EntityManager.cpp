@@ -568,7 +568,8 @@ void EntityManager::ScriptAddEntity(
 
 void EntityManager::AddEntityTrigger(
   const Ogre::String& name,
-  const Ogre::Vector3& point1, const Ogre::Vector3& point2, const bool enabled
+  const Ogre::Vector3& point1, const Ogre::Vector3& point2, const bool enabled,
+  const int background_behavior, const int background_area, const int background_state
 ){
     if (IsBattleModule()){
         LOG_WARNING("Tried to add an entity trigger but the EntityManager is in battle mode.");
@@ -577,6 +578,8 @@ void EntityManager::AddEntityTrigger(
     EntityTrigger* trigger = new EntityTrigger(name);
     trigger->SetPoints(point1, point2);
     trigger->SetEnabled(enabled);
+    if (background_behavior >= 0)
+        trigger->SetBackground(background_area, background_state, background_behavior);
     entity_triggers_.push_back(trigger);
     ScriptManager::getSingleton().AddEntity(ScriptManager::ENTITY, trigger->GetName(), nullptr);
 }

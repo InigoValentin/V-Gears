@@ -151,34 +151,17 @@ BOOST_AUTO_TEST_CASE(TestFieldScriptInstallWritesGatewayScripts){
     BOOST_CHECK(!Has(script, "Gateway4"));
 }
 
-BOOST_AUTO_TEST_CASE(TestFieldScriptBackgroundTriggerBehaviors){
-    // 0 turns the state on when entering, 1 turns it off, 2 and 4 on and off when leaving, 3 and 5 the opposite.
-    struct Case{int behavior; const char* enter; const char* leave;};
-    const Case cases[] = {
-        {0, "if entity ~= nil then background2d:area_on(7, 2) end", "on_leave = function(self, entity)\n        if entity ~= nil then  end"},
-        {1, "if entity ~= nil then background2d:area_off(7, 2) end", "on_leave = function(self, entity)\n        if entity ~= nil then  end"},
-        {2, "if entity ~= nil then background2d:area_on(7, 2) end", "if entity ~= nil then background2d:area_off(7, 2) end"},
-        {3, "if entity ~= nil then background2d:area_off(7, 2) end", "if entity ~= nil then background2d:area_on(7, 2) end"},
-        {4, "if entity ~= nil then background2d:area_on(7, 2) end", "if entity ~= nil then background2d:area_off(7, 2) end"},
-        {5, "if entity ~= nil then background2d:area_off(7, 2) end", "if entity ~= nil then background2d:area_on(7, 2) end"},
-    };
-    for (const Case& c : cases){
-        Fixture f(Bytes{}, c.behavior);
+BOOST_AUTO_TEST_CASE(TestFieldScriptBackgroundTriggerHasNoEventsOfItsOwn){
+    // The engine applies the background triggers on every frame from the area, layer and behavior of the map file, as
+    // the original game does, so their scripts only have to exist.
+    for (int behavior = 0; behavior <= 9; ++ behavior){
+        Fixture f(Bytes{}, behavior);
         f.Install();
         const std::string script = f.Read("script.lua");
-        BOOST_CHECK_MESSAGE(Has(script, "EntityContainer[ \"BgTrigger1\" ]"), "behavior " << c.behavior);
-        BOOST_CHECK_MESSAGE(Has(script, c.enter), "enter of behavior " << c.behavior);
-        BOOST_CHECK_MESSAGE(Has(script, c.leave), "leave of behavior " << c.behavior);
+        BOOST_CHECK_MESSAGE(Has(script, "EntityContainer[ \"BgTrigger1\" ]"), "behavior " << behavior);
+        BOOST_CHECK_MESSAGE(!Has(script, "area_on"), "behavior " << behavior);
+        BOOST_CHECK_MESSAGE(!Has(script, "area_off"), "behavior " << behavior);
     }
-}
-
-BOOST_AUTO_TEST_CASE(TestFieldScriptBackgroundTriggerWithAnUnknownBehaviorDoesNothing){
-    Fixture f(Bytes{}, 9);
-    f.Install();
-    const std::string script = f.Read("script.lua");
-    BOOST_CHECK(Has(script, "EntityContainer[ \"BgTrigger1\" ]"));
-    BOOST_CHECK(!Has(script, "area_on"));
-    BOOST_CHECK(!Has(script, "area_off"));
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldScriptDecompilerErrorsAreLoggedNotThrown){
