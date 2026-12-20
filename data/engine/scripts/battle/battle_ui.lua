@@ -157,6 +157,9 @@ BattleAnimations.get_scripts = function(model)
                     table.insert(steps, {type = "return"})
                 elseif fn == "set_wait" and tonumber(args) ~= nil then
                     table.insert(steps, {type = "wait", frames = tonumber(args)})
+                elseif fn == "show_action_name" then
+                    -- The name of the attack goes in the bar at this point of the script (opcode 0xEA).
+                    table.insert(steps, {type = "name"})
                 elseif fn == "exectute_aditional_effect" then
                     table.insert(steps, {type = "effect"})
                 elseif (fn == "set_camera" or fn == "set_formation_camera") and tonumber(args) ~= nil
@@ -5572,6 +5575,8 @@ UiContainer.BattleUi = {
         -- Only for this script, even if there is nothing to play.
         local on_effect = self.next_effect_start
         self.next_effect_start = nil
+        local show_name = self.next_name
+        self.next_name = nil
         if script == nil then return false end
         -- Scripts can be given as a list of steps too, for animations that are not in the files.
         local steps = script
@@ -5598,7 +5603,7 @@ UiContainer.BattleUi = {
         self.animation_queues[key] = {
             side = side, index = index, steps = steps, step = 1, time = timer:get_game_time_total(),
             stay = stay, on_hit = on_hit, on_done = on_done, target = target, home = home, tag = tag,
-            on_effect = on_effect,
+            on_effect = on_effect, show_name = show_name,
         }
         return true
     end,
@@ -5659,6 +5664,8 @@ UiContainer.BattleUi = {
                     -- Only the limits use these for now.
                     elseif step.type == "wait" then
                         if q.on_effect ~= nil then q.time = q.time + step.frames / self.SCRIPT_FPS end
+                    elseif step.type == "name" then
+                        if q.show_name ~= nil then self:show_message(q.show_name) end
                     elseif step.type == "effect" then
                         if q.on_effect ~= nil then q.on_effect() end
                     elseif step.type == "camera" or step.type == "view" then
@@ -6269,7 +6276,16 @@ UiContainer.BattleUi = {
             return
         end
         -- Spells, summons, items and enemy attacks show their names.
-        if action.attack_id ~= nil or action.item_id ~= nil then
+        -- The scripts of the animations of the enemies say if the name is shown, and when (opcode 0xEA).
+        local name_in_script = nil
+        if actor_side == Battle.TargetGroup.ENEMIES and type(action.script) == "number" then
+            local steps = BattleAnimations.get_scripts(self:get_model_name(actor_side, action.actor))[action.script]
+            if steps ~= nil and #steps > 0 then
+                name_in_script = false
+                for _, step in ipairs(steps) do if step.type == "name" then name_in_script = true end end
+            end
+        end
+        if (action.attack_id ~= nil or action.item_id ~= nil) and name_in_script == nil then
             self:show_message(attack.name, action.limit ~= nil)
         end
         -- Summons play their own sequence after the cast pose, and the hit lands during it.
@@ -6361,6 +6377,7 @@ UiContainer.BattleUi = {
         end
         -- The effects of the limits start where their scripts say, with the animations.
         if late ~= nil and action.limit ~= nil then self.next_effect_start = start_late end
+        if name_in_script then self.next_name = attack.name end
         local played = self:play_script(
           actor_side, action.actor, script, action.no_atb == true and action.limit ~= nil and action.limit.chain == true,
           function()
