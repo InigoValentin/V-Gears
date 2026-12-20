@@ -89,6 +89,11 @@ namespace{
         }
         for (int i = 0; i < 24; ++ i) Put32(data.data, 0x96d220 - 0x962800 + i * 4, static_cast<uint32_t>(100 + i));
         for (int c = 0; c < 4; ++ c) for (int k = 0; k < 4; ++ k) Put32(data.data, 0x96bb00 - 0x962800 + c * 16 + k * 4, 100 * c * k);
+        // The names of the racers: 45 of 7 bytes, the letters are the ASCII code less 0x20.
+        for (int i = 0; i < 45; ++ i){
+            const std::string name = "Racer" + std::to_string(i % 10);
+            for (size_t k = 0; k < name.size(); ++ k) data.data[0x96e318 - 0x962800 + i * 7 + k] = static_cast<uint8_t>(name[k] - 0x20);
+        }
         // The progress that the late prizes need: cmp eax, 1000.
         ExeImage::Section progress{0x761b16, std::vector<uint8_t>(8, 0)};
         progress.data[0] = 0x3d;
@@ -128,6 +133,8 @@ BOOST_AUTO_TEST_CASE(ChocoboExeReadsTheClassesTheSprintGuidesAndTheModels){
     BOOST_REQUIRE_EQUAL(board.pair_cells.size(), 15u);
     BOOST_CHECK_EQUAL(board.pair_cells[6].first, 1);
     BOOST_CHECK_EQUAL(board.pair_cells[6].second, 3);
+    BOOST_REQUIRE_EQUAL(board.names.size(), 45u);
+    BOOST_CHECK_EQUAL(board.names[13], "Racer3");
     BOOST_CHECK_EQUAL(board.pair_cells[14].column, 2);
     BOOST_REQUIRE_EQUAL(board.prize_numbers.size(), 24u);
     BOOST_CHECK_EQUAL(board.prize_numbers[5], 105);
