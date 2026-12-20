@@ -37,7 +37,13 @@ void EntityManager::UpdateField(){
         if (Timer::getSingleton().GetGameTimeDelta() == 0) continue;
         UpdateFieldEntity(entity_[i]);
     }
-    if (IsFieldModule()) triggers_.CheckContacts(player_entity_, player_lock_, entity_);
+    if (IsFieldModule()){
+        triggers_.CheckContacts(player_entity_, player_lock_, entity_);
+        // The doors and similar background triggers follow the player on every frame, whether the
+        // player moves or not, and also while the player can't be controlled.
+        if (player_entity_ != nullptr && player_entity_->IsSolid())
+            triggers_.UpdateBackgroundLines(player_entity_, entity_triggers_);
+    }
     // Reset player move. It already must be handled in update
     player_move_ = Ogre::Vector3::ZERO;
     player_run_ = false;

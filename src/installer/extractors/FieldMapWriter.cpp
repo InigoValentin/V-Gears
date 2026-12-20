@@ -360,10 +360,15 @@ void FieldMapWriter::WriteTriggerLines(const VGears::FLevelFilePtr& field, TiXml
     for (size_t i = 0; i < bg_triggers.size(); i ++){
         const VGears::TriggersFile::Trigger& trigger = bg_triggers[i];
         if (!FieldData::IsBackgroundTriggerUsed(trigger)) continue;
-        map.LinkEndChild(CreateTriggerLine(
+        std::unique_ptr<TiXmlElement> line = CreateTriggerLine(
           "BgTrigger" + std::to_string(i), TriggerPoint(trigger.trigger_line[0], downscaler),
           TriggerPoint(trigger.trigger_line[1], downscaler)
-        ).release());
+        );
+        // The engine applies them as the original game does, on every frame.
+        line->SetAttribute("bg_area", static_cast<int>(trigger.background_parameter));
+        line->SetAttribute("bg_state", static_cast<int>(trigger.background_state));
+        line->SetAttribute("bg_behavior", static_cast<int>(trigger.behavior));
+        map.LinkEndChild(line.release());
     }
 }
 

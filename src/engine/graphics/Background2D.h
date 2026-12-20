@@ -188,6 +188,17 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         void ScriptAreaOn(const int area, const int layer);
 
         /**
+         * Checks if a layer of an area is on.
+         *
+         * @param[in] area Area ID.
+         * @param[in] layer Layer of the area, from 0 to 31.
+         * @return True if it is on.
+         */
+        bool IsAreaLayerOn(const int area, const int layer) const{
+            return IsAreaStateOn(area, 1 << layer);
+        }
+
+        /**
          * Hides the tiles of a background area that are in a layer.
          *
          * @param[in] area Area ID.

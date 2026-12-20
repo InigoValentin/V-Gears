@@ -131,35 +131,12 @@ std::string FieldScriptInstaller::CreateGatewayScript(
 std::string FieldScriptInstaller::CreateBackgroundTriggerScript(
   const std::string& name, const VGears::TriggersFile::Trigger& trigger
 ){
-    const std::string area = std::to_string(trigger.background_parameter);
-    const std::string state = std::to_string(trigger.background_state);
-    const std::string on = "background2d:area_on(" + area + ", " + state + ")";
-    const std::string off = "background2d:area_off(" + area + ", " + state + ")";
-    std::string enter, leave;
-    switch (trigger.behavior){
-        case 0: enter = on; break;
-        case 1: enter = off; break;
-        case 2: case 4: enter = on; leave = off; break;
-        case 3: case 5: enter = off; leave = on; break;
-        default: break;
-    }
+    // The engine applies the trigger on every frame, as the original game does (the area, layer
+    // and behavior are in the map file), so the entity has no events.
+    (void)trigger;
     return
       "\nEntityContainer[ \"" + name + "\" ] = {\n\n"
       "    on_start = function(self)\n"
-      "        return 0\n"
-      "    end,\n\n"
-      "    on_approach = function(self, entity)\n"
-      "        if entity ~= nil then " + enter + " end\n"
-      "        return 0\n"
-      "    end,\n\n"
-      "    on_cross = function(self, entity)\n"
-      "        return 0\n"
-      "    end,\n\n"
-      "    on_near = function(self, entity)\n"
-      "        return 0\n"
-      "    end,\n\n"
-      "    on_leave = function(self, entity)\n"
-      "        if entity ~= nil then " + leave + " end\n"
       "        return 0\n"
       "    end,\n"
       "}\n\n";

@@ -87,6 +87,24 @@ class EntityTriggers{
         );
 
         /**
+         * Applies the lines that change the background (doors that open when the player is near).
+         * It has to be called on every frame.
+         *
+         * @param[in] player The player entity.
+         * @param[in] lines The lines of the map.
+         */
+        void UpdateBackgroundLines(Entity* player, const std::vector<EntityTrigger*>& lines);
+
+        /**
+         * Applies a line that changes the background (a door that opens when the player is near).
+         *
+         * @param[in] entity The player entity.
+         * @param[in] line The line. It must change the background.
+         * @param[in] is_moving True if the player is moving.
+         */
+        void CheckBackgroundLine(const Entity* entity, const EntityTrigger* line, bool is_moving);
+
+        /**
          * Runs the contact script (script 2) of the entities that the player touches.
          *
          * The script of an entity that the original game runs when the player collides with it
@@ -123,6 +141,11 @@ class EntityTriggers{
         void InteractWithLines(const std::vector<EntityTrigger*>& lines);
 
     private:
+
+        /**
+         * Position of the player in the last call of {@see UpdateBackgroundLines}.
+         */
+        Ogre::Vector3 background_last_position_ = Ogre::Vector3::ZERO;
 
         /**
          * Priority of the script that runs when the player presses OK in front of an entity.
