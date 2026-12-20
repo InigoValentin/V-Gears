@@ -95,6 +95,11 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void ScriptSetLock(const bool lock);
 
         /**
+         * Stops holding the last frame of a movie. Run when a field is unloaded.
+         */
+        void ReleaseHeldFrame();
+
+        /**
          * Retrieves the frame being shown, like the MVIEF opcode.
          *
          * @return The frame. If the chosen movie isn't installed, a number high enough to be
@@ -229,6 +234,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void WriteQuad();
 
         /**
+         * Writes the two black bars that cover the part of the field that the movie leaves free.
+         */
+        void WriteBars();
+
+        /**
+         * Draws the bars, before the movie.
+         */
+        void DrawBars();
+
+        /**
          * The scripts that wait for the end of the movie.
          */
         std::vector<ScriptId> waiting_;
@@ -259,6 +274,28 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         int loaded_frame_ = -1;
 
         /**
+         * Whether the frame in the texture is almost black.
+         */
+        bool loaded_frame_dark_ = false;
+
+        /**
+         * The movie ended with a black frame, which stays on the screen so the field is not seen
+         * before the scene goes on (it ends when the fade of the next scene covers the field, when
+         * a movie starts, when the field is unloaded or after a few seconds).
+         */
+        bool held_ = false;
+
+        /**
+         * Frame that is held.
+         */
+        int held_frame_ = 0;
+
+        /**
+         * Seconds the last frame has been held.
+         */
+        float held_time_ = 0;
+
+        /**
          * Scene manager.
          */
         Ogre::SceneManager* scene_manager_;
@@ -287,4 +324,19 @@ class MoviePlayer : public Ogre::RenderQueueListener{
          * Vertex buffer of the quad.
          */
         Ogre::HardwareVertexBufferSharedPtr vertex_buffer_;
+
+        /**
+         * Material of the black bars above and below the movie.
+         */
+        Ogre::MaterialPtr bars_material_;
+
+        /**
+         * Render operation of the bars.
+         */
+        Ogre::RenderOperation bars_op_;
+
+        /**
+         * Vertex buffer of the bars.
+         */
+        Ogre::HardwareVertexBufferSharedPtr bars_buffer_;
 };

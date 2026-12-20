@@ -58,6 +58,13 @@ class ScreenFade : public Ogre::RenderQueueListener{
         void Clear();
 
         /**
+         * Checks if the fade covers the whole screen with black, so the field can't be seen.
+         *
+         * @return True if the field is hidden by the fade.
+         */
+        bool IsCoveringBlack() const;
+
+        /**
          * Starts a fade like the FADE opcode.
          *
          * @param[in] type Fade type, from 1 to 10.

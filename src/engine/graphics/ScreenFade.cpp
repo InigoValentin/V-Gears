@@ -104,6 +104,12 @@ void ScreenFade::Update(const float delta){
     waiting_.clear();
 }
 
+bool ScreenFade::IsCoveringBlack() const{
+    if (state_.GetBlend() != ScreenFadeState::BLEND_NORMAL) return false;
+    const FadeColour colour = state_.GetColour();
+    return state_.GetAlpha() >= 0.99f && colour.r < 0.01f && colour.g < 0.01f && colour.b < 0.01f;
+}
+
 void ScreenFade::Clear(){
     state_.Reset();
     draw_logged_ = false;

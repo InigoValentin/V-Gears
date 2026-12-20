@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -33,6 +34,12 @@
 #include "engine/graphics/MoviePlayer.h"
 
 namespace{
+
+    // Seconds that the black last frame of a movie is held at most.
+    const float HELD_FRAME_SECONDS = 3.0f;
+
+    // Average level, from 0 to 255, under which a frame is black.
+    const unsigned long DARK_FRAME_LEVEL = 24;
 
     // Size of the frames of the original movies.
     const int FRAME_WIDTH = 320;
@@ -102,12 +109,43 @@ MoviePlayer::MoviePlayer(){
     render_op_.useIndexes = false;
     WriteQuad();
 
+    // The bars: a flat black, without texture.
+    bars_material_ = Ogre::MaterialManager::getSingleton().create("MovieBars", RESOURCE_GROUP);
+    Ogre::Pass* bars_pass = bars_material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Apply(bars_pass, false);
+#endif
+    bars_pass->setVertexColourTracking(Ogre::TVC_AMBIENT);
+    bars_pass->setCullingMode(Ogre::CULL_NONE);
+    bars_pass->setDepthCheckEnabled(false);
+    bars_pass->setDepthWriteEnabled(false);
+    bars_pass->setLightingEnabled(false);
+    bars_op_.vertexData = new Ogre::VertexData;
+    bars_op_.vertexData->vertexStart = 0;
+    bars_op_.vertexData->vertexCount = 2 * QUAD_VERTEX_COUNT;
+    Ogre::VertexDeclaration* bars_declaration = bars_op_.vertexData->vertexDeclaration;
+    size_t bars_offset = 0;
+    bars_declaration->addElement(0, 0, Ogre::VET_FLOAT3, Ogre::VES_POSITION);
+    bars_offset += Ogre::VertexElement::getTypeSize(Ogre::VET_FLOAT3);
+    bars_declaration->addElement(0, bars_offset, Ogre::VET_FLOAT4, Ogre::VES_DIFFUSE);
+    bars_offset += Ogre::VertexElement::getTypeSize(Ogre::VET_FLOAT4);
+    bars_declaration->addElement(0, bars_offset, Ogre::VET_FLOAT2, Ogre::VES_TEXTURE_COORDINATES);
+    bars_buffer_ = Ogre::HardwareBufferManager::getSingletonPtr()->createVertexBuffer(
+      bars_declaration->getVertexSize(0), 2 * QUAD_VERTEX_COUNT,
+      Ogre::HardwareBuffer::HBU_DYNAMIC_WRITE_ONLY, false
+    );
+    bars_op_.vertexData->vertexBufferBinding->setBinding(0, bars_buffer_);
+    bars_op_.operationType = Ogre::RenderOperation::OT_TRIANGLE_LIST;
+    bars_op_.useIndexes = false;
+    WriteBars();
+
     scene_manager_->addRenderQueueListener(this);
 }
 
 MoviePlayer::~MoviePlayer(){
     scene_manager_->removeRenderQueueListener(this);
     delete render_op_.vertexData;
+    delete bars_op_.vertexData;
 }
 
 bool MoviePlayer::ReadInfo(
@@ -155,6 +193,7 @@ int MoviePlayer::ScriptPlay(){
     int frames = 0;
     float fps = 15;
     loaded_frame_ = -1;
+    held_ = false;
     int camera_frame = -1;
     int release_frame = -1;
     if (locked_){
@@ -237,6 +276,8 @@ void MoviePlayer::ScriptStop(){
 
 void MoviePlayer::ScriptSetLock(const bool lock){locked_ = lock;}
 
+void MoviePlayer::ReleaseHeldFrame(){held_ = false;}
+
 int MoviePlayer::ScriptGetFrame() const{return state_.GetFrame();}
 
 bool MoviePlayer::ScriptIsPlaying() const{return state_.IsPlaying();}
@@ -249,8 +290,20 @@ void MoviePlayer::Update(const float delta){
         ReleaseWaiting();
     }
     UpdateCamera();
+    if (held_){
+        held_time_ += delta;
+        if (held_time_ > HELD_FRAME_SECONDS || EntityManager::getSingleton().GetScreenFade()->IsCoveringBlack())
+            held_ = false;
+    }
     if (ended){
         LOG_TRIVIAL("Movie '" + name_ + "' ended.");
+        // A movie that fades out to black leaves the screen black, not the field.
+        // The clock is past the last frame when it ends.
+        const int last = std::max(0, state_.GetFrame() - 1);
+        held_frame_ = last;
+        if (last != loaded_frame_) LoadFrame(last);
+        held_ = loaded_frame_dark_;
+        held_time_ = 0;
         AudioManager::getSingleton().MovieStop();
         ReleaseWaiting();
     }
@@ -258,6 +311,7 @@ void MoviePlayer::Update(const float delta){
 
 void MoviePlayer::LoadFrame(const int frame){
     loaded_frame_ = frame;
+    loaded_frame_dark_ = false;
     std::ifstream file(FramePath(name_, frame), std::ios::binary);
     if (!file) return;
     std::vector<unsigned char> bytes(
@@ -271,6 +325,19 @@ void MoviePlayer::LoadFrame(const int frame){
     catch (const Ogre::Exception& e){
         LOG_WARNING("Frame " + std::to_string(frame) + " of the movie can't be read: " + e.what());
         return;
+    }
+    // Almost black: the average of a sample of the pixels.
+    {
+        const Ogre::PixelBox box = image.getPixelBox();
+        unsigned long total = 0, count = 0;
+        for (size_t y = 0; y < image.getHeight(); y += 4){
+            for (size_t x = 0; x < image.getWidth(); x += 4){
+                const Ogre::ColourValue pixel = box.getColourAt(x, y, 0);
+                total += static_cast<unsigned long>((pixel.r + pixel.g + pixel.b) * 255.0f);
+                count += 3;
+            }
+        }
+        loaded_frame_dark_ = count > 0 && total / count < DARK_FRAME_LEVEL;
     }
     const Ogre::Box area(0, 0, image.getWidth(), image.getHeight());
     texture_->getBuffer()->blitFromMemory(image.getPixelBox(), area);
@@ -300,8 +367,54 @@ void MoviePlayer::WriteQuad(){
     vertex_buffer_->unlock();
 }
 
+void MoviePlayer::WriteBars(){
+    const float half_height = FRAME_HEIGHT / FIELD_HEIGHT;
+    // Top bar, then bottom bar: from the edge of the movie to the edge of the screen.
+    const float edges[2][2] = {{half_height, 1.0f}, {-1.0f, -half_height}};
+    float* write_iterator
+      = static_cast<float*>(bars_buffer_->lock(Ogre::HardwareBuffer::HBL_DISCARD));
+    for (const auto& edge : edges){
+        const float corners[QUAD_VERTEX_COUNT][2] = {
+          {-1, edge[1]}, {1, edge[1]}, {1, edge[0]}, {-1, edge[1]}, {1, edge[0]}, {-1, edge[0]}
+        };
+        for (unsigned int i = 0; i < QUAD_VERTEX_COUNT; ++ i){
+            *write_iterator ++ = corners[i][0];
+            *write_iterator ++ = corners[i][1];
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 1;
+            *write_iterator ++ = 0;
+            *write_iterator ++ = 0;
+        }
+    }
+    bars_buffer_->unlock();
+}
+
+void MoviePlayer::DrawBars(){
+    Ogre::Pass* pass = bars_material_->getTechnique(0)->getPass(0);
+#ifdef __ANDROID__
+    QuadShaders::Use(*scene_manager_, *render_system_, pass);
+#else
+    Ogre::GpuProgramParametersPtr rs_params = render_system_->getFixedFunctionParams(
+      Ogre::TVC_NONE, Ogre::FOG_NONE
+    );
+    rs_params->setConstant(Ogre::GpuProgramParameters::ACT_WORLD_MATRIX, Ogre::Matrix4::IDENTITY);
+    rs_params->setConstant(
+      Ogre::GpuProgramParameters::ACT_PROJECTION_MATRIX, Ogre::Matrix4::IDENTITY
+    );
+    render_system_->_setViewMatrix(Ogre::Matrix4::IDENTITY);
+    rs_params->setConstant(Ogre::GpuProgramParameters::ACT_VIEW_MATRIX, Ogre::Matrix4::IDENTITY);
+    render_system_->applyFixedFunctionParams(rs_params, Ogre::GPV_GLOBAL);
+    scene_manager_->_setPass(pass, true, false);
+#endif
+    render_system_->_render(bars_op_);
+}
+
 void MoviePlayer::DrawQuad(){
-    const int frame = state_.GetFrame();
+    DrawBars();
+    const int frame = state_.IsPlaying() ? state_.GetFrame() : held_frame_;
     if (frame != loaded_frame_) LoadFrame(frame);
 
 #ifdef __ANDROID__
@@ -326,8 +439,13 @@ void MoviePlayer::DrawQuad(){
 void MoviePlayer::renderQueueStarted(
   Ogre::uint8 queue_group_id, const Ogre::String& invocation, bool& skip_this_invocation
 ){
-    if (!state_.IsPlaying()) return;
+    if (!state_.IsPlaying() && !held_) return;
     if (!EntityManager::getSingleton().IsFieldModule()) return;
+    // The black frame that is held covers everything, models included.
+    if (!state_.IsPlaying()){
+        if (queue_group_id == Ogre::RENDER_QUEUE_OVERLAY) DrawQuad();
+        return;
+    }
     if (!camera_data_.empty() || movie_camera_){
         // Behind the models, which come in the main queue. They are only drawn if the movie has a
         // camera in the frame, or they would be in the wrong place. They are hidden with the
