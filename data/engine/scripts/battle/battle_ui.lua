@@ -157,6 +157,9 @@ BattleAnimations.get_scripts = function(model)
                     table.insert(steps, {type = "return"})
                 elseif fn == "set_wait" and tonumber(args) ~= nil then
                     table.insert(steps, {type = "wait", frames = tonumber(args)})
+                elseif fn == "show_action_name" then
+                    -- The name of the attack goes in the bar at this point of the script (opcode 0xEA).
+                    table.insert(steps, {type = "name"})
                 elseif fn == "exectute_aditional_effect" then
                     table.insert(steps, {type = "effect"})
                 elseif (fn == "set_camera" or fn == "set_formation_camera") and tonumber(args) ~= nil
@@ -243,6 +246,8 @@ UiContainer.BattleUi = {
     -- which would make the battle endless. This is not taken from the original.
     is_in_battle = function(self, index)
         local enemy = self.enemies[index]
+        -- One that is dead but has not done its final attack yet is still in the battle.
+        if enemy.final_wait then return true end
         if self:is_defeated(index) then return false end
         if enemy.targetable ~= false then return true end
         if enemy.active == false then return false end
@@ -2677,8 +2682,18 @@ UiContainer.BattleUi = {
             end
         else
             self:ai_run(owner, BattleAI.SLOT.COUNTER_DEATH)
+            -- The script of the death queues the final attack of the enemy: it stays until it is done.
+            if self:has_queued_action(Battle.TargetGroup.ENEMIES, target_index) then enemy.final_wait = true end
         end
         self.ai_counter = false
+    end,
+
+    --- Tells if there is an action in the queue for a combatant.
+    has_queued_action = function(self, side, index)
+        for _, queued in ipairs(self.action_queue) do
+            if queued.actor == index and (queued.actor_side or Battle.TargetGroup.PARTY) == side then return true end
+        end
+        return false
     end,
 
     --- Queues an attack for an enemy whose ATB is full.
@@ -5560,6 +5575,8 @@ UiContainer.BattleUi = {
         -- Only for this script, even if there is nothing to play.
         local on_effect = self.next_effect_start
         self.next_effect_start = nil
+        local show_name = self.next_name
+        self.next_name = nil
         if script == nil then return false end
         -- Scripts can be given as a list of steps too, for animations that are not in the files.
         local steps = script
@@ -5586,7 +5603,7 @@ UiContainer.BattleUi = {
         self.animation_queues[key] = {
             side = side, index = index, steps = steps, step = 1, time = timer:get_game_time_total(),
             stay = stay, on_hit = on_hit, on_done = on_done, target = target, home = home, tag = tag,
-            on_effect = on_effect,
+            on_effect = on_effect, show_name = show_name,
         }
         return true
     end,
@@ -5647,6 +5664,8 @@ UiContainer.BattleUi = {
                     -- Only the limits use these for now.
                     elseif step.type == "wait" then
                         if q.on_effect ~= nil then q.time = q.time + step.frames / self.SCRIPT_FPS end
+                    elseif step.type == "name" then
+                        if q.show_name ~= nil then self:show_message(q.show_name) end
                     elseif step.type == "effect" then
                         if q.on_effect ~= nil then q.on_effect() end
                     elseif step.type == "camera" or step.type == "view" then
@@ -6257,7 +6276,16 @@ UiContainer.BattleUi = {
             return
         end
         -- Spells, summons, items and enemy attacks show their names.
-        if action.attack_id ~= nil or action.item_id ~= nil then
+        -- The scripts of the animations of the enemies say if the name is shown, and when (opcode 0xEA).
+        local name_in_script = nil
+        if actor_side == Battle.TargetGroup.ENEMIES and type(action.script) == "number" then
+            local steps = BattleAnimations.get_scripts(self:get_model_name(actor_side, action.actor))[action.script]
+            if steps ~= nil and #steps > 0 then
+                name_in_script = false
+                for _, step in ipairs(steps) do if step.type == "name" then name_in_script = true end end
+            end
+        end
+        if (action.attack_id ~= nil or action.item_id ~= nil) and name_in_script == nil then
             self:show_message(attack.name, action.limit ~= nil)
         end
         -- Summons play their own sequence after the cast pose, and the hit lands during it.
@@ -6349,6 +6377,7 @@ UiContainer.BattleUi = {
         end
         -- The effects of the limits start where their scripts say, with the animations.
         if late ~= nil and action.limit ~= nil then self.next_effect_start = start_late end
+        if name_in_script then self.next_name = attack.name end
         local played = self:play_script(
           actor_side, action.actor, script, action.no_atb == true and action.limit ~= nil and action.limit.chain == true,
           function()
@@ -6950,7 +6979,7 @@ UiContainer.BattleUi = {
                 current.pending = current.pending + 1
                 local function die()
                     local function done() current.pending = current.pending - 1 end
-                    if enemy.dead then self:start_enemy_death(t, done) else done() end
+                    if enemy.dead and not enemy.final_wait then self:start_enemy_death(t, done) else done() end
                 end
                 if not self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, die) then die() end
             end
@@ -7035,12 +7064,23 @@ UiContainer.BattleUi = {
             local fallen = current.fallen
             current.fallen = {}
             for t in pairs(fallen) do
-                if self.enemies[t].dead then
+                if self.enemies[t].dead and not self.enemies[t].final_wait then
                     current.pending = current.pending + 1
                     self:start_enemy_death(t, function() current.pending = current.pending - 1 end)
                 end
             end
             if current.pending > 0 then return end
+        end
+
+        -- An enemy that is dead dies for good once it has done its final attack.
+        local doer = current.side == Battle.TargetGroup.ENEMIES and self.enemies[current.action.actor] or nil
+        if doer ~= nil and doer.final_wait and not self:has_queued_action(current.side, current.action.actor) then
+            doer.final_wait = nil
+            if doer.dead then
+                current.pending = current.pending + 1
+                self:start_enemy_death(current.action.actor, function() current.pending = current.pending - 1 end)
+                return
+            end
         end
 
         local action = current.action
@@ -7144,6 +7184,14 @@ UiContainer.BattleUi = {
             if self.enemies[i].death_pending then
                 self.enemies[i].death_pending = false
                 if self.enemies[i].dead then self:start_enemy_death(i) end
+            end
+            -- The final attack never came (the queue was cleared): the enemy dies now.
+            local enemy = self.enemies[i]
+            if enemy.final_wait and not self:has_queued_action(Battle.TargetGroup.ENEMIES, i)
+              and not (self.action_executing and self.current_action ~= nil and self.current_action.side == Battle.TargetGroup.ENEMIES
+                and self.current_action.action.actor == i) then
+                enemy.final_wait = nil
+                if enemy.dead then self:start_enemy_death(i) end
             end
         end
     end,

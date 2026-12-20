@@ -116,10 +116,6 @@ after the first one use the normal attack animation if their own is missing; the
   - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
     value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
 
-## Battle: names of the attacks
-
-Not every attack should show its name in the bar above the windows. Which ones do has to be checked.
-
 ## Battle: sounds and music of the results
 
 The results screens after a victory ("Gained EXP and AP." and "Gained gil and item(s).") have no sounds but the
