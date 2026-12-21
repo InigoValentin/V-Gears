@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, the Gold Saucer and the Junon minigames), the chocobo race, the snowboard, the battles (rules, materia and damage) and the menus, plus the fixes found playing the game on a phone.
 
