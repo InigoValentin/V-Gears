@@ -68,6 +68,7 @@ struct QueueScript{
       seconds_to_wait(0),
       wait(false),
       yield(false),
+      frame_wait(false),
       replaced(false)
     {}
 
@@ -128,6 +129,13 @@ struct QueueScript{
      * @todo Understand and document.
      */
     bool yield;
+
+    /**
+     * The script waits a frame (script:wait(0)) to go on with a loop, not for something to happen.
+     *
+     * The scripts that are behind it in the queue of its entity run in the meantime.
+     */
+    bool frame_wait;
 
     /**
      * The scripts that wait for this one to start.

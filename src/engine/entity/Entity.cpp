@@ -850,8 +850,15 @@ float Entity::GetAnimationTime() const{return 0.0f;}
 
 void Entity::ScriptPlayAnimationKeep(const char* animation){
     const Ogre::String name(animation);
+    // This is DFANM, which starts nothing in the original: an animation that a script requested goes on
+    // until it ends (a script that repeats DFANM in a loop, as the one that keeps a model in its default
+    // animation does, cut them short and left the scripts that waited for them waiting for ever), and
+    // one that is already shown is not started again. It is an animation of the model, not a requested
+    // one, so nothing waits for it to end.
+    if (animation_state_ == REQUESTED_ANIMATION && animation_play_type_ == PLAY_DEFAULT) return;
+    if (animation_state_ == AUTO_ANIMATION && animation_current_name_ == name) return;
     const float start = (animation_current_name_ == name) ? GetAnimationTime() : 0.0f;
-    PlayAnimation(name, Entity::REQUESTED_ANIMATION, Entity::PLAY_DEFAULT, start, -1);
+    PlayAnimation(name, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, start, -1);
 }
 
 unsigned int Entity::GetAnimationCount() const{return 0;}
