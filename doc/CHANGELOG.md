@@ -14,6 +14,14 @@ Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, th
 - The All materia has a limited number of uses again: the spells it can widen were taken for spells that always hit all the targets, so no use was counted.
 - The battles of the flashback play again: the young Cloud had no battle model, so every battle with them was cancelled; they use the one of Cloud and take his name.
 - The battle against Reno and Rude in Gongaga ends 1.5 seconds after the last Turk is down or gone, without waiting for the end of the flee animation.
+- Sephiroth fights by himself in the flashback battles, following the AI script that the kernel has for him (attacks, and the spells Fire3, Ice3, Bolt3, Quake3 and Life2) instead of waiting for commands. The kernel data has to be installed again (data version 77). The characters of the flashbacks, which have no growth data, don't fail any more when the results give them experience.
+- The attacks that always hit all their targets (Matra Magic) hit all the party when an enemy uses them from its script, not only the one the script aimed at.
+- An enemy whose death script queues a final attack stays in the battle until it has done it, and only then does its death effect show and the battle end. An enemy that dies by the final attack of its own script only shows the death effect of its model if the script starts it.
+- The attacks of the enemies show their name in the bar only when the script of their animation says so, at the point where it says so: the plain attacks and the moves like vanish or advance show none.
+- The actions that an enemy does on itself don't trigger its counterattack, and an enemy doesn't counterattack while the actions of its own turn are waiting (the guard scorpion no longer fires its laser before raising its tail). The texts of the enemy scripts are shown in order, with the names of the party members.
+- In a back attack the rows of the party are swapped, and the party faces away from the enemies until each member acts or is attacked. The first physical attack of an enemy on a member that faces away always hits and does double damage.
+- The combatants with poison, berserk, darkness or regen pulse a colour every second and a half. The stopped and paralysed ones freeze their idle animation, the slow ones play it at half speed, the hasted ones at double, and the confused ones spin.
+- A battle that starts while the field has its music locked goes on with the field music, which is not restarted when the battle ends (the first battle of a new game).
 
 ### Menus
 - The limit, status and magic menus change to the previous or next character of the party with L1 and R1, as the equip and materia menus do. In the magic menu, switching goes back to the choice of magic, summons or enemy skills, because the new character may not have the same ones.
@@ -25,12 +33,15 @@ Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, th
 - The Fury and Sadness texts don't overlap the level of the character. The dialog to change the limit level fits its window, has two lines of text, and the cursor matches its options.
 - The tutorials of the menus are played by the menu itself, so they run while the game is paused.
 - Changing the colour of a text applies to what is already written: in the shops each new stat had the colour of the item highlighted before.
+- The tutorials of the menus show their texts over the menu, move the cursor and open the submenus, unlock Save and PHS while they play and give the control back to the field script when they end. The windows of their texts no longer leave the next dialog unable to be closed, and the materia menu starts with the cursor on the first slot of the weapon.
 
 ### Minigames
 - The pause menu of the game is off while the snowboard race is running: the race has its own pause on START, and the two got out of step (the race stayed paused after closing the menu).
 - The snowboard race uses the field of view of the original and a camera that the scroll of the field background does not move. At the goal of the story the rider goes on without the buttons, jumps in the last rows, goes off the end of the course and, after a wait, the picture goes white and then black before the next field loads. The sky materials are removed when the race ends, so the next field loads instead of staying hidden.
 - The motorbike chase, the chocobo race and the snowboard follow the game speed, and stop when the game is paused.
 - The chocobo race is playable, from the begin menu (long or short track) and from the fields of the Gold Saucer, which now play the real race (it was counted as won). The tracks have a colour for each vertex and their scenery (flowers, trees, animals), the racers are simulated with the movement of the original, are tinted by their type and bump into each other, the camera looks along the track, the left and right keys change lane, and it plays the music and sounds of the original. Who watches a race can bet on the first two racers on a board of prizes, and the prize is given when the player comes first or second. The data comes from the game files (field models data).
+- The screen where who watches the chocobo race bets is the one of the original: the board of 5 by 3 cells with the tile and the racers of each, the badge of each bet, the list of gifts, the top speed, stamina, number and name of the racer (L1 and R1 change it), and its 3D model in the big panel. The results screen of each class has the pictures and the winner of the original. The data is recorded from ff7.exe by the installer (field models data).
+- The chocobo race has the camera, field of view and colours of the original: the camera follows the racer close behind and low, goes around the chocobo from above at the end, the racers have their colours, the heads and the map of the track are over the race, and the tracks of the music are the ones the original asks for. The track draws no faces that look away and has its scenery standing on the floor, and the riders sit on the chocobo.
 
 ### Fields
 - The triggers of a line that are still waiting are dropped once a jump to another field has been asked for, as the original stops the script at the jump. The winding tunnels count each screen once and the way out opens (the counter grew by two).
@@ -48,11 +59,21 @@ Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, th
 - The colours a script paints on the background don't stay after leaving the map (the shelves of the Shinra mansion library were black after the reading scene).
 - The numbers of the dial of the safe in the Shinra mansion show all their digits, and the field scripts that wait a frame run at 30 frames per second as in the original, so the dial can be controlled on a fast screen.
 - Talking to an entity or pushing it doesn't cancel its scripts that only poll (in pillar_3 Barret runs around in a loop until he is talked to).
+- Background colours: the yellow that fills what the first layer leaves empty is hidden like the green one, the isolated holes of the glows (lights) are painted and not hidden, and the first layer has no animation groups, so the noise, black dots and blinking tile of some fields are gone. The field data has to be installed again.
+- The screen follows a point over the feet of the character at the height the field says (the elevator glass covers the bottom of the screen), and in the fields whose picture is a diagonal it moves along the diagonal of the camera range, so the empty corners no longer show.
+- While a dialog with a choice is open, the direction keys and the confirm button only use its cursor, so the player no longer walks or talks to somebody while choosing.
+- A script that waits some time or a frame no longer keeps the other scripts of its entity from running (the long pauses of the dialogs of some characters are gone), and the command that sets the default animation no longer cuts short an animation that a script asked for. A choice that a script closes before the player answers keeps the default option.
+- The party members that come out of the leader or go back to it move at the same time. The entities moved by the scripts use the run animation only at the speed at which the player runs.
+- A loaded game keeps the player where it was saved: the scripts that the field starts when it loads are removed and the movement and animations are restored.
+- The entrances to a field are at the height of the floor of their triangle. The background triggers (doors) are applied on every frame as the original does. The dialog windows no longer flash across the screen before they open.
+- Movies: one that is followed by a change of map fades to black in its last second, and one that ends on a black frame keeps it until the next scene covers the field. They have black bars above and below, and the models and the walk mesh stay where they were when a movie that shows the field starts.
+- With no party set, as in a new game, the models of all the characters are hidden when a script links them to a character (Barret is not seen in the opening before the scene shows him).
 
 ### World map
 - The submarine that is driven under the water has the colour that the map asks for, red or blue, and not always the grey of the model.
 - The wake of the Midgar Zolom and the particles go down with the ground that bends away, like the models, and don't float over the far ground when the camera flies high.
 - The Junon cannon is turned the right way, with the barrel pointing out to the sea.
+- The places that start a script when entered (the towns) can't be walked over by the player and the vehicles on the ground: touching them runs the script and stops the movement, as in the original, so the player no longer walks over the town before the fade starts. The flying machines and the submarine go over them.
 
 ### Android
 - The models that become see-through, change their blend or get another texture show it, as the generated shader of their material is made again.
@@ -62,6 +83,7 @@ Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, th
 
 ### Installer
 - The battle data part has the version 38, the one that changed it last. It had 36, so installations with a data version 36 or 37 were not asked to install it again.
+- The kernel data has the AI scripts of the characters (data version 77).
 
 ## 1.1.0
 

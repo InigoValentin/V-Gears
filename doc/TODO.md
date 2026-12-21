@@ -132,6 +132,14 @@ experience counting up, the level ups, the windows of the limits and the materia
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
 
+## Battle: Sephiroth in the flashbacks
+
+Sephiroth fights by himself with the AI script that the kernel has for him (`Game.CharacterAi`, run by `queue_ai_member_action` in `battle_ui.lua`). Seen in the game: his attacks. Not seen: his spells (Fire3, Ice3, Bolt3, Quake3 and Life2, the action type 2 of the script, which is aimed from the mask the script writes), and the camera and animation of those spells for a character that nobody chose, which use the ones of a normal spell. The actions of the scripts of the other characters (the kernel has them for Cloud, Barret, Tifa, Aerith, Red XIII and Vincent) are installed but not used; only Sephiroth's is run. Young Cloud and Sephiroth don't level up: their growth curves are not in the growth data.
+
+## World map: the places that can't be entered on foot
+
+The triangles with the function 7 (the towns) stop the ground entities and run their script when touched, as ff7.exe does (0x75c1c4 and 0x758a65 undo the movement of every entity but the submarine and the ones that fly). The Highwind and the submarine go over them in V-Gears. Not checked in the game: the vehicles on the ground (the Buggy, the Tiny Bronco and the Chocobo) with the towns, and whether the Tiny Bronco should be stopped like the others.
+
 ## Battle: materia and AP, what is open
 
 - The growth rate is read from the whole weapon or armor. The original also has slots with no growth (the raw slot values 5 to 7), which the installer doesn't keep, so those slots give AP as the others.
