@@ -891,6 +891,9 @@ UiContainer.BattleUi = {
     --- Seconds a row change lasts.
     ROW_MOVE_TIME = 0.4,
 
+    --- Seconds that a party member takes to turn to the enemies after a back attack.
+    TURN_TIME = 0.3,
+
     --- Distance in front of the covered character where the one that covers stands, and seconds it takes
     -- to get there and back.
     COVER_DISTANCE = 2.5,
@@ -1048,6 +1051,9 @@ UiContainer.BattleUi = {
     --- Slides that are in progress, see {@see update_row_moves}.
     row_moves = {},
 
+    --- Party members that are turning to the enemies.
+    turns = {},
+
     --- Checks if a combatant is in a defensive stance.
     is_defending = function(self, side, index)
         return side == Battle.TargetGroup.PARTY and self.party[index] ~= nil and self.party[index].defending == true
@@ -1083,7 +1089,7 @@ UiContainer.BattleUi = {
             char.back_row = not (char.back_row == true)
             if member.defending then self:set_defending(index, false) end
             current.pending = 1
-            self:move_row(index, char.back_row, false, function()
+            self:move_row(index, self:party_back_row(index), false, function()
                 current.pending = current.pending - 1
             end)
         else
@@ -1583,6 +1589,7 @@ UiContainer.BattleUi = {
         self:update_hides(now)
         self:update_delayed_calls(now)
         self:update_row_moves(now)
+        self:update_turns(now)
         self:update_limit_flash(now)
         if self.message_until ~= nil and now >= self.message_until then self:show_message("") end
         self:update_help()
@@ -2283,7 +2290,7 @@ UiContainer.BattleUi = {
             return mask
         elseif base == 0x20 then
             local back = false
-            if side == Battle.TargetGroup.PARTY then back = Characters[c.character].back_row == true
+            if side == Battle.TargetGroup.PARTY then back = self:party_back_row(index)
             else back = not battle_manager:get_enemy(index - 1):is_front() end
             local flags = 0
             if back then flags = flags + 2 ^ 6 end
@@ -2317,7 +2324,7 @@ UiContainer.BattleUi = {
         elseif base == 0x160 then return stats.hp
         elseif base == 0x180 then return stats.hp_max
         elseif base == 0x270 then
-            if side == Battle.TargetGroup.PARTY then return Characters[c.character].back_row and 1 or 0 end
+            if side == Battle.TargetGroup.PARTY then return self:party_back_row(index) and 1 or 0 end
             return c.row or 1
         elseif base == 0x2B0 then return c.ap or 0
         elseif base == 0x2C0 then return c.money or 0
@@ -3008,9 +3015,17 @@ UiContainer.BattleUi = {
         return nil
     end,
 
+    --- Is a party member in the back row? A back attack swaps the rows for the battle.
+    --
+    -- @param index Index of the party member.
+    party_back_row = function(self, index)
+        local member = self.party[index]
+        return (Characters[member.character].back_row == true) ~= (member.row_swapped == true)
+    end,
+
     --- Checks if a combatant is in the back row.
     is_back_row = function(self, side, index)
-        if side == Battle.TargetGroup.PARTY then return Characters[self.party[index].character].back_row == true end
+        if side == Battle.TargetGroup.PARTY then return self:party_back_row(index) end
         return not battle_manager:get_enemy(index - 1):is_front()
     end,
 
@@ -3055,6 +3070,15 @@ UiContainer.BattleUi = {
         local data = attack.damage
         local formula, modifier, power = math.floor(data.formula or 0), math.floor(data.modifier or 0), data.power or 0
         local result = {hit = true, amount = 0, mp = (data.damage_mp or 0) == 1, extra_mp = 0}
+        -- A party member that faces away (back attacks) is hit from behind by the first attack of an enemy: the
+        -- physical ones always hit and do double damage (the back damage multiplier of the party is 16 / 8 in
+        -- ff7.exe, 0x5cf7d1 and 0x5de6e0), and the member turns around, as the attacks do in 0x5de2c6.
+        local from_behind = attacker_side == Battle.TargetGroup.ENEMIES and target_side == Battle.TargetGroup.PARTY
+          and self.party[target_index] ~= nil and self.party[target_index].facing_away == true
+        if from_behind then
+            self.party[target_index].facing_away = false
+            self:turn_to_enemies(target_index, false)
+        end
         -- Fixed damage (Coin): it always hits and nothing changes it.
         if data.fixed_damage ~= nil then
             result.amount = data.fixed_damage
@@ -3082,7 +3106,8 @@ UiContainer.BattleUi = {
         -- as 1). Only the physical (1, 6, 10) and the magical (2, 7) formulas roll to hit, as in ff7.exe.
         local byte = (data.accuracy or 1) <= 0 and 255 or math.floor((data.accuracy or 1) * 255 + 0.5)
         local element = self:get_element_factor(attack, target_side, target_index)
-        if not self:roll_hit(formula, byte, attacker_side, attacker_index, target_side, target_index, element, data.no_damage and 1 or power) then
+        local always_hits = from_behind and BattleFormulas.hit_kind(formula) == "physical"
+        if not always_hits and not self:roll_hit(formula, byte, attacker_side, attacker_index, target_side, target_index, element, data.no_damage and 1 or power) then
             result.hit = false
             return result
         end
@@ -3133,6 +3158,7 @@ UiContainer.BattleUi = {
             target_sadness = target_has(BattleStatus.SADNESS), target_peerless = target_has(BattleStatus.PEERLESS),
             element = self:get_element_factor(attack, target_side, target_index), t_hp_max = t.hp_max,
         })
+        if from_behind and not is_item and BattleFormulas.hit_kind(formula) == "physical" and amount > 0 then amount = amount * 2 end
         result.amount = amount
         if critical then result.critical = true end
         if result.extra_mp < 0 then result.extra_mp = math.ceil(result.extra_mp) end
@@ -5894,6 +5920,40 @@ UiContainer.BattleUi = {
         entity:set_rotation(math.deg(math.atan2(dx, -dy)) % 360)
     end,
 
+    --- Turns a party member that faces away (back attacks) to the enemies.
+    --
+    -- @param index Index of the party member.
+    -- @param instant True to turn it at once, false to do it in a moment.
+    turn_to_enemies = function(self, index, instant)
+        local entity = self:get_entity(Battle.TargetGroup.PARTY, index)
+        if entity == nil then return end
+        local x, y = entity:get_position()
+        local cx, cy = self:get_enemy_center()
+        if x == cx and y == cy then return end
+        local to = math.deg(math.atan2(cx - x, -(cy - y))) % 360
+        if instant then
+            entity:set_rotation(to)
+            return
+        end
+        local now = timer:get_game_time_total()
+        table.insert(self.turns, {index = index, from = entity:get_rotation(), to = to, start = now, finish = now + self.TURN_TIME})
+    end,
+
+    --- Advances the turns of the party members that face the enemies after a back attack.
+    update_turns = function(self, now)
+        for i = #self.turns, 1, -1 do
+            local turn = self.turns[i]
+            local entity = self:get_entity(Battle.TargetGroup.PARTY, turn.index)
+            local t = math.min(1, (now - turn.start) / (turn.finish - turn.start))
+            if entity ~= nil then
+                -- The shortest way round.
+                local difference = ((turn.to - turn.from + 540) % 360) - 180
+                entity:set_rotation((turn.from + difference * t) % 360)
+            end
+            if t >= 1 then table.remove(self.turns, i) end
+        end
+    end,
+
     --- Sets the rotation of a party member for the escape run.
     --
     -- The run animation already includes a half turn (the hips are rotated 180 degrees around the
@@ -6137,6 +6197,11 @@ UiContainer.BattleUi = {
             current.targets = {}
             self:update_action(timer:get_game_time_total())
             return
+        end
+        -- A party member that faces away (back attacks) turns to the enemies to act.
+        if actor_side == Battle.TargetGroup.PARTY and actor.facing_away == true then
+            actor.facing_away = false
+            self:turn_to_enemies(action.actor, true)
         end
         -- A berserk member attacks, whatever it chose before.
         if actor_side == Battle.TargetGroup.PARTY and not self:apply_berserk(action) then
@@ -8594,7 +8659,11 @@ UiContainer.BattleUi = {
                     local hx, hy, hz = entity:get_position()
                     self.party[i].home = {x = hx, y = hy, z = hz}
                 end
-                if Characters[Party[i]].back_row == true then self:move_row(i, true, true) end
+                -- In a back attack the rows are swapped, and the party faces away from the enemies until each
+                -- member acts or is hit.
+                self.party[i].row_swapped = battle_manager:get_layout() == 2
+                self.party[i].facing_away = self.party[i].row_swapped
+                if self:party_back_row(i) then self:move_row(i, true, true) end
                 self.party[i].mega_all_used = 0
                 -- Fill Limit UI bar
                 -- 0   -> 0%
@@ -8770,6 +8839,7 @@ UiContainer.BattleUi = {
         self.pending_hides = {}
         self.delayed_calls = {}
         self.row_moves = {}
+        self.turns = {}
         self.attack_cache = {}
         self:populate()
         ui_manager:get_widget("BattleUi"):set_visible(true)
