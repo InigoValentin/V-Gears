@@ -2753,7 +2753,16 @@ UiContainer.BattleUi = {
             else self:ai_run(owner, BattleAI.SLOT.COUNTER_MAGIC)
             end
         else
+            -- The actions that the script queues are the final attacks of the enemy, not the ones it had queued.
+            local before = {}
+            for _, queued in ipairs(self.action_queue) do before[queued] = true end
             self:ai_run(owner, BattleAI.SLOT.COUNTER_DEATH)
+            for _, queued in ipairs(self.action_queue) do
+                if not before[queued] and queued.actor == target_index
+                  and (queued.actor_side or Battle.TargetGroup.PARTY) == Battle.TargetGroup.ENEMIES then
+                    queued.death_script = true
+                end
+            end
             -- The script of the death queues the final attack of the enemy: it stays until it is done.
             if self:has_queued_action(Battle.TargetGroup.ENEMIES, target_index) then enemy.final_wait = true end
         end
@@ -7321,11 +7330,13 @@ UiContainer.BattleUi = {
 
         -- An enemy that is dead dies for good once it has done its final attack.
         local doer = current.side == Battle.TargetGroup.ENEMIES and self.enemies[current.action.actor] or nil
+        if doer ~= nil and current.action.death_script then doer.death_script = current.action.script end
         if doer ~= nil and doer.final_wait and not self:has_queued_action(current.side, current.action.actor) then
             doer.final_wait = nil
             if doer.dead then
-                -- The script of its last attack can have its own death: the enemy stays as it is left, with no effect.
-                if BattleAnimations.script_starts_death(self:get_model_name(Battle.TargetGroup.ENEMIES, current.action.actor), current.action.script) then
+                -- The script of its last final attack can have its own death: the enemy stays as it is left, with no effect.
+                if doer.death_script == nil
+                  or BattleAnimations.script_starts_death(self:get_model_name(Battle.TargetGroup.ENEMIES, current.action.actor), doer.death_script) then
                     current.pending = current.pending + 1
                     self:start_enemy_death(current.action.actor, function() current.pending = current.pending - 1 end)
                     return
