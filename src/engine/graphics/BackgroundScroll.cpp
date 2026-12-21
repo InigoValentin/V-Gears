@@ -24,6 +24,24 @@ BackgroundScroll::BackgroundScroll(const Resume& resume):
 
 void BackgroundScroll::SetPosition(const Ogre::Vector2& position){position_ = Clamp(position);}
 
+void BackgroundScroll::SetFollowPosition(const Ogre::Vector2& position){
+    Ogre::Vector2 limited = Clamp(position);
+    if (diagonal_ == 1 || diagonal_ == 2){
+        // The position is projected onto the line between two opposite corners of the limits, so x and y are not free.
+        const Ogre::Vector3 maximum = range_.getMaximum();
+        const Ogre::Vector3 minimum = range_.getMinimum();
+        const Ogre::Vector2 start(diagonal_ == 1 ? maximum.x : minimum.x, maximum.y);
+        const Ogre::Vector2 end(diagonal_ == 1 ? minimum.x : maximum.x, minimum.y);
+        const Ogre::Vector2 direction = end - start;
+        const float length_squared = direction.squaredLength();
+        if (length_squared > 0.0f){
+            const float along = (limited - start).dotProduct(direction) / length_squared;
+            limited = start + direction * along;
+        }
+    }
+    position_ = limited;
+}
+
 Ogre::Vector2 BackgroundScroll::Clamp(const Ogre::Vector2& position) const{
     return free_ ? position : ClampToRange(position);
 }
@@ -101,6 +119,7 @@ void BackgroundScroll::Clear(){
     Stop();
     position_ = Ogre::Vector2::ZERO;
     range_ = Ogre::AxisAlignedBox::BOX_INFINITE;
+    diagonal_ = 0;
     followed_entity_ = nullptr;
     start_ = Ogre::Vector2::ZERO;
     end_ = Ogre::Vector2::ZERO;

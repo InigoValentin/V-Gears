@@ -305,26 +305,11 @@ Reported on the phone: climbing the ladder of rcktin1 (the one of the shaft, sta
 
 Reported on the phone: in the scene with the line "Sephiroth... So we finally meet again." there is no Cloud model, and it should be there upside down above the party. The scene puts Cloud about 9 units above the floor and never shows him with a script, so his visibility depends only on the party. Checked on the desktop: with Cloud leading (or no party) the model is drawn upside down at the top as expected; with another leader it is hidden (set_entity_to_character hides a playable character who is not the leader, and ff7.exe does the same in PC, 0x61bc47, which clears the visible byte at +0x62). Not known: who led the party in the save of the report, and whether the original has Cloud in the first slot here. If it does, the leader handling is wrong (Party.leader is independent of the order and of the Order menu); if not, the scene needs Cloud forced visible. To check with a save from just before the scene.
 
-## Field: black corners of diagonal backgrounds (mds5_3)
+## Field: the top strip of the keyhole view of the Honey Bee Inn (onna_5)
 
-In mds5_3 the top-right (and bottom-left) corner of the screen can show black when the player walks
-near the edge. The data is the same as in the original: layer 0 has 777 sprites in a diagonal band of
-816x432 pixels, layer 1 has 531 sprites, layers 2 and 3 are disabled, and the installed `bg.xml` keeps all
-of them. The camera range (from the trigger data) is the full rectangle around the art, so the camera can
-reach the unpainted corners.
+The black corners of the diagonal backgrounds (mds5_3, mds5_2 and ship_1) are fixed: in ff7.exe the screen that follows the player is projected onto the diagonal of the camera range when the first flag byte of the triggers header is 1 or 2 (0x6432d8), and the engine does it now (`BackgroundScroll::SetFollowPosition`, bg.xml `scroll_diagonal`).
 
-Not known: whether the original game shows the same black corner. It was left as it is. If it needs a fix,
-shrink the camera range of such fields so the screen never shows the empty tiles, but that would differ
-from the original camera. Other fields with diagonal art may be affected too.
-
-Attempt (reverted): limiting the camera to the columns of tiles that the screen shows fixed mds5_3 but broke several
-other fields, so the original rule is something else. It was not found in ff7.exe. The top of the keyhole view of the
-Honey Bee Inn (onna_5) also shows a strip of about 24 pixels of the room that the original probably hides with its 224
-lines of picture; the 240 lines are drawn.
-
-## Field: the scroll of mds5_3, mds5_2 and ship_1 along a diagonal
-
-Found after the note about the black corners of mds5_3 above: in the triggers header of these three fields the first of the flag bytes (offset 0x14, after the camera range) is 1 or 2, and in all the others it is 0. In ff7.exe the function 0x6432d8 uses it when the screen scrolls (it is called with the scroll that follows the player, 0x643fef): with 1 the scroll is projected onto the line that goes from the top left to the bottom right of the camera range (corners moved by 160 and 120), with 2 onto the one from the top right to the bottom left, so x and y are not free and the screen follows the diagonal of the art. That is probably why the original does not show the empty corners. It is not implemented: the engine reads the bytes (`bg_layer1_flag`) and ignores them, and scrolls freely inside the range. To do: implement the projection in the scroll of Background2D (the same formula, applied before the limits of the range) and check it with those three fields. The related camera height (the point above the feet that the screen follows, the field header value at 0x0a) is implemented.
+The top of the keyhole view of the Honey Bee Inn (onna_5) shows a strip of about 24 pixels of the room that the original probably hides with its 224 lines of picture; the 240 lines are drawn. Not known how the original limits it.
 
 ## Field: Aerith runs in place in the scene of the pillar base (mds7plr1)
 

@@ -408,6 +408,20 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         void SetRange(const Ogre::Vector4& range);
 
         /**
+         * Sets the diagonal of the range that the camera follows. See {@see BackgroundScroll::SetDiagonal}.
+         *
+         * @param[in] diagonal 0 for none, 1 or 2.
+         */
+        void SetScrollDiagonal(const int diagonal);
+
+        /**
+         * Sets the scroll that follows an entity, limited as the original game does.
+         *
+         * @param[in] position The scroll that centers the entity.
+         */
+        void SetFollowScroll(const Ogre::Vector2& position);
+
+        /**
          * Adds a tile to the background
          *
          * @param[in] x X coordinate for the tile.

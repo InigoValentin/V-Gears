@@ -103,7 +103,7 @@ void EntityManager::UpdateFieldEntity(Entity* entity){
     if (
       background_2d_.GetAutoScrollEntity() == entity
       && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
-    ) background_2d_.SetScroll(background_2d_.GetEntityScroll(entity));
+    ) background_2d_.SetFollowScroll(background_2d_.GetEntityScroll(entity));
     // Update offset.
     if (entity->GetOffsetType() != AT_NONE) SetNextOffsetStep(entity);
     // Update turn.

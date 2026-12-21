@@ -110,6 +110,9 @@ void FieldBackgroundInstaller::WriteCamera(
       "clip",
       std::to_string(SCREEN_WIDTH * SCALE_UP_FACTOR) + " " + std::to_string(SCREEN_HEIGHT * SCALE_UP_FACTOR)
     );
+    // The fields whose art is a diagonal limit the screen to it when it follows the player.
+    const int diagonal = field->GetTriggers()->GetCameraDiagonal();
+    if (diagonal == 1 || diagonal == 2) background.SetAttribute("scroll_diagonal", diagonal);
     // The screen follows a point over the entity, which is that high: in the units of the positions.
     const int focus_height = field->GetTriggers()->GetCameraFocusHeight();
     if (focus_height != 0){
