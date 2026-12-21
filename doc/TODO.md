@@ -322,6 +322,14 @@ other fields, so the original rule is something else. It was not found in ff7.ex
 Honey Bee Inn (onna_5) also shows a strip of about 24 pixels of the room that the original probably hides with its 224
 lines of picture; the 240 lines are drawn.
 
+## Field: the scroll of mds5_3, mds5_2 and ship_1 along a diagonal
+
+Found after the note about the black corners of mds5_3 above: in the triggers header of these three fields the first of the flag bytes (offset 0x14, after the camera range) is 1 or 2, and in all the others it is 0. In ff7.exe the function 0x6432d8 uses it when the screen scrolls (it is called with the scroll that follows the player, 0x643fef): with 1 the scroll is projected onto the line that goes from the top left to the bottom right of the camera range (corners moved by 160 and 120), with 2 onto the one from the top right to the bottom left, so x and y are not free and the screen follows the diagonal of the art. That is probably why the original does not show the empty corners. It is not implemented: the engine reads the bytes (`bg_layer1_flag`) and ignores them, and scrolls freely inside the range. To do: implement the projection in the scroll of Background2D (the same formula, applied before the limits of the range) and check it with those three fields. The related camera height (the point above the feet that the screen follows, the field header value at 0x0a) is implemented.
+
+## Field: Aerith runs in place in the scene of the pillar base (mds7plr1)
+
+Reported on the phone: when Cloud kneels next to Wedge, Aerith keeps running in place. She is not blocked: she reaches her destination exactly (checked on the desktop). Her script of that scene makes the run animation her default one before the forced move and, unlike the script of her first entrance in the same field, never puts the standing animation back, so she stays in the run pose until another script changes it (after the speech of Cloud). The decompiled script does the same as the data, so it is most likely how the original is written. Not fixed, because there is no generic rule: a general fix (for example, returning to the standing animation when a forced move ends) would change other scenes that rely on the default animation. To check: how the original game shows this scene (whether the default animation of an entity that is not moving is played in the original while a script leaves it as the run one), and then decide whether to patch this one script.
+
 ## Field: see-through models
 
 `TRNSP` is converted: the model is drawn with the alpha that ff7.exe gives it (192 of 255). Not tried in the game,

@@ -110,6 +110,13 @@ void FieldBackgroundInstaller::WriteCamera(
       "clip",
       std::to_string(SCREEN_WIDTH * SCALE_UP_FACTOR) + " " + std::to_string(SCREEN_HEIGHT * SCALE_UP_FACTOR)
     );
+    // The screen follows a point over the entity, which is that high: in the units of the positions.
+    const int focus_height = field->GetTriggers()->GetCameraFocusHeight();
+    if (focus_height != 0){
+        background.SetAttribute(
+          "focus_height", Ogre::StringConverter::toString(static_cast<float>(focus_height) / (128.0f * scale))
+        );
+    }
 }
 
 void FieldBackgroundInstaller::WriteLayers(const VGears::FLevelFilePtr& field, TiXmlElement& background){

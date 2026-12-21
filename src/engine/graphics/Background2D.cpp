@@ -464,6 +464,7 @@ void Background2D::UpdatePalette(){
 
 void Background2D::Clear(){
     depth_scale_ = 1.0f;
+    focus_height_ = 0.0f;
     scroll_.Clear();
     position_real_ = Ogre::Vector2::ZERO;
     offset_ = Ogre::Vector2::ZERO;
@@ -518,7 +519,10 @@ void Background2D::UpdateScrollTarget(){
 
 const Ogre::Vector2 Background2D::GetEntityScroll(const Entity* entity) const{
     CameraManager &camera_manager(CameraManager::getSingleton());
-    const Ogre::Vector3 view = camera_manager.ProjectPointToScreen(entity->GetPosition());
+    // The screen follows a point over the entity, not its feet (the field says how high, like the original).
+    const Ogre::Vector3 view = camera_manager.ProjectPointToScreen(
+      entity->GetPosition() + Ogre::Vector3(0.0f, 0.0f, focus_height_)
+    );
     const Ogre::Vector2 scroll = GetScreenScroll();
     const Ogre::Viewport* viewport(camera_manager.getViewport());
     const float width = static_cast<float>(viewport->getActualWidth());
@@ -967,6 +971,7 @@ void Background2D::load(const VGears::Background2DFilePtr& background){
     if (!background->GetPaletteName().empty()) SetPalette(background->GetPaletteName());
     virtual_screen_size_ = background->GetClip();
     depth_scale_ = background->GetDepthScale();
+    focus_height_ = background->GetFocusHeight();
     // How the layers 2 and 3 move, before their tiles are added.
     const Ogre::Vector4& size = background->GetLayerSize();
     const Ogre::Vector4& scroll = background->GetLayerScroll();

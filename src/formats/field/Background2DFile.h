@@ -180,6 +180,20 @@ namespace VGears{
             virtual Ogre::Real GetDepthScale() const;
 
             /**
+             * Sets the height over the followed entity of the point the screen scrolls to, in engine units.
+             *
+             * @param[in] focus_height The height.
+             */
+            virtual void SetFocusHeight(const Ogre::Real focus_height);
+
+            /**
+             * Retrieves the height over the followed entity of the point the screen scrolls to.
+             *
+             * @return The height, in engine units. 0 if the screen scrolls to the feet of the entity.
+             */
+            virtual Ogre::Real GetFocusHeight() const;
+
+            /**
              * Sets the size of the background layers 2 and 3, which repeat with it: width and
              * height of the layer 2, then of the layer 3, in pixels of the virtual screen. 0 when
              * they don't repeat.
@@ -289,6 +303,11 @@ namespace VGears{
 
             /// The field scale the depths of the tiles were divided by.
             Ogre::Real depth_scale_ = 1;
+
+            /**
+             * The height over the followed entity of the point the screen scrolls to.
+             */
+            Ogre::Real focus_height_ = 0;
 
             /// The size of the background layers 2 and 3, 0 when they don't repeat.
             Ogre::Vector4 layer_size_ = Ogre::Vector4::ZERO;

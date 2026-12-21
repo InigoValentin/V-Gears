@@ -962,6 +962,11 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         float depth_scale_ = 1.0f;
 
         /**
+         * The height over an entity of the point the screen scrolls to when it follows the entity.
+         */
+        float focus_height_ = 0.0f;
+
+        /**
          * State of an animation.
          */
         struct AnimationPlayed{
