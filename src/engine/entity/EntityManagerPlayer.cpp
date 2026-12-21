@@ -17,6 +17,7 @@
 #include "common/Logger.h"
 #include "engine/input/InputManager.h"
 #include "engine/script/ScriptManager.h"
+#include "engine/ui/DialogsManager.h"
 
 void EntityManager::Input(const VGears::Event& event){
     background_2d_.InputDebug(event);
@@ -28,6 +29,9 @@ void EntityManager::Input(const VGears::Event& event){
           && !input.IsGameEventPressed("walk_up") && !input.IsGameEventPressed("walk_down")
         ) ignore_held_walk_ = false;
     }
+    // The keys of a dialog that asks something move its cursor: the player stays where it is and doesn't talk to
+    // whoever is next to it, even if the script didn't lock the player.
+    if (DialogsManager::getSingletonPtr() != nullptr && DialogsManager::getSingleton().HasOpenChoice()) return;
     if (player_entity_ != NULL && player_lock_ == false){
         // Keys held since the world map are ignored until they are released.
         const bool key_ignored = ignore_held_walk_ && (

@@ -459,6 +459,13 @@ int DialogsManager::GetCursor(const char* d_name) const{
     return messages_[id]->cursor_row_selected;
 }
 
+bool DialogsManager::HasOpenChoice() const{
+    for (const MessageData* message : messages_){
+        if (message != nullptr && message->show_cursor && message->state != MS_CLOSED) return true;
+    }
+    return false;
+}
+
 bool DialogsManager::IsClosed(const char* d_name) const{
     const int id = GetMessageId(d_name);
     return id == -1 || messages_[id]->state == MS_CLOSED;
