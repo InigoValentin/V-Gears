@@ -159,8 +159,10 @@ namespace VGears{
          * - 69: The background triggers (doors that open when the player is near) have their area, layer and behavior in the map file.
          * - 70: The entrances to a field (spawn points) are at the height of the floor of their triangle, not at the one of its first vertex.
          * - 71: The movies that are followed by a change of map are marked in the scripts, to fade out while they end.
+         * - 72: The first layer of the backgrounds doesn't have animation groups (a tile of the corner of some fields
+         *   blinked).
          */
-        const int DATA_VERSION = 71;
+        const int DATA_VERSION = 72;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

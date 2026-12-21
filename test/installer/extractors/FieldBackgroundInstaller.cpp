@@ -199,6 +199,22 @@ BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerWritesATileForEachSprite){
     BOOST_CHECK_EQUAL(Attr(tile, "blending"), "add");
     // Type 3 only adds a quarter of the color.
     BOOST_CHECK_EQUAL(Attr(tile, "intensity"), "0.25");
+    // The first layer has no animation groups (a tile of it alone in a group would blink).
+    BOOST_CHECK(tile->Attribute("area") == nullptr);
+    BOOST_CHECK(tile->Attribute("state") == nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldBackgroundInstallerWritesTheGroupOfTheTilesOfTheOtherLayers){
+    Field f(false);
+    VGears::BackgroundFile::Layer& layer = f.background->GetLayers()[1];
+    layer.enabled = true;
+    layer.sprites.push_back(f.background->GetLayers()[0].sprites[0]);
+    f.background->GetLayers()[0].sprites.clear();
+    f.Install();
+    std::unique_ptr<TiXmlDocument> doc = f.Load();
+    TiXmlElement* tile = doc->RootElement()->FirstChildElement("tile");
+    BOOST_REQUIRE(tile != nullptr);
+    BOOST_CHECK_EQUAL(Attr(tile, "layer"), "1");
     BOOST_CHECK_EQUAL(Attr(tile, "area"), "2");
     BOOST_CHECK_EQUAL(Attr(tile, "state"), "1");
 }
