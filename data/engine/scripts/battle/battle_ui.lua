@@ -129,6 +129,8 @@ BattleAnimations.script_cache = {}
 -- @param model Model name, without extension (like "aq_mp").
 -- @return A table indexed by script number, each a list of steps: {type = "anim", number = N} for
 -- animations to play, {type = "hit"} where the attack lands. Empty if the file can't be read.
+BattleAnimations.die_scripts = {}
+
 BattleAnimations.get_scripts = function(model)
     if BattleAnimations.script_cache[model] ~= nil then return BattleAnimations.script_cache[model] end
     local scripts = {}
@@ -170,10 +172,28 @@ BattleAnimations.get_scripts = function(model)
                 -- TODO: set_direction, effects, sounds...
             end
             scripts[tonumber(number)] = steps
+            -- Opcode 0xF6: the death effect of the model starts here if the combatant is dead (the scripts that
+            -- don't have it, as the ones that Air Buster uses to die, don't start the effect).
+            if body:find("play_die_if_dead", 1, true) then
+                BattleAnimations.die_scripts[model] = BattleAnimations.die_scripts[model] or {}
+                BattleAnimations.die_scripts[model][tonumber(number)] = true
+            end
         end
     end
     BattleAnimations.script_cache[model] = scripts
     return scripts
+end
+
+--- Tells if an animation script starts the death effect of the model when the combatant is dead.
+--
+-- @param model Name of the model.
+-- @param number Number of the script.
+-- @return False only if the script is known and doesn't have the opcode.
+BattleAnimations.script_starts_death = function(model, number)
+    if number == nil or number < 0 then return true end
+    local scripts = BattleAnimations.get_scripts(model)
+    if scripts[number] == nil then return true end
+    return BattleAnimations.die_scripts[model] ~= nil and BattleAnimations.die_scripts[model][number] == true
 end
 
 --- Switches of the battle debug keys (see DebugKeys.cpp). They last for the current battle.
@@ -7304,9 +7324,12 @@ UiContainer.BattleUi = {
         if doer ~= nil and doer.final_wait and not self:has_queued_action(current.side, current.action.actor) then
             doer.final_wait = nil
             if doer.dead then
-                current.pending = current.pending + 1
-                self:start_enemy_death(current.action.actor, function() current.pending = current.pending - 1 end)
-                return
+                -- The script of its last attack can have its own death: the enemy stays as it is left, with no effect.
+                if BattleAnimations.script_starts_death(self:get_model_name(Battle.TargetGroup.ENEMIES, current.action.actor), current.action.script) then
+                    current.pending = current.pending + 1
+                    self:start_enemy_death(current.action.actor, function() current.pending = current.pending - 1 end)
+                    return
+                end
             end
         end
 
