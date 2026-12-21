@@ -238,6 +238,7 @@ std::string DialogsManager::ScriptShowTextAt(
         MessageData* data = messages_[i];
         data->clickable = false;
         data->closeable = false;
+        data->shown_at = true;
         data->show_cursor = false;
         data->show_window = true;
         data->auto_close = false;
@@ -505,6 +506,12 @@ void DialogsManager::ShowMessage(
 void DialogsManager::HideMessage(const int id){
     messages_[id]->auto_close = false;
     messages_[id]->state = MS_CLOSED;
+    // A window of show_text_at doesn't leave its mode to the next text that uses it.
+    if (messages_[id]->shown_at){
+        messages_[id]->shown_at = false;
+        messages_[id]->clickable = true;
+        messages_[id]->closeable = true;
+    }
     // The number of a number window (WNUMB) belongs to it while it is open: the next text of the
     // window has no number, or its spaces (the new lines of the texts) would be filled with it.
     messages_[id]->number.clear();

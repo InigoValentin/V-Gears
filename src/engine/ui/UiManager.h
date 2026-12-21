@@ -140,6 +140,13 @@ class UiManager :
         UiWidget* ScriptGetWidget(const char* name);
 
         /**
+         * Sets the widget that is drawn over all the others.
+         *
+         * @param[in] name Name of the widget, or an empty string to draw every widget in its order.
+         */
+        void ScriptSetWidgetOnTop(const char* name);
+
+        /**
          * Sets the colours of the background of every window.
          *
          * They are applied to all the existing window backgrounds (widgets marked with
@@ -251,6 +258,9 @@ class UiManager :
          * List of widgets.
          */
         std::vector<UiWidget*> widgets_;
+
+        /// The widget that is drawn over all the others, or null.
+        UiWidget* top_widget_ = nullptr;
 
         /**
          * Colours of the windows (RGB of the top-left, top-right, bottom-right and bottom-left

@@ -555,6 +555,7 @@ void ScriptManager::InitBinds(){
     lua.new_usertype<UiManager>(
       "UiManager",
       "get_widget", &UiManager::ScriptGetWidget,
+      "set_widget_on_top", &UiManager::ScriptSetWidgetOnTop,
       "set_window_colours", &UiManager::SetWindowColours
     );
 

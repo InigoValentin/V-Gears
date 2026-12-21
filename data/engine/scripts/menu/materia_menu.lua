@@ -187,7 +187,7 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     --- Position of the cursor in the header: row (see PARTS) and column. Column 1 is Check or
     -- Order, the rest are the slots.
     header_row = 1,
-    header_column = 1,
+    header_column = 2,
 
     --- Commands of the character, shown in the Check window.
     commands = {},
@@ -334,7 +334,8 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
         self:activate()
         -- The cursors start at the first position, or where they were left if the cursor memory is on.
         if not UiContainer.cursor_memory() then
-            self.header_row, self.header_column = 1, 1
+            -- The first slot of the weapon (Check is column 1). It goes back to Check if there are none.
+            self.header_row, self.header_column = 1, 2
             self.command_cursor.position = 1
             self.list_cursor.position, self.list_cursor.first = 1, 1
         end
