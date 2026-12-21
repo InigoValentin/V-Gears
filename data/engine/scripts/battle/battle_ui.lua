@@ -2602,6 +2602,22 @@ UiContainer.BattleUi = {
             end
         end
         if group == nil then do return end end
+        -- An attack that always hits all of its targets (Matra Magic) hits all the ones that can be hit of the side,
+        -- whoever the script chose.
+        local multiple = false
+        local attack = self:get_attack_data(id)
+        if attack ~= nil and attack.target ~= nil and attack.target.default_multiple == 1 and attack.target.toggle_multiple ~= 1 then
+            local members = group == Battle.TargetGroup.PARTY and self.party or self.enemies
+            local widened = {}
+            for i = 1, #members do
+                local alive = members[i].dead == false and self:is_targetable(group, i)
+                local chosen = false
+                for _, picked in ipairs(list) do if picked == i then chosen = true end end
+                if chosen or alive then table.insert(widened, i) end
+            end
+            list = widened
+            multiple = true
+        end
         -- The animation of the attack is the one of the enemy slot that has it.
         local script = nil
         if side == Battle.TargetGroup.ENEMIES then
@@ -2617,8 +2633,8 @@ UiContainer.BattleUi = {
         local action = {
             actor = index, actor_side = side, type = Battle.ActionType.COMMAND, command = 1,
             attack_id = id, script = script,
-            target_type = #list == 1 and Battle.TargetType.SINGLE or Battle.TargetType.GROUP,
-            target_group = group, target_list = list, target_index = #list == 1 and list[1] or nil,
+            target_type = (#list == 1 and not multiple) and Battle.TargetType.SINGLE or Battle.TargetType.GROUP,
+            target_group = group, target_list = list, target_index = (#list == 1 and not multiple) and list[1] or nil,
             allow_dead = self.ai_counter == true, is_counter = self.ai_counter == true,
         }
         if self.ai_counter then
