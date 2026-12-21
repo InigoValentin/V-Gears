@@ -481,6 +481,16 @@ int Entity::ScriptMoveSync(){
     return -1;
 }
 
+void Entity::ScriptStopMovement(){
+    state_ = Entity::NONE;
+    move_entity_ = nullptr;
+    move_stop_distance_ = 0;
+    scripted_move_ = false;
+    // A linear movement (a ladder) turns the automatic animation off.
+    animation_auto_play_ = true;
+    sync_.clear();
+}
+
 void Entity::UnsetMove(){
     state_ = Entity::NONE;
     move_entity_ = nullptr;

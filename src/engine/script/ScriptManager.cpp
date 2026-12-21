@@ -632,6 +632,14 @@ void ScriptManager::RemoveEntityScript(ScriptEntity& entity, const size_t index)
 
 void ScriptManager::RemoveEntityTopScript(ScriptEntity& entity){RemoveEntityScript(entity, 0);}
 
+void ScriptManager::ScriptStopEntityScripts(const char* name){
+    for (ScriptEntity& entity : script_entity_){
+        if (entity.type != ScriptManager::ENTITY || entity.name != name) continue;
+        for (size_t i = entity.queue.size(); i > 0; -- i)
+            if (entity.queue[i - 1].function != "on_update") RemoveEntityScript(entity, i - 1);
+    }
+}
+
 sol::object ScriptManager::GetTableByEntityName(
   const ScriptManager::Type type, const Ogre::String& name, lua_State* state
 ) const{
