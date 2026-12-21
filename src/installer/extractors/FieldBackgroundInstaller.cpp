@@ -172,7 +172,9 @@ std::unique_ptr<TiXmlElement> FieldBackgroundInstaller::CreateTile(
     // background trigger turns on one of their states. The original game clears the state of
     // every group when it loads a field, so a group that nothing turns on is never drawn (the
     // debris behind the doors of mds6_2, for example).
-    if (sprite.animation_id != 0){
+    // The first layer has one tile like that in some maps, alone in its group, and it would blink
+    // (the corner of smkin_3): its group is not read.
+    if (sprite.animation_id != 0 && layer != 0){
         element->SetAttribute("area", static_cast<int>(sprite.animation_id));
         element->SetAttribute("state", static_cast<int>(sprite.animation_frame));
     }
