@@ -165,8 +165,9 @@ namespace VGears{
          *   green one (yellow noise showed in the gaps of some fields).
          * - 74: The backgrounds have the height over the followed entity of the point the screen scrolls to.
          * - 75: The backgrounds of the fields whose screen follows a diagonal of the range say so.
+         * - 76: The isolated holes of the pictures of the backgrounds are painted, not hidden.
          */
-        const int DATA_VERSION = 75;
+        const int DATA_VERSION = 76;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
