@@ -330,6 +330,15 @@ load_game = function(slot)
     player = entity_manager:get_player_entity()
     --local player = entity_manager:get_entity("Cloud")
     if player ~= nil then
+        -- The scripts the field started when it was loaded (the player climbing in, walking from the
+        -- entrance) are for a player that comes from another field: they would take it away from the
+        -- place where the game was saved as soon as it moves.
+        script:stop_entity_scripts(player:get_name())
+        player:stop_movement()
+        player:set_default_animation("Idle")
+        player:play_animation_keep("Idle")
+        entity_manager:player_lock(false)
+        menu_lock(false)
         player:set_position(savemap_manager:get_slot_location_x(slot), savemap_manager:get_slot_location_y(slot), savemap_manager:get_slot_location_z(slot))
         player:set_move_triangle_id(savemap_manager:get_slot_location_triangle(slot))
         player:set_rotation(savemap_manager:get_slot_location_angle(slot))

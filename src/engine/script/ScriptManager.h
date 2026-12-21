@@ -360,6 +360,13 @@ class ScriptManager : public Manager, public Ogre::Singleton<ScriptManager>{
         void RemoveEntityTopScript(ScriptEntity& entity);
 
         /**
+         * Removes all the scripts of a field entity, except its update loop.
+         *
+         * @param[in] name Name of the entity.
+         */
+        void ScriptStopEntityScripts(const char* name);
+
+        /**
          * Retrieves a table.
          *
          * The retrieved table depends on the currently active module.

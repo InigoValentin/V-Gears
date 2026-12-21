@@ -986,6 +986,13 @@ class Entity{
         int ScriptMoveSync();
 
         /**
+         * Stops any scripted move or linear movement, without resuming the scripts that wait for it.
+         *
+         * Used when the scripts that started the movement are removed.
+         */
+        void ScriptStopMovement();
+
+        /**
          * Waits for the jump to finish.
          *
          * @return Always -1.

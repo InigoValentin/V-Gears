@@ -172,6 +172,7 @@ void ScriptManager::InitBinds(){
       "move_auto_rotation", &Entity::SetMoveAutoRotation,
       "move_auto_animation", &Entity::SetMoveAutoAnimation,
       "set_move_animations", &Entity::SetMoveAnimations,
+      "stop_movement", &Entity::ScriptStopMovement,
       "move_to_position", &Entity::ScriptMoveToPosition,
       "move_to_entity", &Entity::ScriptMoveToEntity,
       "linear_to_position", &Entity::ScriptLinearToPosition,
@@ -575,6 +576,7 @@ void ScriptManager::InitBinds(){
       "request", sol::resolve<void(
         const ScriptManager::Type, const char*, const char*, const int
       )>(&ScriptManager::ScriptRequest),
+      "stop_entity_scripts", &ScriptManager::ScriptStopEntityScripts,
       "press_button", &ScriptManager::ScriptPressButton,
       "block_input", &ScriptManager::ScriptBlockInput
     );
