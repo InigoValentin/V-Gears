@@ -288,10 +288,18 @@ namespace VGears {
         );
         Ogre::Vector3 surface;
         size_t triangle_index = 0;
+        // The triangle with the blocking function that stopped the entity, if any.
+        const TerrainTriangle* blocking_triangle = nullptr;
+        // The flying machines and the submarine go over them.
+        const bool can_be_blocked = active_entity != highwind_entity_ && active_entity != submarine_entity_;
         // Where the entity would be after moving in a direction, if it can go there.
         const auto can_move = [&](const Ogre::Vector3& direction){
             const Ogre::Vector3 requested_position = current_position + direction * speed * delta_time;
             if (!FindWalkableSurface(requested_position, surface, false, true, nullptr, &triangle_index)) return false;
+            if (can_be_blocked && terrain_.GetTriangles()[triangle_index].function_id == BLOCKING_FUNCTION_ID){
+                blocking_triangle = &terrain_.GetTriangles()[triangle_index];
+                return false;
+            }
             if (active_entity == highwind_entity_){
                 Ogre::Vector3 current_surface;
                 if (FindWalkableSurface(current_position, current_surface, false, false)){
@@ -302,6 +310,8 @@ namespace VGears {
             return !EntityManager::getSingleton().IsWorldPositionBlocked(active_entity, surface);
         };
         if (!can_move(movement)){
+            // The script of the triangle runs when the entity touches it, like the ones of the towns.
+            if (blocking_triangle != nullptr) EnterTriangle(*blocking_triangle);
             // Not in the original: on foot and in every vehicle but the Highwind, the entity goes a bit to a
             // side when it can't go straight, so it follows coasts and rivers. The side that worked last is tried first.
             if (!CanSlide(active_entity)) return false;
