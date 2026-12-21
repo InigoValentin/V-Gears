@@ -339,7 +339,12 @@ void ScriptManager::RunEntityScripts(const size_t entity){
         current_script_id_.entity = script_entity_[entity].name;
         current_script_id_.function = script_entity_[entity].queue[index].function;
         bool yielded = false;
-        if (script_entity_[entity].queue[index].wait) CountDownWait(entity, index);
+        if (script_entity_[entity].queue[index].wait){
+            CountDownWait(entity, index);
+            // A loop that waits a frame doesn't keep the scripts behind it from running (a model that keeps its
+            // default animation in a loop kept the talk script of the same entity from ever running).
+            yielded = script_entity_[entity].queue[index].frame_wait;
+        }
         else if (script_entity_[entity].queue[index].yield) yielded = ResumeScript(entity, index);
         else yielded = StartScript(entity, index);
         if (!yielded && !SkipToWaitedScript(script_entity_[entity], index)) break;
@@ -407,6 +412,7 @@ bool ScriptManager::StartScript(const size_t entity, const size_t index){
 
 bool ScriptManager::ResumeScript(const size_t entity, const size_t index){
     LOG_TRIVIAL("[SCRIPT] Continue " + CurrentScriptDescription() + ".");
+    script_entity_[entity].queue[index].frame_wait = false;
     lua_State* thread = script_entity_[entity].queue[index].state;
     // sol.hpp bundles a compat53 shim: on LuaJIT this maps to the native 2-argument lua_resume.
     const int status = lua_resume(thread, nullptr, 0);
@@ -725,11 +731,13 @@ int ScriptManager::ScriptWait(const float seconds){
             if (entity.name != current_script_id_.entity) continue;
             if (entity.type != ENTITY) break;
             script->seconds_to_wait = 1.0f / 30.0f;
+            script->frame_wait = true;
             return -1;
         }
         return 1;
     }
     script->seconds_to_wait = seconds;
+    script->frame_wait = false;
     return -1;
 }
 

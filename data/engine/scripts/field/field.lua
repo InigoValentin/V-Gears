@@ -156,23 +156,29 @@ join_party = function(speed)
         do return end
     end
     local x, y, z = player:get_position()
+    -- All the members move at the same time, and the script goes on when the last one arrives.
+    local members = {}
     for c = 2, 3 do
         if Party[c] ~= nil then
             local character = entity_manager:get_entity_from_character_id(Party[c])
             --print("    Name: " .. character:get_name())
             if character ~= nil then
-                local cur_speed = character:get_move_auto_speed()
+                members[#members + 1] = { character = character, speed = character:get_move_auto_speed() }
                 character:set_solid(false)
                 -- Approximated speed, good enough for now.
                 -- TODO: Calculate speed based on time, as the orignal opcode.
                 character:set_move_auto_speed(speed / 16)
                 character:move_to_position(x, y)
-                character:move_sync()
-                character:set_move_auto_speed(cur_speed)
-                character:set_visible(false)
-                character:set_talkable(false)
             end
         end
+    end
+    for _, member in ipairs(members) do
+        member.character:move_sync()
+    end
+    for _, member in ipairs(members) do
+        member.character:set_move_auto_speed(member.speed)
+        member.character:set_visible(false)
+        member.character:set_talkable(false)
     end
 end
 
@@ -194,38 +200,42 @@ end
 split_party = function(ax, ay, ar, bx, by, br, speed)
     local player = entity_manager:get_player_entity()
     local x, y, z = player:get_position()
+    -- Both members come out at the same time, and the script goes on when the last one arrives.
+    local members = {}
     for c = 2, 3 do
         if Party[c] ~= nil then
             local character = entity_manager:get_entity_from_character_id(Party[c])
             if character ~= nil then
-                local cur_speed = character:get_move_auto_speed()
+                members[#members + 1] = {
+                    character = character,
+                    speed = character:get_move_auto_speed(),
+                    rotation = (c == 2) and ar or br,
+                }
                 -- Approximated speed, good enough for now.
                 -- TODO: Calculate speed based on time, as the orignal opcode.
                 character:set_move_auto_speed(speed / 16)
-                --if character:is_visible() == false then
-                    -- In theory, a member is never visible before a split, but some maps
-                    -- are wrong. In these cases, don't change position and move the entity
-                    -- from it's current position.
-                    character:set_position(x, y, z)
-                    character:set_visible(true)
-                --end
+                -- In theory, a member is never visible before a split, but some maps
+                -- are wrong. In these cases, don't change position and move the entity
+                -- from it's current position.
+                character:set_position(x, y, z)
+                character:set_visible(true)
                 character:set_solid(false)
                 if c == 2 then
                     character:move_to_position(ax, ay)
-                elseif c == 3 then
+                else
                     character:move_to_position(bx, by)
                 end
-                character:move_sync()
-                if c == 2 then
-                    character:set_rotation(ar)
-                elseif c == 3 then
-                    character:set_rotation(br)
-                end
-                character:set_move_auto_speed(cur_speed)
-                character:set_solid(true)
-                character:set_talkable(true)
             end
         end
+    end
+    for _, member in ipairs(members) do
+        member.character:move_sync()
+    end
+    for _, member in ipairs(members) do
+        member.character:set_rotation(member.rotation)
+        member.character:set_move_auto_speed(member.speed)
+        member.character:set_solid(true)
+        member.character:set_talkable(true)
     end
 end
 
