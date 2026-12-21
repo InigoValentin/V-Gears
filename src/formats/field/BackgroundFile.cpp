@@ -230,6 +230,8 @@ namespace VGears{
                 palette_tile.indexes.assign(
                   static_cast<size_t>(sprite.width) * sprite.height, 0
                 );
+                // The pixels that took an empty entry and were hidden, with the color they would have.
+                std::vector<uint32> hidden_empty(static_cast<size_t>(sprite.width) * sprite.height, 0);
                 for (uint16 y(sprite.height); y --;){
                     for (uint16 x(sprite.width); x --;){
                         size_t data_index(
@@ -276,7 +278,14 @@ namespace VGears{
                         if (
                           (index == 0 && first_color_hidden)
                           || (empty_color && first_color_hidden && bright_first_color)
-                        ) colour.a = 0;
+                        ){
+                            if (index != 0){
+                                Color shown(palette_page[0]);
+                                shown.a = (shown.r != 0 || shown.g != 0 || shown.b != 0) ? 0.5 : 1;
+                                hidden_empty[static_cast<size_t>(y) * sprite.width + x] = shown.getAsARGB();
+                            }
+                            colour.a = 0;
+                        }
                         else if (
                           colour.a
                           && (colour.r != 0 || colour.g != 0 || colour.b != 0)
@@ -294,6 +303,27 @@ namespace VGears{
                           && (std::lround(colour.r * 31.0f) == 6 || std::lround(colour.r * 31.0f) == 31)
                         ) colour.a = 0;
                         color[data_index] = colour.getAsARGB();
+                    }
+                }
+                // A hidden pixel that is alone inside the sprite is a hole of the picture, like the ones in
+                // the glow of the lamps of blin70_2, not a part that is empty: it is painted.
+                for (uint16 y(0); y < sprite.height; ++ y){
+                    for (uint16 x(0); x < sprite.width; ++ x){
+                        const uint32 restored(hidden_empty[static_cast<size_t>(y) * sprite.width + x]);
+                        if (restored == 0) continue;
+                        int visible(0);
+                        int around(0);
+                        for (int dy(-1); dy <= 1; ++ dy){
+                            for (int dx(-1); dx <= 1; ++ dx){
+                                if (dx == 0 && dy == 0) continue;
+                                const int nx(x + dx);
+                                const int ny(y + dy);
+                                if (nx < 0 || ny < 0 || nx >= sprite.width || ny >= sprite.height) continue;
+                                ++ around;
+                                if ((color[(dst_y + ny) * row_pitch + dst_x + nx] >> 24) != 0) ++ visible;
+                            }
+                        }
+                        if (around == 8 && visible == 8) color[(dst_y + y) * row_pitch + dst_x + x] = restored;
                     }
                 }
                 if (sprite.palette_page < palette->GetPages().size()){

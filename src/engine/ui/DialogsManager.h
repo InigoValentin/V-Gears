@@ -482,6 +482,15 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
         int GetCursor(const char* d_name) const;
 
         /**
+         * Checks if a dialog with a choice is open and the choice has not been made yet.
+         *
+         * The directional keys and the confirm button belong to its cursor then, not to the player.
+         *
+         * @return True if there is a choice to make.
+         */
+        bool HasOpenChoice() const;
+
+        /**
          * Checks if a dialog is closed, for the scripts that can't wait for it (see Sync).
          *
          * @param[in] d_name Dialog name.
