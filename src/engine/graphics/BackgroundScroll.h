@@ -92,6 +92,24 @@ class BackgroundScroll : public BackgroundScrollTypes{
         void SetRange(const Ogre::AxisAlignedBox& range){range_ = range;}
 
         /**
+         * Sets the diagonal the camera follows, for the fields that have one.
+         *
+         * @param[in] diagonal 0 for none, 1 for the one that goes from the first corner of the limits to the
+         * opposite one, 2 for the one that goes between the other two corners.
+         */
+        void SetDiagonal(const int diagonal){diagonal_ = diagonal;}
+
+        /**
+         * Sets the position of the view that follows an entity.
+         *
+         * It is limited, and then moved to the diagonal of the limits, if the field has one (ff7.exe, 0x6432d8, when the
+         * screen follows the player).
+         *
+         * @param[in] position The position.
+         */
+        void SetFollowPosition(const Ogre::Vector2& position);
+
+        /**
          * Limits a position, unless the scroll is free.
          *
          * @param[in] position The position.
@@ -245,6 +263,11 @@ class BackgroundScroll : public BackgroundScrollTypes{
 
         /** The limits of the view. */
         Ogre::AxisAlignedBox range_;
+
+        /**
+         * The diagonal of the limits that the view follows: 0 none, 1 or 2.
+         */
+        int diagonal_ = 0;
 
         /** The entity the view follows. */
         Entity* followed_entity_;

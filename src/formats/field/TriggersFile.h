@@ -413,6 +413,16 @@ namespace VGears{
             s16 GetCameraFocusHeight() const{return trigger_data_->camera_focus_height;}
 
             /**
+             * Retrieves how the screen is limited when it follows the player: 0 for the whole range, 1 for the diagonal
+             * from the top left to the bottom right of the range, 2 for the one from the top right to the bottom left.
+             *
+             * It is the first of the four flag bytes after the camera range (ff7.exe, 0x6432d8).
+             *
+             * @return The diagonal.
+             */
+            u8 GetCameraDiagonal() const{return trigger_data_->bg_layer1_flag;}
+
+            /**
              * Retrieves the size of the background layers 2 and 3 (counted from 0), in pixels:
              * width and height of the layer 2, then of the layer 3. They repeat with this size.
              *

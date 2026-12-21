@@ -581,6 +581,13 @@ void Background2D::SetScrollCurrentSeconds(const float seconds){
 
 float Background2D::GetScrollCurrentSeconds() const{return scroll_.CurrentSeconds();}
 
+void Background2D::SetScrollDiagonal(const int diagonal){scroll_.SetDiagonal(diagonal);}
+
+void Background2D::SetFollowScroll(const Ogre::Vector2& position){
+    scroll_.SetFollowPosition(position);
+    applyScroll();
+}
+
 void Background2D::SetScroll(const Ogre::Vector2& position){
     scroll_.SetPosition(position);
     applyScroll();
@@ -985,6 +992,7 @@ void Background2D::load(const VGears::Background2DFilePtr& background){
         }
     }
     SetRange(background->GetRange());
+    SetScrollDiagonal(background->GetScrollDiagonal());
     const Ogre::Vector3& position(background->GetPosition());
     const Ogre::Quaternion& orientation(background->GetOrientation());
     const Ogre::Radian& fov(background->GetFov());

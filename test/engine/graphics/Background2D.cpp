@@ -107,6 +107,40 @@ BOOST_AUTO_TEST_CASE(TestBackgroundScrollLimits){
     BOOST_CHECK(scroll.Position() == Ogre::Vector2(10, 0));
 }
 
+BOOST_AUTO_TEST_CASE(TestBackgroundScrollFollowsADiagonal){
+    BackgroundScroll scroll([](const ScriptId&){});
+    scroll.SetRange(Limits());
+    // Without a diagonal the position is only limited.
+    scroll.SetFollowPosition({5, -15});
+    BOOST_CHECK(scroll.Position() == Ogre::Vector2(5, -15));
+    // The diagonal from the maximum corner (10, 20) to the minimum one (-10, -20): the points of it are (x, 2x).
+    scroll.SetDiagonal(1);
+    scroll.SetFollowPosition({5, -15});
+    BOOST_CHECK_CLOSE(scroll.Position().x, -5.0f, 0.001f);
+    BOOST_CHECK_CLOSE(scroll.Position().y, -10.0f, 0.001f);
+    // A point of the diagonal stays where it is, and the ends are reached.
+    scroll.SetFollowPosition({5, 10});
+    BOOST_CHECK_CLOSE(scroll.Position().x, 5.0f, 0.001f);
+    BOOST_CHECK_CLOSE(scroll.Position().y, 10.0f, 0.001f);
+    scroll.SetFollowPosition({100, 100});
+    BOOST_CHECK(scroll.Position() == Ogre::Vector2(10, 20));
+    // The other diagonal goes from (-10, 20) to (10, -20).
+    scroll.SetDiagonal(2);
+    scroll.SetFollowPosition({0, 0});
+    BOOST_CHECK_CLOSE(scroll.Position().x, 0.0f, 0.001f);
+    BOOST_CHECK_SMALL(scroll.Position().y, 0.001f);
+    scroll.SetFollowPosition({-10, 20});
+    BOOST_CHECK(scroll.Position() == Ogre::Vector2(-10, 20));
+    // The scripted positions are not constrained, only the ones that follow.
+    scroll.SetPosition({5, -15});
+    BOOST_CHECK(scroll.Position() == Ogre::Vector2(5, -15));
+    // Clearing the scroll forgets the diagonal.
+    scroll.Clear();
+    scroll.SetRange(Limits());
+    scroll.SetFollowPosition({5, -15});
+    BOOST_CHECK(scroll.Position() == Ogre::Vector2(5, -15));
+}
+
 BOOST_AUTO_TEST_CASE(TestBackgroundScrollToAnEntity){
     std::vector<std::string> resumed;
     BackgroundScroll scroll([&resumed](const ScriptId& script){resumed.push_back(script.entity);});
