@@ -161,8 +161,11 @@ namespace VGears{
          * - 71: The movies that are followed by a change of map are marked in the scripts, to fade out while they end.
          * - 72: The first layer of the backgrounds doesn't have animation groups (a tile of the corner of some fields
          *   blinked).
+         * - 73: The first layer of the backgrounds hides the pure yellow that fills what it leaves empty, as it did with a
+         *   green one (yellow noise showed in the gaps of some fields).
+         * - 74: The backgrounds have the height over the followed entity of the point the screen scrolls to.
          */
-        const int DATA_VERSION = 72;
+        const int DATA_VERSION = 74;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

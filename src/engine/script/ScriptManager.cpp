@@ -341,9 +341,11 @@ void ScriptManager::RunEntityScripts(const size_t entity){
         bool yielded = false;
         if (script_entity_[entity].queue[index].wait){
             CountDownWait(entity, index);
-            // A loop that waits a frame doesn't keep the scripts behind it from running (a model that keeps its
-            // default animation in a loop kept the talk script of the same entity from ever running).
-            yielded = script_entity_[entity].queue[index].frame_wait;
+            // A loop that waits a frame, or a time, doesn't keep the scripts behind it from running (a model that
+            // keeps its default animation in a loop kept the talk script of the same entity from ever running, and
+            // a merchant that stands still in a loop of two seconds made each step of its talk take two seconds).
+            yielded = script_entity_[entity].queue[index].frame_wait
+              || script_entity_[entity].queue[index].seconds_to_wait > 0;
         }
         else if (script_entity_[entity].queue[index].yield) yielded = ResumeScript(entity, index);
         else yielded = StartScript(entity, index);
