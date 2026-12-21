@@ -768,6 +768,8 @@ Characters.add_exp = function(id, exp)
     local character = Characters[id]
     local definition = Game.Characters[id]
     if character == nil or definition == nil or definition.curves == nil then return 0 end
+    -- The characters of the flashbacks have curves that the growth data doesn't have: they don't level up.
+    if Game.Growth.curves[definition.curves.str] == nil then return 0 end
     character.exp = math.min(Characters.MAX_EXP, (character.exp or 0) + exp)
     local first_level = character.level
     while character.level < Characters.MAX_LEVEL

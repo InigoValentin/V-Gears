@@ -279,6 +279,50 @@ void KernelDataInstaller::WriteTransformations(std::ostream& file){
       << "Game.TransformationAi = \"" << std::hex << std::setfill('0');
     for (const int byte : code) file << std::setw(2) << byte;
     file << std::dec << "\"\n";
+
+    // The scripts of all the characters that have them: the ones that fight by themselves (Sephiroth in the flashbacks)
+    // run the init (0) and main (1) ones like the enemies.
+    file << "-- AI scripts of the characters, from the kernel, by character: init and main.\n"
+      << "Game.CharacterAi = {\n";
+    for (int character = 0; character < CHARACTER_COUNT; character ++){
+        const int block = blocks[character];
+        if (block == 0xFFFF) continue;
+        int block_end = static_cast<int>(data.GetFileSize()) - AI_OFFSET;
+        for (const int other : blocks){
+            if (other != 0xFFFF && other > block) block_end = std::min(block_end, other);
+        }
+        std::vector<int> starts;
+        for (int slot = 0; slot < 16; slot ++){
+            data.SetOffset(AI_OFFSET + block + slot * 2);
+            starts.push_back(data.readU16LE());
+        }
+        const char* const names[] = {"init", "main"};
+        file << "    [" << character << "] = {";
+        for (int slot = 0; slot < 2; slot ++){
+            if (starts[slot] == 0xFFFF) continue;
+            int script_end = block_end - block;
+            for (const int other : starts){
+                if (other != 0xFFFF && other > starts[slot]) script_end = std::min(script_end, other);
+            }
+            std::vector<int> script_code;
+            data.SetOffset(AI_OFFSET + block + starts[slot]);
+            for (int i = starts[slot]; i < script_end; i ++) script_code.push_back(data.readU8());
+            // The scripts end with the padding, and the last block of the data goes on with other data after it.
+            for (size_t i = 0; i + 4 <= script_code.size(); i ++){
+                if (script_code[i] == 0xFF && script_code[i + 1] == 0xFF && script_code[i + 2] == 0xFF
+                  && script_code[i + 3] == 0xFF){
+                    script_code.resize(i);
+                    break;
+                }
+            }
+            while (!script_code.empty() && script_code.back() == 0xFF) script_code.pop_back();
+            file << names[slot] << " = \"" << std::hex << std::setfill('0');
+            for (const int byte : script_code) file << std::setw(2) << byte;
+            file << std::dec << "\", ";
+        }
+        file << "},\n";
+    }
+    file << "}\n";
 }
 
 void KernelDataInstaller::WriteSlots(std::ostream& file){

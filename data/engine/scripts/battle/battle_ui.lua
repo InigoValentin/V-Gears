@@ -2039,6 +2039,7 @@ UiContainer.BattleUi = {
 
     --- Checks if a combatant acts on its own because of its statuses (berserk or confusion).
     acts_by_itself = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY and self:is_ai_member(index) then return true end
         if side == Battle.TargetGroup.PARTY and self.party[index] ~= nil and self.party[index].form ~= nil then return true end
         return self:has_status(side, index, BattleStatus.BERSERK) or self:has_status(side, index, BattleStatus.CONFUSION)
     end,
@@ -2128,6 +2129,10 @@ UiContainer.BattleUi = {
     -- confused one attacks or casts a random spell (half of the times each, if it can cast any), at the side opposite
     -- to the usual one. Berserk goes first.
     queue_auto_action = function(self, side, index)
+        if side == Battle.TargetGroup.PARTY and self:is_ai_member(index) then
+            self:queue_ai_member_action(index)
+            return
+        end
         if side == Battle.TargetGroup.PARTY and self.party[index].form ~= nil then
             self:queue_form_action(index)
             return
@@ -2583,6 +2588,10 @@ UiContainer.BattleUi = {
     ai_action = function(self, owner, kind, id)
         local side, index = self:ai_combatant_of(owner)
         if side == nil then do return end end
+        if side == Battle.TargetGroup.PARTY then
+            self:ai_member_action(index, kind, id)
+            do return end
+        end
         if kind == BattleAI.ACTION.RUN_SCRIPT then
             self:ai_run(owner, id)
             do return end
@@ -4203,6 +4212,90 @@ UiContainer.BattleUi = {
             entity:set_animation_speed(BattleAnimations.SPEED)
             entity:play_animation(name)
         end
+    end,
+
+    --- Character that fights by itself, following the AI script of the kernel: Sephiroth in the flashbacks.
+    AI_CHARACTER = 10,
+
+    --- Checks if a member of the party fights by itself, following its AI script.
+    is_ai_member = function(self, index)
+        local member = self.party[index]
+        return member ~= nil and member.character == self.AI_CHARACTER and Game.CharacterAi ~= nil
+          and Game.CharacterAi[member.character] ~= nil and Game.CharacterAi[member.character].main ~= nil
+    end,
+
+    --- Runs a script of the AI of a member of the party.
+    run_member_ai = function(self, index, which)
+        local code = (Game.CharacterAi[self.party[index].character][which] or ""):gsub("%x%x", function(byte) return string.char(tonumber(byte, 16)) end)
+        if code == "" then return end
+        local owner = self:ai_actor_of(Battle.TargetGroup.PARTY, index)
+        -- The same as the scripts of the enemies: they start with no targets, and see the lists of who is alive and
+        -- dead as they were when they started.
+        local previous_targets, previous_lists = self.ai_targets, self.ai_lists
+        self.ai_targets = 0
+        self.ai_lists = nil
+        local lists = {}
+        for _, address in ipairs({0x2080, 0x2090, 0x20A0, 0x20B0}) do lists[address] = self:ai_read_global(owner, address) end
+        self.ai_lists = lists
+        BattleAI.run_safe(code, owner, self:get_ai_host())
+        self.ai_lists = previous_lists
+        self.ai_targets = previous_targets
+    end,
+
+    --- Types of the actions that the AI scripts of the characters request.
+    MEMBER_ACTION = {ATTACK = 1, MAGIC = 2},
+
+    --- Handles an action requested by the script of a member of the party: an attack, or a spell by its attack number.
+    ai_member_action = function(self, index, kind, id)
+        local mask = math.floor(self.ai_targets or 0)
+        local group, list = nil, {}
+        for actor = 0, 31 do
+            if math.floor(mask / 2 ^ actor) % 2 == 1 then
+                local target_side, target_index = self:ai_combatant_of(actor)
+                if target_side ~= nil and (group == nil or group == target_side) then
+                    group = target_side
+                    table.insert(list, target_index)
+                end
+            end
+        end
+        if group == nil then do return end end
+        local action = {actor = index, actor_side = Battle.TargetGroup.PARTY, automatic = true}
+        if kind == self.MEMBER_ACTION.ATTACK then
+            action.type, action.command = Battle.ActionType.COMMAND, 1
+        elseif kind == self.MEMBER_ACTION.MAGIC then
+            action.type, action.command, action.attack_id = Battle.ActionType.ATTACK, 2, id
+            local attack = self:get_attack_data(id)
+            -- The spells that hit everybody hit all the ones that can be hit of the side.
+            if attack ~= nil and attack.target ~= nil and attack.target.default_multiple == 1 and attack.target.toggle_multiple ~= 1 then
+                local members = group == Battle.TargetGroup.PARTY and self.party or self.enemies
+                list = {}
+                for i = 1, #members do
+                    if members[i].dead == false and self:is_targetable(group, i) then table.insert(list, i) end
+                end
+                action.target_type = Battle.TargetType.GROUP
+            end
+        else
+            do return end
+        end
+        if #list == 0 then do return end end
+        action.target_group, action.target_list = group, list
+        if action.target_type == nil then
+            action.target_type = #list == 1 and Battle.TargetType.SINGLE or Battle.TargetType.GROUP
+        end
+        if action.target_type == Battle.TargetType.SINGLE then action.target_index = list[1] end
+        table.insert(self.action_queue, action)
+    end,
+
+    --- Queues the action that the AI script of a member of the party chooses.
+    queue_ai_member_action = function(self, index)
+        local member = self.party[index]
+        if not member.ai_started then
+            member.ai_started = true
+            self:run_member_ai(index, "init")
+        end
+        local before = #self.action_queue
+        self:run_member_ai(index, "main")
+        if #self.action_queue > before then member.acting = true end
     end,
 
     --- Runs the AI script of a transformed member.
