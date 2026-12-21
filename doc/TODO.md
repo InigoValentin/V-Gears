@@ -582,7 +582,9 @@ them. All formations were played with their real AI scripts in a simulation outs
 (`TutorialConverter`), and `tutorial()` in `menu/tutorial.lua` opens the main menu and plays the steps with
 `script:press_button`, while the keys of the player are blocked. Tested only outside the game (unit tests); the waits
 (20 frames per key, 80 per text, 60 per window move) and the size of the text window are guesses from ff7.exe
-(0x70e4ee), and the field models/files have to be installed again. Not tried in the game.
+(0x70e4ee), and the field models/files have to be installed again. Tried in the game on 2026-12-21: the texts are over
+the menu, the cursor moves and the menus open. The save tutorial doesn't work as in the original, because the save menu
+of V-Gears is different from the one the steps were made for (the presses that move through the slots don't match).
 
 ## Field: ending credits
 

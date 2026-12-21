@@ -86,6 +86,7 @@ struct MessageData{
       cursor(NULL),
       state(MS_CLOSED),
       clickable(true),
+      shown_at(false),
       show_window(true),
       show_cursor(false),
       auto_close(false),
@@ -162,6 +163,12 @@ struct MessageData{
      * Indicates if the text is 'clickable', i.e., if it requieres a keypress to advance.
      */
     bool clickable;
+
+    /**
+     * Indicates if the window was opened by show_text_at, that makes it unclickable and not
+     * closeable: it is an ordinary window again when it closes.
+     */
+    bool shown_at;
 
     /**
      * Indicates if the dialog window is shown.
