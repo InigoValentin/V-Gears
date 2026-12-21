@@ -472,6 +472,9 @@ void Entity::ScriptMoveToEntity(Entity* entity){
 }
 
 int Entity::ScriptMoveSync(){
+    // A move that has already ended is not waited for: it would never wake the script up (two entities
+    // that move together are waited for one after the other).
+    if (!scripted_move_) return 1;
     ScriptId script = ScriptManager::getSingleton().GetCurrentScriptId();
     sync_.push_back(script);
     LOG_TRIVIAL(
