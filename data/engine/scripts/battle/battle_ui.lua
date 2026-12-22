@@ -3026,7 +3026,7 @@ UiContainer.BattleUi = {
     --
     -- @return False if it can't be paid anymore.
     spend_all = function(self, action, attack)
-        if action.target_type ~= Battle.TargetType.GROUP or action.is_counter or action.sneak_attack then return true end
+        if action.target_type ~= Battle.TargetType.GROUP or action.is_counter or action.sneak_attack or action.ai_member then return true end
         -- Actions that always hit all the targets. The spells that All can widen have the "default multiple" flag
         -- too, together with the "toggle multiple" one.
         local natural = attack.target.default_multiple == 1
@@ -4262,7 +4262,8 @@ UiContainer.BattleUi = {
             end
         end
         if group == nil then do return end end
-        local action = {actor = index, actor_side = Battle.TargetGroup.PARTY, automatic = true}
+        -- The spells of the script hit all the targets it aims at, with no All materia to pay.
+        local action = {actor = index, actor_side = Battle.TargetGroup.PARTY, automatic = true, ai_member = true}
         if kind == self.MEMBER_ACTION.ATTACK then
             action.type, action.command = Battle.ActionType.COMMAND, 1
         elseif kind == self.MEMBER_ACTION.MAGIC then
@@ -6598,6 +6599,8 @@ UiContainer.BattleUi = {
                 Inventory.remove_item(action.throw_item, 1)
             elseif action.attack_id ~= nil and not action.mimed and not action.slot then
                 local cost = self:get_spell_cost(attack.mp, action.links)
+                -- The scripts of the characters never check or spend MP.
+                if action.ai_member then cost = 0 end
                 local can_pay = stats.mp.current >= cost
                 -- Quadra Magic casts the spell four times with half of its power, for the MP of one cast, a
                 -- number of times per battle. TODO: Unverified: the targets of each cast.
