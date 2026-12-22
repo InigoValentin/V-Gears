@@ -107,6 +107,12 @@ namespace VGears{
         Ogre::Real depth_scale;
         ReadAttribute(node, "depth_scale", depth_scale, Ogre::Real(1));
         dest->SetDepthScale(depth_scale);
+        Ogre::Real focus_height;
+        ReadAttribute(node, "focus_height", focus_height, Ogre::Real(0));
+        dest->SetFocusHeight(focus_height);
+        int scroll_diagonal;
+        ReadAttribute(node, "scroll_diagonal", scroll_diagonal, 0);
+        dest->SetScrollDiagonal(scroll_diagonal);
         // How the layers 2 and 3 move: X and Y of the layer 2, then of the layer 3.
         Ogre::Vector4 layer_values;
         ReadAttribute(node, "layer_size", layer_values, Ogre::Vector4::ZERO);

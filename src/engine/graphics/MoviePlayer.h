@@ -65,6 +65,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void ScriptSet(const char* name, const float field_scale);
 
         /**
+         * Sets the disk of the game, like the DSKCG opcode. A few movies are different in each disk, and the
+         * original plays the one of the disk that is inserted: the movies that are chosen from now on are the
+         * versions of this disk, if the installation has them (the folder of the movie with "_disc" and the number
+         * after the name, "gold6_disc2"), or the only one that there is.
+         *
+         * @param[in] disk Number of the disk (1 to 3).
+         */
+        void ScriptSetDisk(const int disk);
+
+        /**
          * Starts the chosen movie, like the MOVIE opcode. The script that starts it waits until
          * the movie ends. The other scripts go on while it's played.
          *
@@ -83,6 +93,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
          * @param[in] lock True to lock the movies.
          */
         void ScriptSetLock(const bool lock);
+
+        /**
+         * Asks for the screen to fade to black while the next movie ends, so the movie finishes
+         * with the screen black. The scripts ask for it when the next thing after the movie is a
+         * change of map, which would fade out after the movie. It only counts for the next movie.
+         *
+         * @param[in] fade True to fade.
+         */
+        void ScriptSetFadeAtEnd(const bool fade);
+
 
         /**
          * Retrieves the frame being shown, like the MVIEF opcode.
@@ -219,6 +239,16 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         void WriteQuad();
 
         /**
+         * Writes the two black bars that cover the part of the field that the movie leaves free.
+         */
+        void WriteBars();
+
+        /**
+         * Draws the bars, before the movie.
+         */
+        void DrawBars();
+
+        /**
          * The scripts that wait for the end of the movie.
          */
         std::vector<ScriptId> waiting_;
@@ -239,9 +269,34 @@ class MoviePlayer : public Ogre::RenderQueueListener{
         std::string name_;
 
         /**
+         * Disk of the game, to choose the version of the movies that differ between disks.
+         */
+        int disk_ = 1;
+
+        /**
          * Frame in the texture, or -1.
          */
         int loaded_frame_ = -1;
+
+        /**
+         * The next movie has to end with the screen black.
+         */
+        bool fade_at_end_ = false;
+
+        /**
+         * The movie that plays has to fade out before it ends, and it has not started to.
+         */
+        bool fade_pending_ = false;
+
+        /**
+         * Number of frames of the movie that plays.
+         */
+        int movie_frames_ = 0;
+
+        /**
+         * Frames per second of the movie that plays.
+         */
+        float movie_fps_ = 15;
 
         /**
          * Scene manager.
@@ -272,4 +327,19 @@ class MoviePlayer : public Ogre::RenderQueueListener{
          * Vertex buffer of the quad.
          */
         Ogre::HardwareVertexBufferSharedPtr vertex_buffer_;
+
+        /**
+         * Material of the black bars above and below the movie.
+         */
+        Ogre::MaterialPtr bars_material_;
+
+        /**
+         * Render operation of the bars.
+         */
+        Ogre::RenderOperation bars_op_;
+
+        /**
+         * Vertex buffer of the bars.
+         */
+        Ogre::HardwareVertexBufferSharedPtr bars_buffer_;
 };

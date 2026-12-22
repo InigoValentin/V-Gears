@@ -38,6 +38,7 @@ save_game = function(slot, force)
     savemap_manager:set_party(Party[1] or -1, Party[2] or -1, Party[3] or -1)
     -- The leader of the field is not always the first member of the party.
     savemap_manager:set_setting("field_leader", Party.get_leader() or -1)
+    savemap_manager:set_setting("disk", Disk)
     for i = 1, MAX_INVENTORY_SLOTS do
         if Inventory[i] ~= nil then
             savemap_manager:set_item(i - 1, Inventory[i].item, Inventory[i].quantity)
@@ -135,7 +136,10 @@ local function load_characters(slot)
             character.char_id = savemap_manager:get_slot_character_char_id(slot, c)
             character.name = savemap_manager:get_slot_character_name(slot, c)
             character.level = savemap_manager:get_slot_character_level(slot, c)
-            character.enabled = savemap_manager:is_slot_character_enabled(slot, c)
+            -- A slot that still holds a guest of the flashbacks isn't in the PHS: games saved
+            -- before had Cait Sith and Vincent enabled after the flashback.
+            character.enabled = character.char_id ~= 9 and character.char_id ~= 10
+              and savemap_manager:is_slot_character_enabled(slot, c)
             character.locked = savemap_manager:is_slot_character_locked(slot, c)
             character.kills = savemap_manager:get_slot_character_kills(slot, c)
             character.back_row = savemap_manager:is_slot_character_back_row(slot, c)
@@ -244,6 +248,8 @@ load_game = function(slot)
         local leader = savemap_manager:get_slot_setting(slot, "field_leader")
         if leader >= 0 then Party.leader = leader end
     end
+    -- The disk that the game was in, for the videos. The games saved before it was saved are in the first one.
+    set_disk(savemap_manager:is_slot_setting_set(slot, "disk") and savemap_manager:get_slot_setting(slot, "disk") or 1)
     -- The battles and dialogs read the party from the text manager.
     export_party_members()
     -- The inventory and the materia are 1-based in the game, and 0-based in the savemap.
@@ -289,7 +295,9 @@ load_game = function(slot)
         end
     end
     for id = 0, MAX_KEY_SLOTS do
-        Inventory.key[id] = savemap_manager:get_slot_key_item(slot, key_item_slot(id))
+        -- The banks, already loaded, hold the key items: the saved ones are only added to them
+        -- (the savegames made before the key items were bits had them here).
+        if savemap_manager:get_slot_key_item(slot, key_item_slot(id)) then Inventory.key[id] = true end
     end
     load_characters(slot)
     export_character_names()
@@ -304,6 +312,7 @@ load_game = function(slot)
     end
 
     console("camera_free false")
+    System["MapChanger"].leaving = false -- a game that is loaded is not a field that goes away
     load_field_map_request(savemap_manager:get_slot_location_field(slot), "")
     System["MapChanger"].location_name = savemap_manager:get_slot_location_name(slot)
     System["MapChanger"].current_map_name = savemap_manager:get_slot_location_field(slot)
@@ -321,6 +330,15 @@ load_game = function(slot)
     player = entity_manager:get_player_entity()
     --local player = entity_manager:get_entity("Cloud")
     if player ~= nil then
+        -- The scripts the field started when it was loaded (the player climbing in, walking from the
+        -- entrance) are for a player that comes from another field: they would take it away from the
+        -- place where the game was saved as soon as it moves.
+        script:stop_entity_scripts(player:get_name())
+        player:stop_movement()
+        player:set_default_animation("Idle")
+        player:play_animation_keep("Idle")
+        entity_manager:player_lock(false)
+        menu_lock(false)
         player:set_position(savemap_manager:get_slot_location_x(slot), savemap_manager:get_slot_location_y(slot), savemap_manager:get_slot_location_z(slot))
         player:set_move_triangle_id(savemap_manager:get_slot_location_triangle(slot))
         player:set_rotation(savemap_manager:get_slot_location_angle(slot))

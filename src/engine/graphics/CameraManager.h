@@ -124,9 +124,12 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
          * @param[in] position Camera coordinates.
          * @param[in] orientation Camera rotation.
          * @param[in] fov Vertical field of view.
+         * @param[in] offset Offset of the centre of the projection, in pixels of the 320x240 screen
+         * of the original game (the scroll of the field is the same, in the opposite direction in x).
          */
         void SetMovieCamera(
-          const Ogre::Vector3& position, const Ogre::Quaternion& orientation, const Ogre::Radian& fov
+          const Ogre::Vector3& position, const Ogre::Quaternion& orientation, const Ogre::Radian& fov,
+          const Ogre::Vector2& offset = Ogre::Vector2::ZERO
         );
 
         /**
@@ -169,6 +172,13 @@ class CameraManager : public Manager, public Ogre::Singleton<CameraManager>{
          * @return The camera current position, relative to absolute origin.
          */
         const Ogre::Vector2& Get2DScroll() const;
+
+        /**
+         * Moves the frustum of the camera to show the background scrolled to a position.
+         *
+         * @param[in] position Scroll, in pixels of the viewport.
+         */
+        void ApplyScroll(const Ogre::Vector2& position);
 
         /**
          * Calculates the position of a point in screen.

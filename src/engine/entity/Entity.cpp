@@ -257,6 +257,7 @@ const Ogre::String& Entity::GetName() const{return name_;}
 void Entity::SetPosition(const Ogre::Vector3& position){scene_node_->setPosition(position);}
 
 void Entity::ScriptSetPosition(const float x, const float y, const float z){
+    script_triangle_ = -1;
     SetPosition(Ogre::Vector3(x, y, z));
 
     // The position doesn't change if the entity is visible, solid or talkable: the scripts hide an
@@ -266,6 +267,11 @@ void Entity::ScriptSetPosition(const float x, const float y, const float z){
     // If set from a script:
     // Reset walkmesh triangle to reattach entity to walkmesh again if needed.
     move_triangle_id_ = -1;
+}
+
+void Entity::ScriptSetPosition(const float x, const float y, const float z, const int triangle){
+    ScriptSetPosition(x, y, z);
+    script_triangle_ = triangle;
 }
 
 void Entity::ScriptSetPositionXY(const float x, const float y){
@@ -417,6 +423,10 @@ void Entity::SetMoveTriangleId(const int triangle){move_triangle_id_ = triangle;
 
 int Entity::GetMoveTriangleId() const{return move_triangle_id_;}
 
+int Entity::ScriptGetMoveTriangleId() const{return script_triangle_ >= 0 ? script_triangle_ : move_triangle_id_;}
+
+void Entity::ClearScriptTriangle(){script_triangle_ = -1;}
+
 void Entity::SetMoveAutoRotation(const bool rotate){move_auto_rotation_ = rotate;}
 
 bool Entity::GetMoveAutoRotation() const{return move_auto_rotation_ && !direction_fixed_;}
@@ -437,6 +447,7 @@ const Ogre::String& Entity::GetMoveAnimationWalkName() const{return move_animati
 const Ogre::String& Entity::GetMoveAnimationRunName() const{return move_animation_run_;}
 
 void Entity::ScriptMoveToPosition(const float x, const float y){
+    script_triangle_ = -1;
     direction_fixed_ = false;
     state_ = Entity::WALKMESH;
     move_position_ = Ogre::Vector3(x, y, 0);
@@ -450,6 +461,7 @@ void Entity::ScriptMoveToPosition(const float x, const float y){
 }
 
 void Entity::ScriptMoveToEntity(Entity* entity){
+    script_triangle_ = -1;
     direction_fixed_ = false;
     state_ = Entity::WALKMESH;
     move_position_ = entity->GetPosition();
@@ -460,6 +472,9 @@ void Entity::ScriptMoveToEntity(Entity* entity){
 }
 
 int Entity::ScriptMoveSync(){
+    // A move that has already ended is not waited for: it would never wake the script up (two entities
+    // that move together are waited for one after the other).
+    if (!scripted_move_) return 1;
     ScriptId script = ScriptManager::getSingleton().GetCurrentScriptId();
     sync_.push_back(script);
     LOG_TRIVIAL(
@@ -467,6 +482,16 @@ int Entity::ScriptMoveSync(){
       + script.function + "' in script entity '" + script.entity + "'."
     );
     return -1;
+}
+
+void Entity::ScriptStopMovement(){
+    state_ = Entity::NONE;
+    move_entity_ = nullptr;
+    move_stop_distance_ = 0;
+    scripted_move_ = false;
+    // A linear movement (a ladder) turns the automatic animation off.
+    animation_auto_play_ = true;
+    sync_.clear();
 }
 
 void Entity::UnsetMove(){
@@ -510,6 +535,8 @@ void Entity::SetLinear(
     linear_start_ = GetPosition();
     linear_end_ = end;
     linear_dest_triangle_ = dest_triangle;
+    linear_start_triangle_ = move_triangle_id_;
+    script_triangle_ = -1;
     // Linear animation.
     animation_auto_play_ = false;
     PlayAnimation(animation, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
@@ -517,9 +544,15 @@ void Entity::SetLinear(
     move_triangle_id_ = -1;
 }
 
-void Entity::UnsetLinear(){
+void Entity::UnsetLinear(const bool at_start){
     state_ = Entity::NONE;
-    move_triangle_id_ = linear_dest_triangle_; // Set for NPCs. Playable can end up in two places.
+    // Set for NPCs. Playable can end up in two places. A ladder that was climbed back to its start
+    // leaves the entity where it was: the scripts tell the two ends apart by the triangle.
+    const int triangle = (at_start && linear_start_triangle_ >= 0)
+      ? linear_start_triangle_ : linear_dest_triangle_;
+    move_triangle_id_ = triangle;
+    script_triangle_ = triangle;
+    linear_arrived_ = true;
     animation_auto_play_ = true;
     PlayAnimation(animation_default_, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, 0, -1);
     for (size_t i = 0; i < sync_.size(); ++ i)
@@ -534,6 +567,12 @@ const Ogre::Vector3& Entity::GetLinearStart() const{return linear_start_;}
 const Ogre::Vector3& Entity::GetLinearEnd() const{return linear_end_;}
 
 const int Entity::GetLinearDestTriangle() const{return linear_dest_triangle_;}
+
+bool Entity::ConsumeLinearArrival(){
+    const bool arrived = linear_arrived_;
+    linear_arrived_ = false;
+    return arrived;
+}
 
 void Entity::ScriptJumpToPosition(
   const float x, const float y, const float z, const float seconds, const int dest_triangle
@@ -710,6 +749,13 @@ void Entity::SetTurn(
     turn_type_ = turn_type;
     turn_seconds_ = seconds;
     turn_current_seconds_ = 0;
+    turn_held_frames_ = (seconds > 0.0f) ? 2 : 0;
+}
+
+bool Entity::HoldTurnFrame(){
+    if (turn_held_frames_ == 0) return false;
+    -- turn_held_frames_;
+    return true;
 }
 
 void Entity::UnsetTurn(){
@@ -799,6 +845,21 @@ void Entity::ScriptPlayAnimationStop(const char* name, const float start, const 
 }
 
 float Entity::GetAnimationLength(const Ogre::String& animation) const{return 0.0f;}
+
+float Entity::GetAnimationTime() const{return 0.0f;}
+
+void Entity::ScriptPlayAnimationKeep(const char* animation){
+    const Ogre::String name(animation);
+    // This is DFANM, which starts nothing in the original: an animation that a script requested goes on
+    // until it ends (a script that repeats DFANM in a loop, as the one that keeps a model in its default
+    // animation does, cut them short and left the scripts that waited for them waiting for ever), and
+    // one that is already shown is not started again. It is an animation of the model, not a requested
+    // one, so nothing waits for it to end.
+    if (animation_state_ == REQUESTED_ANIMATION && animation_play_type_ == PLAY_DEFAULT) return;
+    if (animation_state_ == AUTO_ANIMATION && animation_current_name_ == name) return;
+    const float start = (animation_current_name_ == name) ? GetAnimationTime() : 0.0f;
+    PlayAnimation(name, Entity::AUTO_ANIMATION, Entity::PLAY_LOOPED, start, -1);
+}
 
 unsigned int Entity::GetAnimationCount() const{return 0;}
 

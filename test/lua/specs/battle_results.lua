@@ -12,6 +12,8 @@ local function new_screen()
             set_colour = function(self, r, g, b) self.colour = {r, g, b} end,
             set_image = function(self, image) self.image = image end,
             set_width = function(self, width) self.width = width end,
+            set_height = function(self, height) self.height = height end,
+            set_y = function(self, percent, y) self.y = y end,
             set_x = function(self, percent, x) self.x = x end,
             play_animation_stop = function() end,
             animation_sync = function() end,
@@ -101,6 +103,10 @@ test("confirming while counting ends it, and the popups of each row come one by 
     confirm()
     eq(widget("Row1.Popup.Text").text, "Fire level up!")
     eq(widget("Row1.Popup.Icon").image, "icons/materia_2.png")
+    -- The icon and the stars are in a second line, under the text, that has a taller window.
+    eq(widget("Row1.Popup").height, 46)
+    eq(widget("Row1.Popup.Icon").y, 25)
+    eq(widget("Row1.Popup.Stars").y, 25)
     eq(widget("Row1.Popup.Stars.Star2").image, "icons/materia_star_2.png")
     eq(widget("Row1.Popup.Stars.Star3").image, "icons/materia_star_empty_2.png")
     eq(widget("Row1.Popup.Stars.Star5").visible, false)
@@ -138,4 +144,60 @@ test("a materia gains a level when its AP reach the next one", function()
     eq(ui:materia_level({0, 100, 300}, 299), 2)
     eq(ui:materia_level({0, 100, 300}, 300), 3)
     eq(ui:escape_text("HP<->MP"), "HP&lt;-&gt;MP")
+end)
+
+test("a materia that gets mastered leaves a new one without AP in the inventory, a one level materia doesn't", function()
+    local env = sandbox({"core/config.lua", "core/data.lua", "core/character_effects.lua", "battle/battle.lua",
+        "battle/battle_formulas.lua", "battle/battle_ui.lua"})
+    local ui = env.UiContainer.BattleUi
+    env.Game.Materia[900] = {name = "Grows", type = 2, levels_ap = {0, 100, 300}}
+    env.Game.Materia[901] = {name = "Single", type = 2, levels_ap = {0}}
+    ui.collect_spoils = function() return {gil = 0, exp = 0, ap = 50, items = {}} end
+    ui.has_status = function() return false end
+    ui.update_limit_levels = function() end
+    ui.party = {{character = 0, dead = false}}
+    env.Game.Items[1] = {growth = 1}
+    local char = {name = "Cloud", level = 1, exp = 0, weapon = {id = 1, materia = {
+        [0] = {id = 900, ap = 250}, [1] = {id = 900, ap = 300}, [2] = {id = 901, ap = 0}, [3] = {id = 900, ap = 0}}}}
+    env.Characters[0] = char
+    env.Characters.add_exp = function() return 0 end
+    env.Characters.recalculate_stats = function() end
+    env.IFMEMBQ = function() return false end
+    env.Inventory = {add_money = function() end, add_item = function() end, money = 0}
+    local added = {}
+    env.Materia = {add = function(id, ap) table.insert(added, {id, ap}) end}
+    ui:apply_rewards()
+    -- Only the first one is mastered now: the second was already, the third has one level, the fourth is at 50 AP.
+    eq(#added, 1)
+    eq(added[1][1], 900)
+    eq(added[1][2], 0)
+end)
+
+test("the growth rate of the weapon and the armor multiplies the AP of its materia", function()
+    local env = sandbox({"core/config.lua", "core/data.lua", "core/character_effects.lua", "battle/battle.lua",
+        "battle/battle_formulas.lua", "battle/battle_ui.lua"})
+    local ui = env.UiContainer.BattleUi
+    env.Game.Materia[900] = {name = "Grows", type = 2, levels_ap = {0, 1000, 3000}}
+    env.Game.Items[1] = {growth = 0}
+    env.Game.Items[2] = {growth = 2}
+    env.Game.Items[3] = {growth = 3}
+    env.Game.Items[4] = {growth = 1}
+    ui.collect_spoils = function() return {gil = 0, exp = 0, ap = 10, items = {}} end
+    ui.has_status = function() return false end
+    ui.update_limit_levels = function() end
+    ui.party = {{character = 0, dead = false}, {character = 1, dead = false}}
+    local function equip(id) return {id = id, materia = {[0] = {id = 900, ap = 0}, [1] = {id = env.Materia.ENEMY_SKILL_ID, ap = 0}}} end
+    env.Characters[0] = {name = "Cloud", level = 1, exp = 0, weapon = equip(1), armor = equip(2)}
+    env.Characters[1] = {name = "Barret", level = 1, exp = 0, weapon = equip(3), armor = equip(4)}
+    env.Characters.add_exp = function() return 0 end
+    env.Characters.recalculate_stats = function() end
+    env.IFMEMBQ = function() return false end
+    env.Inventory = {add_money = function() end, add_item = function() end, money = 0}
+    env.Materia.add = function() end
+    ui:apply_rewards()
+    eq(env.Characters[0].weapon.materia[0].ap, 0)
+    eq(env.Characters[0].armor.materia[0].ap, 20)
+    eq(env.Characters[1].weapon.materia[0].ap, 30)
+    eq(env.Characters[1].armor.materia[0].ap, 10)
+    eq(env.Characters[1].armor.materia[1].ap, 0)
 end)

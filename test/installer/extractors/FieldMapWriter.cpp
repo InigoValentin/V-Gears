@@ -314,8 +314,8 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterEntrancesAreEntityPointsWithTheDirectionO
     const auto points = Children(doc->RootElement(), "entity_point");
     BOOST_REQUIRE_EQUAL(points.size(), 1u);
     BOOST_CHECK_EQUAL(Attr(points[0], "name"), "Spawn_other_3");
-    // The height is the one of the first point of the triangle: 10.
-    BOOST_CHECK_EQUAL(Attr(points[0], "position"), "2 1 10");
+    // The height is the one of the floor of the triangle at that point, not the one of its first vertex (10).
+    BOOST_CHECK_EQUAL(Attr(points[0], "position"), "2 1 10.3125");
     BOOST_CHECK_CLOSE(std::stof(Attr(points[0], "rotation")), 90.0f, 0.01f);
 }
 
@@ -340,7 +340,7 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterLooksForTheTriangleOfAnEntranceThatHasNon
     f.Writer().WriteMap(f.field, FieldDecompiler::DecompiledScript());
     BOOST_CHECK(f.log.empty());
     std::unique_ptr<TiXmlDocument> doc = f.Load("map.xml");
-    BOOST_CHECK_EQUAL(Attr(Children(doc->RootElement(), "entity_point")[0], "position"), "0.5 0.5 10");
+    BOOST_CHECK_EQUAL(Attr(Children(doc->RootElement(), "entity_point")[0], "position"), "0.5 0.5 10.1172");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldMapWriterWarnsOfAnEntranceThatIsNotOnTheWalkmesh){
@@ -361,6 +361,39 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterWarnsOfAnEntranceThatIsNotOnTheWalkmesh){
     FieldData::AddSpawnPoint(f.spawn_points, record);
     f.Writer().WriteMap(f.field, FieldDecompiler::DecompiledScript());
     BOOST_CHECK(std::any_of(f.log.begin(), f.log.end(), [](const std::string& line){return line.find("the script Guard:on_start") != std::string::npos;}));
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldMapWriterModelsWithTheirOwnScaleAreDrawnSmallerOrBigger){
+    InDataFolder data;
+    Fixture f;
+    f.field->SetRawEncounter(Raw());
+    f.field->GetModelList()->SetScale(512);
+    VGears::ModelListFile::ModelDescription normal;
+    normal.name = "Normal";
+    normal.type = VGears::ModelListFile::NPC;
+    normal.hrc_name = "AAAA.HRC";
+    normal.scale = "512";
+    VGears::ModelListFile::ModelDescription small = normal;
+    small.name = "Small";
+    small.hrc_name = "BBBB.HRC";
+    small.scale = "200";
+    f.field->GetModelList()->GetModels() = {normal, small};
+    FieldDecompiler::DecompiledScript script;
+    FieldDecompiler::FieldEntity a;
+    a.name = "Normal";
+    a.char_id = 0;
+    a.index = 1;
+    FieldDecompiler::FieldEntity b;
+    b.name = "Small";
+    b.char_id = 1;
+    b.index = 2;
+    script.entities = {a, b};
+    f.Writer().WriteMap(f.field, script);
+    std::unique_ptr<TiXmlDocument> doc = f.Load("map.xml");
+    const auto models = Children(doc->RootElement(), "entity_model");
+    BOOST_REQUIRE_EQUAL(models.size(), 2u);
+    BOOST_CHECK_EQUAL(Attr(models[0], "scale"), "0.03125 0.03125 0.03125");
+    BOOST_CHECK_CLOSE(std::stof(Attr(models[1], "scale")), 0.03125f * 200.0f / 512.0f, 0.01);
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldMapWriterModelsOfTheFieldAreEntitiesWithTheirAnimations){
@@ -396,7 +429,7 @@ BOOST_AUTO_TEST_CASE(TestFieldMapWriterModelsOfTheFieldAreEntitiesWithTheirAnima
     BOOST_REQUIRE_EQUAL(models.size(), 2u);
     BOOST_CHECK_EQUAL(Attr(models[0], "name"), "Cloud");
     BOOST_CHECK_EQUAL(Attr(models[0], "index"), "1");
-    BOOST_CHECK_EQUAL(Attr(models[0], "position"), "2 1 10");
+    BOOST_CHECK_EQUAL(Attr(models[0], "position"), "2 1 10.3125");
     BOOST_CHECK_EQUAL(Attr(models[0], "scale"), "0.03125 0.03125 0.03125");
     BOOST_CHECK_EQUAL(Attr(models[1], "name"), "Guard");
     BOOST_CHECK_EQUAL(Attr(models[1], "position"), "0 0 0");

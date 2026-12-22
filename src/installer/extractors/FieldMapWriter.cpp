@@ -14,9 +14,11 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <OgreStringConverter.h>
+#include <cmath>
 #include "common/StringUtil.h"
 #include "FieldMapWriter.h"
 
@@ -77,6 +79,31 @@ namespace{
     template<typename Point> std::string LinePoint(const Point& point, const float scale){
         return std::to_string(point[0] * scale) + " " + std::to_string(point[1] * scale)
           + " " + std::to_string(point[2] * scale);
+    }
+
+    /**
+     * Gets the height of the surface of a triangle of the walkmesh at a point.
+     *
+     * The vertices of a triangle of a slope are at different heights, so the height of a vertex is
+     * not the one of the floor where an entrance is.
+     *
+     * @param[in] a First vertex of the triangle.
+     * @param[in] b Second vertex of the triangle.
+     * @param[in] c Third vertex of the triangle.
+     * @param[in] x X coordinate of the point.
+     * @param[in] y Y coordinate of the point.
+     * @return The height of the plane of the triangle at the point. It is the height of the first
+     * vertex if the triangle is degenerate (seen from above it is a line).
+     */
+    float HeightOnTriangle(
+      const Ogre::Vector3& a, const Ogre::Vector3& b, const Ogre::Vector3& c, const float x,
+      const float y
+    ){
+        const float determinant = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+        if (std::fabs(determinant) < 1e-9f) return a.z;
+        const float weight_a = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / determinant;
+        const float weight_b = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / determinant;
+        return weight_a * a.z + weight_b * b.z + (1.0f - weight_a - weight_b) * c.z;
     }
 
     /**
@@ -212,7 +239,10 @@ Ogre::Vector3 FieldMapWriter::WriteEntityPoints(const VGears::FLevelFilePtr& fie
         const float x = gateway.destination.x / downscaler;
         const float y = gateway.destination.y / downscaler;
         const unsigned int triangle = FindEntranceTriangle(field, record, x, y);
-        const Ogre::Vector3 position(x, y, triangles.at(triangle).a.z / scale);
+        const auto& entrance = triangles.at(triangle);
+        const Ogre::Vector3 position(
+          x, y, HeightOnTriangle(entrance.a / scale, entrance.b / scale, entrance.c / scale, x, y)
+        );
         if (position != Ogre::Vector3::ZERO && first_entity_point == Ogre::Vector3::ZERO){
             first_entity_point = position;
         }
@@ -282,7 +312,9 @@ void FieldMapWriter::WriteEntities(
         if (entity.char_id != -1){
             ordered_entities.emplace_back(
               entity.index,
-              CreateModelEntity(entity, models->GetModels().at(entity.char_id), first_entity_point)
+              CreateModelEntity(
+                entity, models->GetModels().at(entity.char_id), models->GetScale(), first_entity_point
+              )
             );
         }
         else{
@@ -300,7 +332,7 @@ void FieldMapWriter::WriteEntities(
 
 std::unique_ptr<TiXmlElement> FieldMapWriter::CreateModelEntity(
   const FieldDecompiler::FieldEntity& entity, const VGears::ModelListFile::ModelDescription& model,
-  const Ogre::Vector3& first_entity_point
+  const uint16_t field_scale, const Ogre::Vector3& first_entity_point
 ){
     auto& animations = used_models_.ModelAnimations(model.hrc_name);
     for (const auto& animation : model.animations){
@@ -321,8 +353,21 @@ std::unique_ptr<TiXmlElement> FieldMapWriter::CreateModelEntity(
       )
     );
     element->SetAttribute("direction", "0");
+    // The models of a field have the scale of the field, and some have their own: the pickups that
+    // are shrunk models of something else (the guard of the Junon hotel is 200 in a field of 512).
+    // The size is relative to the scale of the field, as the coordinates of the field are.
+    float relative = 1.0f;
+    try{
+        const int model_scale = std::stoi(model.scale);
+        if (model_scale > 0 && field_scale > 0) relative = static_cast<float>(model_scale) / field_scale;
+    }
+    catch (const std::exception&){relative = 1.0f;}
     // TODO: This isn't quite right, the models animation translation seems to be inverted?
-    element->SetAttribute("scale", "0.03125 0.03125 0.03125");
+    element->SetAttribute(
+      "scale",
+      relative == 1.0f ? std::string("0.03125 0.03125 0.03125")
+        : Ogre::StringConverter::toString(Ogre::Vector3(0.03125f * relative))
+    );
     element->SetAttribute("root_orientation", "0.7071067811865476 0.7071067811865476 0 0");
     return element;
 }
@@ -345,10 +390,15 @@ void FieldMapWriter::WriteTriggerLines(const VGears::FLevelFilePtr& field, TiXml
     for (size_t i = 0; i < bg_triggers.size(); i ++){
         const VGears::TriggersFile::Trigger& trigger = bg_triggers[i];
         if (!FieldData::IsBackgroundTriggerUsed(trigger)) continue;
-        map.LinkEndChild(CreateTriggerLine(
+        std::unique_ptr<TiXmlElement> line = CreateTriggerLine(
           "BgTrigger" + std::to_string(i), TriggerPoint(trigger.trigger_line[0], downscaler),
           TriggerPoint(trigger.trigger_line[1], downscaler)
-        ).release());
+        );
+        // The engine applies them as the original game does, on every frame.
+        line->SetAttribute("bg_area", static_cast<int>(trigger.background_parameter));
+        line->SetAttribute("bg_state", static_cast<int>(trigger.background_state));
+        line->SetAttribute("bg_behavior", static_cast<int>(trigger.behavior));
+        map.LinkEndChild(line.release());
     }
 }
 

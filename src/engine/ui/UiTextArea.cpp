@@ -247,17 +247,51 @@ void UiTextArea::PutNumber(const std::string& number, const int digits){
         else ++ i;
     }
     if (run_end < 0) return;
+    // The digits are drawn with the width of the characters of the same width, wider than a space.
+    // The spaces of the text were made for the width of the number in the original, so the ones
+    // that the wider digits take are removed. If not, the line is too long, and the last digit
+    // goes to the next one and is not shown.
+    if (font_ != nullptr){
+        UiCharData space = font_->GetCharData(' ');
+        UiCharData cell = space;
+        UiTextLayout::SetFixedWidth(cell);
+        const int space_width = space.pre + space.width + space.post;
+        const int cell_width = cell.pre + cell.width + cell.post;
+        if (space_width > 0 && cell_width > space_width){
+            int remove = (digits * (cell_width - space_width) + space_width - 1) / space_width;
+            // Only spaces of the run before the digits.
+            const int run_start = run_end - digits;
+            int first = run_start;
+            while (first > 0 && remove > 0 && text_[first - 1].char_code == ' '){
+                -- first;
+                -- remove;
+            }
+            if (first < run_start){
+                text_.erase(text_.begin() + first, text_.begin() + run_start);
+                run_end -= run_start - first;
+            }
+        }
+    }
+    number_end_ = run_end;
+    for (int k = 0; k < digits; ++ k) text_[number_end_ - digits + k].fixed_width = true;
+    ReplaceNumber(number, digits);
+}
+
+bool UiTextArea::ReplaceNumber(const std::string& number, const int digits){
+    if (digits <= 0 || number_end_ < digits || number_end_ > static_cast<int>(text_.size()))
+        return false;
     std::string padded = number;
     while (static_cast<int>(padded.size()) < digits) padded = " " + padded;
     if (static_cast<int>(padded.size()) > digits) padded = padded.substr(padded.size() - digits);
-    for (int k = 0; k < digits; ++ k) text_[run_end - digits + k].char_code = padded[k];
+    for (int k = 0; k < digits; ++ k) text_[number_end_ - digits + k].char_code = padded[k];
     update_transformation_ = true;
+    return true;
 }
 
 void UiTextArea::SetText(const char* text){
     // Unlike the other ways of setting the text, the one already shown is not cleared: what has
     // been printed is not printed again.
-    text_.clear();
+    text_.clear(); number_end_ = -1;
     TiXmlDocument doc;
     const Ogre::UTFString xml_text = "<container>" + Ogre::UTFString(text) + "</container>";
     doc.Parse(xml_text.asUTF8_c_str(), 0, TIXML_ENCODING_UTF8);
@@ -296,6 +330,15 @@ void UiTextArea::SetText(TiXmlNode* text){
     ShowText(text);
 }
 
+void UiTextArea::SetColour(const float r, const float g, const float b){
+    // Each character keeps the colour it was parsed with.
+    const Ogre::ColourValue previous = colour_1_;
+    UiWidget::SetColour(r, g, b);
+    for (TextChar& character : text_){
+        if (character.colour == previous) character.colour = colour_1_;
+    }
+}
+
 void UiTextArea::ShowText(TiXmlNode* node){
     UiTextParser::Sources sources;
     sources.variable = [this](const Ogre::String& name){return GetVariable(name);};
@@ -320,7 +363,7 @@ void UiTextArea::ShowText(TiXmlNode* node){
     update_transformation_ = true;
     GrowVertexBuffer(text_.size());
     if (text_.size() > max_letters_){
-        text_.clear();
+        text_.clear(); number_end_ = -1;
         LOG_ERROR(
           "Max number of text reached in '" + path_name_ + "'. Can't render text from node. "
           + "Max number of letters is " + Ogre::StringConverter::toString(max_letters_) + "."
@@ -369,6 +412,7 @@ bool UiTextArea::CreateImage(const Ogre::String& name, TextChar& character){
 void UiTextArea::TextClear(){
     RemoveSpritesFromText(text_.size());
     text_.clear();
+    number_end_ = -1;
     text_limit_ = 0;
     text_print_speed_mod_ = 1;
     text_y_offset_ = 0;

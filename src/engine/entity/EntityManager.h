@@ -229,10 +229,15 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
          * @param[in] point1 One point of the trigger line.
          * @param[in] point2 One point of the trigger line.
          * @param[in] enabled True to enable the trigger, false to leave it disabled.
+         * @param[in] background_behavior What the line does to the background, from 0 to 5 (see
+         * {@see EntityTrigger::SetBackground}), or -1 if it doesn't change it.
+         * @param[in] background_area Area of the background the line changes.
+         * @param[in] background_state Layer of the area the line changes.
          */
         void AddEntityTrigger(
           const Ogre::String& name, const Ogre::Vector3& point1,
-          const Ogre::Vector3& point2, const bool enabled
+          const Ogre::Vector3& point2, const bool enabled, const int background_behavior = -1,
+          const int background_area = 0, const int background_state = 0
         );
 
         /**

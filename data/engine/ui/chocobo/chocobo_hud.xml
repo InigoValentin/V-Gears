@@ -1,0 +1,40 @@
+<screen name="ChocoboHud" script="engine/ui/chocobo/chocobo_hud.lua" visible="false">
+    <!--
+    The pictures drawn over the chocobo race, placed as ff7.exe does in a screen of 320 x 240 in the middle: the heads of
+    the racers in the order of the race with their numbers, the crowns of the first two to finish, the map with a dot
+    for each racer and, for the player steering, the tube of stamina and the label. The script chooses and places them.
+    The text in the middle is for the count to the start and the place of the player at the end.
+    -->
+    <widget name="Container" x="50%-480" y="0" width="320" height="240" scale="3 3" visible="true">
+        <sprite name="Bubble1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Bubble2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Bubble3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Bubble4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Bubble5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Bubble6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Head1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Head2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Head3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Head4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Head5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Head6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Crown1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Crown2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Map" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dot1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dot2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dot3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dot4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dot5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dot6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Label" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Tube" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Bar" x="0" y="0" width="1" height="1" visible="false" />
+    </widget>
+    <widget name="Texts" x="0" y="0" width="100%" height="100%" scale="2 2" visible="true">
+        <widget name="Banner" x="50%-40" y="40%" width="80" height="22" visible="false">
+            <prototype name="Window" />
+            <text_area name="Value" x="12" y="5" font="FFVIIFont" visible="true" />
+        </widget>
+    </widget>
+</screen>

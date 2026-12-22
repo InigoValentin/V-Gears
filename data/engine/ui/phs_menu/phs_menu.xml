@@ -40,31 +40,31 @@
         <widget name="Reserve" x="180" y="80" width="100%-180" height="100%-80" visible="true">
             <prototype name="Window" />
             <widget name="Slot1" x="20" y="10" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot2" x="80" y="10" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot3" x="140" y="10" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot4" x="20" y="76" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot5" x="80" y="76" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot6" x="140" y="76" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot7" x="20" y="142" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot8" x="80" y="142" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
             <widget name="Slot9" x="140" y="142" width="44" height="58" visible="true">
-                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="56" visible="true" />
+                <sprite name="Portrait" image="other/choco.png" x="0" y="0" width="42" height="48" visible="true" />
             </widget>
         </widget>
         <sprite name="Held" image="icons/cursor.png" x="-4" y="56" width="24" height="17" alpha="0.6" visible="false">

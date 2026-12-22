@@ -1,6 +1,7 @@
 # Sources of this folder (see vgears_sources in src/CMakeLists.txt).
 vgears_sources(
     EffectRecorder.cpp
+    ChocoboHud.cpp
     HighwayHud.cpp
     SnowboardObjects.cpp
     SnowboardRider.cpp

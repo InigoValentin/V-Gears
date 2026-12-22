@@ -458,11 +458,13 @@ void Background2D::UpdatePalette(){
     }
     if (texture){
         texture->getBuffer()->blitFromMemory(palette_image_.getPixelBox());
+        painted_images_.insert(image_name_);
     }
 }
 
 void Background2D::Clear(){
     depth_scale_ = 1.0f;
+    focus_height_ = 0.0f;
     scroll_.Clear();
     position_real_ = Ogre::Vector2::ZERO;
     offset_ = Ogre::Vector2::ZERO;
@@ -517,7 +519,10 @@ void Background2D::UpdateScrollTarget(){
 
 const Ogre::Vector2 Background2D::GetEntityScroll(const Entity* entity) const{
     CameraManager &camera_manager(CameraManager::getSingleton());
-    const Ogre::Vector3 view = camera_manager.ProjectPointToScreen(entity->GetPosition());
+    // The screen follows a point over the entity, not its feet (the field says how high, like the original).
+    const Ogre::Vector3 view = camera_manager.ProjectPointToScreen(
+      entity->GetPosition() + Ogre::Vector3(0.0f, 0.0f, focus_height_)
+    );
     const Ogre::Vector2 scroll = GetScreenScroll();
     const Ogre::Viewport* viewport(camera_manager.getViewport());
     const float width = static_cast<float>(viewport->getActualWidth());
@@ -576,6 +581,13 @@ void Background2D::SetScrollCurrentSeconds(const float seconds){
 
 float Background2D::GetScrollCurrentSeconds() const{return scroll_.CurrentSeconds();}
 
+void Background2D::SetScrollDiagonal(const int diagonal){scroll_.SetDiagonal(diagonal);}
+
+void Background2D::SetFollowScroll(const Ogre::Vector2& position){
+    scroll_.SetFollowPosition(position);
+    applyScroll();
+}
+
 void Background2D::SetScroll(const Ogre::Vector2& position){
     scroll_.SetPosition(position);
     applyScroll();
@@ -598,6 +610,13 @@ void Background2D::SetImage(const Ogre::String& image){
     Ogre::LogManager::getSingleton().stream() << "Background2D::SetImage " << image;
     image_name_ = image;
     palette_image_loaded_ = false;
+    // A map starts with the colours of its file, not with the ones its scripts left last time.
+    if (painted_images_.erase(image) != 0){
+        Ogre::TexturePtr texture = Ogre::TextureManager::getSingleton().getByName(
+          image, Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME
+        );
+        if (texture) texture->reload();
+    }
     alpha_tiles_.SetImage(image);
     add_tiles_.SetImage(image);
     subtract_tiles_.SetImage(image);
@@ -959,6 +978,7 @@ void Background2D::load(const VGears::Background2DFilePtr& background){
     if (!background->GetPaletteName().empty()) SetPalette(background->GetPaletteName());
     virtual_screen_size_ = background->GetClip();
     depth_scale_ = background->GetDepthScale();
+    focus_height_ = background->GetFocusHeight();
     // How the layers 2 and 3 move, before their tiles are added.
     const Ogre::Vector4& size = background->GetLayerSize();
     const Ogre::Vector4& scroll = background->GetLayerScroll();
@@ -972,6 +992,7 @@ void Background2D::load(const VGears::Background2DFilePtr& background){
         }
     }
     SetRange(background->GetRange());
+    SetScrollDiagonal(background->GetScrollDiagonal());
     const Ogre::Vector3& position(background->GetPosition());
     const Ogre::Quaternion& orientation(background->GetOrientation());
     const Ogre::Radian& fov(background->GetFov());

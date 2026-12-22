@@ -309,6 +309,11 @@ void UiWidget::SetUpdateTransformation(){
     update_transformation_ = true;
 }
 
+void UiWidget::UpdateTransformationTree(){
+    if (update_transformation_ == true) UpdateTransformation();
+    for (unsigned int i = 0; i < children_.size(); ++ i) children_[i]->UpdateTransformationTree();
+}
+
 void UiWidget::UpdateTransformation(){
 
     // The game is drawn in the 4:3 viewport, not in the whole window.

@@ -238,6 +238,7 @@ std::string DialogsManager::ScriptShowTextAt(
         MessageData* data = messages_[i];
         data->clickable = false;
         data->closeable = false;
+        data->shown_at = true;
         data->show_cursor = false;
         data->show_window = true;
         data->auto_close = false;
@@ -281,8 +282,12 @@ void DialogsManager::SetNumber(const char* d_name, const int value, const int di
     MessageData* data = messages_[id];
     data->number = std::to_string(value);
     data->number_digits = digits;
-    // The window is already showing its text: write the new number in it.
-    if (data->state != MS_CLOSED && !data->last_text.empty()){
+    // The window is already showing its text: write the new number in it. If the number is already
+    // in the text it is changed in place. Writing the text again would print it from the start
+    // every time, and a number that changes at every frame (the dial of a safe) would never be seen.
+    if (data->state != MS_CLOSED && data->text_area->ReplaceNumber(data->number, data->number_digits)){
+    }
+    else if (data->state != MS_CLOSED && !data->last_text.empty()){
         float width = 0.0f;
         float height = 0.0f;
         TiXmlNode* xml_text = TextHandler::getSingleton().GetDialog(
@@ -438,6 +443,8 @@ void DialogsManager::SetCursor(const char* d_name, const int first_row, const in
         return;
     }
     messages_[id]->show_cursor = true;
+    // Nothing is chosen until the player does: a window that the script closes leaves no choice.
+    messages_[id]->cursor_row_selected = -1;
     messages_[id]->cursor_row_current = first_row;
     messages_[id]->cursor_row_first = first_row;
     messages_[id]->cursor_row_last = last_row;
@@ -450,6 +457,13 @@ int DialogsManager::GetCursor(const char* d_name) const{
         return 0;
     }
     return messages_[id]->cursor_row_selected;
+}
+
+bool DialogsManager::HasOpenChoice() const{
+    for (const MessageData* message : messages_){
+        if (message != nullptr && message->show_cursor && message->state != MS_CLOSED) return true;
+    }
+    return false;
 }
 
 bool DialogsManager::IsClosed(const char* d_name) const{
@@ -489,12 +503,22 @@ void DialogsManager::ShowMessage(
         messages_[id]->window->SetVisible(true);
         messages_[id]->window->PlayAnimation("Show", UiAnimation::ONCE, 0, -1);
     }
+    // The geometry is not updated while a widget is hidden: without this the window would be drawn
+    // once with the size and position it had when it was hidden (or the whole limit area, the first
+    // time) before the next update, a flash across the screen.
+    messages_[id]->widget->UpdateTransformationTree();
     messages_[id]->state = MS_SHOW_WINDOW;
 }
 
 void DialogsManager::HideMessage(const int id){
     messages_[id]->auto_close = false;
     messages_[id]->state = MS_CLOSED;
+    // A window of show_text_at doesn't leave its mode to the next text that uses it.
+    if (messages_[id]->shown_at){
+        messages_[id]->shown_at = false;
+        messages_[id]->clickable = true;
+        messages_[id]->closeable = true;
+    }
     // The number of a number window (WNUMB) belongs to it while it is open: the next text of the
     // window has no number, or its spaces (the new lines of the texts) would be filled with it.
     messages_[id]->number.clear();

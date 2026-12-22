@@ -188,6 +188,17 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         void ScriptAreaOn(const int area, const int layer);
 
         /**
+         * Checks if a layer of an area is on.
+         *
+         * @param[in] area Area ID.
+         * @param[in] layer Layer of the area, from 0 to 31.
+         * @return True if it is on.
+         */
+        bool IsAreaLayerOn(const int area, const int layer) const{
+            return IsAreaStateOn(area, 1 << layer);
+        }
+
+        /**
          * Hides the tiles of a background area that are in a layer.
          *
          * @param[in] area Area ID.
@@ -395,6 +406,20 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
          * @param[in] range Range bounds vector.
          */
         void SetRange(const Ogre::Vector4& range);
+
+        /**
+         * Sets the diagonal of the range that the camera follows. See {@see BackgroundScroll::SetDiagonal}.
+         *
+         * @param[in] diagonal 0 for none, 1 or 2.
+         */
+        void SetScrollDiagonal(const int diagonal);
+
+        /**
+         * Sets the scroll that follows an entity, limited as the original game does.
+         *
+         * @param[in] position The scroll that centers the entity.
+         */
+        void SetFollowScroll(const Ogre::Vector2& position);
 
         /**
          * Adds a tile to the background
@@ -833,6 +858,12 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
         bool palette_image_loaded_ = false;
 
         /**
+         * Images whose texture has been painted over with a palette. The texture stays in memory
+         * after leaving the map, so it has to be read again before the next use.
+         */
+        std::set<Ogre::String> painted_images_;
+
+        /**
          * The shake being applied to the scroll, in virtual screen units.
          */
         Ogre::Vector2 shake_offset_ = Ogre::Vector2::ZERO;
@@ -943,6 +974,11 @@ class Background2D : public Ogre::RenderQueueListener, public BackgroundScrollTy
 
         /// The field scale the depths of the tiles were divided by (1 when they were not).
         float depth_scale_ = 1.0f;
+
+        /**
+         * The height over an entity of the point the screen scrolls to when it follows the entity.
+         */
+        float focus_height_ = 0.0f;
 
         /**
          * State of an animation.

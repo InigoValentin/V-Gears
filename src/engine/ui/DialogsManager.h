@@ -86,6 +86,7 @@ struct MessageData{
       cursor(NULL),
       state(MS_CLOSED),
       clickable(true),
+      shown_at(false),
       show_window(true),
       show_cursor(false),
       auto_close(false),
@@ -162,6 +163,12 @@ struct MessageData{
      * Indicates if the text is 'clickable', i.e., if it requieres a keypress to advance.
      */
     bool clickable;
+
+    /**
+     * Indicates if the window was opened by show_text_at, that makes it unclickable and not
+     * closeable: it is an ordinary window again when it closes.
+     */
+    bool shown_at;
 
     /**
      * Indicates if the dialog window is shown.
@@ -469,10 +476,19 @@ class DialogsManager : public Manager, public Ogre::Singleton<DialogsManager>{
          * Gets the cursor position in a dialog.
          *
          * @param[in] d_name Dialog name.
-         * @return Position of the cursor in the dialog, including unselectable
+         * @return -1 if the dialog has a choice that has not been made, or the position of the cursor in the dialog, including unselectable
          * lines (0-index). 0 if the dialog doesn't exist.
          */
         int GetCursor(const char* d_name) const;
+
+        /**
+         * Checks if a dialog with a choice is open and the choice has not been made yet.
+         *
+         * The directional keys and the confirm button belong to its cursor then, not to the player.
+         *
+         * @return True if there is a choice to make.
+         */
+        bool HasOpenChoice() const;
 
         /**
          * Checks if a dialog is closed, for the scripts that can't wait for it (see Sync).

@@ -6,6 +6,7 @@
     <script file="game/kernel/accessories.lua" />
     <script file="game/kernel/armors.lua" />
     <script file="game/kernel/attacks.lua" />
+    <script file="game/kernel/battle_rules.lua" />
     <script file="game/kernel/characters.lua" />
     <script file="game/kernel/commands.lua" />
     <script file="game/battle/battle_cameras.lua" />
@@ -33,6 +34,7 @@
     <script file="engine/scripts/menu/tutorial.lua" />
     <script file="engine/scripts/minigame/highway.lua" />
     <script file="engine/scripts/minigame/snowboard.lua" />
+    <script file="engine/scripts/minigame/chocobo.lua" />
     <script file="engine/scripts/world/triangle_triggers.lua" />
     <script file="engine/scripts/world/vehicles.lua" />
     <script file="engine/scripts/world/world_model_table.lua" />

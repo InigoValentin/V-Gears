@@ -1,0 +1,238 @@
+<screen name="ChocoboBoard" script="engine/ui/chocobo/chocobo_board.lua" visible="false">
+    <!--
+    The board of prizes of the chocobo race, where who watches a race bets on the two racers that will come first:
+    15 cells, one for each pair of the 6 racers, in the grid of ff7.exe: 5 across and 3 down, over the background and panels that the installer records
+    (ChocoboData.hud.board_screen), with the list of the three prizes at the bottom left.
+    -->
+    <widget name="Container" x="0" y="0" width="100%" height="100%" scale="3 3" visible="true">
+        <sprite name="Backdrop" image="chocobo/plain.png" x="0" y="0" width="342" height="256" visible="true" />
+        <sprite name="Screen1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen7" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen8" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen9" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen10" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen11" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen12" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen13" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen14" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen15" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen16" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen17" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen18" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen19" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen20" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen21" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen22" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Screen23" x="0" y="0" width="1" height="1" visible="false" />
+        <widget name="Cell1" x="21" y="37" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell2" x="55" y="37" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell3" x="89" y="37" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell4" x="123" y="37" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell5" x="157" y="37" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell6" x="21" y="71" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell7" x="55" y="71" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell8" x="89" y="71" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell9" x="123" y="71" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell10" x="157" y="71" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell11" x="21" y="105" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell12" x="55" y="105" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell13" x="89" y="105" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell14" x="123" y="105" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <widget name="Cell15" x="157" y="105" width="34" height="34" visible="true">
+            <sprite name="Background" x="0" y="0" width="34" height="34" visible="true" />
+            <sprite name="Marked" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Icon" x="0" y="0" width="34" height="34" visible="false" />
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Pair" x="2" y="1" font="FFVIIFont" visible="true" />
+            <text_area name="Mark" x="24" y="1" font="FFVIIFont" visible="false" />
+            <sprite name="Hand" image="icons/cursor.png" x="-22" y="9" width="24" height="17" visible="false" />
+        </widget>
+        <sprite name="Result1" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result2" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result3" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result4" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result5" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result6" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result7" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result8" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result9" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result10" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result11" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result12" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result13" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result14" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result15" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result16" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result17" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result18" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result19" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result20" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result21" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result22" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result23" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result24" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Result25" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Order1" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order2" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order3" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order4" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order5" x="298" y="56" width="15" height="16" visible="false" />
+        <sprite name="Order6" x="298" y="56" width="15" height="16" visible="false" />
+        <text_area name="OrderName1" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName2" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName3" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName4" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName5" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="OrderName6" x="220" y="56" font="FFVIIFont" visible="false" />
+        <text_area name="Bets" x="8" y="140" font="FFVIIFont" visible="true" />
+        <sprite name="Money1" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money2" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money3" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money4" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money5" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money6" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money7" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Money8" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed1" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed2" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed3" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed4" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Speed5" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina1" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina2" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina3" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina4" x="0" y="0" width="16" height="16" visible="false" />
+        <sprite name="Stamina5" x="0" y="0" width="16" height="16" visible="false" />
+        <text_area name="RacerName" x="240" y="88" font="FFVIIFont" visible="true" />
+        <sprite name="Racer" x="0" y="0" width="16" height="16" visible="false" />
+        <widget name="Gift1" x="14" y="160" width="160" height="20" visible="true">
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Name" x="28" y="10" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Gift2" x="14" y="178" width="160" height="20" visible="true">
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Name" x="28" y="10" font="FFVIIFont" visible="true" />
+        </widget>
+        <widget name="Gift3" x="14" y="196" width="160" height="20" visible="true">
+            <sprite name="Badge" x="0" y="0" width="34" height="34" visible="false" />
+            <text_area name="Name" x="28" y="10" font="FFVIIFont" visible="true" />
+        </widget>
+    </widget>
+</screen>

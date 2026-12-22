@@ -69,9 +69,9 @@ namespace{
 
 DiskVideoExtractor::DiskVideoExtractor(
   const std::string& image_path, const std::function<void(float)>& progress,
-  const std::function<void(const std::string&)>& log
+  const std::function<void(const std::string&)>& log, const int disk
 ):
-  image_path_(image_path), progress_(progress), log_(log), total_bytes_(0), done_bytes_(0),
+  image_path_(image_path), progress_(progress), log_(log), disk_(disk), total_bytes_(0), done_bytes_(0),
   extracted_(0), skipped_(0)
 {}
 
@@ -93,15 +93,22 @@ bool DiskVideoExtractor::Extract(const std::string& video_dir){
     std::string name;
     while (struct archive_entry* entry = NextVideo(image.get(), name)){
         const uint64_t size = archive_entry_size(entry);
-        const std::string destination = video_dir + name;
+        std::string destination = video_dir + name;
         // Several disks have the same videos: skip the ones that are already there.
         struct stat existing;
-        if (stat(destination.c_str(), &existing) == 0 && static_cast<uint64_t>(existing.st_size) == size){
+        bool is_there = stat(destination.c_str(), &existing) == 0;
+        // Some videos are different in each disk, so the one that is there is of another disk: this has its own.
+        const bool is_video = name.size() > 4 && name.compare(name.size() - 4, 4, ".avi") == 0;
+        if (is_there && static_cast<uint64_t>(existing.st_size) != size && is_video && disk_ > 0){
+            destination = video_dir + VideoFiles::DiskVersionName(name, disk_);
+            is_there = stat(destination.c_str(), &existing) == 0;
+        }
+        if (is_there && static_cast<uint64_t>(existing.st_size) == size){
             ++ skipped_;
             Advance(size);
         }
         else if (Copy(image.get(), name, destination)){
-            log_("Extracted " + name);
+            log_("Extracted " + destination.substr(video_dir.size()));
             ++ extracted_;
         }
         else ok = false;

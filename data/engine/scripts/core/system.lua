@@ -127,11 +127,21 @@ Timer = {
     end,
 }
 
+--- Gives the young Cloud of the flashbacks, who has no name in the data of the game, the one of Cloud.
+-- He uses the slot of Cait Sith until that one joins.
+name_young_cloud = function()
+    local young_cloud = Characters[6]
+    if young_cloud ~= nil and young_cloud.char_id == 9 and (young_cloud.name or "") == "" then
+        young_cloud.name = Characters[0].name
+    end
+end
+
 --- Export character names to the text manager.
 --
 -- Used to compose dialog with character names. Must be called on start and when a character is
 -- renamed.
 export_character_names = function()
+    name_young_cloud()
     for c = 0, 8 do
         if Characters[c] ~= nil then
             text_manager:set_character_name(c, Characters[c].name)
@@ -179,6 +189,20 @@ export_party_members = function()
         c3 = Party[3]
     end
     text_manager:set_party(c1, c2, c3)
+    -- The field scripts read the party from the variables 9 to 11 of the bank 3, a mirror of the
+    -- members in the savemap that ff7.exe writes (255 is an empty place).
+    Banks[3][9] = c1 < 0 and 255 or c1
+    Banks[3][10] = c2 < 0 and 255 or c2
+    Banks[3][11] = c3 < 0 and 255 or c3
+end
+
+--- Checks if a character is one of the guests of the flashbacks, young Cloud and Sephiroth, whose
+-- equipment and materia can't be changed. Their slots hold Cait Sith and Vincent once those join.
+--
+-- @param id Character ID.
+Characters.is_guest = function(id)
+    local character = Characters[id]
+    return character ~= nil and (character.char_id == 9 or character.char_id == 10)
 end
 
 --- Restores the HP and MP of every character, also the ones that are not in the party, and clears
@@ -195,6 +219,24 @@ restore_all_characters = function()
     end
 end
 
+--- Checks if an ID is the one of a guest of the flashbacks. ff7.exe keeps the PHS flags (visible and
+-- locked) by character ID, apart from the data of the slots, so the ones of the guests don't change
+-- those of Cait Sith and Vincent.
+local function is_guest_id(character)
+    return character == 9 or character == 10
+end
+
+--- Writes in the log that a script changed the party or the PHS flags, with the field it was in, to find out which
+-- script does it when a character is not where it should be.
+--
+-- @param character ID of the character, or a text for a change of the whole party.
+-- @param change What happened to it, like "shown", "removed from the party" or "set".
+local function log_phs_change(character, change)
+    local changer = System ~= nil and System["MapChanger"] or nil
+    print("PHS: character " .. tostring(character) .. " " .. change .. " in field \""
+      .. tostring(changer ~= nil and changer.current_map_name or "") .. "\"")
+end
+
 --- Sets the current party.
 --
 -- This is what the scripts do (PRTYE and the party selection), so the first character also becomes
@@ -206,16 +248,56 @@ end
 -- @param character3 The third member character ID, can be nil.
 -- @param keep_leader If true, the leader of the field is not changed.
 set_party = function(character1, character2, character3, keep_leader)
+    log_phs_change("party", "set to " .. tostring(character1) .. ", " .. tostring(character2) .. ", " .. tostring(character3))
     Party[1] = character1
     Party[2] = character2
     Party[3] = character3
     -- As in ff7.exe (PRTYE and SPTYE, 0x61c32d), the characters of the party show in the PHS.
     for slot = 1, 3 do
         local member = Party[slot]
-        if member ~= nil and Characters[member] ~= nil then Characters[member].enabled = true end
+        if member ~= nil and not is_guest_id(member) and Characters[member] ~= nil then
+            Characters[member].enabled = true
+        end
     end
     if not keep_leader then Party.leader = character1 end
+    name_young_cloud()
+    export_character_names()
     export_party_members()
+end
+
+--- Sets the party as the PRTYE opcode of the field scripts does (ff7.exe, 0x61c1da).
+--
+-- The characters that the opcode names are moved out of their old places, and the members of the party that it doesn't
+-- name fill the places given as 255, in order. Only 254 is an empty place. So a script that sets the first two members
+-- keeps the third.
+--
+-- @param character1 First member, or 255 to keep a member of the party there, or 254 for no one.
+-- @param character2 Second member, with the same values.
+-- @param character3 Third member, with the same values.
+set_field_party = function(character1, character2, character3)
+    local new = {character1 or 255, character2 or 255, character3 or 255}
+    local old = {Party[1] or 255, Party[2] or 255, Party[3] or 255}
+    for i = 1, 3 do
+        if new[i] ~= 255 then
+            for j = 1, 3 do
+                if old[j] == new[i] then old[j] = 255 end
+            end
+        end
+    end
+    for i = 1, 3 do
+        if old[i] ~= 255 then
+            for j = 1, 3 do
+                if new[j] == 255 then
+                    new[j] = old[i]
+                    break
+                end
+            end
+        end
+    end
+    for i = 1, 3 do
+        if new[i] == 254 or new[i] == 255 then new[i] = nil end
+    end
+    set_party(new[1], new[2], new[3])
 end
 
 --- Gets the leader of the party in the field: the character whose entity the player controls.
@@ -283,7 +365,7 @@ add_party_character = function(character)
         if Party[i] == nil then
             Party[i] = character
             -- As in ff7.exe (PRTYP, 0x61bef5), a character that joins the party shows in the PHS.
-            Characters[character].enabled = true
+            if not is_guest_id(character) then Characters[character].enabled = true end
             export_party_members()
             return
         end
@@ -301,6 +383,7 @@ remove_party_character = function(character)
     -- The lock does not stop the scripts either (PRTYM, 0x61bfb5).
     for i = 1, 3 do
         if Party[i] == character then
+            log_phs_change(character, "removed from the party")
             Party[i] = nil
             if Party.leader == character then Party.leader = nil end
             export_party_members()
@@ -319,7 +402,8 @@ set_party_lock = function(character, lock)
         print("Tried set/unset party lock to invalid character \"" .. character .. "\".");
         return
     end
-    Characters[character].locked = lock;
+    log_phs_change(character, lock and "locked" or "unlocked")
+    if not is_guest_id(character) then Characters[character].locked = lock end
 end
 
 --- Checks if a character is locked in the party.
@@ -346,11 +430,13 @@ set_character_enable = function(character, enable)
         print("Tried enable/disable invalid character \"" .. character .. "\".");
         return
     end
-    Characters[character].enabled = enable;
+    log_phs_change(character, enable and "shown" or "hidden")
+    if not is_guest_id(character) then Characters[character].enabled = enable end
     -- As in ff7.exe (0x61c782), a character that is hidden also leaves the party, locked or not.
     if not enable then
         for i = 1, 3 do
             if Party[i] == character then
+                log_phs_change(character, "removed from the party by hiding it")
                 Party[i] = nil
                 export_party_members()
             end
@@ -486,6 +572,19 @@ end
 -- @return True if the party has the key item, false otherwise.
 Inventory.has_key_item = function(item)
     return Inventory.key[item]
+end
+
+--- Disk of the game that is in, 1 to 3. The original plays the videos of the disk that is inserted, and a few of
+-- them are different in each one: the fields change the disk with DSKCG, and the movies are the ones of the last
+-- disk. It is saved with the game.
+Disk = 1
+
+--- Changes the disk of the game (DSKCG).
+--
+-- @param disk Number of the disk (1 to 3).
+set_disk = function(disk)
+    Disk = disk
+    if movie_player ~= nil then movie_player:set_disk(disk) end
 end
 
 --- Adds money.
@@ -669,6 +768,8 @@ Characters.add_exp = function(id, exp)
     local character = Characters[id]
     local definition = Game.Characters[id]
     if character == nil or definition == nil or definition.curves == nil then return 0 end
+    -- The characters of the flashbacks have curves that the growth data doesn't have: they don't level up.
+    if Game.Growth.curves[definition.curves.str] == nil then return 0 end
     character.exp = math.min(Characters.MAX_EXP, (character.exp or 0) + exp)
     local first_level = character.level
     while character.level < Characters.MAX_LEVEL
@@ -729,6 +830,8 @@ Characters.load_recruit_record = function(id)
     character.locked = Characters[id].locked
     Characters[id] = character
     Characters.recalculate_stats(id)
+    -- The dialogs have their own copy of the names, that still has the one of young Cloud in the slot of Cait Sith.
+    export_character_names()
 end
 
 --- Sets the level of a character that joins, as in ff7.exe (0x5c72a6). The original does it when the
@@ -1517,7 +1620,7 @@ end
 
 --- Obtains a bit from an unsigned byte
 --
--- @param value The value (0-254)
+-- @param value The value (0-255)
 -- @param bit The bit to get (0-7)
 -- @return The bit value (1-0)
 function get_byte_nth_bit(value, n)
@@ -1529,7 +1632,7 @@ function get_byte_nth_bit(value, n)
         print("ERROR: Tried to get bit " .. tostring(bit) .. " from negative value " .. tostring(value) .. ".")
         return 0
     end
-    if value > 254 then
+    if value > 255 then
         print("ERROR: Tried to get bit " .. tostring(bit) .. " from value " .. tostring(value) .. " that exceeds byte size.")
         return 0
     end
@@ -1545,7 +1648,7 @@ end
 
 --- Obtains a bit from an unsigned byte
 --
--- @param value The value (0-254)
+-- @param value The value (0-255)
 -- @param bit The bit to get (0-7)
 -- @return The bit value (1-0)
 function set_byte_nth_bit(value, n, bit)
@@ -1561,7 +1664,7 @@ function set_byte_nth_bit(value, n, bit)
         print("ERROR: Tried to set bit " .. tostring(bit) .. " to " .. tostring(bit) .. "from negative value " .. tostring(value) .. ".")
         return value
     end
-    if value > 254 then
+    if value > 255 then
         print("ERROR: Tried to set bit " .. tostring(bit) .. " to " .. tostring(bit) .. "from value " .. tostring(value) .. " that exceeds byte size.")
         return value
     end

@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cmath>
 #include <OgreResourceGroupManager.h>
 #include <OgreLogManager.h>
 #include "formats/field/BackgroundFile.h"
@@ -116,6 +117,8 @@ namespace VGears{
 
         for (auto it(sprites.begin()); it != sprites.end(); ++ it){
             SpriteData& sprite = **it;
+            const SpriteList& base = layers_[0].sprites;
+            const bool base_layer = !base.empty() && &sprite >= &base.front() && &sprite <= &base.back();
             const Page& data_page(pages_[sprite.data_page]);
             const Pixel& src(sprite.src);
             if (!data_page.enabled){
@@ -227,6 +230,8 @@ namespace VGears{
                 palette_tile.indexes.assign(
                   static_cast<size_t>(sprite.width) * sprite.height, 0
                 );
+                // The pixels that took an empty entry and were hidden, with the color they would have.
+                std::vector<uint32> hidden_empty(static_cast<size_t>(sprite.width) * sprite.height, 0);
                 for (uint16 y(sprite.height); y --;){
                     for (uint16 x(sprite.width); x --;){
                         size_t data_index(
@@ -273,7 +278,14 @@ namespace VGears{
                         if (
                           (index == 0 && first_color_hidden)
                           || (empty_color && first_color_hidden && bright_first_color)
-                        ) colour.a = 0;
+                        ){
+                            if (index != 0){
+                                Color shown(palette_page[0]);
+                                shown.a = (shown.r != 0 || shown.g != 0 || shown.b != 0) ? 0.5 : 1;
+                                hidden_empty[static_cast<size_t>(y) * sprite.width + x] = shown.getAsARGB();
+                            }
+                            colour.a = 0;
+                        }
                         else if (
                           colour.a
                           && (colour.r != 0 || colour.g != 0 || colour.b != 0)
@@ -281,7 +293,37 @@ namespace VGears{
                             colour.a = 0.5;
                         }
                         else colour.a = 1;
+                        // Some palettes of the PC data fill with this green or with pure yellow what
+                        // the first layer leaves empty, for the layers in front to cover. It is not
+                        // part of the picture: behind the glass of the counter of jun_w, or in the
+                        // gaps of the walls of mkt_w, there is nothing.
+                        if (
+                          base_layer && std::lround(colour.b * 31.0f) == 0
+                          && std::lround(colour.g * 31.0f) == 31
+                          && (std::lround(colour.r * 31.0f) == 6 || std::lround(colour.r * 31.0f) == 31)
+                        ) colour.a = 0;
                         color[data_index] = colour.getAsARGB();
+                    }
+                }
+                // A hidden pixel that is alone inside the sprite is a hole of the picture, like the ones in
+                // the glow of the lamps of blin70_2, not a part that is empty: it is painted.
+                for (uint16 y(0); y < sprite.height; ++ y){
+                    for (uint16 x(0); x < sprite.width; ++ x){
+                        const uint32 restored(hidden_empty[static_cast<size_t>(y) * sprite.width + x]);
+                        if (restored == 0) continue;
+                        int visible(0);
+                        int around(0);
+                        for (int dy(-1); dy <= 1; ++ dy){
+                            for (int dx(-1); dx <= 1; ++ dx){
+                                if (dx == 0 && dy == 0) continue;
+                                const int nx(x + dx);
+                                const int ny(y + dy);
+                                if (nx < 0 || ny < 0 || nx >= sprite.width || ny >= sprite.height) continue;
+                                ++ around;
+                                if ((color[(dst_y + ny) * row_pitch + dst_x + nx] >> 24) != 0) ++ visible;
+                            }
+                        }
+                        if (around == 8 && visible == 8) color[(dst_y + y) * row_pitch + dst_x + x] = restored;
                     }
                 }
                 if (sprite.palette_page < palette->GetPages().size()){

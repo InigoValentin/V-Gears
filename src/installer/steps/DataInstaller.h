@@ -579,6 +579,11 @@ class DataInstaller{
         void ConvertSnowboard();
 
         /**
+         * Converts the tracks of the chocobo race.
+         */
+        void ConvertChocoboRace();
+
+        /**
          * Prepares the resources for the conversion of a kind of models.
          *
          * The parts of the models of every kind (field, battle, spells, effects, world map) are in the same resource

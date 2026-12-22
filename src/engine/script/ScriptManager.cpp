@@ -339,7 +339,14 @@ void ScriptManager::RunEntityScripts(const size_t entity){
         current_script_id_.entity = script_entity_[entity].name;
         current_script_id_.function = script_entity_[entity].queue[index].function;
         bool yielded = false;
-        if (script_entity_[entity].queue[index].wait) CountDownWait(entity, index);
+        if (script_entity_[entity].queue[index].wait){
+            CountDownWait(entity, index);
+            // A loop that waits a frame, or a time, doesn't keep the scripts behind it from running (a model that
+            // keeps its default animation in a loop kept the talk script of the same entity from ever running, and
+            // a merchant that stands still in a loop of two seconds made each step of its talk take two seconds).
+            yielded = script_entity_[entity].queue[index].frame_wait
+              || script_entity_[entity].queue[index].seconds_to_wait > 0;
+        }
         else if (script_entity_[entity].queue[index].yield) yielded = ResumeScript(entity, index);
         else yielded = StartScript(entity, index);
         if (!yielded && !SkipToWaitedScript(script_entity_[entity], index)) break;
@@ -347,6 +354,26 @@ void ScriptManager::RunEntityScripts(const size_t entity){
 }
 
 bool ScriptManager::StartScript(const size_t entity, const size_t index){
+    // In the original game a jump to another field stops the script that asked for it, and the field changes before
+    // any other trigger of a line is run. Here the triggers that are already queued would run after the jump was
+    // asked for, so a line whose approach and cross scripts are the same (the ones of the winding tunnel, that count
+    // the screens they go through) would do its work twice.
+    if (script_entity_[entity].type == ENTITY){
+        const std::string& function_name = script_entity_[entity].queue[index].function;
+        if (
+          function_name == "on_approach" || function_name == "on_cross" || function_name == "on_near"
+          || function_name == "on_near_once" || function_name == "on_leave"
+        ){
+            const sol::object changer = GetTableByEntityName(SYSTEM, "MapChanger", lua_state_);
+            if (changer.get_type() == sol::type::table){
+                const sol::object leaving = changer.as<sol::table>()["leaving"];
+                if (leaving.get_type() == sol::type::boolean && leaving.as<bool>() == true){
+                    RemoveEntityScript(script_entity_[entity], index);
+                    return false;
+                }
+            }
+        }
+    }
     LOG_TRIVIAL("[SCRIPT] Start " + CurrentScriptDescription() + ".");
     for (const ScriptId& waiting : script_entity_[entity].queue[index].paused_scripts_start)
         ContinueScriptExecution(waiting);
@@ -387,6 +414,7 @@ bool ScriptManager::StartScript(const size_t entity, const size_t index){
 
 bool ScriptManager::ResumeScript(const size_t entity, const size_t index){
     LOG_TRIVIAL("[SCRIPT] Continue " + CurrentScriptDescription() + ".");
+    script_entity_[entity].queue[index].frame_wait = false;
     lua_State* thread = script_entity_[entity].queue[index].state;
     // sol.hpp bundles a compat53 shim: on LuaJIT this maps to the native 2-argument lua_resume.
     const int status = lua_resume(thread, nullptr, 0);
@@ -612,6 +640,14 @@ void ScriptManager::RemoveEntityScript(ScriptEntity& entity, const size_t index)
 
 void ScriptManager::RemoveEntityTopScript(ScriptEntity& entity){RemoveEntityScript(entity, 0);}
 
+void ScriptManager::ScriptStopEntityScripts(const char* name){
+    for (ScriptEntity& entity : script_entity_){
+        if (entity.type != ScriptManager::ENTITY || entity.name != name) continue;
+        for (size_t i = entity.queue.size(); i > 0; -- i)
+            if (entity.queue[i - 1].function != "on_update") RemoveEntityScript(entity, i - 1);
+    }
+}
+
 sol::object ScriptManager::GetTableByEntityName(
   const ScriptManager::Type type, const Ogre::String& name, lua_State* state
 ) const{
@@ -689,8 +725,21 @@ int ScriptManager::ScriptWait(const float seconds){
         LOG_ERROR("script:wait: Currently no any script running.");
         return 1;
     }
-    if (seconds == 0) return 1;
+    if (seconds == 0){
+        // The scripts of the entities of the fields run at the speed of the original game, 30 frames
+        // per second: a loop that waits one frame (the dial of the safe of the Shinra mansion, that
+        // changes the number at every iteration) must not go faster on a screen that is faster.
+        for (const ScriptEntity& entity : script_entity_){
+            if (entity.name != current_script_id_.entity) continue;
+            if (entity.type != ENTITY) break;
+            script->seconds_to_wait = 1.0f / 30.0f;
+            script->frame_wait = true;
+            return -1;
+        }
+        return 1;
+    }
     script->seconds_to_wait = seconds;
+    script->frame_wait = false;
     return -1;
 }
 
@@ -796,7 +845,7 @@ int ScriptManager::ScriptRequestEndSync(
 bool ScriptManager::ScriptRequest(
   ScriptEntity* script_entity, const Ogre::String& function, const int priority,
   const Ogre::String& argument1, const Ogre::String& argument2, bool start_sync,
-  bool end_sync, const Ogre::String& argument3, bool allow_duplicate
+  bool end_sync, const Ogre::String& argument3, bool allow_duplicate, bool replace_polling
 ){
     if (script_entity == nullptr) return false;
 
@@ -844,8 +893,13 @@ bool ScriptManager::ScriptRequest(
 
         // A script that is only polling (a loop that waits for a key or a flag, with no pause)
         // is replaced by the request of one with a higher priority, as the scenes do to stop the
-        // loops of the keys (the mimic of the parade of junin1a).
-        if (function != "on_update" && function != "on_start" && function != "on_button"){
+        // loops of the keys (the mimic of the parade of junin1a). Talking to an entity or pushing it
+        // doesn't: the loop goes on afterwards, and it may be the one that waits for the talk (Barret
+        // in pillar_3).
+        if (
+          replace_polling
+          && function != "on_update" && function != "on_start" && function != "on_button"
+        ){
             for (QueueScript& other : script_entity->queue){
                 if (
                   other.priority > priority && other.yield && !other.wait

@@ -419,7 +419,11 @@ namespace{
         formation.skip_spoils = false;
         formation.preemptive_disabled = false;
         // TODO: What are flags 0x20, 0x40 and 0x80?
-        formation.layout = BattleSceneConverter::Layout(setup.layout);
+        // The first ones say by themselves where both sides are. The installer reads the rest from ff7.exe.
+        formation.setup_layout = setup.layout;
+        formation.layout = BattleSceneConverter::Layout(
+          setup.layout <= static_cast<u8>(Formation::Layout::PINCER_ATTACK) ? setup.layout : 0
+        );
         for (const BattleSceneData::Formation& enemy : scene.formation[index]){
             if (enemy.id != 0xFFFF) formation.enemies.push_back(ConvertFormationEnemy(enemy));
         }
@@ -477,16 +481,14 @@ namespace BattleSceneConverter{
         }
     }
 
-    Formation::Layout Layout(const u8 layout){
+    Formation::Layout Layout(const u8 placement){
         static const Formation::Layout LAYOUTS[] = {
           Formation::Layout::NORMAL, Formation::Layout::PREEMPTIVE,
           Formation::Layout::BACK_ATTACK, Formation::Layout::SIDE_ATTACK,
-          Formation::Layout::PINCER_ATTACK, Formation::Layout::PINCER_ATTACK,
-          Formation::Layout::SIDE_ATTACK, Formation::Layout::SIDE_ATTACK,
-          Formation::Layout::LOCKED
+          Formation::Layout::PINCER_ATTACK, Formation::Layout::LOCKED
         };
-        if (layout >= std::end(LAYOUTS) - std::begin(LAYOUTS)) return Formation::Layout::NORMAL;
-        return LAYOUTS[layout];
+        if (placement >= std::end(LAYOUTS) - std::begin(LAYOUTS)) return Formation::Layout::NORMAL;
+        return LAYOUTS[placement];
     }
 
     std::string LocationName(const unsigned int id){

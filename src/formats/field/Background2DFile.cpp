@@ -85,6 +85,14 @@ namespace VGears{
 
     Ogre::Real Background2DFile::GetDepthScale() const{return depth_scale_;}
 
+    void Background2DFile::SetFocusHeight(const Ogre::Real focus_height){focus_height_ = focus_height;}
+
+    Ogre::Real Background2DFile::GetFocusHeight() const{return focus_height_;}
+
+    void Background2DFile::SetScrollDiagonal(const int diagonal){scroll_diagonal_ = diagonal;}
+
+    int Background2DFile::GetScrollDiagonal() const{return scroll_diagonal_;}
+
     Background2DFile::TileList& Background2DFile::GetTiles(){return tiles_;}
 
 }

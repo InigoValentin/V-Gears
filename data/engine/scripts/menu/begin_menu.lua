@@ -49,6 +49,7 @@ local function open_field(name, story, party)
     if DebugData then DebugData.apply() end
     set_party(party[1], party[2], party[3])
     Banks[2][0] = story
+    System["MapChanger"].leaving = false
     load_field_map_request(name, "")
     script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
     MenuSettings.pause_available = true
@@ -107,6 +108,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         -- 1: New game
         function(self)
             generate_control_key()
+            set_disk(1)
             load_field_map_request("md1stin", "")
             -- console("camera_free false")
             script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
@@ -255,6 +257,7 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
             {text = "Grunts and Mono Drives", run = function(self) start_battle(317, {CLOUD, TIFA, YUFFIE}, 8) end},
             {text = "Chuse Tanks and Grashtrikes", run = function(self) start_battle(338, {CLOUD, CAIT, VINCENT}, 10) end},
             {text = "Six Adamantaimais", run = function(self) start_battle(27, {CLOUD, CID, RED}, 30) end},
+            {text = "Zombie Dragon (final attack)", run = function(self) start_battle(881, {CLOUD, TIFA, BARRET}, 50) end},
         },
         -- 7: Mini games.
         [7] = {
@@ -262,6 +265,9 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         {text = "Motorbike chase (arcade)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Highway.play() end, 1, 53) end},
         {text = "Snowboard (story)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Snowboard ~= nil and Snowboard.play(true) end, nil, 76) end},
         {text = "Snowboard (Gold Saucer)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Snowboard ~= nil and Snowboard.play(false) end, nil, 65) end},
+        {text = "Chocobo race (long track)", run = function(self) UiContainer.BeginMenu.play_chocobo(0, true) end},
+        {text = "Chocobo race (short track)", run = function(self) UiContainer.BeginMenu.play_chocobo(1, true) end},
+        {text = "Chocobo race (watch and bet)", run = function(self) UiContainer.BeginMenu.play_chocobo(0, false) end},
         },
     },
 
@@ -287,6 +293,20 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         Banks[3][115] = previous
         audio_manager:stop_music()
         script:request_end_sync(Script.UI, "BeginMenu", "show", 0)
+    end,
+
+    --- Plays the chocobo race over the begin menu, with the chocobo of the debug room.
+    --
+    -- @param short 1 for the short track, 0 for the long one.
+    -- @param ride True to ride, false to watch the race and bet.
+    play_chocobo = function(short, ride)
+        Banks[11][7] = short
+        Banks[11][8] = ride and 1 or 0
+        Banks[11][9] = ride and 1 or 0
+        Banks[11][28] = 255
+        Inventory.money = math.max(Inventory.money, 5000)
+        Banks[11][23] = 1
+        UiContainer.BeginMenu.play_minigame(function() return Chocobo.play(false) end, nil, 70)
     end,
 
     --- Opens the window with the choices of an entry.

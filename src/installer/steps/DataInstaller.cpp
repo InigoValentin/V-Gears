@@ -20,6 +20,8 @@
 #include "InstallLayout.h"
 #include "InstallLog.h"
 #include "installer/extractors/HighwayModelInstaller.h"
+#include "installer/extractors/ChocoboModelInstaller.h"
+#include "installer/extractors/ChocoboRaceInstaller.h"
 #include "installer/extractors/SnowboardInstaller.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
@@ -209,6 +211,11 @@ void DataInstaller::BattleDataStep(){
             break;
         default:
             Say("Saving enemy formations...");
+            {
+                const auto exe_path = disk_image_.filePath("ff7.exe");
+                if (exe_path) battle_installer_->ReadLayouts(*exe_path);
+                else Say("ff7.exe not found, some battles will place both sides wrong.");
+            }
             battle_installer_->WriteFormations();
             Repeat(0, BATTLE_MODELS_INIT);
     }
@@ -303,6 +310,7 @@ void DataInstaller::KernelStep(){
             Say("Parsing item and materia prices...");
             kernel->ReadPrices();
             kernel->WriteShops(dir + "shops.lua");
+            kernel->WriteBattleRules(dir + "battle_rules.lua");
             kernel->WriteLimitManualMessages(dir + "limit_manuals.lua");
             kernel->WriteMateriaStealValues(dir + "materia_steal.lua");
             kernel->WriteMagicOrder(dir + "magic_order.lua");
@@ -507,6 +515,7 @@ void DataInstaller::FieldModelStep(){
     if (NextSubstep()){
         ConvertMinigameModels();
         ConvertSnowboard();
+        ConvertChocoboRace();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
     }
@@ -588,6 +597,42 @@ void DataInstaller::ConvertSnowboard(){
     Say("Converting the snowboard minigame...");
     WorldArchive archive(*archive_path);
     SnowboardInstaller(data_dir_).Install(archive, exe, riders, objects.get());
+}
+
+void DataInstaller::ConvertChocoboRace(){
+    const auto archive_path = disk_image_.filePath("data/minigame/chocobo.lgp");
+    if (!archive_path){
+        Say("data/minigame/chocobo.lgp not found: the chocobo race will be skipped in the game.");
+        return;
+    }
+    Say("Converting the chocobo race...");
+    ChocoboExe::Tables exe;
+    std::unique_ptr<std::vector<ChocoboHud::Hud>> huds;
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (exe_path){
+        try{
+            const ExeImage image(*exe_path);
+            exe = ChocoboExe::Read(image);
+            try{
+                // Each class of race has its own textures.
+                huds = std::make_unique<std::vector<ChocoboHud::Hud>>();
+                for (unsigned int race_class = 0; race_class < 4; ++ race_class)
+                    huds->push_back(ChocoboHud::Read(image, race_class));
+            }
+            catch (const std::exception& ex){
+                Say(std::string("WARNING: ") + ex.what() + ": the pictures over the chocobo race won't be drawn.");
+            }
+        }
+        catch (const std::exception& ex){
+            Say(std::string("Could not read ff7.exe for the chocobo race: ") + ex.what());
+        }
+    }
+    if (!exe.valid) Say("ff7.exe not found or not the expected version: the chocobo race will have no numbers.");
+    WorldArchive archive(*archive_path);
+    ChocoboRaceInstaller(data_dir_).Install(archive, exe, huds.get());
+    if (!exe.valid) return;
+    UseModelParts("temp/chocobo_models/");
+    ChocoboModelInstaller(output_dir_, data_dir_, application_.ResMgr()).Install(archive, exe);
 }
 
 void DataInstaller::WorldStep(){
@@ -681,7 +726,7 @@ void DataInstaller::UseModelParts(const std::string& temp_dir){
             if (manager->getByHandle(handle)) manager->remove(handle);
         }
     }
-    for (const std::string& dir : {"temp/char/", "temp/battle_models/", "temp/spell_models/", "temp/effects/", "temp/world_models/", "temp/minigame_models/"}){
+    for (const std::string& dir : {"temp/char/", "temp/battle_models/", "temp/spell_models/", "temp/effects/", "temp/world_models/", "temp/minigame_models/", "temp/chocobo_models/"}){
         if (dir != temp_dir) res_mgr.removeResourceLocation(output_dir_ + dir, "FFVII");
     }
 }

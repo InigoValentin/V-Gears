@@ -18,7 +18,9 @@
 #include "common/Logger.h"
 #include "engine/entity/Entity.h"
 #include "engine/entity/EntityTrigger.h"
+#include "engine/entity/EntityManager.h"
 #include "engine/entity/EntityTriggers.h"
+#include "engine/graphics/Background2D.h"
 #include "engine/script/ScriptManager.h"
 
 const int EntityTriggers::INTERACT_SCRIPT_PRIORITY = 4;
@@ -90,10 +92,70 @@ bool EntityTriggers::IsBetterInteractionTarget(
 
 void EntityTriggers::ClearContacts(){contacts_.clear();}
 
+void EntityTriggers::CheckBackgroundLine(
+  const Entity* entity, const EntityTrigger* line, const bool is_moving
+){
+    // The original game does this on every frame: the layer is turned on or off according to
+    // where the player is, so it is also set at the start, without waiting for the player to move.
+    const int behavior = line->GetBackgroundBehavior();
+    if (behavior > 5 || line->GetBackgroundState() < 0 || line->GetBackgroundState() > 31) return;
+    const Ogre::Vector3 position = entity->GetPosition();
+    Ogre::Vector3 projection;
+    const float square_distance = SquareDistanceToLine(
+      position, line->GetPoint1(), line->GetPoint2(), projection
+    );
+    const float reach = Reach(entity->GetSolidRadius());
+    bool turn_on;
+    if (square_distance != -1 && square_distance < reach * reach){
+        // Near the line. Only a player that stands still or faces it counts.
+        if (is_moving){
+            const Ogre::Degree direction_to_line = GetDirectionToPoint(position, projection);
+            float angle = (direction_to_line - entity->GetRotation() + Ogre::Degree(90)).valueDegrees();
+            angle = std::fmod(angle, 360.0f);
+            if (angle < 0) angle += 360.0f;
+            if (angle >= 180.0f) return;
+        }
+        // Even behaviors turn the layer on near the line, odd ones off.
+        turn_on = behavior % 2 == 0;
+    }
+    else{
+        if (behavior < 2) return;
+        // The behaviors 4 and 5 only act away from the line on one of its sides.
+        if (behavior > 3){
+            const Ogre::Vector3& a = line->GetPoint1();
+            const Ogre::Vector3& b = line->GetPoint2();
+            const float side
+              = (b.x - a.x) * (position.y - a.y) - (b.y - a.y) * (position.x - a.x);
+            if (side > 0) return;
+        }
+        // Away from the line, the behaviors 2 and 4 turn the layer off, and 3 and 5 on.
+        turn_on = behavior % 2 == 1;
+    }
+    Background2D* background = EntityManager::getSingleton().GetBackground2D();
+    const int area = line->GetBackgroundArea();
+    const int state = line->GetBackgroundState();
+    if (background->IsAreaLayerOn(area, state) == turn_on) return;
+    if (turn_on) background->ScriptAreaOn(area, state);
+    else background->ScriptAreaOff(area, state);
+}
+
+void EntityTriggers::UpdateBackgroundLines(
+  Entity* player, const std::vector<EntityTrigger*>& lines
+){
+    const Ogre::Vector3 position = player->GetPosition();
+    const bool is_moving = (position - background_last_position_).squaredLength() > 0.00001f;
+    background_last_position_ = position;
+    for (const EntityTrigger* line : lines)
+        if (line->HasBackground() && line->IsEnabled()) CheckBackgroundLine(player, line, is_moving);
+}
+
 void EntityTriggers::CheckLines(
   Entity* entity, const Ogre::Vector3& position, const std::vector<EntityTrigger*>& lines
 ){
     bool is_moving = true;
+    // The end of a ladder leaves the player standing on the line of the top (the choice of ways of the
+    // cliffs), which has to start as if the player had walked to it, whatever way the player faces.
+    const bool arrived = entity->ConsumeLinearArrival();
     if (
       std::fabs(entity->GetPosition().x - position.x) < 0.005f
       && std::fabs(entity->GetPosition().y - position.y) < 0.005f
@@ -101,8 +163,11 @@ void EntityTriggers::CheckLines(
     ){
         is_moving = false;
     }
+    if (arrived) is_moving = true;
 
     for (unsigned int i = 0; i < lines.size(); ++ i){
+        // The lines that change the background are applied on every frame, in UpdateBackgroundLines.
+        if (lines[i]->HasBackground()) continue;
         ScriptEntity* trigger = ScriptManager::getSingleton().GetScriptEntityByName(
           ScriptManager::ENTITY, lines[i]->GetName()
         );
@@ -130,7 +195,7 @@ void EntityTriggers::CheckLines(
             // while the entity is manually moving, and only if not already triggered.
             if (
               square_dist != -1 && square_dist <= solid_radius * solid_radius
-              && angle < Ogre::Degree(180) && angle > Ogre::Degree(0)
+              && ((angle < Ogre::Degree(180) && angle > Ogre::Degree(0)) || arrived)
               && lines[i]->CheckApproached() == false
               && is_moving
             ){
@@ -263,7 +328,8 @@ void EntityTriggers::CheckContacts(
         // Most entities have no script for it: nothing to say then.
         if (script_entity != nullptr){
             ScriptManager::getSingleton().ScriptRequest(
-              script_entity, "script_2", INTERACT_SCRIPT_PRIORITY, "", "", false, false
+              script_entity, "script_2", INTERACT_SCRIPT_PRIORITY, "", "", false, false,
+              "", false, false
             );
         }
     }
@@ -280,7 +346,8 @@ void EntityTriggers::Interact(
           ScriptManager::ENTITY, name
         );
         bool added = ScriptManager::getSingleton().ScriptRequest(
-          scr_entity, "on_interact", INTERACT_SCRIPT_PRIORITY, "", "", false, false
+          scr_entity, "on_interact", INTERACT_SCRIPT_PRIORITY, "", "", false, false,
+          "", false, false
         );
         if (added == false){
             LOG_WARNING("Script 'on_interact' for entity '" +  name + "' doesn't exist.");

@@ -113,7 +113,10 @@ void XmlMapFile::LoadMap(){
             Ogre::Vector3 point1 = GetVector3(node, "point1", Ogre::Vector3::ZERO);
             Ogre::Vector3 point2 = GetVector3(node, "point2", Ogre::Vector3::ZERO);
             bool enabled = GetBool(node, "enabled", false);
-            EntityManager::getSingleton().AddEntityTrigger(name, point1, point2, enabled);
+            EntityManager::getSingleton().AddEntityTrigger(
+              name, point1, point2, enabled, GetInt(node, "bg_behavior", -1),
+              GetInt(node, "bg_area", 0), GetInt(node, "bg_state", 0)
+            );
         }
         else if (node->Type() == TiXmlNode::TINYXML_ELEMENT && node->ValueStr() == "entity_point"){
             Ogre::String name = GetString(node, "name");

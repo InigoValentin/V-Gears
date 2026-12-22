@@ -14,6 +14,7 @@
  */
 
 #include "engine/config/ConfigVar.h"
+#include <algorithm>
 #include "engine/Timer.h"
 
 ConfigVar cv_timer_scale_game(
@@ -62,3 +63,9 @@ int Timer::GetGameTimer() const{return (int) game_timer_;}
 void Timer::SetPlayTime(const double seconds){play_time_ = seconds;}
 
 double Timer::GetPlayTime() const{return play_time_;}
+
+float Timer::GetGameTimeScale() const{return cv_timer_scale_game.GetF();}
+
+float Timer::GetGameFrameTime(const float real_seconds, const float maximum) const{
+    return std::min(real_seconds, maximum) * GetGameTimeScale();
+}

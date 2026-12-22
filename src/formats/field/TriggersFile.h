@@ -296,7 +296,7 @@ namespace VGears{
                 u8 control;
 
                 /**
-                 * @todo Understand and document.
+                 * The height over the followed entity of the point the screen scrolls to.
                  */
                 s16 camera_focus_height;
 
@@ -402,6 +402,25 @@ namespace VGears{
              * @return The camera range.
              */
             const Range& GetCameraRange() const{return trigger_data_->camera_range;}
+
+            /**
+             * Retrieves the height over the followed entity of the point the screen scrolls to, in field units.
+             *
+             * ff7.exe adds it to the height of the entity when the screen follows it (0x643936).
+             *
+             * @return The height.
+             */
+            s16 GetCameraFocusHeight() const{return trigger_data_->camera_focus_height;}
+
+            /**
+             * Retrieves how the screen is limited when it follows the player: 0 for the whole range, 1 for the diagonal
+             * from the top left to the bottom right of the range, 2 for the one from the top right to the bottom left.
+             *
+             * It is the first of the four flag bytes after the camera range (ff7.exe, 0x6432d8).
+             *
+             * @return The diagonal.
+             */
+            u8 GetCameraDiagonal() const{return trigger_data_->bg_layer1_flag;}
 
             /**
              * Retrieves the size of the background layers 2 and 3 (counted from 0), in pixels:

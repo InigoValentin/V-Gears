@@ -116,10 +116,6 @@ after the first one use the normal attack animation if their own is missing; the
   - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
     value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
 
-## Battle: names of the attacks
-
-Not every attack should show its name in the bar above the windows. Which ones do has to be checked.
-
 ## Battle: sounds and music of the results
 
 The results screens after a victory ("Gained EXP and AP." and "Gained gil and item(s).") have no sounds but the
@@ -135,6 +131,20 @@ experience counting up, the level ups, the windows of the limits and the materia
 - Limits of Cid, Yuffie and Cait Sith, and the higher levels of the other characters.
 - The summons since the animations of the battle models were fixed, the sounds of the spells, Sneak Attack and
   the status timers.
+
+## Battle: Sephiroth in the flashbacks
+
+Sephiroth fights by himself with the AI script that the kernel has for him (`Game.CharacterAi`, run by `queue_ai_member_action` in `battle_ui.lua`). Seen in the game: his attacks. Not seen: his spells (Fire3, Ice3, Bolt3, Quake3 and Life2, the action type 2 of the script, which is aimed from the mask the script writes), and the camera and animation of those spells for a character that nobody chose, which use the ones of a normal spell. The actions of the scripts of the other characters (the kernel has them for Cloud, Barret, Tifa, Aerith, Red XIII and Vincent) are installed but not used; only Sephiroth's is run. Young Cloud and Sephiroth don't level up: their growth curves are not in the growth data.
+
+## World map: the places that can't be entered on foot
+
+The triangles with the function 7 (the towns) stop the ground entities and run their script when touched, as ff7.exe does (0x75c1c4 and 0x758a65 undo the movement of every entity but the submarine and the ones that fly). The Highwind and the submarine go over them in V-Gears. Not checked in the game: the vehicles on the ground (the Buggy, the Tiny Bronco and the Chocobo) with the towns, and whether the Tiny Bronco should be stopped like the others.
+
+## Battle: materia and AP, what is open
+
+- The growth rate is read from the whole weapon or armor. The original also has slots with no growth (the raw slot values 5 to 7), which the installer doesn't keep, so those slots give AP as the others.
+- A new materia that a mastered one leaves (`Materia.add`) is lost without a message if the inventory is full.
+- Not checked in the game: the damage of the physical attacks of the party after the weapon attack was added to the strength (it was not counted before), and the AP with the growth rates.
 
 ## Battle: rules that are estimates
 
@@ -263,6 +273,12 @@ chosen by eye.
 - Winning against a weapon (see above).
 - The textures of WM2 and WM3, which looked wrong in an earlier test.
 
+## World map: shading of the models
+
+The models of the world map have flat vertex colours, and the ones that are very dark in the data (the rocket of Rocket Town, whose texture has a single palette of dark olive colours) look almost black. ff7.exe lights them with Direct3D lights (a directional light of 0x6e6e6e and an ambient of 0x6e, at 0x754cdd) and shades them by their normals, so they are as dark or darker in the original, and nothing brightens them. V-Gears doesn't shade by normals. It could, if the dark look is not liked, but it would be an addition, not a fix.
+
+The wake of the Midgar Zolom and the particles were lowered with the bend of the ground (they floated when the camera flew high): not checked in the game.
+
 ## World map: drawing of the terrain
 
 The terrain is built as one `ManualObject` per texture and block, so the blocks out of view are not drawn. It looked
@@ -285,22 +301,27 @@ Not done:
   were not tested. The last move of record 37 (direction 176, facing 48) is a plain move without turning.
 - The speeds of the vehicles that the player drives were tuned by eye.
 
-## Field: black corners of diagonal backgrounds (mds5_3)
+## Field: the door of nmkin_2 near Gateway1 (background triggers)
 
-In mds5_3 the top-right (and bottom-left) corner of the screen can show black when the player walks
-near the edge. The data is the same as in the original: layer 0 has 777 sprites in a diagonal band of
-816x432 pixels, layer 1 has 531 sprites, layers 2 and 3 are disabled, and the installed `bg.xml` keeps all
-of them. The camera range (from the trigger data) is the full rectangle around the art, so the camera can
-reach the unpainted corners.
+Reported on the phone: the door next to the trigger Gateway1 of nmkin_2 should open when the player is near and close when far, and it does not. The engine now applies the background triggers (BgTrigger lines, with area, layer and behavior in map.xml as `bg_area`, `bg_state` and `bg_behavior`) on every frame as ff7.exe does (0x6380e7 with the state setter 0x637fe4): near the line the layer is turned on for the even behaviors and off for the odd ones, away from it the opposite, and the behaviors 4 and 5 act away from the line only on the side where the cross product with the line is not positive. On the desktop (arriving from nmkin_3 at Spawn_nmkin_3_0, walking with the scripted moves) it behaves as that: closed on arrival, open near the line, open past it towards the exit, closed again coming back. On the phone it was still reported wrong, the door open when the map loads and Cloud seen in front of it. Not found why. To check: the arrival of the real game (not the begin menu), whether the player is solid and at the spawn when the first frames are drawn, whether `Background2D::IsAreaLayerOn` and the tiles agree with the picture (which of the two pictures of the door is the open one), the depth of the tiles of the door against the model of Cloud, and the real near radius of the player in ff7.exe (the engine uses the solid radius, 0.21 when a script did not set it). The sound the original plays when the state changes (the sound id of the trigger) is not played.
 
-Not known: whether the original game shows the same black corner. It was left as it is. If it needs a fix,
-shrink the camera range of such fields so the screen never shows the empty tiles, but that would differ
-from the original camera. Other fields with diagonal art may be affected too.
+## Field: the ladder of rcktin1 gets stuck on the phone
 
-Attempt (reverted): limiting the camera to the columns of tiles that the screen shows fixed mds5_3 but broke several
-other fields, so the original rule is something else. It was not found in ff7.exe. The top of the keyhole view of the
-Honey Bee Inn (onna_5) also shows a strip of about 24 pixels of the room that the original probably hides with its 224
-lines of picture; the 240 lines are drawn.
+Reported on the phone: climbing the ladder of rcktin1 (the one of the shaft, started with the confirm button at its foot) the character gets stuck, and stands in the idle animation. Not reproduced on the desktop: with the climb direction held, the climb up ends and loads rcktin4, and the arrival from rcktin4 climbs down to the floor (both checked by injecting the held direction into the engine). The ladder is driven by the player (up to climb, down to descend), so it only moves while the direction is held. To compare the desktop and the phone with the same save, and to check whether the touch stick gives the walk up and walk down events at the top and the bottom of the ladder, and the log of the phone (files/logs/v-gears.log) when it happens.
+
+## Field: the hanging Cloud in the scene of the crater (trnad_52)
+
+Reported on the phone: in the scene with the line "Sephiroth... So we finally meet again." there is no Cloud model, and it should be there upside down above the party. The scene puts Cloud about 9 units above the floor and never shows him with a script, so his visibility depends only on the party. Checked on the desktop: with Cloud leading (or no party) the model is drawn upside down at the top as expected; with another leader it is hidden (set_entity_to_character hides a playable character who is not the leader, and ff7.exe does the same in PC, 0x61bc47, which clears the visible byte at +0x62). Not known: who led the party in the save of the report, and whether the original has Cloud in the first slot here. If it does, the leader handling is wrong (Party.leader is independent of the order and of the Order menu); if not, the scene needs Cloud forced visible. To check with a save from just before the scene.
+
+## Field: the top strip of the keyhole view of the Honey Bee Inn (onna_5)
+
+The black corners of the diagonal backgrounds (mds5_3, mds5_2 and ship_1) are fixed: in ff7.exe the screen that follows the player is projected onto the diagonal of the camera range when the first flag byte of the triggers header is 1 or 2 (0x6432d8), and the engine does it now (`BackgroundScroll::SetFollowPosition`, bg.xml `scroll_diagonal`).
+
+The top of the keyhole view of the Honey Bee Inn (onna_5) shows a strip of about 24 pixels of the room that the original probably hides with its 224 lines of picture; the 240 lines are drawn. Not known how the original limits it.
+
+## Field: Aerith runs in place in the scene of the pillar base (mds7plr1)
+
+Reported on the phone: when Cloud kneels next to Wedge, Aerith keeps running in place. She is not blocked: she reaches her destination exactly (checked on the desktop). Her script of that scene makes the run animation her default one before the forced move and, unlike the script of her first entrance in the same field, never puts the standing animation back, so she stays in the run pose until another script changes it (after the speech of Cloud). The decompiled script does the same as the data, so it is most likely how the original is written. Not fixed, because there is no generic rule: a general fix (for example, returning to the standing animation when a forced move ends) would change other scenes that rely on the default animation. To check: how the original game shows this scene (whether the default animation of an entity that is not moving is played in the original while a script leaves it as the run one), and then decide whether to patch this one script.
 
 ## Field: see-through models
 
@@ -317,7 +338,12 @@ stops while a movie plays. `MPDSP` hides and shows the picture of the field (0x6
 
 `SBOBJ` and `RESET` are converted: they show and hide the parts of a model, which are numbered in the order of its
 bones (0x64e620). Not tried in the game. ff7.exe hides all the parts first in one field (the map 0x1cd, which seems
-to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe.
+to be mtcrl_0), which is not done here. The operations 4, 0xB and 0xC of `KAWAI` do nothing in ff7.exe. The operation 7 has no visible effect either: it keeps
+30 bytes in the slot of the model (0xcf2458, 60 bytes per model, shared with other operations), 4 colours and 3 directions
+of lamps, and with a second call it converts them to matrices (0x64e730) in local variables that are dropped, then calls a
+printing function (0x6846b8). Nothing else reads them. Only the rolling stones of the temple (the three stone entities of
+kuro_3) use it, repeating it every frame. It is left as a no-op; the lighting of the models is a different matter (see
+the notes about the lights of the models).
 
 ## Field: tinted models
 
@@ -506,6 +532,14 @@ they should not catch a moving player, but the player has been trapped a couple 
 (probably surrounded by solid models). Left as is. If it is looked at again: check how the player
 collides with several solid NPCs that stop around it (`WalkmeshMovement::CheckSolidCollisions`).
 
+## Field: Vincent disappears from the PHS
+
+In a playthrough (2026-12-16), after the Wutai part where Yuffie steals the materia, Vincent was not available in the PHS at the Gold Saucer, although he had been in the party in Wutai. The scene of the theft (yufy1, script_6 of YUFI) hides the characters that are available but not in the party, and shows them again afterwards; it is correct for a character in the party, and nothing in the Gold Saucer fields hides him. Every change of the PHS flags (`set_character_enable`, `set_party_lock`) is now written in the log as `PHS: character N hidden in field "..."`: when it happens again, look for those lines to see which field does it.
+
+## Field: Gold Saucer arena battles
+
+The battles of the arena of the Gold Saucer have to be fixed (they were not checked in the game and are known not to work).
+
 ## Fonts: possible improvements
 
 The fonts are built by the installer from WINDOW.BIN (see `WindowFonts`) and drawn as a texture atlas: the PNG is loaded once, each letter is a quad with its cell as texture coordinates, and the geometry is only rebuilt when the text or the position changes. Converting the fonts to TTF was considered and discarded: an engine that loads TTF files rasterizes them into the same kind of atlas, the FF7 font is a two colour pixel font (glyph and shadow) that an outline format can't keep, and the installer would need a font writing library. Possible improvements, not planned yet:
@@ -549,7 +583,9 @@ them. All formations were played with their real AI scripts in a simulation outs
 (`TutorialConverter`), and `tutorial()` in `menu/tutorial.lua` opens the main menu and plays the steps with
 `script:press_button`, while the keys of the player are blocked. Tested only outside the game (unit tests); the waits
 (20 frames per key, 80 per text, 60 per window move) and the size of the text window are guesses from ff7.exe
-(0x70e4ee), and the field models/files have to be installed again. Not tried in the game.
+(0x70e4ee), and the field models/files have to be installed again. Tried in the game on 2026-12-21: the texts are over
+the menu, the cursor moves and the menus open. The save tutorial doesn't work as in the original, because the save menu
+of V-Gears is different from the one the steps were made for (the presses that move through the slots don't match).
 
 ## Field: ending credits
 
@@ -558,6 +594,9 @@ data of the credits is in data/cd/cr_us.lgp: the staff list (people.bin), its fo
 opening credits (name*, ff7logo*, opback*). ff7.exe runs it as a module of its own, not reversed yet.
 
 ## Menus: not checked in the game
+
+- The dot of the name of the A·M Cannon of Barret (a character of the kernel names that was cut before, data version 60): not known if the font of the menu has it, or shows a gap.
+- L1 and R1 in the limit, status and magic menus, and the exchange menu without the guests of the flashbacks.
 
 These passed only tests outside the game:
 
@@ -588,8 +627,12 @@ and the pause menus (the autopilot only checks that they run). Missing:
   the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
 - The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
   chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
-- The end of the story (0x71a708, 0x71a855): ff7.exe fades with the rider still moving, ours ends at once. Whatever
-  the story sets after the race has not been found (no variables or GP are written by the snowboard code).
+- The end of the story is done (0x71a855, 0x71a924, 0x71aa0b: the rider jumps in the last rows of the last block, goes
+  off the end of the course lifted by a force, and after 60 frames the picture goes white and then black), but the
+  numbers of the fade were only checked by the headless ride and one run in the game with the end forced, and ff7.exe
+  may draw the texts over the white or not. The camera of the end (0x71a708 moves the block of the camera) is not
+  done. Whatever the story sets after the race has not been found (no variables or GP are written by the snowboard
+  code).
 - The objects whose trigger distance is not the same on every side (732c6c, only when fast), the random hopping
   (72dcbb, loops a 49-frame sample) and the walking animals (72b8a5, 72c073, 72c349, 72c8be, 72cb94): no course uses
   the animals. The objects that break into pieces record the pieces the exe makes while one track plays, no more.

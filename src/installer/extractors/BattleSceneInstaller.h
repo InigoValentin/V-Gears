@@ -29,6 +29,8 @@
 #include "installer/formats/BinGZipFile.h"
 #include "installer/formats/DiskImage.h"
 
+class ExeImage;
+
 /**
  * Installs the data of the battle scenes (scene.bin): enemies, attacks and formations.
  */
@@ -69,11 +71,24 @@ class BattleSceneInstaller{
         void WriteAttacks();
 
         /**
+         * Reads from ff7.exe where each layout of the formations puts both sides. To call before
+         * {@see WriteFormations}.
+         *
+         * @param[in] exe ff7.exe.
+         */
+        void ReadLayouts(const ExeImage& exe);
+
+        /**
          * Writes formation data to files.
          */
         void WriteFormations();
 
     private:
+
+        /**
+         * The place for both sides of each layout of the scene data. Empty if ff7.exe wasn't read.
+         */
+        std::vector<unsigned int> layouts_;
 
         /**
          * Extract a gzipped file.

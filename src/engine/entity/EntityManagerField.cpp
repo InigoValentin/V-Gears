@@ -37,7 +37,13 @@ void EntityManager::UpdateField(){
         if (Timer::getSingleton().GetGameTimeDelta() == 0) continue;
         UpdateFieldEntity(entity_[i]);
     }
-    if (IsFieldModule()) triggers_.CheckContacts(player_entity_, player_lock_, entity_);
+    if (IsFieldModule()){
+        triggers_.CheckContacts(player_entity_, player_lock_, entity_);
+        // The doors and similar background triggers follow the player on every frame, whether the
+        // player moves or not, and also while the player can't be controlled.
+        if (player_entity_ != nullptr && player_entity_->IsSolid())
+            triggers_.UpdateBackgroundLines(player_entity_, entity_triggers_);
+    }
     // Reset player move. It already must be handled in update
     player_move_ = Ogre::Vector3::ZERO;
     player_run_ = false;
@@ -97,7 +103,7 @@ void EntityManager::UpdateFieldEntity(Entity* entity){
     if (
       background_2d_.GetAutoScrollEntity() == entity
       && !IsScrollStopped(movie_player_.ScriptIsPlaying(), background_movie_)
-    ) background_2d_.SetScroll(background_2d_.GetEntityScroll(entity));
+    ) background_2d_.SetFollowScroll(background_2d_.GetEntityScroll(entity));
     // Update offset.
     if (entity->GetOffsetType() != AT_NONE) SetNextOffsetStep(entity);
     // Update turn.
@@ -150,9 +156,15 @@ void EntityManager::UpdateWalkingEntity(Entity* entity){
     }
     if (entity->GetMoveAutoAnimation() == false) return;
     if (moved){
+        // The player runs when the run key is pressed, at 4 times the walking speed. The scripts
+        // move the entities at their own speeds, which are above that of the player walking and
+        // are mostly walks (the flower girl of the church walks away with a speed twice the one of
+        // the player, and the animation of her run doesn't move her legs), so they only run at the
+        // speed at which the player does.
+        const bool scripted = player_lock_ || player_entity_ != entity;
+        const float run_speed = scripted ? entity->GetMoveWalkSpeed() * 4 : entity->GetMoveRunSpeed();
         entity->PlayAnimationContinue(
-          speed >= entity->GetMoveRunSpeed()
-            ? entity->GetMoveAnimationRunName() : entity->GetMoveAnimationWalkName()
+          speed >= run_speed ? entity->GetMoveAnimationRunName() : entity->GetMoveAnimationWalkName()
         );
     }
     else if (entity->GetAnimationState() != Entity::REQUESTED_ANIMATION)
@@ -209,6 +221,11 @@ void EntityManager::SetNextOffsetStep(Entity* entity){
 }
 
 void EntityManager::SetNextTurnStep(Entity* entity){
+    // In the original game the scripts asked right after the order still see the direction the
+    // entity had: the soldiers of the parade of jundoc1a read the one of their neighbour to turn
+    // like them. Here such a script starts two frames later (the one that asks for it goes on the
+    // next frame, and the script asked for starts the one after).
+    if (entity->HoldTurnFrame()) return;
     // TODO: Allow this while on battle mode?
     ActionType type = entity->GetTurnType();
     float total = entity->GetTurnSeconds();

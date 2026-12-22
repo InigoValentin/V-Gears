@@ -187,7 +187,7 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     --- Position of the cursor in the header: row (see PARTS) and column. Column 1 is Check or
     -- Order, the rest are the slots.
     header_row = 1,
-    header_column = 1,
+    header_column = 2,
 
     --- Commands of the character, shown in the Check window.
     commands = {},
@@ -334,7 +334,8 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
         self:activate()
         -- The cursors start at the first position, or where they were left if the cursor memory is on.
         if not UiContainer.cursor_memory() then
-            self.header_row, self.header_column = 1, 1
+            -- The first slot of the weapon (Check is column 1). It goes back to Check if there are none.
+            self.header_row, self.header_column = 1, 2
             self.command_cursor.position = 1
             self.list_cursor.position, self.list_cursor.first = 1, 1
         end
@@ -464,6 +465,10 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     -- Plays an Error sound if there is no materia in the slot (or the cursor is not on one), or
     -- the inventory is full.
     remove_materia = function(self)
+        if Characters.is_guest(self.char_id) then
+            UiContainer.play_sound("Error")
+            return
+        end
         local equipment = self:equipment(self.header_row)
         local slot = self.header_column - 2
         if slot >= 0 and equipment.materia[slot] ~= nil then
@@ -503,6 +508,8 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     --- OK on the header: opens Check, Order or the list for a slot.
     confirm_header = function(self)
         if self.header_column > 1 then
+            -- The materia of the guests can be looked at, but not changed.
+            if Characters.is_guest(self.char_id) then return false end
             self:enter("list")
         elseif self.header_row == 1 then
             if #self.commands == 0 then return false end
@@ -607,6 +614,10 @@ UiContainer.MateriaMenu = UiContainer.Menu.new{
     -- @param option One of ORDER.
     -- @return False if it can't be run (Error sound).
     run_order = function(self, option)
+        -- Arrange and Trash only change the inventory; the other two, what the characters wear.
+        if (option == ORDER.REMOVE_ALL or option == ORDER.EXCHANGE) and Characters.is_guest(self.char_id) then
+            return false
+        end
         if option == ORDER.REMOVE_ALL then
             if not self:remove_all_materia() then return false end
             UiContainer.play_sound(UiContainer.Sound.EQUIP)

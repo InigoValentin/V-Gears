@@ -569,6 +569,15 @@ BOOST_AUTO_TEST_CASE(NormalizesPaths){
     BOOST_CHECK_EQUAL(VideoFiles::NormalizePath("a;b"), "a;b");
 }
 
+BOOST_AUTO_TEST_CASE(NamesTheVersionsOfTheDisks){
+    BOOST_CHECK_EQUAL(VideoFiles::DiskVersionName("gold6.avi", 2), "gold6_disc2.avi");
+    BOOST_CHECK_EQUAL(VideoFiles::DiskVersionName("monitor", 1), "monitor_disc1");
+    BOOST_CHECK_EQUAL(VideoFiles::WithoutDisk("gold6_disc2"), "gold6");
+    BOOST_CHECK_EQUAL(VideoFiles::WithoutDisk("gold6"), "gold6");
+    BOOST_CHECK_EQUAL(VideoFiles::WithoutDisk("gold7_2"), "gold7_2");
+    BOOST_CHECK_EQUAL(VideoFiles::WithoutDisk("a_disc"), "a_disc");
+}
+
 BOOST_AUTO_TEST_CASE(LogCanBeAppended){
     TempDir dir;
     InstallLog& log = InstallLog::Get();

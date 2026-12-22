@@ -82,6 +82,7 @@ void BindBattleModule(lua_State* state){
           return result;
       },
       "get_next_formation_id", &BattleManager::GetNextFormationId,
+      "continue_battle", &BattleManager::ContinueBattle,
       "set_mode", &BattleManager::ScriptSetMode,
       "get_mode", &BattleManager::GetMode,
       "get_formation_id", &BattleManager::GetFormationId,
@@ -120,6 +121,8 @@ void BindBattleModule(lua_State* state){
       "get_mp_max", &Enemy::GetMpMax,
       "get_position", &Enemy::ScriptGetPos,
       "is_front", &Enemy::IsFront,
+      "get_row", &Enemy::GetRow,
+      "get_cover", &Enemy::GetCover,
       "is_visible", &Enemy::IsVisible,
       "is_targeteable", &Enemy::IsTargeteable,
       "is_active", &Enemy::IsActive,
@@ -151,7 +154,6 @@ void BindBattleModule(lua_State* state){
           if (index < 0 || index >= static_cast<int>(attacks.size())) return -1;
           return static_cast<int>(attacks[index]);
       }
-      // TODO: Implement cover flags.
       // TODO: Implement immunities
       // TODO: Implement elements
       // TODO: Implement stealable items

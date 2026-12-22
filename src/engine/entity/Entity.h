@@ -287,6 +287,19 @@ class Entity{
         void ScriptSetPosition(const float x, const float y, const float z);
 
         /**
+         * Sets the position of the entity and the walkmesh triangle that the script says it stands on (XYZI).
+         *
+         * The entity is placed on the walkmesh when it moves, and until then the scripts that ask for its triangle
+         * (the spots of the excavation of the bone village compare it with the one of the player) get this one.
+         *
+         * @param[in] x X coordinate.
+         * @param[in] y Y coordinate.
+         * @param[in] z Z coordinate.
+         * @param[in] triangle Index of the triangle of the walkmesh.
+         */
+        void ScriptSetPosition(const float x, const float y, const float z, const int triangle);
+
+        /**
          * Sets the X and Y position from a script, keeping Z and the visibility, solidity and
          * talkability of the entity. The walkmesh triangle is looked up again on the next move.
          */
@@ -758,6 +771,23 @@ class Entity{
         void ScriptSetDefaultAnimationIndex(const unsigned int index);
 
         /**
+         * Plays an animation the way DFANM does: DFANM doesn't start anything in the original, it only changes the
+         * animation that the entity shows when it has nothing else to do. An entity that already shows that animation
+         * (the frame held by an animation that was played once, so the phase of a rotation is not the first one) goes
+         * on from where it is. Any other starts the animation from the beginning.
+         *
+         * @param[in] animation The name of the animation.
+         */
+        void ScriptPlayAnimationKeep(const char* animation);
+
+        /**
+         * Gets the time position of the animation that is playing.
+         *
+         * @return The time in seconds, 0 if the entity has no animation.
+         */
+        virtual float GetAnimationTime() const;
+
+        /**
          * Retrieves the duration of an animation.
          *
          * To be called from Lua scripts.
@@ -867,6 +897,19 @@ class Entity{
         int GetMoveTriangleId() const;
 
         /**
+         * The triangle that the scripts see.
+         *
+         * When a linear move ends (a ladder) the entity stands on the triangle that is closest to where it is, but the
+         * scripts (the check after LADER) expect the destination triangle that they gave, which a walkmesh may not have
+         * at the place (the ladder of rcktbas1 gives 151, which is far away). Until the entity moves again this returns
+         * that destination triangle.
+         */
+        int ScriptGetMoveTriangleId() const;
+
+        /** Makes the scripts see the real triangle again. */
+        void ClearScriptTriangle();
+
+        /**
          * Enables or disables autorotation while the entity is moving.
          *
          * @param[in] rotate If true, the entity will rotate automatically
@@ -943,6 +986,13 @@ class Entity{
         int ScriptMoveSync();
 
         /**
+         * Stops any scripted move or linear movement, without resuming the scripts that wait for it.
+         *
+         * Used when the scripts that started the movement are removed.
+         */
+        void ScriptStopMovement();
+
+        /**
          * Waits for the jump to finish.
          *
          * @return Always -1.
@@ -1000,8 +1050,12 @@ class Entity{
          * Cancels the entity's current linear movement.
          *
          * It also clears the movement sync queue.
+         *
+         * @param at_start True if the entity ended the move back at its start (a ladder that the
+         * player went down again): it is then in the triangle where it started, not in the
+         * destination one.
          */
-        void UnsetLinear();
+        void UnsetLinear(const bool at_start = false);
 
         /**
          * Retrieves the entity's current linear movement.
@@ -1030,6 +1084,17 @@ class Entity{
          * @return Ending triangle.
          */
         const int GetLinearDestTriangle() const;
+
+        /**
+         * Tells if a linear movement (a ladder) has ended since the last time this was asked, and forgets it.
+         *
+         * The lines of the field (triggers) only start when the player walks to them, but a ladder leaves the
+         * player standing at the end, where the line of the next part of the scene (the choice of ways at the
+         * top of a cliff) can be.
+         *
+         * @return True if a linear movement ended.
+         */
+        bool ConsumeLinearArrival();
 
         /**
          * Makes the unit jump to a point in the field.
@@ -1274,6 +1339,14 @@ class Entity{
          * @return The turn total duration, in seconds.
          */
         float GetTurnSeconds() const;
+
+        /**
+         * Counts a frame of the wait of a turn before it moves: the two frames after it is
+         * ordered.
+         *
+         * @return True if the turn must not move this frame.
+         */
+        bool HoldTurnFrame();
 
         /**
          * Sets the turn current duration.
@@ -1653,6 +1726,17 @@ class Entity{
         int linear_dest_triangle_;
 
         /**
+         * Triangle that the entity was in when the linear movement started, or -1.
+         */
+        int linear_start_triangle_ = -1;
+
+        /** Destination triangle of the last linear move that ended, or -1 (see ScriptGetMoveTriangleId). */
+        int script_triangle_ = -1;
+
+        /** A linear movement ended and the lines have not been checked since (see ConsumeLinearArrival). */
+        bool linear_arrived_ = false;
+
+        /**
          * The jump starting point.
          */
         Ogre::Vector3 jump_start_;
@@ -1746,6 +1830,11 @@ class Entity{
          * Current turn duration.
          */
         float turn_current_seconds_;
+
+        /**
+         * Frames the turn still has to wait before it moves.
+         */
+        int turn_held_frames_ = 0;
 
         /**
          * Entity's turning sync queue.

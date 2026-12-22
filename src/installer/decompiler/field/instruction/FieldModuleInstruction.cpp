@@ -30,7 +30,11 @@ void FieldModuleInstruction::ProcessInst(
     FunctionMetaData md(func.metadata);
     //std::cout << "Module opcode: " << opcode_ << "\n";
     switch (opcode_){
-        case OPCODES::DSKCG: code_gen->AddOutputLine("-- DSKCG: there are no disks to change."); break;
+        case OPCODES::DSKCG:
+            // There are no disks to change, but the game remembers which one is in: a few movies are different in
+            // each one.
+            code_gen->AddOutputLine((boost::format("set_disk(%1%)") % params_[0]->GetUnsigned()).str());
+            break;
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::ARROW:
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::PNAME:
         case (OPCODES::SPECIAL << 8) | OPCODES_SPECIAL::GMSPD:

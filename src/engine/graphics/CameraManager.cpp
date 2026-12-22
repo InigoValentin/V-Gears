@@ -32,6 +32,8 @@
 namespace{
     /// Near plane of the field and world map cameras.
     const float FIELD_NEAR_CLIP = 0.001f;
+    // How far the camera of a movie can be from the one of the field and be the same (units of the field).
+    const float FIELD_CAMERA_TOLERANCE = 0.05f;
     /// Near plane of the battle camera.
     const float BATTLE_NEAR_CLIP = 0.05f;
     /// Height of the screen that the projection distance of the battle refers to.
@@ -350,15 +352,30 @@ void CameraManager::EndBattleCamera(){
 }
 
 void CameraManager::SetMovieCamera(
-  const Ogre::Vector3& position, const Ogre::Quaternion& orientation, const Ogre::Radian& fov
+  const Ogre::Vector3& position, const Ogre::Quaternion& orientation, const Ogre::Radian& fov,
+  const Ogre::Vector2& offset
 ){
     movie_camera_ = true;
     camera_->setPosition(position);
     camera_->setOrientation(orientation);
-    camera_->setFOVy(fov);
-    // The movie fills the screen: it doesn't scroll, nor has the projection of the world map moved.
+    // A movie that shows the view of the field has its focal length from other source in some
+    // fields, and the models would not be where the field had them when it starts. If the camera
+    // is the one of the field, its field of view is too.
+    const bool is_field_camera = d2_position_.distance(position) < FIELD_CAMERA_TOLERANCE
+      && d2_orientation_.equals(orientation, Ogre::Radian(0.01f));
+    camera_->setFOVy(is_field_camera ? d2_fov_ : fov);
+    // The projection of the world map has no offset in the movie.
     camera_->setFrustumOffset(Ogre::Vector2::ZERO);
-    camera_->resetFrustumExtents();
+    // If the camera is the one of the field, the movie shows what the field showed and the scroll
+    // of the field is the one that matches it, as the offset of the frame can be empty.
+    if (is_field_camera){
+        ApplyScroll(d2_scroll_);
+        return;
+    }
+    // The centre of the projection is moved as the scroll of the field was (the movie has the
+    // frame the field showed), or the models would jump when the movie starts.
+    const float scale = static_cast<float>(viewport_->getActualHeight()) / 240.0f;
+    ApplyScroll(Ogre::Vector2(-offset.x * scale, offset.y * scale));
 }
 
 void CameraManager::EndMovieCamera(){
@@ -374,6 +391,10 @@ void CameraManager::Set2DScroll(const Ogre::Vector2& position){
     d2_scroll_ = position;
     if (movie_camera_) return;
     if(camera_free_ == true) return;
+    ApplyScroll(position);
+}
+
+void CameraManager::ApplyScroll(const Ogre::Vector2& position){
     float width = static_cast<float>(viewport_->getActualWidth());
     float height = static_cast<float>(viewport_->getActualHeight());
     float left, right, top, bottom;

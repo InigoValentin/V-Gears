@@ -7,7 +7,11 @@ export_character_names()
 -- @param point_name Spawn point name in the target map for the PC.
 load_field_map_request = function(map_name, point_name)
     if type(map_name) == "string" and map_name ~= "" then
-
+        -- While the field fades out its scripts go on running, as the original ones stop at the jump. A script that
+        -- loops (the one that watches the triangle of the player in the hub of the Gold Saucer) would ask again with
+        -- the state that the jump left, and its request would replace this one.
+        if System["MapChanger"].leaving then return end
+        System["MapChanger"].leaving = true
         System["MapChanger"].map_name = map_name
         System["MapChanger"].point_name = point_name
         script:request(Script.SYSTEM, "MapChanger", "ffvii_field", 0)
@@ -16,7 +20,7 @@ end
 
 --- Starts a minigame (the MINIGAME opcode), and goes on to a field when it ends.
 --
--- The motorbike chase (0) and the snowboard (2 in the story, 6 in the Gold Saucer) are implemented. The
+-- The motorbike chase (0), the chocobo race (1) and the snowboard (2 in the story, 6 in the Gold Saucer) are implemented. The
 -- others are skipped: the game goes on as if they had been played. The scripts of the field it goes on to decide from the state of the game what
 -- comes next.
 --
@@ -27,11 +31,18 @@ minigame = function(game, map_name, point_name)
     local played = false
     if game == 0 then
         played = Highway.play()
+    elseif game == 1 then
+        played = Chocobo ~= nil and Chocobo.play(Banks[2][0] == 467)
     elseif game == 2 or game == 6 then
         played = Snowboard ~= nil and Snowboard.play(game == 2)
     end
     if not played then
         print("The minigame " .. tostring(game) .. " is not available: skipping it.")
+        -- Until the chocobo race exists: the one that the story requires (Banks[2][0] == 467, in the Gold
+        -- Saucer) is won, so that the story goes on. The place of the player minus one is Banks[11][25].
+        if game == 1 and Banks[2][0] == 467 then
+            Banks[11][25] = 0
+        end
     end
     load_field_map_request(map_name, point_name)
 end
@@ -125,8 +136,8 @@ set_entity_to_character = function(entity_name, character_id)
     -- their models when they need them. Models are visible by default, so the ones of the
     -- characters that are not the leader, such as Cid in mds6_1 or Aerith in mrkt2 after the
     -- first scene, have to be hidden here. With no party at all (a new game that has not set it
-    -- yet) nothing is hidden.
-    if character_id ~= Party.get_leader() and entity_name ~= "" and Party.get_leader() ~= nil then
+    -- yet) all of them are hidden, as ff7.exe does with the PC opcode (Barret in the opening of the game).
+    if character_id ~= Party.get_leader() and entity_name ~= "" then
         local entity = entity_manager:get_entity(entity_name)
         if entity ~= nil then
             entity:set_visible(false)
@@ -145,23 +156,29 @@ join_party = function(speed)
         do return end
     end
     local x, y, z = player:get_position()
+    -- All the members move at the same time, and the script goes on when the last one arrives.
+    local members = {}
     for c = 2, 3 do
         if Party[c] ~= nil then
             local character = entity_manager:get_entity_from_character_id(Party[c])
             --print("    Name: " .. character:get_name())
             if character ~= nil then
-                local cur_speed = character:get_move_auto_speed()
+                members[#members + 1] = { character = character, speed = character:get_move_auto_speed() }
                 character:set_solid(false)
                 -- Approximated speed, good enough for now.
                 -- TODO: Calculate speed based on time, as the orignal opcode.
                 character:set_move_auto_speed(speed / 16)
                 character:move_to_position(x, y)
-                character:move_sync()
-                character:set_move_auto_speed(cur_speed)
-                character:set_visible(false)
-                character:set_talkable(false)
             end
         end
+    end
+    for _, member in ipairs(members) do
+        member.character:move_sync()
+    end
+    for _, member in ipairs(members) do
+        member.character:set_move_auto_speed(member.speed)
+        member.character:set_visible(false)
+        member.character:set_talkable(false)
     end
 end
 
@@ -183,38 +200,42 @@ end
 split_party = function(ax, ay, ar, bx, by, br, speed)
     local player = entity_manager:get_player_entity()
     local x, y, z = player:get_position()
+    -- Both members come out at the same time, and the script goes on when the last one arrives.
+    local members = {}
     for c = 2, 3 do
         if Party[c] ~= nil then
             local character = entity_manager:get_entity_from_character_id(Party[c])
             if character ~= nil then
-                local cur_speed = character:get_move_auto_speed()
+                members[#members + 1] = {
+                    character = character,
+                    speed = character:get_move_auto_speed(),
+                    rotation = (c == 2) and ar or br,
+                }
                 -- Approximated speed, good enough for now.
                 -- TODO: Calculate speed based on time, as the orignal opcode.
                 character:set_move_auto_speed(speed / 16)
-                --if character:is_visible() == false then
-                    -- In theory, a member is never visible before a split, but some maps
-                    -- are wrong. In these cases, don't change position and move the entity
-                    -- from it's current position.
-                    character:set_position(x, y, z)
-                    character:set_visible(true)
-                --end
+                -- In theory, a member is never visible before a split, but some maps
+                -- are wrong. In these cases, don't change position and move the entity
+                -- from it's current position.
+                character:set_position(x, y, z)
+                character:set_visible(true)
                 character:set_solid(false)
                 if c == 2 then
                     character:move_to_position(ax, ay)
-                elseif c == 3 then
+                else
                     character:move_to_position(bx, by)
                 end
-                character:move_sync()
-                if c == 2 then
-                    character:set_rotation(ar)
-                elseif c == 3 then
-                    character:set_rotation(br)
-                end
-                character:set_move_auto_speed(cur_speed)
-                character:set_solid(true)
-                character:set_talkable(true)
             end
         end
+    end
+    for _, member in ipairs(members) do
+        member.character:move_sync()
+    end
+    for _, member in ipairs(members) do
+        member.character:set_rotation(member.rotation)
+        member.character:set_move_auto_speed(member.speed)
+        member.character:set_solid(true)
+        member.character:set_talkable(true)
     end
 end
 
@@ -759,7 +780,11 @@ dialog_ask = function(window_id, message_id, first, last, bank, address)
     -- A dialog with no text is not shown, and nothing is chosen.
     if dialog:is_closed(window_id) then return end
     dialog:dialog_wait_for_close(window_id)
-    Banks[bank][address] = dialog:get_cursor(window_id)
+    -- If the script closes the window before the player chooses (the timed choices of the soldiers of
+    -- the bridge of sector 8), the variable keeps the value that the script set before the question,
+    -- which is the line of the option that is taken by default.
+    local selected = dialog:get_cursor(window_id)
+    if selected >= 0 then Banks[bank][address] = selected end
 end
 
 --- Utility to change fields and enter battles.
@@ -773,6 +798,9 @@ System["MapChanger"] = {
 
     world_map_entry = nil,
 
+    --- True from the request of a change until the field has faded out: the requests of the field that goes away are ignored.
+    leaving = false,
+
     --- ID of the current field.
     current_map_name = "",
 
@@ -781,10 +809,14 @@ System["MapChanger"] = {
 
     --- Jumps to a new map.
     ffvii_field = function(self)
-        if self.map_name ~= "" then
+        -- A field can ask for another change while this one is still in the fade in (Cosmo Canyon's first visit:
+        -- its entrance field sends the player to the village and back); the request is made while this script
+        -- runs, so it has to go on here until nothing is asked for.
+        while self.map_name ~= "" do
             local target = self.map_name
             player_lock(true) -- disable menu and pc movement while load map
             script:request_end_sync(Script.UI, "Fade", "fade_out", 0)
+            self.leaving = false
             -- The fields go to the world map as "wm<n>", n being the FIELD.TBL record of the exit.
             local world_record = tonumber(string.match(target, "^wm(%d+)$"))
             if world_record then
@@ -793,6 +825,9 @@ System["MapChanger"] = {
                 MenuAccess.lock_for_field()
                 Battle.set_lock(false)
                 music_lock(false)
+                -- The map jumps (MPJPO) are on in every field until its script turns them off. The jail
+                -- fields of Corel turn them off at start and the next field must not inherit it.
+                Data.DisableGateways = false
                 map(target)
             end
             player_lock(false) -- enable menu and pc movement after load map
@@ -802,6 +837,7 @@ System["MapChanger"] = {
             if self.map_name == target then self.map_name = "" end
             script:request_end_sync(Script.UI, "Fade", "fade_in", 0)
         end
+        self.leaving = false
         return 0
     end,
     

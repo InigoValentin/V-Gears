@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <tinyxml.h>
 #include "installer/extractors/BattleSceneInstaller.h"
+#include "installer/effects/ExeImage.h"
+#include "installer/formats/BattleSceneConverter.h"
 
 namespace{
 
@@ -322,6 +324,21 @@ void BattleSceneInstaller::AddEnemyScripts(TiXmlElement& parent, const Enemy& en
     }
 }
 
+void BattleSceneInstaller::ReadLayouts(const ExeImage& exe){
+    // 0x5d125d takes the layout of the formation, and "movzx cx, byte ptr [eax + table]" turns it into one
+    // of the places for both sides: normal, preemptive, back attack, side attack, pincer attack or locked.
+    const uint32_t INSTRUCTION = 0x005D1262;
+    const unsigned int LAYOUT_COUNT = 9;
+    layouts_.clear();
+    // The opcodes: another version of the game has other code there.
+    if (exe.ReadDword(INSTRUCTION) != 0x88B60F66){
+        std::cerr << "ff7.exe doesn't have the table of the battle layouts, it won't be used." << std::endl;
+        return;
+    }
+    const uint32_t table = exe.ReadDword(INSTRUCTION + 4);
+    for (unsigned int i = 0; i < LAYOUT_COUNT; i ++) layouts_.push_back(exe.ReadDword(table + i) & 0xFF);
+}
+
 void BattleSceneInstaller::WriteFormations(){
     for (Formation formation : formations_){
         TiXmlDocument xml;
@@ -334,6 +351,8 @@ void BattleSceneInstaller::WriteFormations(){
         container->SetAttribute("skip_spoils", formation.skip_spoils);
         container->SetAttribute("skip_victory_pose", formation.skip_victory_pose);
         container->SetAttribute("preemptive_disabled", formation.preemptive_disabled);
+        if (formation.setup_layout < layouts_.size())
+            formation.layout = BattleSceneConverter::Layout(layouts_[formation.setup_layout]);
         container->SetAttribute("layout", static_cast<int>(formation.layout));
         std::unique_ptr<TiXmlElement> location(new TiXmlElement("location"));
         location->SetAttribute("id", formation.location);

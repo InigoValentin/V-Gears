@@ -126,6 +126,19 @@ BOOST_AUTO_TEST_CASE(LinearMovementIsSetAndUnset){
     BOOST_CHECK(entity.GetState() != Entity::LINEAR);
 }
 
+BOOST_AUTO_TEST_CASE(ScriptsSeeTheDestinationTriangleOfALinearMoveUntilTheEntityMovesAgain){
+    // The ladder of rcktbas1 gives a destination triangle that is not the one at the end, and the script that goes to the
+    // other map checks it. The movement may have placed the entity on another triangle.
+    entity.SetPosition(Ogre::Vector3(1, 1, 1));
+    entity.SetLinear(Ogre::Vector3(5, 5, 5), LM_DOWN_TO_UP, "", 0, 151);
+    entity.UnsetLinear();
+    entity.SetMoveTriangleId(43);
+    BOOST_CHECK_EQUAL(entity.GetMoveTriangleId(), 43);
+    BOOST_CHECK_EQUAL(entity.ScriptGetMoveTriangleId(), 151);
+    entity.ClearScriptTriangle();
+    BOOST_CHECK_EQUAL(entity.ScriptGetMoveTriangleId(), 43);
+}
+
 BOOST_AUTO_TEST_CASE(JumpIsSetAndUnset){
     entity.SetPosition(Ogre::Vector3(1, 1, 1));
     entity.SetJump(Ogre::Vector3(3, 3, 3), 2.0f, 5);

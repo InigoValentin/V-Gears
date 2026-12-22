@@ -34,7 +34,8 @@ struct MovieCameraFrame{
 
     /**
      * Whether the frame has a camera. The frames without one are all zero, and no model can be
-     * drawn over them.
+     * drawn over them. Neither can they in the frames that are marked, with a flag after the focal
+     * length, as the ones where the movie has left the view of the field (a cut to another shot).
      */
     bool valid = false;
 
@@ -52,6 +53,13 @@ struct MovieCameraFrame{
      * Vertical field of view.
      */
     Ogre::Radian fov;
+
+    /**
+     * Offset of the centre of the projection, in pixels of the 320x240 screen of the original game.
+     * It's the scroll of the field when the movie starts, so the models are drawn where the field
+     * had them.
+     */
+    Ogre::Vector2 offset = Ogre::Vector2::ZERO;
 
     /**
      * Reads the camera of a frame.

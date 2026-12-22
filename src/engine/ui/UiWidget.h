@@ -236,6 +236,14 @@ class UiWidget{
         virtual void UpdateTransformation();
 
         /**
+         * Recalculates the geometry of the widget and its descendants that need it, visible or not.
+         *
+         * The widgets that are not visible are not updated, so one that is made visible with a new
+         * size would be drawn once with its old geometry before the next update.
+         */
+        void UpdateTransformationTree();
+
+        /**
          * Horizontal alignment of the widget.
          */
         enum Align{
@@ -475,7 +483,7 @@ class UiWidget{
          * @param[in] g Colour green component (0-255).
          * @param[in] b Colour blue component (0-255).
          */
-        void SetColour(const float r, const float g, const float b);
+        virtual void SetColour(const float r, const float g, const float b);
 
         /**
          * Sets the widget colour.

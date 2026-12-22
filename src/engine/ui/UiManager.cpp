@@ -19,6 +19,9 @@
 #include <iostream>
 #include <cctype>
 #include <algorithm>
+#include <OgreRenderSystem.h>
+#include <OgreViewport.h>
+#include "engine/graphics/CameraManager.h"
 #include "engine/graphics/DebugDraw.h"
 #include "common/Logger.h"
 #include "engine/script/ScriptManager.h"
@@ -45,6 +48,7 @@ UiManager::~UiManager(){
     if (DebugDraw::getSingletonPtr() != nullptr) DebugDraw::getSingleton().SetOverlayDrawnByUi(false);
     Ogre::Root::getSingleton().getSceneManager("Scene")->removeRenderQueueListener(this);
     for (size_t i = 0; i < fonts_.size(); ++ i) delete fonts_[i];
+    top_widget_ = nullptr;
     for (size_t i = 0; i < widgets_.size(); ++ i) delete widgets_[i];
 }
 
@@ -127,6 +131,10 @@ UiWidget* UiManager::GetWidget(const Ogre::String& name){
 
 UiWidget* UiManager::ScriptGetWidget(const char* name){return GetWidget(Ogre::String(name));}
 
+void UiManager::ScriptSetWidgetOnTop(const char* name){
+    top_widget_ = (name == nullptr || name[0] == '\0') ? nullptr : GetWidget(Ogre::String(name));
+}
+
 void UiManager::SetWindowColours(
   const float r1, const float g1, const float b1, const float r2, const float g2, const float b2,
   const float r3, const float g3, const float b3, const float r4, const float g4, const float b4
@@ -162,8 +170,12 @@ void UiManager::renderQueueEnded(
   Ogre::uint8 queueGroupId, const Ogre::String& invocation, bool& repeatThisInvocation
 ){
     if (queueGroupId == Ogre::RENDER_QUEUE_OVERLAY){
+        // The widgets are for the game screen, not for the other viewports (a model shown in a part of it).
+        Ogre::Viewport* current = Ogre::Root::getSingletonPtr()->getRenderSystem()->_getViewport();
+        if (current != nullptr && current != CameraManager::getSingleton().getViewport()) return;
         Ogre::Root::getSingletonPtr()->getRenderSystem()->clearFrameBuffer(Ogre::FBT_DEPTH);
-        for (unsigned int i = 0; i < widgets_.size(); ++ i) widgets_[i]->Render();
+        for (unsigned int i = 0; i < widgets_.size(); ++ i) if (widgets_[i] != top_widget_) widgets_[i]->Render();
+        if (top_widget_ != nullptr) top_widget_->Render();
         if (DebugDraw::getSingletonPtr() != nullptr) DebugDraw::getSingleton().RenderOverlay();
     }
 }

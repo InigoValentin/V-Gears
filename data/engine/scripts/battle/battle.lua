@@ -295,14 +295,6 @@ Battle.start = function(id)
     return 0
 end
 
---- Starts a battle right away, with no transition. It can be called from the battle tick, so it
--- doesn't yield. Used for battles that follow another battle.
---
--- @param id Battle ID.
-Battle.chain = function(id)
-    if battle_manager:start_battle(id) then script:request(Script.UI, "BattleUi", "show", 0) end
-end
-
 --- Random encounters.
 Encounter = {
 

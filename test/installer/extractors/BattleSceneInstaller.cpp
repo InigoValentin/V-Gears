@@ -18,6 +18,7 @@
 #include "GameFolder.h"
 #include "KernelBuilder.h"
 #include "TestLog.h"
+#include "installer/effects/ExeImage.h"
 #include "installer/extractors/BattleSceneInstaller.h"
 
 namespace{
@@ -94,6 +95,29 @@ BOOST_AUTO_TEST_CASE(TestBattleSceneInstallerReadsTheScenesAndWritesFormationsEn
     const std::vector<std::string> enemies = Files(game.Output() / "battle" / "enemies");
     BOOST_CHECK(std::find(enemies.begin(), enemies.end(), "0100.xml") != enemies.end());
     BOOST_CHECK(game.Exists("battle/attacks/_index.xml"));
+}
+
+BOOST_AUTO_TEST_CASE(TestBattleSceneInstallerPlacesBothSidesWithTheTableOfTheExe){
+    TestLog::Ensure();
+    GameFolder game;
+    Bytes scene = Scene();
+    // The layout of the first of the four setups, after the header.
+    scene[8 + 18] = 6;
+    game.Add("data/battle/scene.bin", SceneBin({scene}));
+    boost::filesystem::create_directories(game.Output() / "battle" / "formations");
+    DiskImage disk = game.Disk();
+    BattleSceneInstaller installer(disk, game.OutputDir());
+    installer.InitializeScenes();
+    installer.ProcessScene();
+    // The instruction that reads the table, and a table of made-up places: the layout 6 is a back attack.
+    installer.ReadLayouts(ExeImage(std::vector<ExeImage::Section>{
+      {0x005D1262, {0x66, 0x0F, 0xB6, 0x88, 0x00, 0x10, 0x00, 0x00}},
+      {0x1000, {0, 1, 2, 3, 4, 0, 2, 0, 5, 0, 0, 0}}
+    }));
+    installer.WriteFormations();
+    TiXmlDocument formation((game.Output() / "battle" / "formations" / "0000.xml").string());
+    BOOST_REQUIRE(formation.LoadFile());
+    BOOST_CHECK_EQUAL(std::string(formation.RootElement()->Attribute("layout")), "2");
 }
 
 BOOST_AUTO_TEST_CASE(TestBattleSceneInstallerKeepsTheSlotsOfTheScenesThatCannotBeRead){

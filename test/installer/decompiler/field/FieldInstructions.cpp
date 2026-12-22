@@ -249,7 +249,7 @@ BOOST_AUTO_TEST_CASE(TestFieldWindowUnknownMenusAreCommented){
 BOOST_AUTO_TEST_CASE(TestFieldPartyInstructions){
     BOOST_CHECK_EQUAL(Out(OPCODES::PRTYP, "B"), "add_party_character(1)");
     BOOST_CHECK_EQUAL(Out(OPCODES::PRTYM, "B"), "remove_party_character(1)");
-    BOOST_CHECK_EQUAL(Out(OPCODES::PRTYE, "BBB"), "set_party(1, 2, 3)");
+    BOOST_CHECK_EQUAL(Out(OPCODES::PRTYE, "BBB"), "set_field_party(1, 2, 3)");
     BOOST_CHECK_EQUAL(Out(OPCODES::SPTYE, "NNBBB"), "set_party_from_values(1, 2, 3)");
     BOOST_CHECK_EQUAL(Out(OPCODES::HMPMAX1, ""), "restore_party()");
     BOOST_CHECK_EQUAL(Out(OPCODES::MMBUD, "BB"), "set_character_enable(2, true)");
@@ -340,7 +340,7 @@ BOOST_AUTO_TEST_CASE(TestFieldModuleRandomEncountersFollowTheOperand){
 BOOST_AUTO_TEST_CASE(TestFieldModuleOthers){
     BOOST_CHECK_EQUAL(Out(OPCODES::GAMEOVER, ""), "game_over()");
     BOOST_CHECK_EQUAL(Out(OPCODES::MPJPO, "B"), "Data.DisableGateways=true");
-    BOOST_CHECK_EQUAL(Out(OPCODES::DSKCG, "B"), "-- DSKCG: there are no disks to change.");
+    BOOST_CHECK_EQUAL(Out(OPCODES::DSKCG, "B"), "set_disk(1)");
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldBackgroundAreas){
@@ -392,10 +392,10 @@ BOOST_AUTO_TEST_CASE(TestFieldModelInstructions){
     BOOST_CHECK_EQUAL(Out(OPCODES::TLKON, "B"), "self.Door:set_talkable(false)");  // TLKON
     BOOST_CHECK_EQUAL(Out(OPCODES::PC, "B"), "set_entity_to_character(\"Door\", 1)");  // PC
     BOOST_CHECK_EQUAL(Out(OPCODES::opCodeCHAR, "B"), "self.Door = entity_manager:get_entity(\"Door\")");  // CHAR
-    BOOST_CHECK_EQUAL(Out(OPCODES::DFANM, "BB"), "self.Door:set_default_animation(\"-1\") -- speed 0.5 self.Door:play_animation(\"-1\")");  // DFANM
+    BOOST_CHECK_EQUAL(Out(OPCODES::DFANM, "BB"), "self.Door:set_default_animation(\"-1\") -- speed 0.5 self.Door:play_animation_keep(\"-1\")");  // DFANM
     BOOST_CHECK_EQUAL(Out(OPCODES::ANIME1, "BB"), "self.Door:play_animation(\"-1\") -- speed 0.5 self.Door:animation_sync()");  // ANIME1
     BOOST_CHECK_EQUAL(Out(OPCODES::VISI, "B"), "self.Door:set_visible(true)");  // VISI
-    BOOST_CHECK_EQUAL(Out(OPCODES::XYZI, "NNsssw"), "self.Door:set_position(0.007812, 0.015625, 0.023438) -- triangle ID 4");  // XYZI
+    BOOST_CHECK_EQUAL(Out(OPCODES::XYZI, "NNsssw"), "self.Door:set_position(0.007812, 0.015625, 0.023438, 4)");  // XYZI
     BOOST_CHECK_EQUAL(Out(OPCODES::XYI, "NNssw"), "self.Door:set_position_xy(0.007812, 0.015625) -- triangle ID 3");  // XYI
     BOOST_CHECK_EQUAL(Out(OPCODES::XYZ, "NNsss"), "self.Door:set_position(0.007812, 0.015625, 0.023438)");  // XYZ
     BOOST_CHECK_EQUAL(Out(OPCODES::MOVE, "Nss"), "self.Door:move_to_position(0.007812, 0.015625) self.Door:move_sync()");  // MOVE
@@ -703,6 +703,14 @@ BOOST_AUTO_TEST_CASE(TestFieldControlStructureIf){
     // A statement after the structure, as in the scripts of the game.
     BOOST_CHECK_EQUAL(
       Lines(Join({If(5), Set(1), Set(9)})), "if (16 == 5) then|Banks[1][32] = 1|end|Banks[1][32] = 9|"
+    );
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldByteComparisonsOfWordBanksReadTheLowByte){
+    // IFUB with the variables 8 and 18 of the bank 6, which holds words.
+    BOOST_CHECK_EQUAL(
+      Lines(Join({Code{0x14, 0x66, 0x08, 0x12, 0x00, 5}, Set(1), Set(9)})),
+      "if ((Banks[6][8] % 256) == (Banks[6][18] % 256)) then|Banks[1][32] = 1|end|Banks[1][32] = 9|"
     );
 }
 

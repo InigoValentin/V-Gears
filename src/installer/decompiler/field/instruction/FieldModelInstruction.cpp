@@ -254,8 +254,10 @@ void FieldModelInstruction::ProcessCHAR(CodeGenerator* code_gen, const std::stri
     code_gen->AddOutputLine(
       (boost::format("self.%1% = entity_manager:get_entity(\"%1%\")") % entity).str()
     );
-    // A model that has no animation playing is not drawn. The ones with no "Idle" animation need
-    // a default one, which a DFANM later in the script replaces.
+    // A model that has no animation playing is not drawn. The ones with no "Idle" animation in this
+    // field stand with the first of their list, which the player takes again after walking (the model
+    // may have an "Idle" from another field, Aerith's in the Shinra building). A DFANM later in the
+    // script replaces it for a while.
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     const std::string animation = cg->GetFormatter().GetDefaultAnimationName(params_[0]->GetSigned());
     // The walk and run animations are the second and the third of the model.
@@ -268,7 +270,7 @@ void FieldModelInstruction::ProcessCHAR(CodeGenerator* code_gen, const std::stri
     }
     if (!animation.empty()){
         code_gen->AddOutputLine((
-          boost::format("self.%1%:set_default_animation(\"%2%\") -- No Idle animation")
+          boost::format("self.%1%:set_stand_animation(\"%2%\") -- No Idle animation")
           % entity % animation
         ).str());
         code_gen->AddOutputLine(
@@ -289,8 +291,9 @@ void FieldModelInstruction::ProcessDFANM(
       boost::format("self.%1%:set_default_animation(\"%2%\") -- speed %3%")
       % entity % cg->GetFormatter().GetFriendlyAnimationName(char_id, animation_id) % speed
     ).str());
+    // DFANM starts nothing in the original: an entity that shows this animation already goes on with it.
     code_gen->AddOutputLine((
-      boost::format("self.%1%:play_animation(\"%2%\")")
+      boost::format("self.%1%:play_animation_keep(\"%2%\")")
       % entity % cg->GetFormatter().GetFriendlyAnimationName(char_id, animation_id)
     ).str());
 }
@@ -464,7 +467,7 @@ void FieldModelInstruction::ProcessXYZI(CodeGenerator* code_gen, const std::stri
       cg->GetFormatter(), params_[3]->GetUnsigned(), params_[7]->GetUnsigned()
     );
     code_gen->AddOutputLine((
-      boost::format("self.%1%:set_position(%2%, %3%, %4%) -- triangle ID %5%")
+      boost::format("self.%1%:set_position(%2%, %3%, %4%, %5%)")
       % entity % x % y % z % triangle_id
     ).str());
 }

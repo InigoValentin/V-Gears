@@ -212,6 +212,16 @@ class UiTextArea : public UiWidget{
         void SetText(TiXmlNode* text);
 
         /**
+         * Sets the colour of the text, also of the one already set. The parts that have a colour of
+         * their own keep it.
+         *
+         * @param[in] r Colour red component (0-1).
+         * @param[in] g Colour green component (0-1).
+         * @param[in] b Colour blue component (0-1).
+         */
+        void SetColour(const float r, const float g, const float b) override;
+
+        /**
          * Writes a number in the text (WNUMB): it takes the place of the last run of spaces that
          * is wide enough for it, aligned to the right. The texts of the number windows have those
          * spaces for it ("Live TV Ratings              %").
@@ -220,6 +230,16 @@ class UiTextArea : public UiWidget{
          * @param[in] digits Width of the number.
          */
         void PutNumber(const std::string& number, const int digits);
+
+        /**
+         * Changes the number written by {@see PutNumber}, in place, without touching the rest of
+         * the text or how much of it is already shown.
+         *
+         * @param[in] number The digits of the number.
+         * @param[in] digits Width of the number.
+         * @return False if no number was written in the current text, true if it was changed.
+         */
+        bool ReplaceNumber(const std::string& number, const int digits);
 
         /**
          * Removes the text from the text area.
@@ -468,6 +488,11 @@ class UiTextArea : public UiWidget{
          * The text.
          */
         std::vector<TextChar> text_;
+
+        /**
+         * Where the number written by PutNumber ends in the text, -1 if there is none.
+         */
+        int number_end_ = -1;
 
         /**
          * The text limit.

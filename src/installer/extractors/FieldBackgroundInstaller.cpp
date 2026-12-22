@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -63,8 +64,17 @@ void FieldBackgroundInstaller::Install(
     int layer_index = -1;
     for (const auto& layer : background->GetLayers()){
         ++ layer_index;
+        // The engine draws the tiles in the order of the file, and a tile with a see-through part
+        // hides what is drawn after it and behind it: the far ones go first. Without this the
+        // glass of the counter of jun_w hides what is inside.
+        std::vector<const VGears::BackgroundFile::SpriteData*> sprites;
         for (const VGears::BackgroundFile::SpriteData& sprite : layer.sprites)
-            element->LinkEndChild(CreateTile(sprite, layer_index, width, height, scale).release());
+            sprites.push_back(&sprite);
+        std::stable_sort(sprites.begin(), sprites.end(), [](const auto* a, const auto* b){
+            return a->depth > b->depth;
+        });
+        for (const VGears::BackgroundFile::SpriteData* sprite : sprites)
+            element->LinkEndChild(CreateTile(*sprite, layer_index, width, height, scale).release());
     }
     doc.LinkEndChild(element.release());
     doc.SaveFile(dir + field->getName() + "/bg.xml");
@@ -100,6 +110,16 @@ void FieldBackgroundInstaller::WriteCamera(
       "clip",
       std::to_string(SCREEN_WIDTH * SCALE_UP_FACTOR) + " " + std::to_string(SCREEN_HEIGHT * SCALE_UP_FACTOR)
     );
+    // The fields whose art is a diagonal limit the screen to it when it follows the player.
+    const int diagonal = field->GetTriggers()->GetCameraDiagonal();
+    if (diagonal == 1 || diagonal == 2) background.SetAttribute("scroll_diagonal", diagonal);
+    // The screen follows a point over the entity, which is that high: in the units of the positions.
+    const int focus_height = field->GetTriggers()->GetCameraFocusHeight();
+    if (focus_height != 0){
+        background.SetAttribute(
+          "focus_height", Ogre::StringConverter::toString(static_cast<float>(focus_height) / (128.0f * scale))
+        );
+    }
 }
 
 void FieldBackgroundInstaller::WriteLayers(const VGears::FLevelFilePtr& field, TiXmlElement& background){
@@ -162,7 +182,9 @@ std::unique_ptr<TiXmlElement> FieldBackgroundInstaller::CreateTile(
     // background trigger turns on one of their states. The original game clears the state of
     // every group when it loads a field, so a group that nothing turns on is never drawn (the
     // debris behind the doors of mds6_2, for example).
-    if (sprite.animation_id != 0){
+    // The first layer has one tile like that in some maps, alone in its group, and it would blink
+    // (the corner of smkin_3): its group is not read.
+    if (sprite.animation_id != 0 && layer != 0){
         element->SetAttribute("area", static_cast<int>(sprite.animation_id));
         element->SetAttribute("state", static_cast<int>(sprite.animation_frame));
     }

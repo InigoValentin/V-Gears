@@ -175,6 +175,7 @@ void FieldDataInstaller::Write(int field_index){
 void FieldDataInstaller::WriteEnd(){
     doc_->LinkEndChild(element_.release());
     doc_->SaveFile(data_dir_ + "/field/maps/_fields.xml");
+    FieldScriptInstaller::TintFarmChocobos(data_dir_);
 }
 
 std::vector<std::string> FieldDataInstaller::ConvertModelsInit(){return model_installer_.Initialize();}

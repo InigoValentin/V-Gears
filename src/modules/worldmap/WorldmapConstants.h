@@ -112,4 +112,10 @@ namespace VGears {
      */
     static const float SLIDE_ANGLE = 60.0f;
 
+    /**
+     * Function of the triangles that the entities on the ground can't enter, like the ones of a town: they run the
+     * script and the movement that went into them is undone (ff7.exe 0x75c1c4, 0x758a65).
+     */
+    static const uint8 BLOCKING_FUNCTION_ID = 7;
+
 }

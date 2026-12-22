@@ -329,7 +329,12 @@ Characters.get_commands = function(char_id)
                     if command == 1 or command == 20 or (command >= 24 and command <= 27) then
                         commands[1] = command
                     else
-                        commands[#commands + 1] = command
+                        -- A command appears once, however many materia give it.
+                        local present = false
+                        for _, existing in ipairs(commands) do
+                            if existing == command then present = true end
+                        end
+                        if not present then commands[#commands + 1] = command end
                     end
                     if command == 21 then w_magic = true end
                     if command == 22 then w_summon = true end
@@ -470,7 +475,7 @@ end
 -- (not enough MP, the target is dead for a cure, alive for a life, or already has all its HP), it
 -- does nothing and costs nothing.
 --
--- The amounts are the ones of the battle: cures heal the magic base times the power / 16, and life
+-- The amounts are the ones of the battle: cures heal (magic + level) * 6 + power * 22, and life
 -- spells a fraction of the maximum HP (power / 32).
 --
 -- @param caster_id ID of the character that casts.
@@ -505,8 +510,13 @@ Characters.cast_menu_spell = function(caster_id, attack_id, target_id)
                 if not dead and hp.current < hp_max then
                     local mag = caster.stats.mag.total or caster.stats.mag.base or 1
                     local level = caster.level or 1
-                    local base = 6 * (mag + ((mag + level) / 32) * ((mag * level) / 32))
-                    amount = base * power / 16 * (15 + math.random()) / 16
+                    -- The same as in battle: the formula of the cures, two thirds of it when split between several
+                    -- characters, and the variance.
+                    amount = -BattleFormulas.base_amount({
+                        formula = 2, modifier = 5, power = power, a = {mag = mag, level = level}, t = {}
+                    })
+                    if BattleFormulas.is_spread(2, 5, #target_ids, attack.target or {}) then amount = amount * 2 / 3 end
+                    amount = amount * (15 + math.random()) / 16
                 end
             else
                 return false

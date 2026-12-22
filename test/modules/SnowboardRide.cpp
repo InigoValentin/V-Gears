@@ -188,8 +188,12 @@ BOOST_AUTO_TEST_CASE(SnowboardRideStopsAfterTheGoalOfTheGoldSaucer){
     BOOST_REQUIRE(story.SetUp(course, MakeTables(), MakeConstants(), MakeRider(), true));
     story.Start(1);
     story.Step(0);
-    BOOST_CHECK(story.IsFinished());
-    BOOST_CHECK(!story.IsPastGoal());
+    // In the story the rider goes on after the goal, down the course and off the end of it, and the end comes with
+    // the fade: it is not over yet.
+    BOOST_CHECK(!story.IsFinished());
+    BOOST_CHECK(!story.IsTrackEnd());
+    BOOST_CHECK(story.IsPastGoal());
+    BOOST_CHECK_EQUAL(story.GetEndFade(), 0);
     // In the Gold Saucer the ride goes on after the goal, until the rider is in the state that stops (here the
     // one it starts in).
     SnowboardRide gold_saucer;

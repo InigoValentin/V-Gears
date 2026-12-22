@@ -139,6 +139,8 @@ class FieldEncounters{
          * Frames walked by the player since the last encounter check.
          */
         float distance_ = 0.0f;
+        /// Frames of walking since the last count of the step counter.
+        float step_frames_ = 0.0f;
 
         /**
          * Position of the player in the last frame, to know how much it has walked.

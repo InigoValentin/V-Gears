@@ -110,8 +110,65 @@ namespace VGears{
          * - 37: The directions that the characters face after the SPLIT of the party were written as coordinates, and
          *   they stopped facing a wrong direction: they are in 256ths of a turn as in DIR.
          * - 38: The battles of the story and the bosses (escape counter of the scene 9 or more) can't be escaped from.
+         * - 39: The field scripts set the animation that the models without "Idle" stand with as the standing
+         *   one, so the player takes it again after walking.
+         * - 40: The reach of the melee attacks in battle is read from ff7.exe (battle_rules.lua).
+         * - 41: The layouts of the formations are read from ff7.exe: some battles had both sides in the same place.
+         * - 42: The chocobos of the pen of the chocobo farm are yellow.
+         * - 43: The green that fills what the first layer of some backgrounds leaves empty is
+         *   transparent, and the tiles of each background layer go from far to near (the counter of
+         *   the Junon weapon shop).
+         * - 44: The byte comparisons of the field scripts only read the low byte of the words, so
+         *   the president's mood can go up in the parade of the Junon dock.
+         * - 45: The models of the fields keep their own scale, relative to the one of the field (the pickup
+         *   of the Junon hotel is a small figure, not as big as a person).
+         * - 46: The tracks of the chocobo race are converted (game/minigame/chocobo: meshes of the long and the short
+         *   track and their skies, and the guides in chocobo.lua).
+         * - 47: chocobo.lua has the lanes of the guides, the stats of the computer racers and the numbers of ff7.exe.
+         * - 48: The models of the chocobo race are converted (game/minigame/chocobo/chocobo_NAME.mesh, with skeletons and animations).
+         * - 49: The chocobo race has the tints of its racers (ChocoboData.tints, from the code of the game).
+         * - 50: The chocobo race has the board of prizes (ChocoboData.board, from the tables of the game).
+         * - 51: The polygons of the tracks of the chocobo race have a colour for each vertex, as in the original, not one
+         *   for the whole polygon.
+         * - 52: The tracks of the chocobo race have the objects of their scenery (images that face the camera).
+         * - 53: The short track of the chocobo race has its scenery too.
+         * - 54: The party opcode of the field scripts keeps the members it doesn't name (a script that sets the first two
+         *   members of the party no longer removes the third).
+         * - 55: The animation command of the field scripts that sets the default animation goes on with the animation
+         *   that the model already shows, as the original does (the rolling stones kept the phase of their rotation).
+         * - 56: The position command of the field scripts (XYZI) keeps the walkmesh triangle that the script gives, so the
+         *   scripts that ask for the triangle of an entity that has not moved get the one of the original (the spots of
+         *   the excavation of the bone village were never found).
+         * - 57: The disk change command of the field scripts (DSKCG) sets the disk of the game, to play the version of
+         *   the movies that the original plays from that disk.
+         * - 58: The snowboard minigame reads the field of view of its camera from ff7.exe (it showed the race with the
+         *   one of the field it was started from).
+         * - 59: The snowboard minigame reads from ff7.exe the numbers of the end of the story (the jump off the end of
+         *   the course, the lift, the wait and the fade to white and to black).
+         * - 60: The names and descriptions of the kernel keep the characters that are not letters (the dot of the
+         *   name of a weapon that was cut at the dot) and don't have
+         *   empty characters in the middle.
+         * - 61: The data of the chocobo race has the field of view of its screen.
+         * - 62: The data of the chocobo race has the numbers of its chase camera.
+         * - 63: The track of the chocobo race doesn't draw the faces that look away.
+         * - 64: The track of the chocobo race draws both sides of its polygons again, and the sky is drawn behind everything.
+         * - 65: The track of the chocobo race has its vertical axis the right way up.
+         * - 66: The pictures over the chocobo race (heads, numbers, map, stamina) are recorded from ff7.exe.
+         * - 67: The heads of the racers of the chocobo race have the palette (colour) of each racer, and the models have the tints of the game.
+         * - 68: The pictures of the board of the bets of the chocobo race (cells, the racers they are for and the badges of the bets, with the corners of the tiles transparent, the column of the order of the racers, the background and panels of the screen, the digits of its numbers, the names of the racers, and the textures of each class of race, and the screen of the results of a race) are recorded from ff7.exe.
+         * - 69: The background triggers (doors that open when the player is near) have their area, layer and behavior in the map file.
+         * - 70: The entrances to a field (spawn points) are at the height of the floor of their triangle, not at the one of its first vertex.
+         * - 71: The movies that are followed by a change of map are marked in the scripts, to fade out while they end.
+         * - 72: The first layer of the backgrounds doesn't have animation groups (a tile of the corner of some fields
+         *   blinked).
+         * - 73: The first layer of the backgrounds hides the pure yellow that fills what it leaves empty, as it did with a
+         *   green one (yellow noise showed in the gaps of some fields).
+         * - 74: The backgrounds have the height over the followed entity of the point the screen scrolls to.
+         * - 75: The backgrounds of the fields whose screen follows a diagonal of the range say so.
+         * - 76: The isolated holes of the pictures of the backgrounds are painted, not hidden.
+         * - 77: The kernel data has the AI scripts of the characters (Sephiroth fights by himself in the flashbacks).
          */
-        const int DATA_VERSION = 38;
+        const int DATA_VERSION = 77;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

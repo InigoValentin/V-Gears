@@ -151,34 +151,17 @@ BOOST_AUTO_TEST_CASE(TestFieldScriptInstallWritesGatewayScripts){
     BOOST_CHECK(!Has(script, "Gateway4"));
 }
 
-BOOST_AUTO_TEST_CASE(TestFieldScriptBackgroundTriggerBehaviors){
-    // 0 turns the state on when entering, 1 turns it off, 2 and 4 on and off when leaving, 3 and 5 the opposite.
-    struct Case{int behavior; const char* enter; const char* leave;};
-    const Case cases[] = {
-        {0, "if entity ~= nil then background2d:area_on(7, 2) end", "on_leave = function(self, entity)\n        if entity ~= nil then  end"},
-        {1, "if entity ~= nil then background2d:area_off(7, 2) end", "on_leave = function(self, entity)\n        if entity ~= nil then  end"},
-        {2, "if entity ~= nil then background2d:area_on(7, 2) end", "if entity ~= nil then background2d:area_off(7, 2) end"},
-        {3, "if entity ~= nil then background2d:area_off(7, 2) end", "if entity ~= nil then background2d:area_on(7, 2) end"},
-        {4, "if entity ~= nil then background2d:area_on(7, 2) end", "if entity ~= nil then background2d:area_off(7, 2) end"},
-        {5, "if entity ~= nil then background2d:area_off(7, 2) end", "if entity ~= nil then background2d:area_on(7, 2) end"},
-    };
-    for (const Case& c : cases){
-        Fixture f(Bytes{}, c.behavior);
+BOOST_AUTO_TEST_CASE(TestFieldScriptBackgroundTriggerHasNoEventsOfItsOwn){
+    // The engine applies the background triggers on every frame from the area, layer and behavior of the map file, as
+    // the original game does, so their scripts only have to exist.
+    for (int behavior = 0; behavior <= 9; ++ behavior){
+        Fixture f(Bytes{}, behavior);
         f.Install();
         const std::string script = f.Read("script.lua");
-        BOOST_CHECK_MESSAGE(Has(script, "EntityContainer[ \"BgTrigger1\" ]"), "behavior " << c.behavior);
-        BOOST_CHECK_MESSAGE(Has(script, c.enter), "enter of behavior " << c.behavior);
-        BOOST_CHECK_MESSAGE(Has(script, c.leave), "leave of behavior " << c.behavior);
+        BOOST_CHECK_MESSAGE(Has(script, "EntityContainer[ \"BgTrigger1\" ]"), "behavior " << behavior);
+        BOOST_CHECK_MESSAGE(!Has(script, "area_on"), "behavior " << behavior);
+        BOOST_CHECK_MESSAGE(!Has(script, "area_off"), "behavior " << behavior);
     }
-}
-
-BOOST_AUTO_TEST_CASE(TestFieldScriptBackgroundTriggerWithAnUnknownBehaviorDoesNothing){
-    Fixture f(Bytes{}, 9);
-    f.Install();
-    const std::string script = f.Read("script.lua");
-    BOOST_CHECK(Has(script, "EntityContainer[ \"BgTrigger1\" ]"));
-    BOOST_CHECK(!Has(script, "area_on"));
-    BOOST_CHECK(!Has(script, "area_off"));
 }
 
 BOOST_AUTO_TEST_CASE(TestFieldScriptDecompilerErrorsAreLoggedNotThrown){
@@ -206,4 +189,48 @@ BOOST_AUTO_TEST_CASE(TestFieldScriptTextsThatCannotBeReadAreLoggedAndTheScriptIs
     BOOST_CHECK(Has(f.log[0], "[ERROR] Failed to read texts from field f"));
     BOOST_CHECK(Has(f.Read("script.lua"), "Data.FieldId = 1"));
     BOOST_CHECK(Has(f.Read("text.xml"), "</texts>"));
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldScriptTintsTheFarmChocobosWithTheTintOfTheOtherMap){
+    const boost::filesystem::path dir = boost::filesystem::temp_directory_path() / boost::filesystem::unique_path();
+    boost::filesystem::create_directories(dir / "field" / "maps" / "farm");
+    // Without the other map there is nothing to copy.
+    std::ofstream((dir / "field" / "maps" / "farm" / "script.lua").string()) << "EntityContainer = {}\n";
+    BOOST_CHECK(!FieldScriptInstaller::TintFarmChocobos(dir.string()));
+    boost::filesystem::create_directories(dir / "field" / "maps" / "frcyo");
+    // A made-up tint.
+    std::ofstream((dir / "field" / "maps" / "frcyo" / "script.lua").string())
+      << "self.chokobo:set_colour_fade(1, 2, 3, 4, 5, 6, 7, 8, 9)\n";
+    BOOST_CHECK(FieldScriptInstaller::TintFarmChocobos(dir.string()));
+    std::ifstream file((dir / "field" / "maps" / "farm" / "script.lua").string());
+    const std::string script((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    BOOST_CHECK(script.find("local yellow = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }") != std::string::npos);
+    BOOST_CHECK(script.find("entity:set_colour_fade(unpack(yellow))") != std::string::npos);
+    boost::filesystem::remove_all(dir);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldScriptMovieBeforeMapChangeFadesAtItsEnd){
+    const std::string script =
+      "        movie_player:set(\"a\", 1)\n"
+      "        movie_player:play()\n"
+      "        movie_player:use_movie_camera(false)\n"
+      "        if (get_bank_bit(1, 225, 7) == 1) then\n"
+      "            game_over()\n"
+      "        end\n"
+      "        field_sound(2, 64, 0)\n"
+      "        load_field_map_request(\"b\", \"c\")\n";
+    const std::string marked = FieldScriptInstaller::MarkMoviesBeforeMapChange(script);
+    BOOST_CHECK(marked.find("        movie_player:set_fade_at_end(true)\n        movie_player:play()") != std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(TestFieldScriptMovieBeforeAnythingElseDoesNotFadeAtItsEnd){
+    const std::string script =
+      "        movie_player:play()\n"
+      "        screen_fade:fade(4, 0, 0, 0, 1)\n"
+      "        load_field_map_request(\"b\", \"c\")\n"
+      "        movie_player:play()\n"
+      "        script:wait(1)\n";
+    BOOST_CHECK(
+      FieldScriptInstaller::MarkMoviesBeforeMapChange(script).find("set_fade_at_end") == std::string::npos
+    );
 }

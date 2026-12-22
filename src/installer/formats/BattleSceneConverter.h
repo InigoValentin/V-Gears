@@ -63,12 +63,12 @@ namespace BattleSceneConverter{
     float ElementFactor(const u8 rate);
 
     /**
-     * Converts the layout of a formation.
+     * Converts the place for both sides of a battle, as ff7.exe calls it.
      *
-     * @param[in] layout The layout of the original game.
+     * @param[in] placement Normal, preemptive, back attack, side attack, pincer attack or locked, from 0.
      * @return The layout. Normal if it's unknown.
      */
-    Formation::Layout Layout(const u8 layout);
+    Formation::Layout Layout(const u8 placement);
 
     /**
      * Retrieves the name of a battle location.

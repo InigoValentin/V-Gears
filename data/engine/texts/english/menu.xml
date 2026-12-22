@@ -172,7 +172,6 @@
     <text name="LimitMenuLimitLevel">Limit level</text>
     <text name="LimitMenuConfirm1">To change BREAK LEVEL,</text>
     <text name="LimitMenuConfirm2">it will begin from Limit Point 0.</text>
-    <text name="LimitMenuConfirm3">Change BREAK LEVEL?</text>
     <text name="QuitMenuLine1">Any unsaved progress will be lost.</text>
     <text name="QuitMenuLine2">Do you really want to quit the game?</text>
     <text name="PhsMenuTitle">PHS</text>

@@ -60,7 +60,7 @@ WorldMapModels = {
         -- ground) where the entity is put, instead of the terrain.
         -- The rotation of the model, in degrees (x, y, z), is how it has to be turned to face the way
         -- that the direction of the script says. It was found by looking at the model.
-        aia = {name = "canon", scale = 0x1000, rotation = {0, 180, 0}},
+        aia = {name = "canon", scale = 0x1000},
         cnb = {name = "rock", scale = 0x834},
         cgd = {name = "highwind", scale = 0x300},
         ddd = {name = "sbmrn", scale = 0x200},

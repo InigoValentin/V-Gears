@@ -39,12 +39,6 @@ test("a cancelled scripted battle keeps the player locked if it already was", fu
     eq(calls.locked, nil)
 end)
 
-test("a chained battle that can't start doesn't show the battle interface", function()
-    local env, calls = new_env()
-    env.Battle.chain(5)
-    falsy(calls.requested)
-end)
-
 test("the escapes are counted in the game variables, 16 bits", function()
     local env = sandbox({"core/config.lua", "core/data.lua", "battle/battle.lua"})
     eq(env.Battle.get_escapes(), 0)

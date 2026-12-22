@@ -67,14 +67,13 @@
                 <animation name="Position8" length="0" x="0:181" y="0:123" />
             </sprite>
         </widget>
-        <widget name="Confirm" x="78" y="46" width="164" height="82" visible="false">
+        <widget name="Confirm" x="66" y="46" width="188" height="70" visible="false">
             <prototype name="Window" />
             <text_area name="Line1" text_name="LimitMenuConfirm1" x="8" y="7" font="FFVIIFont" visible="true" />
             <text_area name="Line2" text_name="LimitMenuConfirm2" x="8" y="21" font="FFVIIFont" visible="true" />
-            <text_area name="Line3" text_name="LimitMenuConfirm3" x="8" y="35" font="FFVIIFont" visible="true" />
-            <text_area name="Yes" text_name="Yes" x="70" y="54" font="FFVIIFont" visible="true" />
-            <text_area name="No" text_name="No" x="70" y="66" font="FFVIIFont" visible="true" />
-            <sprite name="Cursor" image="icons/cursor.png" x="44" y="55" width="24" height="17" visible="true">
+            <text_area name="Yes" text_name="Yes" x="82" y="42" font="FFVIIFont" visible="true" />
+            <text_area name="No" text_name="No" x="82" y="54" font="FFVIIFont" visible="true" />
+            <sprite name="Cursor" image="icons/cursor.png" x="56" y="43" width="24" height="17" visible="true">
                 <animation name="Position1" length="0" y="0:43" />
                 <animation name="Position2" length="0" y="0:55" />
             </sprite>

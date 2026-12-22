@@ -181,7 +181,8 @@ BOOST_AUTO_TEST_CASE(TheCursorMovesWithTheKeysAndSelectsARow){
     dialogs.OpenDialog("0", 8, 8, 200, 40);
     dialogs.SetCursor("0", 1, 3);
     dialogs.SetText("0", "hello");
-    BOOST_CHECK_EQUAL(dialogs.GetCursor("0"), 0);
+    // Nothing is chosen until the player confirms a row.
+    BOOST_CHECK_EQUAL(dialogs.GetCursor("0"), -1);
     Frames(10);
     Press("message_down");
     Frame();
@@ -200,6 +201,27 @@ BOOST_AUTO_TEST_CASE(TheCursorMovesWithTheKeysAndSelectsARow){
     Frames(10);
     BOOST_CHECK(dialogs.IsClosed("0"));
     BOOST_CHECK_EQUAL(dialogs.GetCursor("0"), 3);
+}
+
+BOOST_AUTO_TEST_CASE(AChoiceIsOpenUntilItIsMade){
+    // A dialog without a cursor is not a choice.
+    dialogs.OpenDialog("1", 8, 8, 200, 40);
+    dialogs.SetText("1", "hello");
+    BOOST_CHECK(!dialogs.HasOpenChoice());
+    dialogs.Hide("1");
+    Frames(5);
+    BOOST_CHECK(!dialogs.HasOpenChoice());
+    dialogs.OpenDialog("0", 8, 8, 200, 40);
+    dialogs.SetCursor("0", 1, 3);
+    BOOST_CHECK(!dialogs.HasOpenChoice());
+    dialogs.SetText("0", "hello");
+    BOOST_CHECK(dialogs.HasOpenChoice());
+    Frames(10);
+    BOOST_CHECK(dialogs.HasOpenChoice());
+    Press("CONFIRM");
+    Frames(10);
+    BOOST_CHECK(dialogs.IsClosed("0"));
+    BOOST_CHECK(!dialogs.HasOpenChoice());
 }
 
 BOOST_AUTO_TEST_CASE(SyncWakesTheScriptWhenTheDialogCloses){
