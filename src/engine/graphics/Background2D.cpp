@@ -560,9 +560,7 @@ void Background2D::ScriptOffset(const float x, const float y){
     );
     offset_.x = x;
     offset_.y = y;
-    position_real_.x += offset_.x;
-    position_real_.y += offset_.y;
-    CameraManager::getSingleton().Set2DScroll(position_real_);
+    applyScroll();
 }
 
 void Background2D::UnsetScroll(){scroll_.Stop();}
@@ -595,9 +593,9 @@ void Background2D::SetScroll(const Ogre::Vector2& position){
 
 void Background2D::applyScroll(){
     if(cv_background2d_manual.GetB() != true){
-        position_real_ = (GetScroll() + shake_offset_) * screen_scale_;
-        position_real_.x += offset_.x;
-        position_real_.y += offset_.y;
+        // The view offset moves the followed point, so the view can't leave the range of the field.
+        const Ogre::Vector2 scroll = scroll_.Clamp(GetScroll() + offset_ / screen_scale_);
+        position_real_ = (scroll + shake_offset_) * screen_scale_;
         CameraManager::getSingleton().Set2DScroll(position_real_);
     }
 }
