@@ -82,12 +82,23 @@ BOOST_AUTO_TEST_CASE(ScrollSettersAndGetters){
 
 BOOST_AUTO_TEST_CASE(OffsetMovesTheCamera){
     // The first offset only brings the camera to where the background is.
+    background.SetScroll(Ogre::Vector2(-300, -200));
     background.ScriptOffset(0, 0);
     const Ogre::Vector2 before = host.camera->Get2DScroll();
     background.ScriptOffset(5, 6);
     const Ogre::Vector2 after = host.camera->Get2DScroll();
     BOOST_CHECK_CLOSE(after.x - before.x, 5.0f, 0.01f);
     BOOST_CHECK_CLOSE(after.y - before.y, 6.0f, 0.01f);
+}
+
+BOOST_AUTO_TEST_CASE(OffsetCanNotTakeTheCameraOutOfTheRange){
+    // The offset moves the followed point, so at the edge of the range the camera stays where it is.
+    background.SetScroll(Ogre::Vector2(3, 4));
+    background.ScriptOffset(0, 0);
+    const Ogre::Vector2 before = host.camera->Get2DScroll();
+    background.ScriptOffset(500, 500);
+    const Ogre::Vector2 after = host.camera->Get2DScroll();
+    BOOST_CHECK_EQUAL(after, before);
 }
 
 BOOST_AUTO_TEST_CASE(AreasAndLayersAcceptAnyValueWithoutFailing){
