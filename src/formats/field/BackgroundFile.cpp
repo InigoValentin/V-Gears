@@ -281,9 +281,21 @@ namespace VGears{
                           palette_page[0].r >= marker_level || palette_page[0].g >= marker_level
                           || palette_page[0].b >= marker_level
                         );
+                        // A first color that has every channel at 8 or more, like the blue of a sky, is part of the
+                        // picture, not a marker: the empty entries that took it are painted with it, as opaque pixels.
+                        const float picture_level = 8.0f / 31.0f;
+                        const bool picture_first_color = (
+                          palette_page[0].r >= picture_level && palette_page[0].g >= picture_level
+                          && palette_page[0].b >= picture_level
+                        );
+                        // Only in the first layer, which has nothing behind it: in the layers in front, the hidden
+                        // pixels let the layers behind show.
+                        const bool painted_empty = (
+                          base_layer && empty_color && first_color_hidden && picture_first_color
+                        );
                         if (
                           (index == 0 && first_color_hidden)
-                          || (empty_color && first_color_hidden && bright_first_color)
+                          || (empty_color && first_color_hidden && bright_first_color && !painted_empty)
                         ){
                             if (index != 0){
                                 Color shown(palette_page[0]);
@@ -299,6 +311,7 @@ namespace VGears{
                             colour.a = 0.5;
                         }
                         else colour.a = 1;
+                        if (painted_empty) colour.a = 1;
                         // Some palettes of the PC data fill with this green or with pure yellow what
                         // the first layer leaves empty, for the layers in front to cover. It is not
                         // part of the picture: behind the glass of the counter of jun_w, or in the

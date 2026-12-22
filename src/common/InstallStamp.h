@@ -169,8 +169,10 @@ namespace VGears{
          * - 77: The kernel data has the AI scripts of the characters (Sephiroth fights by himself in the flashbacks).
          * - 78: The small groups of hidden pixels of empty colors inside the pictures of the backgrounds are painted, not
          *   hidden, so the dithered lights have no black noise.
+         * - 81: The empty colors of a background that take a first color that is part of the picture, like the blue of a
+         *   sky, are painted with it, so the sky has no black noise.
          */
-        const int DATA_VERSION = 78;
+        const int DATA_VERSION = 81;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
