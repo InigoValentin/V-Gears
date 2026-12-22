@@ -167,8 +167,10 @@ namespace VGears{
          * - 75: The backgrounds of the fields whose screen follows a diagonal of the range say so.
          * - 76: The isolated holes of the pictures of the backgrounds are painted, not hidden.
          * - 77: The kernel data has the AI scripts of the characters (Sephiroth fights by himself in the flashbacks).
+         * - 78: The small groups of hidden pixels of empty colors inside the pictures of the backgrounds are painted, not
+         *   hidden, so the dithered lights have no black noise.
          */
-        const int DATA_VERSION = 77;
+        const int DATA_VERSION = 78;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

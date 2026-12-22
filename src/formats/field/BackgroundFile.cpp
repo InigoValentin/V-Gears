@@ -21,6 +21,12 @@
 
 namespace VGears{
 
+    /// Biggest group of hidden pixels of empty colors that is painted, instead of hidden, as a hole of the picture.
+    static const size_t HOLE_MAX_PIXELS = 64;
+
+    /// Groups of this size or less are holes wherever they are, the bigger ones only if they don't touch the border much.
+    static const size_t HOLE_SMALL_PIXELS = 8;
+
     const String BackgroundFile::RESOURCE_TYPE("VGearsBackgroundFile");
 
     BackgroundFile::BackgroundFile(
@@ -305,26 +311,39 @@ namespace VGears{
                         color[data_index] = colour.getAsARGB();
                     }
                 }
-                // A hidden pixel that is alone inside the sprite is a hole of the picture, like the ones in
-                // the glow of the lamps of blin70_2, not a part that is empty: it is painted.
-                for (uint16 y(0); y < sprite.height; ++ y){
-                    for (uint16 x(0); x < sprite.width; ++ x){
-                        const uint32 restored(hidden_empty[static_cast<size_t>(y) * sprite.width + x]);
-                        if (restored == 0) continue;
-                        int visible(0);
-                        int around(0);
+                // A small group of hidden pixels that is almost all inside the sprite, all of them of empty colors, is a hole of the
+                // picture, like the dots in the glow of the lamps or the dithered lights, not a part that is empty: it is
+                // painted. The groups that have many pixels on the border of the sprite or touch any other hidden pixel are left as they are.
+                const size_t sprite_size(static_cast<size_t>(sprite.width) * sprite.height);
+                std::vector<bool> grouped(sprite_size, false);
+                for (size_t start(0); start < sprite_size; ++ start){
+                    const bool hidden_start((color[(dst_y + start / sprite.width) * row_pitch + dst_x + start % sprite.width] >> 24) == 0);
+                    if (!hidden_start || grouped[start]) continue;
+                    std::vector<size_t> group{start};
+                    grouped[start] = true;
+                    bool hole(true);
+                    size_t on_border(0);
+                    for (size_t next(0); next < group.size(); ++ next){
+                        const int gx(static_cast<int>(group[next] % sprite.width));
+                        const int gy(static_cast<int>(group[next] / sprite.width));
+                        if (hidden_empty[group[next]] == 0) hole = false;
+                        if (gx == 0 || gy == 0 || gx == sprite.width - 1 || gy == sprite.height - 1) ++ on_border;
                         for (int dy(-1); dy <= 1; ++ dy){
                             for (int dx(-1); dx <= 1; ++ dx){
-                                if (dx == 0 && dy == 0) continue;
-                                const int nx(x + dx);
-                                const int ny(y + dy);
+                                const int nx(gx + dx);
+                                const int ny(gy + dy);
                                 if (nx < 0 || ny < 0 || nx >= sprite.width || ny >= sprite.height) continue;
-                                ++ around;
-                                if ((color[(dst_y + ny) * row_pitch + dst_x + nx] >> 24) != 0) ++ visible;
+                                const size_t other(static_cast<size_t>(ny) * sprite.width + nx);
+                                if (grouped[other] || (color[(dst_y + ny) * row_pitch + dst_x + nx] >> 24) != 0) continue;
+                                grouped[other] = true;
+                                group.push_back(other);
                             }
                         }
-                        if (around == 8 && visible == 8) color[(dst_y + y) * row_pitch + dst_x + x] = restored;
                     }
+                    if (!hole || group.size() > HOLE_MAX_PIXELS) continue;
+                    if (group.size() > HOLE_SMALL_PIXELS && on_border * 8 > group.size()) continue;
+                    for (const size_t pixel : group)
+                        color[(dst_y + pixel / sprite.width) * row_pitch + dst_x + pixel % sprite.width] = hidden_empty[pixel];
                 }
                 if (sprite.palette_page < palette->GetPages().size()){
                     palette_tiles_.push_back(std::move(palette_tile));
