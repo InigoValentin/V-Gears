@@ -14,6 +14,8 @@
  */
 
 #include <cmath>
+#include <algorithm>
+#include <vector>
 #include <OgreResourceGroupManager.h>
 #include <OgreLogManager.h>
 #include "formats/field/BackgroundFile.h"
@@ -120,6 +122,16 @@ namespace VGears{
         int dst_x_16(0), dst_y_16(0);
         int dst_x_32(0), dst_y_32(0);
         int dst_n_16(0);
+
+        // All the pixels of the sprites with palette, to find the empty colors of the layers in front that have
+        // nothing behind them.
+        struct ScreenPixel{
+            int x;
+            int y;
+            size_t index;
+            uint32 fill;
+        };
+        std::vector<ScreenPixel> screen_pixels;
 
         for (auto it(sprites.begin()); it != sprites.end(); ++ it){
             SpriteData& sprite = **it;
@@ -238,6 +250,7 @@ namespace VGears{
                 );
                 // The pixels that took an empty entry and were hidden, with the color they would have.
                 std::vector<uint32> hidden_empty(static_cast<size_t>(sprite.width) * sprite.height, 0);
+                const size_t screen_start(screen_pixels.size());
                 for (uint16 y(sprite.height); y --;){
                     for (uint16 x(sprite.width); x --;){
                         size_t data_index(
@@ -281,9 +294,21 @@ namespace VGears{
                           palette_page[0].r >= marker_level || palette_page[0].g >= marker_level
                           || palette_page[0].b >= marker_level
                         );
+                        // A first color that has every channel at 8 or more, like the blue of a sky, is part of the
+                        // picture, not a marker: the empty entries that took it are painted with it, as opaque pixels.
+                        const float picture_level = 8.0f / 31.0f;
+                        const bool picture_first_color = (
+                          palette_page[0].r >= picture_level && palette_page[0].g >= picture_level
+                          && palette_page[0].b >= picture_level
+                        );
+                        // Only in the first layer, which has nothing behind it: in the layers in front, the hidden
+                        // pixels let the layers behind show.
+                        const bool painted_empty = (
+                          base_layer && empty_color && first_color_hidden && picture_first_color
+                        );
                         if (
                           (index == 0 && first_color_hidden)
-                          || (empty_color && first_color_hidden && bright_first_color)
+                          || (empty_color && first_color_hidden && bright_first_color && !painted_empty)
                         ){
                             if (index != 0){
                                 Color shown(palette_page[0]);
@@ -299,6 +324,7 @@ namespace VGears{
                             colour.a = 0.5;
                         }
                         else colour.a = 1;
+                        if (painted_empty) colour.a = 1;
                         // Some palettes of the PC data fill with this green or with pure yellow what
                         // the first layer leaves empty, for the layers in front to cover. It is not
                         // part of the picture: behind the glass of the counter of jun_w, or in the
@@ -309,6 +335,16 @@ namespace VGears{
                           && (std::lround(colour.r * 31.0f) == 6 || std::lround(colour.r * 31.0f) == 31)
                         ) colour.a = 0;
                         color[data_index] = colour.getAsARGB();
+                        uint32 fill(0);
+                        if (
+                          !sprite.has_blending[0] && !sprite.has_blending[1] && first_color_hidden && picture_first_color
+                          && (index == 0 || empty_color)
+                        ){
+                            Color shown(palette_page[0]);
+                            shown.a = 1;
+                            fill = shown.getAsARGB();
+                        }
+                        screen_pixels.push_back({sprite.dst.x + x, sprite.dst.y + y, data_index, fill});
                     }
                 }
                 // A small group of hidden pixels that is almost all inside the sprite, all of them of empty colors, is a hole of the
@@ -345,6 +381,17 @@ namespace VGears{
                     for (const size_t pixel : group)
                         color[(dst_y + pixel / sprite.width) * row_pitch + dst_x + pixel % sprite.width] = hidden_empty[pixel];
                 }
+                // A sprite that is hidden all, not partly, is not painted: it can be a part that is empty.
+                {
+                    size_t hidden_count(0);
+                    for (size_t number(screen_start); number < screen_pixels.size(); ++ number){
+                        if ((color[screen_pixels[number].index] >> 24) == 0) ++ hidden_count;
+                    }
+                    if (hidden_count == screen_pixels.size() - screen_start){
+                        for (size_t number(screen_start); number < screen_pixels.size(); ++ number)
+                            screen_pixels[number].fill = 0;
+                    }
+                }
                 if (sprite.palette_page < palette->GetPages().size()){
                     palette_tiles_.push_back(std::move(palette_tile));
                 }
@@ -352,6 +399,103 @@ namespace VGears{
             // Source in the texture atlas is where it's just copied to.
             sprite.src.x = dst_x;
             sprite.src.y = dst_y;
+        }
+        // The hidden pixels of a first color that is part of the picture, where no sprite shows a pixel, would show
+        // black. If most of the pixels around are about that color, they are part of the picture, like the white of
+        // a wall, and they are painted. If not, like the corners of a black frame, they are left hidden.
+        if (!screen_pixels.empty()){
+            int min_x(screen_pixels[0].x), max_x(screen_pixels[0].x), min_y(screen_pixels[0].y), max_y(screen_pixels[0].y);
+            for (const ScreenPixel& pixel : screen_pixels){
+                min_x = std::min(min_x, pixel.x);
+                max_x = std::max(max_x, pixel.x);
+                min_y = std::min(min_y, pixel.y);
+                max_y = std::max(max_y, pixel.y);
+            }
+            const int grid_w(max_x - min_x + 3);
+            const int grid_h(max_y - min_y + 3);
+            std::vector<uint32> shown_at(static_cast<size_t>(grid_w) * grid_h, 0);
+            for (const ScreenPixel& pixel : screen_pixels){
+                const uint32 value(color[pixel.index]);
+                if ((value >> 24) != 0) shown_at[static_cast<size_t>(pixel.y - min_y + 1) * grid_w + pixel.x - min_x + 1] = value;
+            }
+            // The pixels that can be painted, which are painted from the border in, a step at a time.
+            std::vector<size_t> pending;
+            for (size_t number(0); number < screen_pixels.size(); ++ number){
+                const ScreenPixel& pixel(screen_pixels[number]);
+                if (pixel.fill == 0 || (color[pixel.index] >> 24) != 0) continue;
+                if (shown_at[static_cast<size_t>(pixel.y - min_y + 1) * grid_w + pixel.x - min_x + 1] != 0) continue;
+                pending.push_back(number);
+            }
+            // The groups of pending pixels that touch a place where nothing is, not even hidden pixels, are the border of
+            // the picture, not holes of it: they are left hidden.
+            {
+                std::vector<int> pending_at(static_cast<size_t>(grid_w) * grid_h, -1);
+                for (const size_t number : pending){
+                    const ScreenPixel& pixel(screen_pixels[number]);
+                    pending_at[static_cast<size_t>(pixel.y - min_y + 1) * grid_w + pixel.x - min_x + 1] = static_cast<int>(number);
+                }
+                std::vector<bool> visited(pending_at.size(), false);
+                std::vector<size_t> kept;
+                for (const size_t first : pending){
+                    const ScreenPixel& start(screen_pixels[first]);
+                    const size_t start_at(static_cast<size_t>(start.y - min_y + 1) * grid_w + start.x - min_x + 1);
+                    if (visited[start_at]) continue;
+                    std::vector<size_t> group{start_at};
+                    visited[start_at] = true;
+                    bool border(false);
+                    for (size_t next(0); next < group.size(); ++ next){
+                        for (int dy(-1); dy <= 1; ++ dy){
+                            for (int dx(-1); dx <= 1; ++ dx){
+                                const size_t other(group[next] + static_cast<size_t>(dy * grid_w + dx));
+                                if (shown_at[other] != 0) continue;
+                                if (pending_at[other] < 0){
+                                    border = true;
+                                    continue;
+                                }
+                                if (visited[other]) continue;
+                                visited[other] = true;
+                                group.push_back(other);
+                            }
+                        }
+                    }
+                    if (border) continue;
+                    for (const size_t at : group) kept.push_back(static_cast<size_t>(pending_at[at]));
+                }
+                pending.swap(kept);
+            }
+            for (int step(0); step < 64 && !pending.empty(); ++ step){
+                std::vector<size_t> rest;
+                std::vector<std::pair<size_t, size_t>> painted;
+                for (const size_t number : pending){
+                    const ScreenPixel& pixel(screen_pixels[number]);
+                    const size_t at(static_cast<size_t>(pixel.y - min_y + 1) * grid_w + pixel.x - min_x + 1);
+                    int near(0), seen(0);
+                    for (int dy(-1); dy <= 1; ++ dy){
+                        for (int dx(-1); dx <= 1; ++ dx){
+                            const uint32 value(shown_at[at + static_cast<size_t>(dy * grid_w + dx)]);
+                            if (value == 0) continue;
+                            ++ seen;
+                            int distance(0);
+                            for (int c(0); c < 3; ++ c){
+                                distance += std::abs(
+                                  static_cast<int>((value >> (8 * c)) & 0xFF)
+                                  - static_cast<int>((pixel.fill >> (8 * c)) & 0xFF)
+                                );
+                            }
+                            if (distance <= 60) ++ near;
+                        }
+                    }
+                    if (seen > 0 && near * 2 >= seen) painted.push_back({number, at});
+                    else rest.push_back(number);
+                }
+                if (painted.empty()) break;
+                for (const auto& done : painted){
+                    const ScreenPixel& pixel(screen_pixels[done.first]);
+                    color[pixel.index] = pixel.fill;
+                    shown_at[done.second] = pixel.fill;
+                }
+                pending.swap(rest);
+            }
         }
         Ogre::DataStreamPtr stream(buffer);
         Ogre::Image *image(new Ogre::Image());
