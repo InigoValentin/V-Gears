@@ -2453,6 +2453,9 @@ UiContainer.BattleUi = {
         elseif field >= 0x20 and field < 0x40 then
             local bit = field - 0x20
             if size ~= 0 then do return end end
+            -- Immune to physical damage (bit 8) and to magical damage (bit 9): the hits do 0 damage.
+            if bit == 8 then c.immune_physical = value ~= 0 do return end end
+            if bit == 9 then c.immune_magical = value ~= 0 do return end end
             -- Only the targeting of the party members does something.
             if side == Battle.TargetGroup.PARTY then
                 if bit == 3 then c.targetable = value ~= 0 end
@@ -4286,13 +4289,19 @@ UiContainer.BattleUi = {
         table.insert(self.action_queue, action)
     end,
 
-    --- Queues the action that the AI script of a member of the party chooses.
-    queue_ai_member_action = function(self, index)
+    --- Runs the init script of the AI of a member of the party, once.
+    start_member_ai = function(self, index)
         local member = self.party[index]
         if not member.ai_started then
             member.ai_started = true
             self:run_member_ai(index, "init")
         end
+    end,
+
+    --- Queues the action that the AI script of a member of the party chooses.
+    queue_ai_member_action = function(self, index)
+        local member = self.party[index]
+        self:start_member_ai(index)
         local before = #self.action_queue
         self:run_member_ai(index, "main")
         if #self.action_queue > before then member.acting = true end
@@ -7250,6 +7259,15 @@ UiContainer.BattleUi = {
             if revives then self:revive(target_group, t) end
             local was_dead = target_group == Battle.TargetGroup.ENEMIES and self.enemies[t].dead
             local result = self:calculate_attack(attack, current.side, action.actor, target_group, t, #targets)
+            -- The ones that the scripts make immune take no damage from the physical or the magical attacks.
+            if result.amount > 0 and not result.mp then
+                if target_group == Battle.TargetGroup.PARTY and self:is_ai_member(t) then self:start_member_ai(t) end
+                local target = self:get_combatant(target_group, t)
+                local kind = BattleFormulas.hit_kind(math.floor(attack.damage.formula or 0))
+                if (kind == "physical" and target.immune_physical) or (kind == "magical" and target.immune_magical) then
+                    result.amount = 0
+                end
+            end
             if current.side == Battle.TargetGroup.PARTY then
                 result.amount = debug_party_amount(result.amount)
                 if result.extra_mp ~= nil then result.extra_mp = debug_party_amount(result.extra_mp) end
