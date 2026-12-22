@@ -1579,6 +1579,10 @@ UiContainer.BattleUi = {
         end
         local delta = now - self.last_tick_time
         self.last_tick_time = now
+        -- The ATBs don't fill while the menus stop the time (the ATB setting of the config menu).
+        local atb_delta = Battle.is_time_stopped() and 0 or delta
+        -- The statuses that count time (Poison, Regen, Barrier, Haste...) don't count it either.
+        if atb_delta == 0 and delta > 0 then self:delay_statuses(delta) end
         -- The enemies that die or flee (the Turks) finish their action with a long animation. The battle doesn't wait
         -- for it once none of them is left: a fled enemy that never finishes would keep the battle open.
         if self.action_executing == true and self.ending ~= true and self.current_action ~= nil
@@ -1640,7 +1644,7 @@ UiContainer.BattleUi = {
                 -- 0 if a status stops the ATB.
                 local rate = self:get_atb_rate(Battle.TargetGroup.PARTY, i)
                 if member.atb < 255 and rate > 0 then
-                    member.atb = member.atb + self:get_atb_speed(Battle.TargetGroup.PARTY, i) * delta
+                    member.atb = member.atb + self:get_atb_speed(Battle.TargetGroup.PARTY, i) * atb_delta
                     -- Fill ATB UI bar
                     -- 0   -> 0%
                     -- 255 -> 18%-6
@@ -1673,7 +1677,7 @@ UiContainer.BattleUi = {
                 local rate = self:get_atb_rate(Battle.TargetGroup.ENEMIES, i)
                 if rate > 0 then
                     if self.enemies[i].atb < 255 and self.enemies[i].waiting ~= true then
-                        self.enemies[i].atb = self.enemies[i].atb + self:get_atb_speed(Battle.TargetGroup.ENEMIES, i) * delta
+                        self.enemies[i].atb = self.enemies[i].atb + self:get_atb_speed(Battle.TargetGroup.ENEMIES, i) * atb_delta
                     end
                     if self.enemies[i].atb >= 255 and self.enemies[i].waiting ~= true then
                         print("Enemy " .. self.enemies[i].name .. " ATB full")
@@ -5040,6 +5044,22 @@ UiContainer.BattleUi = {
         if self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.PETRIFY) then return true end
         return self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.IMPRISONED)
           and self.trap_kind ~= BattleStatus.TRAP.WATER
+    end,
+
+    --- Moves the times of the statuses ahead, so they don't count a time in which the menus stopped the battle.
+    --
+    -- @param delta Seconds to move them.
+    delay_statuses = function(self, delta)
+        for _, list in ipairs({self.party, self.enemies}) do
+            for _, combatant in ipairs(list) do
+                if combatant.status ~= nil then
+                    for _, status in pairs(combatant.status) do
+                        if status.last ~= nil then status.last = status.last + delta end
+                        if status.next_tick ~= nil then status.next_tick = status.next_tick + delta end
+                    end
+                end
+            end
+        end
     end,
 
     --- Updates the timed statuses: expiration, and the damage of poison and the healing of regen.
