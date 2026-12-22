@@ -3336,11 +3336,6 @@ UiContainer.BattleUi = {
         local units = BattleStatus.UNITS[id]
         if combatant.status[id] == nil then
             print(self:get_combatant_name(side, index) .. " gets " .. (BattleStatus.NAME[id] or tostring(id)))
-            -- Good statuses are shown in a different colour than bad ones.
-            local good = id == BattleStatus.HASTE or id == BattleStatus.REGEN or id == BattleStatus.BARRIER
-              or id == BattleStatus.M_BARRIER or id == BattleStatus.REFLECT or id == BattleStatus.SHIELD
-              or id == BattleStatus.DUAL or id == BattleStatus.PEERLESS
-            UiContainer.BattleFx:text(side, index, BattleStatus.NAME[id] or tostring(id), good and {0.5, 1, 0.8} or {0.9, 0.5, 1})
         end
         combatant.status[id] = {remaining = units, last = now, next_tick = now + BattleStatus.TICK}
         self:save_lasting_status(side, index, id, true)
@@ -7254,7 +7249,6 @@ UiContainer.BattleUi = {
             for _, t in ipairs(targets) do
                 if current.wasted[t] and not self:get_combatant(action.target_group, t).dead then
                     UiContainer.BattleFx:play_model_effect(attack, action.target_group, t, true)
-                    UiContainer.BattleFx:text(action.target_group, t, "Miss", UiContainer.BattleFx.COLOUR_MISS)
                 else others[#others + 1] = t
                 end
             end
@@ -7266,7 +7260,6 @@ UiContainer.BattleUi = {
             -- The ally that covers the target takes the attack (decided when the action started).
             if current.cover ~= nil and target_group == Battle.TargetGroup.PARTY and t == current.cover.covered
               and not self.party[current.cover.index].dead then
-                UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, current.cover.index, "Cover", {1, 1, 0.6})
                 t = current.cover.index
             end
             -- Reflect bounces spells to the other side.
@@ -7275,7 +7268,6 @@ UiContainer.BattleUi = {
                 local bounce = self:random_living(other)
                 if bounce ~= nil then
                     print(attack.name .. " is reflected")
-                    UiContainer.BattleFx:text(target_group, t, "Reflect", {0.7, 0.9, 1})
                     target_group, t = other, bounce
                 end
             end
@@ -7299,7 +7291,6 @@ UiContainer.BattleUi = {
             local physical_cures = self:get_physical_cures(attack, target_group, t)
             if not result.hit then
                 print("Miss")
-                UiContainer.BattleFx:text(target_group, t, "Miss", UiContainer.BattleFx.COLOUR_MISS)
                 UiContainer.BattleFx:miss(attack)
             else
                 UiContainer.BattleFx:hit(attack, target_group, t, result)
@@ -8458,7 +8449,7 @@ UiContainer.BattleUi = {
                     local cost = Game.Attacks[spell] ~= nil and Game.Attacks[spell].mp or nil
                     if cost ~= nil and cost > mp then
                         print("Magic Counter of " .. self:get_combatant_name(Battle.TargetGroup.PARTY, index) .. ": no MP for " .. Game.Attacks[spell].name)
-                        UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "No MP", {1, 0.6, 0.6})
+                        self:show_message("No MP")
                         spell = nil
                     end
                     if spell ~= nil then
@@ -8479,7 +8470,7 @@ UiContainer.BattleUi = {
                     end
                 end
                 if action ~= nil then
-                    UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "Counter", {1, 1, 0.6})
+                    self:show_message("Counter")
                     local position = math.min((self.ai_counter_count or 0) + 1, #self.action_queue + 1)
                     table.insert(self.action_queue, position, action)
                     self.ai_counter_count = position
@@ -8538,7 +8529,7 @@ UiContainer.BattleUi = {
                     if action ~= nil then
                         position = position + 1
                         table.insert(self.action_queue, math.min(position, #self.action_queue + 1), action)
-                        UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "Sneak Attack", {1, 1, 0.6})
+                        self:show_message("Sneak Attack")
                     end
                 end
             end
@@ -8573,7 +8564,7 @@ UiContainer.BattleUi = {
                     local data = Game.Attacks[spell]
                     if data ~= nil and data.mp > mp then
                         print("Final Attack of " .. self:get_combatant_name(Battle.TargetGroup.PARTY, index) .. ": no MP for " .. data.name)
-                        UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "No MP", {1, 0.6, 0.6})
+                        self:show_message("No MP")
                         action = nil
                     elseif data ~= nil then
                         action.type = Battle.ActionType.ATTACK
@@ -8597,7 +8588,7 @@ UiContainer.BattleUi = {
                 end
                 if action ~= nil then
                     member.final_used[key] = (member.final_used[key] or 0) + 1
-                    UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "Final Attack", {1, 1, 0.6})
+                    self:show_message("Final Attack")
                     local position = math.min((self.ai_counter_count or 0) + 1, #self.action_queue + 1)
                     table.insert(self.action_queue, position, action)
                     self.ai_counter_count = position
@@ -8729,9 +8720,9 @@ UiContainer.BattleUi = {
     try_steal = function(self, actor, target, allow_dead, mug)
         local enemy = self.enemies[target]
         if enemy == nil or (enemy.dead and not allow_dead) then do return end end
-        local colour = {1, 1, 0.6}
+        -- The result is said in the message window of the top, not over the enemy.
         if enemy.stolen then
-            UiContainer.BattleFx:text(Battle.TargetGroup.ENEMIES, target, "Nothing left", colour)
+            self:show_message("Nothing left")
             do return end
         end
         local source = battle_manager:get_enemy(target - 1)
@@ -8746,11 +8737,11 @@ UiContainer.BattleUi = {
                 Inventory.add_item(id, 1)
                 enemy.stolen = true
                 print(self:get_combatant_name(Battle.TargetGroup.PARTY, actor) .. " steals " .. (item ~= nil and item.name or tostring(id)))
-                UiContainer.BattleFx:text(Battle.TargetGroup.ENEMIES, target, "Stole " .. (item ~= nil and item.name or tostring(id)), colour)
+                self:show_message("Stole " .. (item ~= nil and item.name or tostring(id)))
                 do return end
             end
         end
-        UiContainer.BattleFx:text(Battle.TargetGroup.ENEMIES, target, "Couldn't steal", colour)
+        self:show_message("Couldn't steal")
     end,
 
     --- Adds a spell or summon to a list, merging the links if it is already there.
