@@ -8289,7 +8289,12 @@ UiContainer.BattleUi = {
     -- weapon model itself, by the two letter prefix. Tune it here (no reinstall needed) until the weapons
     -- look right; models not listed use no rotation.
     WEAPON_ROTATIONS = {
-        rt = {90, 0, 0},
+        -- The Y axis is the one along the weapon (the blade, the barrel, the staff). The weapons are held
+        -- rolled 45 degrees to the negative side around it. The 90 degrees of X of Cloud tilt the weapon, after the roll.
+        rt = {90, -45, 0}, si = {0, -45, 0},
+        ru = {0, -45, 0}, rv = {0, -45, 0}, rx = {0, -45, 0}, ry = {0, -45, 0}, rz = {0, -45, 0},
+        sb = {0, -45, 0}, sc = {0, -45, 0}, sd = {0, -45, 0}, se = {0, -45, 0},
+        sf = {0, -45, 0}, sg = {0, -45, 0}, sh = {0, -45, 0},
     },
 
     --- Battle model of the owner of each character of the kernel, to find the model of a thrown weapon.
