@@ -126,9 +126,11 @@ class BackgroundPalette{
          * @param[in] index Index of the color in the page.
          * @param[in] first_hidden True if the first color of the page is transparent.
          * @param[out] rgba The 4 bytes to write: red, green, blue, alpha.
+         * @param[in] bright_first Whether the first color of the page was bright when the page was loaded from the
+         * file, as the installer decided: -1 to decide it from the first color given, that scripts may have changed.
          */
         static void ToRgba(
-          uint16_t color, uint16_t first, int index, bool first_hidden, uint8_t* rgba
+          uint16_t color, uint16_t first, int index, bool first_hidden, uint8_t* rgba, int bright_first = -1
         );
 
         /**
@@ -176,6 +178,12 @@ class BackgroundPalette{
          * The palette pages.
          */
         std::vector<std::vector<uint16_t>> pages_;
+
+        /**
+         * If the first color of each page was bright when it was loaded from the file. Scripts change the colors of
+         * the pages to animate them, and that can't change which pixels are hidden.
+         */
+        std::vector<bool> bright_first_;
 
         /**
          * The array of palettes.
