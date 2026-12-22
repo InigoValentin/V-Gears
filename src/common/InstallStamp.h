@@ -171,8 +171,10 @@ namespace VGears{
          *   hidden, so the dithered lights have no black noise.
          * - 81: The empty colors of a background that take a first color that is part of the picture, like the blue of a
          *   sky, are painted with it, so the sky has no black noise.
+         * - 82: The empty colors of the layers in front of a background that take a first color that is part of the
+         *   picture, where no sprite shows a pixel, are painted too, so the walls of some rooms have no black patches.
          */
-        const int DATA_VERSION = 81;
+        const int DATA_VERSION = 82;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
