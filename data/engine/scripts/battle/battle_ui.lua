@@ -1721,6 +1721,23 @@ UiContainer.BattleUi = {
         local count = math.max(1, #self.enemies)
         self.enemy_dex_average = math.floor((sum + count - 1) / count) + 50
         local party_atb, enemy_atb = nil, nil
+        -- A normal start (as in ff7.exe, 0x438365): everyone rolls a number from 0 to 0x7FFF, and the ATBs are those
+        -- numbers moved so the highest roll starts at 0xE000 of the 0xFFFF steps (87.5%). Nobody starts under 37.5%.
+        if layout == 0 or layout == 5 then
+            local rolls, highest = {}, 0
+            for _, list in ipairs({self.party, self.enemies}) do
+                for i = 1, #list do
+                    local roll = math.random(0, 0x7FFF)
+                    rolls[list[i]] = roll
+                    highest = math.max(highest, roll)
+                end
+            end
+            for list_side, list in ipairs({self.party, self.enemies}) do
+                for i = 1, #list do
+                    list[i].atb = (rolls[list[i]] + 0xE000 - highest) / 257
+                end
+            end
+        end
         if layout == 1 then
             party_atb, enemy_atb = 255, 0
             self.enemy_hold = true
@@ -2429,10 +2446,18 @@ UiContainer.BattleUi = {
     },
 
     --- Writes an actor field of the scripts. Only some fields do something.
-    ai_write_actor = function(self, actor, field, size, value)
+    ai_write_actor = function(self, actor, field, size, value, owner)
         local side, index = self:ai_combatant_of(actor)
         if side == nil then do return end end
         local c = self:get_combatant(side, index)
+        -- The flags of an enemy (shown, targetable, active...) that a script changes after it has asked for texts or
+        -- attacks wait for them in the queue, as the script asks: the Chocobo that runs away says its text and runs
+        -- before it is gone, and does not vanish as soon as its ATB is full.
+        if owner ~= nil and field >= 0x20 and field < 0x40 and side == Battle.TargetGroup.ENEMIES
+                and (self.ai_queued or 0) > 0 then
+            self:ai_queue_deferred(owner, function() self:ai_write_actor(actor, field, size, value) end)
+            do return end
+        end
         if field < 0x20 then
             -- Statuses. A bit sets or cures one, a whole value changes all of them.
             local function change(id, on)
@@ -2546,7 +2571,7 @@ UiContainer.BattleUi = {
         function host:read_global(address, size) return ui:ai_read_global(self.owner, address) end
         function host:write_global(address, size, value) ui:ai_write_global(self.owner, address, size, value) end
         function host:read_actor(actor, field, size) return ui:ai_read_actor(actor, field, size) end
-        function host:write_actor(actor, field, size, value) ui:ai_write_actor(actor, field, size, value) end
+        function host:write_actor(actor, field, size, value) ui:ai_write_actor(actor, field, size, value, self.owner) end
         function host:random(n) return math.random(0, n - 1) end
         function host:mp_cost(id)
             local attack = ui:get_attack_data(id)
@@ -2589,6 +2614,22 @@ UiContainer.BattleUi = {
         else table.insert(self.action_queue, text_action)
         end
         self.ai_queued = (self.ai_queued or 0) + 1
+    end,
+
+    --- Queues something that a script asks for after its actions, to be done in its turn in the queue.
+    ai_queue_deferred = function(self, owner, call)
+        local side, index = self:ai_combatant_of(owner)
+        if side == nil then do return end end
+        local deferred_action = {
+            actor = index, actor_side = side, deferred = call, no_atb = true,
+            allow_dead = self.ai_counter == true, is_counter = self.ai_counter == true,
+        }
+        if self.ai_counter then
+            local position = self.ai_counter_count + 1
+            table.insert(self.action_queue, math.min(position, #self.action_queue + 1), deferred_action)
+            self.ai_counter_count = position
+        else table.insert(self.action_queue, deferred_action)
+        end
     end,
 
     --- Handles an action requested by a script.
@@ -2684,6 +2725,13 @@ UiContainer.BattleUi = {
         local lists = {}
         for _, address in ipairs({0x2080, 0x2090, 0x20A0, 0x20B0}) do
             lists[address] = self:ai_read_global(owner, address)
+        end
+        -- In the script of its own death an enemy is still one of the living ones of its side: the Elfadunks that
+        -- go with a Chocobo count their group with themselves in it (two is the last of them) to tell that it is caught.
+        if slot == BattleAI.SLOT.COUNTER_DEATH and self.enemies[index].dead == true then
+            local bit = 2 ^ owner
+            if math.floor(lists[0x2090] / bit) % 2 == 1 then lists[0x2090] = lists[0x2090] - bit end
+            if math.floor(lists[0x2080] / bit) % 2 == 0 then lists[0x2080] = lists[0x2080] + bit end
         end
         self.ai_lists = lists
         BattleAI.run_safe(code, owner, self:get_ai_host())
@@ -6332,6 +6380,15 @@ UiContainer.BattleUi = {
                     self:check_battle_end()
                 end,
             })
+            return
+        end
+
+        -- A change of the state that a script asked for after its actions: it is done now, with no animation.
+        if action.deferred ~= nil then
+            self.current_action = nil
+            action.deferred()
+            self.action_executing = false
+            self:check_battle_end()
             return
         end
 
