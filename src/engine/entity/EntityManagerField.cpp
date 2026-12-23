@@ -15,8 +15,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <tuple>
 #include <OgreMath.h>
 #include "engine/Timer.h"
+#include "engine/graphics/CameraManager.h"
+#include "engine/ui/UiManager.h"
+#include "engine/ui/UiWidget.h"
 #include "engine/entity/EntityManager.h"
 #include "common/Logger.h"
 #include "engine/script/ScriptManager.h"
@@ -24,6 +29,7 @@
 void EntityManager::UpdateField(){
     // Update all entity scripts
     ScriptManager::getSingleton().Update(ScriptManager::ENTITY);
+    DrawFieldHelp();
     // The player is walking if there is a move set by the input and the player is on the walkmesh: the
     // directional keys also climb the ladders and can be held in a jump, and that is not walking.
     bool walked = player_entity_ != nullptr && player_move_ != Ogre::Vector3::ZERO
@@ -260,4 +266,78 @@ void EntityManager::SetNextScrollStep(){
     background_2d_.SetScroll(scroll);
     if (current == total) background_2d_.UnsetScroll();
     else background_2d_.SetScrollCurrentSeconds(current);
+}
+
+void EntityManager::DrawFieldHelp(){
+    // The sprites are in a screen of the UI, so they are drawn over everything in the map.
+    const int marks_count = 24;
+    UiManager* ui = UiManager::getSingletonPtr();
+    if (ui == nullptr) return;
+    if (field_help_marks_.empty()){
+        for (int i = 1; i <= marks_count; ++ i){
+            FieldHelpSprite mark;
+            mark.widget = ui->GetWidget("FieldHelp.Container.Mark" + std::to_string(i));
+            field_help_marks_.push_back(mark);
+        }
+        field_help_hand_.widget = ui->GetWidget("FieldHelp.Container.Hand");
+    }
+    for (FieldHelpSprite& mark : field_help_marks_) if (mark.widget != nullptr) mark.widget->SetVisible(false);
+    if (field_help_hand_.widget != nullptr) field_help_hand_.widget->SetVisible(false);
+    if (!IsFieldModule() || !field_help_visible_ || CameraManager::getSingleton().GetCurrentCamera() == nullptr)
+        return;
+
+    // A point of the field to the units of the container. The size of the sprites is the scale of the container in
+    // the screen file, so the places are divided by it.
+    UiWidget* container = ui->GetWidget("FieldHelp.Container");
+    const float scale = (container != nullptr && container->GetFinalScale().x > 0.0f) ? container->GetFinalScale().x : 1.0f;
+    const float to_container = 1.0f / scale;
+    auto project = [&](const Ogre::Vector3& position, float& x, float& y){
+        const std::tuple<float, float, float> point
+          = CameraManager::getSingleton().ScriptProjectToUi(position.x, position.y, position.z);
+        // Behind the camera.
+        if (std::get<2>(point) > 0) return false;
+        x = std::get<0>(point) * to_container;
+        y = std::get<1>(point) * to_container;
+        return true;
+    };
+    auto set_image = [](FieldHelpSprite& sprite, const int image, const std::string& name){
+        if (sprite.image == image) return;
+        sprite.image = image;
+        sprite.widget->SetImage(name.c_str());
+    };
+    // The arrows have five pictures, and the original plays them in a loop.
+    const float time = Timer::getSingleton().GetSystemTimeTotal();
+    const int frame = static_cast<int>(time * 10.0f) % 5;
+    size_t used = 0;
+    for (const FieldArrow& arrow : field_arrows_){
+        if (used >= field_help_marks_.size()) break;
+        FieldHelpSprite& mark = field_help_marks_[used];
+        if (mark.widget == nullptr) break;
+        float x, y;
+        if (!project(arrow.position, x, y)) continue;
+        // The tip of the arrow, which is at the bottom, is on the point.
+        const bool ladder = arrow.type == 2;
+        set_image(
+          mark, (ladder ? 10 : 0) + frame,
+          std::string("icons/pointer_") + (ladder ? "ladder_" : "gateway_") + std::to_string(frame) + ".png"
+        );
+        mark.widget->SetX(0.0f, x - 9.0f);
+        mark.widget->SetY(0.0f, y - 12.0f);
+        mark.widget->SetVisible(true);
+        ++ used;
+    }
+    // The pointer over the player: only while it can be controlled.
+    if (
+      field_help_hand_.widget != nullptr && !field_pointer_hidden_ && player_entity_ != nullptr && !player_lock_
+      && player_entity_->IsVisible()
+    ){
+        float x, y;
+        if (project(player_entity_->GetPosition() + Ogre::Vector3(0, 0, player_entity_->GetHeight() + 0.05f), x, y)){
+            set_image(field_help_hand_, 0, "icons/pointer_position.png");
+            // The tip of the finger, at the bottom left of the picture, is over the head.
+            field_help_hand_.widget->SetX(0.0f, x - 3.0f);
+            field_help_hand_.widget->SetY(0.0f, y - 24.0f);
+            field_help_hand_.widget->SetVisible(true);
+        }
+    }
 }

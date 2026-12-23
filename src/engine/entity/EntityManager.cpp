@@ -446,6 +446,8 @@ void EntityManager::ClearField(){
         delete entity_triggers_[i];
     }
     entity_triggers_.clear();
+    field_arrows_.clear();
+    field_pointer_hidden_ = false;
     for (unsigned int i = 0; i < entity_points_.size(); ++ i) delete entity_points_[i];
     entity_points_.clear();
     for (unsigned int i = 0; i < entity_scripts_.size(); ++ i)

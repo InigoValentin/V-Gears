@@ -248,6 +248,7 @@ void ScriptManager::InitBinds(){
       "get_entity_point", &EntityManager::ScriptGetEntityPoint,
       "set_player_entity", &EntityManager::ScriptSetPlayerEntity,
       "place_player_at_field_entry", &EntityManager::ScriptPlacePlayerAtFieldEntry,
+      "set_field_pointer", &EntityManager::ScriptSetFieldPointer,
       "get_player_entity", &EntityManager::ScriptGetPlayerEntity,
       "unset_player_entity", &EntityManager::ScriptUnsetPlayerEntity,
       "player_lock", &EntityManager::ScriptPlayerLock,

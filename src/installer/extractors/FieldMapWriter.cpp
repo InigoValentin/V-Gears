@@ -385,6 +385,37 @@ void FieldMapWriter::WriteTriggerLines(const VGears::FLevelFilePtr& field, TiXml
           TriggerPoint(gateway.exit_line[1], downscaler)
         ).release());
     }
+    // The arrows of the help of the field (the engine shows them with Select): one in the middle of the gateways
+    // that have the flag, which is red, and the ones that the field places, red or green (ladders).
+    const auto& shown = triggers->GetShownArrows();
+    for (size_t i = 0; i < gateways.size(); i ++){
+        const VGears::TriggersFile::Gateway& gateway = gateways[i];
+        if (gateway.destination_field_id == FieldData::INACTIVE_GATEWAY_ID || shown[i] != 1) continue;
+        const Ogre::Vector3 middle = (
+          Ogre::Vector3(gateway.exit_line[0].x, gateway.exit_line[0].y, gateway.exit_line[0].z)
+          + Ogre::Vector3(gateway.exit_line[1].x, gateway.exit_line[1].y, gateway.exit_line[1].z)
+        ) / 2.0f / downscaler;
+        std::unique_ptr<TiXmlElement> arrow(new TiXmlElement("entity_arrow"));
+        arrow->SetAttribute("name", "GatewayArrow" + std::to_string(i));
+        arrow->SetAttribute("position", Ogre::StringConverter::toString(middle));
+        arrow->SetAttribute("type", "red");
+        map.LinkEndChild(arrow.release());
+    }
+    const auto& arrows = triggers->GetArrows();
+    for (size_t i = 0; i < arrows.size(); i ++){
+        const VGears::TriggersFile::Arrow& placed = arrows[i];
+        if (placed.type != 1 && placed.type != 2) continue;
+        // The file has them as X, Z and Y, and the engine reads them as the vertices of the lines. They are 16 bit
+        // values in fields of 32 bits that don't extend the sign.
+        const Ogre::Vector3 position = Ogre::Vector3(
+          static_cast<s16>(placed.x), static_cast<s16>(placed.z), static_cast<s16>(placed.y)
+        ) / downscaler;
+        std::unique_ptr<TiXmlElement> arrow(new TiXmlElement("entity_arrow"));
+        arrow->SetAttribute("name", "Arrow" + std::to_string(i));
+        arrow->SetAttribute("position", Ogre::StringConverter::toString(position));
+        arrow->SetAttribute("type", placed.type == 2 ? "green" : "red");
+        map.LinkEndChild(arrow.release());
+    }
     // Background triggers (doors and similar that change tiles).
     const auto& bg_triggers = triggers->GetBackgroundTriggers();
     for (size_t i = 0; i < bg_triggers.size(); i ++){

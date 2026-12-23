@@ -480,6 +480,16 @@ namespace VGears{
                 return trigger_data_->triggers;
             }
 
+            /**
+             * Retrieves the flags of the arrows shown in the middle of the gateways: 1 shows a red one.
+             */
+            const std::array<u8, 12>& GetShownArrows() const{return trigger_data_->display_arrow;}
+
+            /**
+             * Retrieves the list of positioned arrows (0 invisible, 1 red, 2 green).
+             */
+            const std::array<Arrow, 12>& GetArrows() const{return trigger_data_->arrows;}
+
         protected:
 
             /**
