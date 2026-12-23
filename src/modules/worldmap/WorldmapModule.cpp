@@ -262,8 +262,10 @@ namespace VGears {
                 const float unit = CAMERA_TURN_STEP / 4096.0f * Ogre::Math::TWO_PI * 30.0f * delta_time
                   * (vertical ? 1.0f : 2.0f);
                 const float pad_unit = map_id_ == 1 ? 0.5f : 1.0f;
-                camera_yaw_ -= unit * ((left ? 1.0f : 0.0f) + (swap ? pad_right : pad_left) * pad_unit);
-                camera_yaw_ += unit * ((right ? 1.0f : 0.0f) + (swap ? pad_left : pad_right) * pad_unit);
+                // The camera goes the same way as the player turns: pressing right swings it round to his back as he
+                // turns right. The yaw of the engine grows the other way than the one of the exe.
+                camera_yaw_ += unit * ((left ? 1.0f : 0.0f) + (swap ? pad_right : pad_left) * pad_unit);
+                camera_yaw_ -= unit * ((right ? 1.0f : 0.0f) + (swap ? pad_left : pad_right) * pad_unit);
             }
         }
         if (camera_yaw_ > Ogre::Math::PI) camera_yaw_ -= Ogre::Math::TWO_PI;
