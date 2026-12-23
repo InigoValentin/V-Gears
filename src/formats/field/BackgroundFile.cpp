@@ -26,6 +26,9 @@ namespace VGears{
     /// Biggest group of hidden pixels of empty colors that is painted, instead of hidden, as a hole of the picture.
     static const size_t HOLE_MAX_PIXELS = 64;
 
+    /// Biggest group that is painted if it is a hole in the middle of a uniform area (the dithered lines of a sky).
+    static const size_t HOLE_MAX_UNIFORM_PIXELS = 400;
+
     /// Groups of this size or less are holes wherever they are, the bigger ones only if they don't touch the border much.
     static const size_t HOLE_SMALL_PIXELS = 8;
 
@@ -250,6 +253,8 @@ namespace VGears{
                 );
                 // The pixels that took an empty entry and were hidden, with the color they would have.
                 std::vector<uint32> hidden_empty(static_cast<size_t>(sprite.width) * sprite.height, 0);
+                // The pixels that use the first color, which is hidden by the flag, of a page whose first color is part of the picture.
+                std::vector<uint32> hidden_first(static_cast<size_t>(sprite.width) * sprite.height, 0);
                 const size_t screen_start(screen_pixels.size());
                 for (uint16 y(sprite.height); y --;){
                     for (uint16 x(sprite.width); x --;){
@@ -315,6 +320,11 @@ namespace VGears{
                                 shown.a = (shown.r != 0 || shown.g != 0 || shown.b != 0) ? 0.5 : 1;
                                 hidden_empty[static_cast<size_t>(y) * sprite.width + x] = shown.getAsARGB();
                             }
+                            else if (picture_first_color){
+                                Color shown(palette_page[0]);
+                                shown.a = 1;
+                                hidden_first[static_cast<size_t>(y) * sprite.width + x] = shown.getAsARGB();
+                            }
                             colour.a = 0;
                         }
                         else if (
@@ -352,17 +362,27 @@ namespace VGears{
                 // painted. The groups that have many pixels on the border of the sprite or touch any other hidden pixel are left as they are.
                 const size_t sprite_size(static_cast<size_t>(sprite.width) * sprite.height);
                 std::vector<bool> grouped(sprite_size, false);
+                // How many pixels of the sprite are hidden: a sprite that is mostly hidden is a part that is empty, with the
+                // edge of an object in it, not a picture with holes.
+                size_t hidden_total(0);
+                for (size_t pixel(0); pixel < sprite_size; ++ pixel){
+                    if ((color[(dst_y + pixel / sprite.width) * row_pitch + dst_x + pixel % sprite.width] >> 24) == 0) ++ hidden_total;
+                }
+                const bool mostly_shown(hidden_total * 100 <= sprite_size * 15);
                 for (size_t start(0); start < sprite_size; ++ start){
                     const bool hidden_start((color[(dst_y + start / sprite.width) * row_pitch + dst_x + start % sprite.width] >> 24) == 0);
                     if (!hidden_start || grouped[start]) continue;
                     std::vector<size_t> group{start};
                     grouped[start] = true;
                     bool hole(true);
+                    // If every pixel is hidden to be painted with the first color, as empty entries or as the first color.
+                    bool paintable(true);
                     size_t on_border(0);
                     for (size_t next(0); next < group.size(); ++ next){
                         const int gx(static_cast<int>(group[next] % sprite.width));
                         const int gy(static_cast<int>(group[next] / sprite.width));
                         if (hidden_empty[group[next]] == 0) hole = false;
+                        if (hidden_empty[group[next]] == 0 && hidden_first[group[next]] == 0) paintable = false;
                         if (gx == 0 || gy == 0 || gx == sprite.width - 1 || gy == sprite.height - 1) ++ on_border;
                         for (int dy(-1); dy <= 1; ++ dy){
                             for (int dx(-1); dx <= 1; ++ dx){
@@ -376,10 +396,53 @@ namespace VGears{
                             }
                         }
                     }
-                    if (!hole || group.size() > HOLE_MAX_PIXELS) continue;
-                    if (group.size() > HOLE_SMALL_PIXELS && on_border * 8 > group.size()) continue;
-                    for (const size_t pixel : group)
-                        color[(dst_y + pixel / sprite.width) * row_pitch + dst_x + pixel % sprite.width] = hidden_empty[pixel];
+                    // A group of empty entries and first color pixels together is only a hole inside a uniform area.
+                    const bool mixed(!hole && paintable);
+                    if ((!hole && !mixed) || group.size() > HOLE_MAX_UNIFORM_PIXELS) continue;
+                    // A group is a hole in the middle of a uniform area, like a dithered line in a sky, if the pixels around
+                    // it are almost all of the color that it would be painted with. It is painted opaque, as part of the
+                    // picture. The groups with many pixels on the border continue in the next sprite, so they can be the
+                    // edge of an empty area, and the ones that are big or mixed need the area to be uniform to be a hole.
+                    bool in_uniform_area(false);
+                    {
+                        const uint32 paint(hidden_empty[group[0]] != 0 ? hidden_empty[group[0]] : hidden_first[group[0]]);
+                        std::vector<bool> counted(sprite_size, false);
+                        size_t around(0);
+                        size_t similar(0);
+                        for (const size_t member : group){
+                            const int gx(static_cast<int>(member % sprite.width));
+                            const int gy(static_cast<int>(member / sprite.width));
+                            for (int dy(-1); dy <= 1; ++ dy){
+                                for (int dx(-1); dx <= 1; ++ dx){
+                                    const int nx(gx + dx);
+                                    const int ny(gy + dy);
+                                    if (nx < 0 || ny < 0 || nx >= sprite.width || ny >= sprite.height) continue;
+                                    const size_t other(static_cast<size_t>(ny) * sprite.width + nx);
+                                    const uint32 value(color[(dst_y + ny) * row_pitch + dst_x + nx]);
+                                    if (counted[other] || (value >> 24) == 0) continue;
+                                    counted[other] = true;
+                                    ++ around;
+                                    bool close(true);
+                                    for (int shift(0); shift <= 16; shift += 8){
+                                        const int difference(
+                                          static_cast<int>((value >> shift) & 0xFF) - static_cast<int>((paint >> shift) & 0xFF)
+                                        );
+                                        if (difference > 40 || difference < -40) close = false;
+                                    }
+                                    if (close) ++ similar;
+                                }
+                            }
+                        }
+                        const bool big(group.size() > HOLE_MAX_PIXELS);
+                        in_uniform_area = mostly_shown && around >= (big ? 16u : 8u) && similar * 100 >= around * (big ? 90u : 75u);
+                    }
+                    const bool near_border(group.size() > HOLE_SMALL_PIXELS && on_border * 8 > group.size());
+                    if ((mixed || near_border || group.size() > HOLE_MAX_PIXELS) && !in_uniform_area) continue;
+                    for (const size_t pixel : group){
+                        const uint32 value(hidden_empty[pixel] != 0 ? hidden_empty[pixel] : hidden_first[pixel]);
+                        color[(dst_y + pixel / sprite.width) * row_pitch + dst_x + pixel % sprite.width]
+                          = in_uniform_area ? (value | 0xFF000000u) : value;
+                    }
                 }
                 // A sprite that is hidden all, not partly, is not painted: it can be a part that is empty.
                 {
