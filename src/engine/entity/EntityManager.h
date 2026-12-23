@@ -350,9 +350,13 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
 
         /**
          * Shows the help of the field: the arrows of the exits and the ladders and the pointer over the player,
-         * as the sprites of the original game over the picture. Select turns it on and off.
+         * as the sprites of the original game over the picture. Select turns it on and off. It is hidden while a movie
+         * plays and while the field is not shown (the minigames), and the other modules have to hide it.
+         *
+         * @param[in] allowed False to only hide the sprites, as the other modules do: they are in a screen of the UI that
+         * stays over the whole game.
          */
-        void DrawFieldHelp();
+        void DrawFieldHelp(const bool allowed = true);
 
         /**
          * Retrieves the playable entity.

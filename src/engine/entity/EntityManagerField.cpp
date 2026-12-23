@@ -268,7 +268,7 @@ void EntityManager::SetNextScrollStep(){
     else background_2d_.SetScrollCurrentSeconds(current);
 }
 
-void EntityManager::DrawFieldHelp(){
+void EntityManager::DrawFieldHelp(const bool allowed){
     // The sprites are in a screen of the UI, so they are drawn over everything in the map.
     const int marks_count = 24;
     UiManager* ui = UiManager::getSingletonPtr();
@@ -285,8 +285,8 @@ void EntityManager::DrawFieldHelp(){
     if (field_help_hand_.widget != nullptr) field_help_hand_.widget->SetVisible(false);
     // The help is not shown over a movie: it would point at places of the field that the movie hides.
     if (
-      !IsFieldModule() || !field_help_visible_ || CameraManager::getSingleton().GetCurrentCamera() == nullptr
-      || movie_player_.ScriptIsPlaying()
+      !allowed || !IsFieldModule() || !field_help_visible_ || field_display_hidden_
+      || CameraManager::getSingleton().GetCurrentCamera() == nullptr || movie_player_.ScriptIsPlaying()
     ) return;
 
     // A point of the field to the units of the container. The size of the sprites is the scale of the container in
