@@ -2511,6 +2511,18 @@ UiContainer.BattleUi = {
         elseif self.AI_MEMORY_REGISTERS[field] then
             c.ai_memory = c.ai_memory or {}
             c.ai_memory[field] = value
+            -- The idle animation of an enemy: a chocobo that eats a green lowers its head until the script says
+            -- otherwise. The animations that a script requests go back to it when they end.
+            if side == Battle.TargetGroup.ENEMIES and field == 0x80 and size > 0 then
+                local entity = self:get_entity(side, index)
+                local steps = BattleAnimations.get_scripts(self:get_model_name(side, index))[math.floor(value) % 256]
+                local name = nil
+                -- The number is the one of an animation script, which holds the animation to loop.
+                for _, step in ipairs(steps or {}) do
+                    if step.type == "anim" then name = self:get_animation_name(side, index, step.number) break end
+                end
+                if entity ~= nil and name ~= nil then entity:set_default_animation(name) end
+            end
         elseif side == Battle.TargetGroup.ENEMIES and field == 0x270 and size > 0 then
             -- The row: it changes what the melee attacks can reach.
             c.row = math.floor(value) % 256
@@ -2822,6 +2834,20 @@ UiContainer.BattleUi = {
               and not queued.is_counter then
                 busy = true
             end
+        end
+        -- What an enemy is given as an item (the greens of a Chocobo) is not left out: the turn that it had decided
+        -- is lost, as if the decision had been made when its turn came, so a Chocobo that has just been fed does
+        -- not run away with the action that it had queued before the green reached it.
+        if busy and not dead and attack.item_id ~= nil then
+            for i = #self.action_queue, 1, -1 do
+                local queued = self.action_queue[i]
+                if queued.actor == target_index and (queued.actor_side or Battle.TargetGroup.PARTY) == Battle.TargetGroup.ENEMIES
+                  and not queued.is_counter then
+                    table.remove(self.action_queue, i)
+                end
+            end
+            enemy.waiting = false
+            busy = false
         end
         if busy and not dead then
             self.ai_counter = false
@@ -5831,11 +5857,21 @@ UiContainer.BattleUi = {
                 if count > 0 then return source:get_animation(math.random(0, count - 1)) end
                 return nil
             end
+            if type == "hurt" then return self:enemy_hurt_script(side, index) end
             return BattleAnimations.enemy[type .. "_script"]
         end
         local mapped = BattleAnimations.models[self:get_model_name(side, index)]
         if mapped ~= nil and mapped[type .. "_script"] ~= nil then return mapped[type .. "_script"] end
         return BattleAnimations.player[type .. "_script"]
+    end,
+
+    --- Gets the animation script of the reaction of a combatant to a hit. A script of an enemy can change it:
+    -- a Chocobo that eats keeps its head down.
+    enemy_hurt_script = function(self, side, index)
+        local list = side == Battle.TargetGroup.ENEMIES and self.enemies or nil
+        local memory = list ~= nil and list[index] ~= nil and list[index].ai_memory or nil
+        if memory ~= nil and (memory[0x88] or 0) > 0 then return memory[0x88] end
+        return BattleAnimations.enemy.hurt_script
     end,
 
     --- Frames per second of the waits of the animation scripts.
@@ -7408,7 +7444,7 @@ UiContainer.BattleUi = {
             if held then
                 current.fallen[t] = true
                 self.enemies[t].death_pending = false
-                self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, nil)
+                self:play_script(target_group, t, self:enemy_hurt_script(target_group, t), false, nil, nil)
             elseif dead then reaction = "death"
             elseif result.hit and result.amount > 0 and not result.mp then reaction = "hurt"
             end
@@ -7435,7 +7471,7 @@ UiContainer.BattleUi = {
                     local function done() current.pending = current.pending - 1 end
                     if enemy.dead and not enemy.final_wait then self:start_enemy_death(t, done) else done() end
                 end
-                if not self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, die) then die() end
+                if not self:play_script(target_group, t, self:enemy_hurt_script(target_group, t), false, nil, die) then die() end
             end
         end
     end,
