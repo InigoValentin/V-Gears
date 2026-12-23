@@ -435,7 +435,7 @@ BOOST_AUTO_TEST_CASE(TestFieldDecompilerSpecialOpcodes){
       0x0f, 0xfe,          // RSGLB
       0x0f, 0xff           // CLITM
     });
-    BOOST_CHECK(output.find("-- ARROW 1") != std::string::npos);
+    BOOST_CHECK(output.find("entity_manager:set_field_pointer(false)") != std::string::npos);
     BOOST_CHECK(output.find("= get_field_message_speed()") != std::string::npos);
     BOOST_CHECK(output.find("set_field_message_speed(255)") != std::string::npos);
     BOOST_CHECK(output.find("fill_materia()") != std::string::npos);

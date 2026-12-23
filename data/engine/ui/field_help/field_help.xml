@@ -1,0 +1,35 @@
+<screen name="FieldHelp" visible="true">
+    <!--
+    The help of the fields: the arrows over the exits (red) and the ladders (green), and the pointer over the player.
+    The engine moves and shows them each frame, projecting the places of the field to the screen, so they are drawn
+    over the whole picture of the field. The scale of the container is the size of the sprites: 1 is the size of the
+    pictures (18 x 12 the arrows, 32 x 26 the pointer) in units of a screen 720 high.
+    -->
+    <widget name="Container" x="0" y="0" width="320" height="240" scale="1 1" visible="true">
+        <sprite name="Mark1" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark2" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark3" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark4" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark5" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark6" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark7" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark8" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark9" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark10" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark11" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark12" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark13" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark14" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark15" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark16" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark17" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark18" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark19" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark20" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark21" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark22" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark23" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Mark24" image="icons/pointer_gateway_0.png" x="0" y="0" width="18" height="12" visible="false" />
+        <sprite name="Hand" image="icons/pointer_position.png" x="0" y="0" width="32" height="26" visible="false" />
+    </widget>
+</screen>

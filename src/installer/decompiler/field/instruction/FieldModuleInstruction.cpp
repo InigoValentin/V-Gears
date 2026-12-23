@@ -83,10 +83,10 @@ void FieldModuleInstruction::ProcessSPECIAL(
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     switch (opcode_ & 0xFF){
         case OPCODES_SPECIAL::ARROW:
-            // It hides (1) or shows (0) the pointer over the player, which the engine doesn't have.
+            // It hides (1) or shows (0) the pointer over the player.
             code_gen->AddOutputLine((
-              boost::format("-- ARROW %1%: there is no pointer over the player")
-              % params_[0]->GetUnsigned()
+              boost::format("entity_manager:set_field_pointer(%1%)")
+              % (params_[0]->GetUnsigned() == 0 ? "true" : "false")
             ).str());
             break;
         case OPCODES_SPECIAL::PNAME:

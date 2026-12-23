@@ -173,8 +173,15 @@ namespace VGears{
          *   sky, are painted with it, so the sky has no black noise.
          * - 82: The empty colors of the layers in front of a background that take a first color that is part of the
          *   picture, where no sprite shows a pixel, are painted too, so the walls of some rooms have no black patches.
+         * - 83: The fields have the arrows of the help (red ones on the exits, green ones on the ladders) and the scripts
+         *   hide and show the pointer over the player (ARROW).
+         * - 84: The groups of hidden pixels of empty colors that continue in the next tile, inside a uniform area of the first
+         *   color (like a dithered line in a sky), are painted opaque, so the skies have no black noise. The groups that
+         *   also have pixels of the first color are painted too.
+         * - 85: The offsets of the models that the field scripts read from the variables are signed words, so a negative one
+         *   (65504 for -32) is not an offset far away (the character is seen over the movie of the mine cart).
          */
-        const int DATA_VERSION = 82;
+        const int DATA_VERSION = 85;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

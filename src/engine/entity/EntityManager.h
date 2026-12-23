@@ -33,6 +33,7 @@
 #include "WalkmeshMovement.h"
 
 class EntityModel;
+class UiWidget;
 
 /**
  * The entity manager.
@@ -330,6 +331,32 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         void ScriptPlacePlayerAtFieldEntry(
           const float x, const float y, const int triangle_id, const float direction
         );
+
+        /**
+         * Shows or hides the pointer over the player in the fields (the ARROW opcode). It is shown at the start of
+         * every field.
+         *
+         * @param[in] shown True to show it.
+         */
+        void ScriptSetFieldPointer(const bool shown);
+
+        /**
+         * Adds a help arrow to the field: the red ones mark the exits and the green ones the ladders.
+         *
+         * @param[in] position Place that the arrow points to.
+         * @param[in] type 1 for a red arrow, 2 for a green one.
+         */
+        void AddFieldArrow(const Ogre::Vector3& position, const int type);
+
+        /**
+         * Shows the help of the field: the arrows of the exits and the ladders and the pointer over the player,
+         * as the sprites of the original game over the picture. Select turns it on and off. It is hidden while a movie
+         * plays and while the field is not shown (the minigames), and the other modules have to hide it.
+         *
+         * @param[in] allowed False to only hide the sprites, as the other modules do: they are in a screen of the UI that
+         * stays over the whole game.
+         */
+        void DrawFieldHelp(const bool allowed = true);
 
         /**
          * Retrieves the playable entity.
@@ -835,6 +862,26 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         /// After entering a field from the world map, the walk keys that were held are ignored until
         /// they are released, so the player starts standing still.
         bool ignore_held_walk_ = false;
+        /// An arrow of the field help.
+        struct FieldArrow{
+            Ogre::Vector3 position;
+            int type;
+        };
+        /// The arrows of the field help (exits and ladders).
+        std::vector<FieldArrow> field_arrows_;
+        /// If the help of the field (arrows and pointer) is shown. Select toggles it.
+        bool field_help_visible_ = true;
+        /// If a script hid the pointer over the player (ARROW).
+        bool field_pointer_hidden_ = false;
+        /// A sprite of the help of the field, and the image that it shows now (-1 for none).
+        struct FieldHelpSprite{
+            UiWidget* widget = nullptr;
+            int image = -1;
+        };
+        /// The sprites of the arrows, taken from the screen of the help when they are first needed.
+        std::vector<FieldHelpSprite> field_help_marks_;
+        /// The sprite of the pointer over the player.
+        FieldHelpSprite field_help_hand_;
         /// Last time that a script asked for the Start button.
         std::chrono::steady_clock::time_point start_key_read_time_;
 
