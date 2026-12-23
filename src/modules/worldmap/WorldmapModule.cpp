@@ -146,6 +146,7 @@ namespace VGears {
         const bool scripted_move = scripted_move_timer_ > 0.0f;
         scripted_move_timer_ -= delta_time;
         const bool is_walking = UpdateWalking(active_entity, active_model, delta_time) || scripted_move;
+        if (map_id_ == 0) UpdateTerrainLowering(active_model);
 
         // The submarine of WM2 has no walking animations.
         if (current_vehicle_ == VehicleType::ON_FOOT && map_id_ != 1){

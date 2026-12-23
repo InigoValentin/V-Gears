@@ -114,6 +114,17 @@ namespace VGears {
             void SetModelOffset(const char* entity_name, const float y);
 
             /**
+             * Lowers the model of the entity that the player controls in the forest, the jungle, the swamp and the river crossings.
+             *
+             * ff7.exe (0x758495) puts the entities of the player (walking, Chocobo, Buggy and Tiny Bronco) 192 game
+             * units under the ground in the forest and the jungle, so the feet are hidden by the trees, and 64 in the swamp and the
+             * river crossings. Only the model is lowered.
+             *
+             * @param[in] model The model of the entity that is controlled.
+             */
+            void UpdateTerrainLowering(EntityModel* model);
+
+            /**
              * Puts a world map entity at a fixed height of the world, keeping its x and z.
              *
              * @param[in] entity_name Name of the entity, like "WorldMapemerald_30".
@@ -134,6 +145,9 @@ namespace VGears {
             /// Sets a movement speed (world units per second) by name: walk, chocobo, buggy, tiny_bronco,
             /// highwind or submarine (WorldMapSettings.speed in world_settings.lua).
             void SetSpeed(const char* name, const float speed);
+            /// Sets how far the model of the player goes under the ground (game units, 4096 for each world unit) on a
+            /// terrain: forest, jungle, swamp or river_crossing (WorldMapSettings.lowering in world_settings.lua).
+            void SetLowering(const char* name, const float units);
             /// Sets the camera of a vehicle by name (the ones of the speeds, submarine_underwater for the submarine
             /// of WM2 and scene for the entities of the scenes): distance to the vehicle in world units and angle
             /// over the ground in degrees (WorldMapSettings.camera in world_settings.lua). It replaces the views of
@@ -734,6 +748,10 @@ namespace VGears {
             VehicleType music_vehicle_ = VehicleType::ON_FOOT;
             /// Speeds set by the scripts, by name (the ones that are not set use the default ones).
             std::map<std::string, float> speeds_;
+            /// How far the model of the player goes under the ground on each terrain, in game units.
+            std::map<std::string, float> lowering_ = {
+              {"forest", 192.0f}, {"jungle", 192.0f}, {"swamp", 64.0f}, {"river_crossing", 64.0f}
+            };
             float GetSpeed(const char* name, float default_speed) const;
             struct CameraSettings{
                 float distance;

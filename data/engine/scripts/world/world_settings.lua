@@ -23,8 +23,19 @@ local speed = {
     zolom = 100 * UNIT,
 }
 
+--- How far the model of the player (walking, Chocobo, Buggy and Tiny Bronco) goes under the ground on a terrain, in game
+-- units (4096 for each world unit). ff7.exe (0x758495) uses 192 in the forest and the jungle and 64 in the swamp and
+-- the river crossings, but the model of the player is scaled by eye here, so these are one and a half times that.
+local lowering = {
+    forest = 288,
+    jungle = 288,
+    swamp = 96,
+    river_crossing = 96,
+}
+
 WorldMapSettings = {
     speed = speed,
+    lowering = lowering,
 
     --- World units per second for each point of SetActiveEntityMovespeed in the scenes of the Warship
     -- (the Warship sails at 10 to 40 in them). From ff7.exe: a mesh is 8192 units and the ship moves
