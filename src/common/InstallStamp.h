@@ -180,8 +180,11 @@ namespace VGears{
          *   also have pixels of the first color are painted too.
          * - 85: The offsets of the models that the field scripts read from the variables are signed words, so a negative one
          *   (65504 for -32) is not an offset far away (the character is seen over the movie of the mine cart).
+         * - 86: The frames of an animation with values that are not numbers or are far too big (the Cait Sith animation
+         *   fghe) are replaced by the previous valid frame, so the bounds of the mesh are not huge and the model is not
+         *   culled some of the time.
          */
-        const int DATA_VERSION = 85;
+        const int DATA_VERSION = 86;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
