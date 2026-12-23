@@ -98,14 +98,30 @@ namespace{
     }
 
     /**
-     * Changes the game speed.
+     * Moves the game speed to the next value of the list of speeds, or to the previous one. If the current speed is not
+     * in the list (it was set from the console, for example) it goes to the closest value in that direction, so a press
+     * always changes it, unless it is already at the end of the list.
      *
-     * @param[in] step Value to add to the speed. The speed is kept between 0 and 4.
+     * @param[in] up True to go to a faster speed, false to a slower one.
      */
-    void ChangeSpeed(const float step){
+    void ChangeSpeed(const bool up){
+        static const float SPEEDS[] = {0.0f, 0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f};
+        static const int COUNT = sizeof(SPEEDS) / sizeof(SPEEDS[0]);
+        static const float EPSILON = 0.001f;
         ConfigVar* speed = Var("timer_scale_game");
         if (speed == nullptr) return;
-        const float value = std::max(0.0f, std::min(4.0f, speed->GetF() + step));
+        const float current = speed->GetF();
+        float value = current;
+        if (up){
+            value = SPEEDS[COUNT - 1];
+            for (int i = 0; i < COUNT; ++ i) if (SPEEDS[i] > current + EPSILON){value = SPEEDS[i]; break;}
+        }
+        else{
+            value = SPEEDS[0];
+            for (int i = COUNT - 1; i >= 0; -- i) if (SPEEDS[i] < current - EPSILON){value = SPEEDS[i]; break;}
+        }
+        // Values past the ends of the list are brought back into it.
+        value = std::max(SPEEDS[0], std::min(SPEEDS[COUNT - 1], value));
         speed->SetF(value);
         Notify("Game speed: x" + Ogre::StringConverter::toString(value, 1));
     }
@@ -222,8 +238,8 @@ namespace{
         static const std::vector<DebugKey> keys = {
           {OIS::KC_F1, false, false, "F1", "Open / close the console", ToggleConsole},
           {OIS::KC_F2, false, false, "F2", "Show / hide this help", ToggleHelp},
-          {OIS::KC_F3, false, false, "F3", "Increase the game speed", []{ChangeSpeed(0.5f);}},
-          {OIS::KC_F4, false, false, "F4", "Decrease the game speed", []{ChangeSpeed(-0.5f);}},
+          {OIS::KC_F3, false, false, "F3", "Increase the game speed (0, 0.5, 1, 2, 3, 4, 5, 6)", []{ChangeSpeed(true);}},
+          {OIS::KC_F4, false, false, "F4", "Decrease the game speed (0, 0.5, 1, 2, 3, 4, 5, 6)", []{ChangeSpeed(false);}},
           {OIS::KC_F5, false, false, "F5", "Pause / normal game speed", TogglePause},
           {OIS::KC_F6, false, false, "F6", "Random encounters on / off", ToggleEncounters},
           {OIS::KC_F7, false, false, "F7", "Screenshot", TakeScreenshot},
