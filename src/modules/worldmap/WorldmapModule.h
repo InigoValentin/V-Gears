@@ -710,12 +710,13 @@ namespace VGears {
             int active_function_id_;
             /// Loaded map ID, -1 if none.
             int map_id_;
-            /// Rotation of the camera around the active entity, in radians. Positive is to the right.
+            /// Rotation of the camera around the active entity that the controls turn and the movement follows, in
+            /// radians. Positive is to the right.
             float camera_yaw_;
+            /// The rotation that the camera has: it goes after camera_yaw_ a part of the way each frame.
+            float camera_yaw_drawn_;
             /// View of the camera (see CAMERA_VIEW_TILTS). It is kept between maps, and saved.
             int camera_view_ = 0;
-            /// True while the camera turns back to the north (after a change to view 0 or 1).
-            bool camera_to_north_ = false;
             /// True while L2 or R2 were pressed in the last frame.
             bool camera_toggle_was_pressed_ = false;
             /// Distance of the camera to the entity, in world units, and angle over the ground, in radians, as they

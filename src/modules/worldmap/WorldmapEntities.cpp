@@ -536,16 +536,18 @@ namespace VGears {
     float WorldmapModule::GetCameraYaw() const{return camera_yaw_;}
 
     void WorldmapModule::SetCameraYaw(const float yaw){
+        // The script puts the camera there at once (ff7.exe 0x743479).
         camera_yaw_ = yaw;
-        camera_to_north_ = false;
+        camera_yaw_drawn_ = yaw;
     }
 
     int WorldmapModule::GetCameraView() const{return camera_view_;}
 
     void WorldmapModule::SetCameraView(const int view){
         camera_view_ = view & 3;
-        // The views that look north turn back to it, but the snow map keeps turning by itself (ff7.exe 0x7435a7).
-        if (camera_view_ < 2 && map_id_ != 2) camera_to_north_ = true;
+        // The views that look north have the target on it at once, and the camera that is drawn turns back to it. The
+        // snow map keeps turning by itself (ff7.exe 0x7435a7).
+        if (camera_view_ < 2 && map_id_ != 2) camera_yaw_ = 0.0f;
     }
 
 } // namespace VGears
