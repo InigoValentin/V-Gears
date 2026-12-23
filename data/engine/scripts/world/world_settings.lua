@@ -1,20 +1,26 @@
 -- Settings of the world map that are meant to be edited.
 
 local BLOCK = 8182 / 4096 -- units of a mesh block (a map block is 2 of them)
-local BASE = BLOCK * 0.45 -- the speed that the game has by default for walking
+-- From ff7.exe (0x744c08): the player moves a fixed number of game units each frame, 2 times a value that depends on
+-- what is being moved, and a mesh is 8192 game units. The world map runs at 30 frames per second. This is the
+-- value in world units per second for a step of 1 game unit each frame.
+local UNIT = BLOCK / 8192 * 30
 
---- Movement speeds, in world units per second (about 0.9 is the default walking speed).
+--- Movement speeds, in world units per second.
 -- A name that is removed uses the default of the module (walking 0.9, the vehicles twice that).
+-- The values are the steps of the exe, in game units for each frame: walking 60, Chocobo 120, Buggy 90,
+-- Tiny Bronco 120, Highwind 240 and the submarine 60 (the Highwind and the submarine are the same path of the exe,
+-- but they were not checked apart from it).
 local speed = {
-    walk = BASE,
-    chocobo = BASE * 1.5,
-    buggy = BASE * 1.2,
-    tiny_bronco = BASE * 1.2,
+    walk = 60 * UNIT,
+    chocobo = 120 * UNIT,
+    buggy = 90 * UNIT,
+    tiny_bronco = 120 * UNIT,
     -- The Highwind and the submarine (in WM2 and when diving) when they move forward.
-    highwind = BASE * 2,
-    submarine = BASE * 1.2,
-    -- The Midgar Zolom: faster than walking, slower than a Chocobo.
-    zolom = BASE * 1.25,
+    highwind = 240 * UNIT,
+    submarine = 60 * UNIT,
+    -- The Midgar Zolom moves 100 units each frame in the exe (faster than walking, slower than a Chocobo).
+    zolom = 100 * UNIT,
 }
 
 WorldMapSettings = {
