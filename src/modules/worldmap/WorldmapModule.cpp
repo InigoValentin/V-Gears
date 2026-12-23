@@ -57,6 +57,7 @@ namespace VGears {
       current_vehicle_(VehicleType::ON_FOOT),
       map_id_(-1),
       camera_yaw_(0),
+      camera_yaw_drawn_(0),
       flight_active_(false),
       flight_entity_(nullptr),
       flight_heading_(0),
@@ -146,6 +147,7 @@ namespace VGears {
         const bool scripted_move = scripted_move_timer_ > 0.0f;
         scripted_move_timer_ -= delta_time;
         const bool is_walking = UpdateWalking(active_entity, active_model, delta_time) || scripted_move;
+        if (map_id_ == 0) UpdateTerrainLowering(active_model);
 
         // The submarine of WM2 has no walking animations.
         if (current_vehicle_ == VehicleType::ON_FOOT && map_id_ != 1){
@@ -248,20 +250,24 @@ namespace VGears {
             // one that turns (0x744c5a).
             const bool left = input.IsGameEventPressed("L1"), right = input.IsGameEventPressed("R1");
             if ((left || right) && camera_view_ < 2) SetCameraView(2);
-            if (left || right) camera_to_north_ = false;
-            if (left) camera_yaw_ -= CAMERA_ROTATION_SPEED * delta_time;
-            if (right) camera_yaw_ += CAMERA_ROTATION_SPEED * delta_time;
+            // In the low view that turns, left and right also turn the camera, so the player walks in a curve
+            // (0x744faf). Going back swaps them, as steering a car does, but not in WM2.
+            if (camera_view_ == 2){
+                const bool back = input.IsGameEventPressed("walk_down");
+                const bool vertical = back || input.IsGameEventPressed("walk_up");
+                const bool pad_left = input.IsGameEventPressed("walk_left");
+                const bool pad_right = input.IsGameEventPressed("walk_right");
+                const bool swap = back && map_id_ != 1;
+                // Each button adds its own turn. In WM2 the directions turn half as fast as the shoulder buttons.
+                const float unit = CAMERA_TURN_STEP / 4096.0f * Ogre::Math::TWO_PI * 30.0f * delta_time
+                  * (vertical ? 1.0f : 2.0f);
+                const float pad_unit = map_id_ == 1 ? 0.5f : 1.0f;
+                camera_yaw_ -= unit * ((left ? 1.0f : 0.0f) + (swap ? pad_right : pad_left) * pad_unit);
+                camera_yaw_ += unit * ((right ? 1.0f : 0.0f) + (swap ? pad_left : pad_right) * pad_unit);
+            }
         }
         if (camera_yaw_ > Ogre::Math::PI) camera_yaw_ -= Ogre::Math::TWO_PI;
         else if (camera_yaw_ < -Ogre::Math::PI) camera_yaw_ += Ogre::Math::TWO_PI;
-        // The views 0 and 1 turn back to the north, as the rest of the camera moves.
-        if (camera_to_north_){
-            camera_yaw_ *= std::pow(CAMERA_KEEP, delta_time * 30.0f);
-            if (std::abs(camera_yaw_) < 0.001f){
-                camera_yaw_ = 0.0f;
-                camera_to_north_ = false;
-            }
-        }
     }
 
     bool WorldmapModule::UpdateWalking(
@@ -375,7 +381,16 @@ namespace VGears {
         WrapWorld();
         const Ogre::Vector3 position = active_entity->GetPosition();
         // The camera of a flying vehicle stays behind it. L1 and R1 rotate it from there.
-        const float yaw = camera_yaw_ + (flight_active_ ? flight_heading_ + Ogre::Math::PI : 0.0f);
+        // The camera that is drawn goes after the angle that the controls turn (and the movement uses) a part of the
+        // way each frame (ff7.exe 0x7459ca).
+        if (snap_to_player) camera_yaw_drawn_ = camera_yaw_;
+        else{
+            float difference = camera_yaw_ - camera_yaw_drawn_;
+            while (difference > Ogre::Math::PI) difference -= Ogre::Math::TWO_PI;
+            while (difference < -Ogre::Math::PI) difference += Ogre::Math::TWO_PI;
+            camera_yaw_drawn_ += difference * (1.0f - std::pow(CAMERA_YAW_KEEP, delta_time * 30.0f));
+        }
+        const float yaw = camera_yaw_drawn_ + (flight_active_ ? flight_heading_ + Ogre::Math::PI : 0.0f);
 
         // The Highwind has its own camera (view 3, a wider lens), which the camera changes to and from smoothly. The
         // view that the camera had comes back when it lands.
@@ -626,7 +641,7 @@ namespace VGears {
         }
         map_id_ = map_id;
         camera_yaw_ = 0;
-        camera_to_north_ = false;
+        camera_yaw_drawn_ = 0;
         // Under the sea (WM2) the view is always the low one that turns (ff7.exe 0x743ecf).
         if (map_id_ == 1) camera_view_ = 2;
         EntityManager::getSingleton().SetWorldModule();

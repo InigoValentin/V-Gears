@@ -55,9 +55,10 @@ namespace VGears {
      *
      * @param[in] name Name of the TEX file, without the extension.
      * @param[in] palette Number of the palette.
+     * @param[in] fade 1 for the colours of the palette, less to make them darker and more transparent by that factor.
      * @return Name of the texture.
      */
-    std::string LoadPaletteWorldMapTexture(const std::string& name, const int palette);
+    std::string LoadPaletteWorldMapTexture(const std::string& name, const int palette, const float fade = 1.0f);
 
     /**
      * Loads a texture of the world map that has transparent parts: the black ones.

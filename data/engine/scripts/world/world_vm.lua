@@ -684,6 +684,10 @@ WorldVM.prepare = function(map_id)
     if WorldMapSettings and WorldMapSettings.speed then
         for name, speed in pairs(WorldMapSettings.speed) do world_map_module:set_speed(name, speed) end
     end
+    -- How far the model of the player goes under the ground on some terrains.
+    if WorldMapSettings and WorldMapSettings.lowering then
+        for name, units in pairs(WorldMapSettings.lowering) do world_map_module:set_lowering(name, units) end
+    end
     if WorldMapSettings and WorldMapSettings.fog then
         world_map_module:set_fog(WorldMapSettings.fog.start, WorldMapSettings.fog.finish)
     end
