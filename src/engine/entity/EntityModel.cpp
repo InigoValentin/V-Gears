@@ -41,6 +41,7 @@
 #include "engine/Timer.h"
 #include "engine/entity/Glint.h"
 #include "engine/script/ScriptManager.h"
+#include "engine/graphics/MoviePlayer.h"
 
 namespace{
 
@@ -791,7 +792,17 @@ void EntityModel::UpdateAnimation(const float delta){
                 ScriptManager::getSingleton().ContinueScriptExecution(animation_sync_[i]);
             animation_sync_.clear();
 
-            if (animation_play_type_ == Entity::PLAY_DEFAULT){
+            // The models that go over a movie with the camera of the movie (the characters that fall
+            // with the bridge) keep the last pose of their animation while it plays, and don't go
+            // back to standing at their positions in the middle of the shot.
+            MoviePlayer* movie = EntityManager::getSingleton().GetMoviePlayer();
+            if (
+              animation_play_type_ == Entity::PLAY_DEFAULT && movie != nullptr
+              && movie->IsDrawnBehind() == true
+            ){
+                animation_current_->setTimePosition(animation_end_time_);
+            }
+            else if (animation_play_type_ == Entity::PLAY_DEFAULT){
                 float time = (animation_current_->hasEnded() != true)
                   ? animation_current_->getTimePosition() : 0;
                 PlayAnimation(
