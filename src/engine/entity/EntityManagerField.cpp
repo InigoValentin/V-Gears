@@ -283,8 +283,11 @@ void EntityManager::DrawFieldHelp(){
     }
     for (FieldHelpSprite& mark : field_help_marks_) if (mark.widget != nullptr) mark.widget->SetVisible(false);
     if (field_help_hand_.widget != nullptr) field_help_hand_.widget->SetVisible(false);
-    if (!IsFieldModule() || !field_help_visible_ || CameraManager::getSingleton().GetCurrentCamera() == nullptr)
-        return;
+    // The help is not shown over a movie: it would point at places of the field that the movie hides.
+    if (
+      !IsFieldModule() || !field_help_visible_ || CameraManager::getSingleton().GetCurrentCamera() == nullptr
+      || movie_player_.ScriptIsPlaying()
+    ) return;
 
     // A point of the field to the units of the container. The size of the sprites is the scale of the container in
     // the screen file, so the places are divided by it.

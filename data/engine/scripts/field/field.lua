@@ -437,6 +437,17 @@ restore_party = function()
     end
 end
 
+--- Reads a word of the variables as a signed number, as the field opcodes do with the positions
+-- and the offsets: 65504 is -32.
+--
+-- @param value The value of the variable.
+-- @return The value, from -32768 to 32767.
+signed_word = function(value)
+    value = value % 65536
+    if value >= 32768 then return value - 65536 end
+    return value
+end
+
 --- Calculates SIN or COS as the field opcodes do: (value * multiplier + addition) / 4096, with the
 -- value from -4096 to 4096 and 4096 units in a turn. The operands are signed words.
 local function field_trigonometry(trigonometry, angle, multiplier, addition)
