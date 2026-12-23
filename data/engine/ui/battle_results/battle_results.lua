@@ -178,8 +178,13 @@ UiContainer.BattleResults = {
                 local window = ui_manager:get_widget(path)
                 window:set_height(materia and 46 or 24)
                 window:set_y(100, materia and -47 or -25)
-                ui_manager:get_widget(path .. ".Text"):set_x(0, 10)
-                ui_manager:get_widget(path .. ".Text"):set_text(popup.text)
+                local text = ui_manager:get_widget(path .. ".Text")
+                text:set_text(popup.text)
+                -- The place is set after the text, so it is calculated again with the new place and size of the window,
+                -- and not with the ones of the popup before. If not, the text of the last row can be left where the
+                -- window was, over the icon and the stars.
+                text:set_x(0, 10)
+                text:set_y(0, 5)
                 if materia then
                     ui_manager:get_widget(path .. ".Icon"):set_y(0, 25)
                     ui_manager:get_widget(path .. ".Stars"):set_x(0, 28)
