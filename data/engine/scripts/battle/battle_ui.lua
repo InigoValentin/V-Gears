@@ -1579,6 +1579,10 @@ UiContainer.BattleUi = {
         end
         local delta = now - self.last_tick_time
         self.last_tick_time = now
+        -- The ATBs don't fill while the menus stop the time (the ATB setting of the config menu).
+        local atb_delta = Battle.is_time_stopped() and 0 or delta
+        -- The statuses that count time (Poison, Regen, Barrier, Haste...) don't count it either.
+        if atb_delta == 0 and delta > 0 then self:delay_statuses(delta) end
         -- The enemies that die or flee (the Turks) finish their action with a long animation. The battle doesn't wait
         -- for it once none of them is left: a fled enemy that never finishes would keep the battle open.
         if self.action_executing == true and self.ending ~= true and self.current_action ~= nil
@@ -1640,7 +1644,7 @@ UiContainer.BattleUi = {
                 -- 0 if a status stops the ATB.
                 local rate = self:get_atb_rate(Battle.TargetGroup.PARTY, i)
                 if member.atb < 255 and rate > 0 then
-                    member.atb = member.atb + self:get_atb_speed(Battle.TargetGroup.PARTY, i) * delta
+                    member.atb = member.atb + self:get_atb_speed(Battle.TargetGroup.PARTY, i) * atb_delta
                     -- Fill ATB UI bar
                     -- 0   -> 0%
                     -- 255 -> 18%-6
@@ -1673,7 +1677,7 @@ UiContainer.BattleUi = {
                 local rate = self:get_atb_rate(Battle.TargetGroup.ENEMIES, i)
                 if rate > 0 then
                     if self.enemies[i].atb < 255 and self.enemies[i].waiting ~= true then
-                        self.enemies[i].atb = self.enemies[i].atb + self:get_atb_speed(Battle.TargetGroup.ENEMIES, i) * delta
+                        self.enemies[i].atb = self.enemies[i].atb + self:get_atb_speed(Battle.TargetGroup.ENEMIES, i) * atb_delta
                     end
                     if self.enemies[i].atb >= 255 and self.enemies[i].waiting ~= true then
                         print("Enemy " .. self.enemies[i].name .. " ATB full")
@@ -1717,6 +1721,23 @@ UiContainer.BattleUi = {
         local count = math.max(1, #self.enemies)
         self.enemy_dex_average = math.floor((sum + count - 1) / count) + 50
         local party_atb, enemy_atb = nil, nil
+        -- A normal start (as in ff7.exe, 0x438365): everyone rolls a number from 0 to 0x7FFF, and the ATBs are those
+        -- numbers moved so the highest roll starts at 0xE000 of the 0xFFFF steps (87.5%). Nobody starts under 37.5%.
+        if layout == 0 or layout == 5 then
+            local rolls, highest = {}, 0
+            for _, list in ipairs({self.party, self.enemies}) do
+                for i = 1, #list do
+                    local roll = math.random(0, 0x7FFF)
+                    rolls[list[i]] = roll
+                    highest = math.max(highest, roll)
+                end
+            end
+            for list_side, list in ipairs({self.party, self.enemies}) do
+                for i = 1, #list do
+                    list[i].atb = (rolls[list[i]] + 0xE000 - highest) / 257
+                end
+            end
+        end
         if layout == 1 then
             party_atb, enemy_atb = 255, 0
             self.enemy_hold = true
@@ -2425,10 +2446,18 @@ UiContainer.BattleUi = {
     },
 
     --- Writes an actor field of the scripts. Only some fields do something.
-    ai_write_actor = function(self, actor, field, size, value)
+    ai_write_actor = function(self, actor, field, size, value, owner)
         local side, index = self:ai_combatant_of(actor)
         if side == nil then do return end end
         local c = self:get_combatant(side, index)
+        -- The flags of an enemy (shown, targetable, active...) that a script changes after it has asked for texts or
+        -- attacks wait for them in the queue, as the script asks: the Chocobo that runs away says its text and runs
+        -- before it is gone, and does not vanish as soon as its ATB is full.
+        if owner ~= nil and field >= 0x20 and field < 0x40 and side == Battle.TargetGroup.ENEMIES
+                and (self.ai_queued or 0) > 0 then
+            self:ai_queue_deferred(owner, function() self:ai_write_actor(actor, field, size, value) end)
+            do return end
+        end
         if field < 0x20 then
             -- Statuses. A bit sets or cures one, a whole value changes all of them.
             local function change(id, on)
@@ -2482,6 +2511,18 @@ UiContainer.BattleUi = {
         elseif self.AI_MEMORY_REGISTERS[field] then
             c.ai_memory = c.ai_memory or {}
             c.ai_memory[field] = value
+            -- The idle animation of an enemy: a chocobo that eats a green lowers its head until the script says
+            -- otherwise. The animations that a script requests go back to it when they end.
+            if side == Battle.TargetGroup.ENEMIES and field == 0x80 and size > 0 then
+                local entity = self:get_entity(side, index)
+                local steps = BattleAnimations.get_scripts(self:get_model_name(side, index))[math.floor(value) % 256]
+                local name = nil
+                -- The number is the one of an animation script, which holds the animation to loop.
+                for _, step in ipairs(steps or {}) do
+                    if step.type == "anim" then name = self:get_animation_name(side, index, step.number) break end
+                end
+                if entity ~= nil and name ~= nil then entity:set_default_animation(name) end
+            end
         elseif side == Battle.TargetGroup.ENEMIES and field == 0x270 and size > 0 then
             -- The row: it changes what the melee attacks can reach.
             c.row = math.floor(value) % 256
@@ -2542,7 +2583,7 @@ UiContainer.BattleUi = {
         function host:read_global(address, size) return ui:ai_read_global(self.owner, address) end
         function host:write_global(address, size, value) ui:ai_write_global(self.owner, address, size, value) end
         function host:read_actor(actor, field, size) return ui:ai_read_actor(actor, field, size) end
-        function host:write_actor(actor, field, size, value) ui:ai_write_actor(actor, field, size, value) end
+        function host:write_actor(actor, field, size, value) ui:ai_write_actor(actor, field, size, value, self.owner) end
         function host:random(n) return math.random(0, n - 1) end
         function host:mp_cost(id)
             local attack = ui:get_attack_data(id)
@@ -2585,6 +2626,22 @@ UiContainer.BattleUi = {
         else table.insert(self.action_queue, text_action)
         end
         self.ai_queued = (self.ai_queued or 0) + 1
+    end,
+
+    --- Queues something that a script asks for after its actions, to be done in its turn in the queue.
+    ai_queue_deferred = function(self, owner, call)
+        local side, index = self:ai_combatant_of(owner)
+        if side == nil then do return end end
+        local deferred_action = {
+            actor = index, actor_side = side, deferred = call, no_atb = true,
+            allow_dead = self.ai_counter == true, is_counter = self.ai_counter == true,
+        }
+        if self.ai_counter then
+            local position = self.ai_counter_count + 1
+            table.insert(self.action_queue, math.min(position, #self.action_queue + 1), deferred_action)
+            self.ai_counter_count = position
+        else table.insert(self.action_queue, deferred_action)
+        end
     end,
 
     --- Handles an action requested by a script.
@@ -2681,6 +2738,13 @@ UiContainer.BattleUi = {
         for _, address in ipairs({0x2080, 0x2090, 0x20A0, 0x20B0}) do
             lists[address] = self:ai_read_global(owner, address)
         end
+        -- In the script of its own death an enemy is still one of the living ones of its side: the Elfadunks that
+        -- go with a Chocobo count their group with themselves in it (two is the last of them) to tell that it is caught.
+        if slot == BattleAI.SLOT.COUNTER_DEATH and self.enemies[index].dead == true then
+            local bit = 2 ^ owner
+            if math.floor(lists[0x2090] / bit) % 2 == 1 then lists[0x2090] = lists[0x2090] - bit end
+            if math.floor(lists[0x2080] / bit) % 2 == 0 then lists[0x2080] = lists[0x2080] + bit end
+        end
         self.ai_lists = lists
         BattleAI.run_safe(code, owner, self:get_ai_host())
         self.ai_lists = previous_lists
@@ -2770,6 +2834,20 @@ UiContainer.BattleUi = {
               and not queued.is_counter then
                 busy = true
             end
+        end
+        -- What an enemy is given as an item (the greens of a Chocobo) is not left out: the turn that it had decided
+        -- is lost, as if the decision had been made when its turn came, so a Chocobo that has just been fed does
+        -- not run away with the action that it had queued before the green reached it.
+        if busy and not dead and attack.item_id ~= nil then
+            for i = #self.action_queue, 1, -1 do
+                local queued = self.action_queue[i]
+                if queued.actor == target_index and (queued.actor_side or Battle.TargetGroup.PARTY) == Battle.TargetGroup.ENEMIES
+                  and not queued.is_counter then
+                    table.remove(self.action_queue, i)
+                end
+            end
+            enemy.waiting = false
+            busy = false
         end
         if busy and not dead then
             self.ai_counter = false
@@ -3332,11 +3410,6 @@ UiContainer.BattleUi = {
         local units = BattleStatus.UNITS[id]
         if combatant.status[id] == nil then
             print(self:get_combatant_name(side, index) .. " gets " .. (BattleStatus.NAME[id] or tostring(id)))
-            -- Good statuses are shown in a different colour than bad ones.
-            local good = id == BattleStatus.HASTE or id == BattleStatus.REGEN or id == BattleStatus.BARRIER
-              or id == BattleStatus.M_BARRIER or id == BattleStatus.REFLECT or id == BattleStatus.SHIELD
-              or id == BattleStatus.DUAL or id == BattleStatus.PEERLESS
-            UiContainer.BattleFx:text(side, index, BattleStatus.NAME[id] or tostring(id), good and {0.5, 1, 0.8} or {0.9, 0.5, 1})
         end
         combatant.status[id] = {remaining = units, last = now, next_tick = now + BattleStatus.TICK}
         self:save_lasting_status(side, index, id, true)
@@ -5042,6 +5115,22 @@ UiContainer.BattleUi = {
           and self.trap_kind ~= BattleStatus.TRAP.WATER
     end,
 
+    --- Moves the times of the statuses ahead, so they don't count a time in which the menus stopped the battle.
+    --
+    -- @param delta Seconds to move them.
+    delay_statuses = function(self, delta)
+        for _, list in ipairs({self.party, self.enemies}) do
+            for _, combatant in ipairs(list) do
+                if combatant.status ~= nil then
+                    for _, status in pairs(combatant.status) do
+                        if status.last ~= nil then status.last = status.last + delta end
+                        if status.next_tick ~= nil then status.next_tick = status.next_tick + delta end
+                    end
+                end
+            end
+        end
+    end,
+
     --- Updates the timed statuses: expiration, and the damage of poison and the healing of regen.
     update_statuses = function(self, now)
         -- Final Attacks of the characters that die of a status go at the front of the queue.
@@ -5768,11 +5857,21 @@ UiContainer.BattleUi = {
                 if count > 0 then return source:get_animation(math.random(0, count - 1)) end
                 return nil
             end
+            if type == "hurt" then return self:enemy_hurt_script(side, index) end
             return BattleAnimations.enemy[type .. "_script"]
         end
         local mapped = BattleAnimations.models[self:get_model_name(side, index)]
         if mapped ~= nil and mapped[type .. "_script"] ~= nil then return mapped[type .. "_script"] end
         return BattleAnimations.player[type .. "_script"]
+    end,
+
+    --- Gets the animation script of the reaction of a combatant to a hit. A script of an enemy can change it:
+    -- a Chocobo that eats keeps its head down.
+    enemy_hurt_script = function(self, side, index)
+        local list = side == Battle.TargetGroup.ENEMIES and self.enemies or nil
+        local memory = list ~= nil and list[index] ~= nil and list[index].ai_memory or nil
+        if memory ~= nil and (memory[0x88] or 0) > 0 then return memory[0x88] end
+        return BattleAnimations.enemy.hurt_script
     end,
 
     --- Frames per second of the waits of the animation scripts.
@@ -6317,6 +6416,15 @@ UiContainer.BattleUi = {
                     self:check_battle_end()
                 end,
             })
+            return
+        end
+
+        -- A change of the state that a script asked for after its actions: it is done now, with no animation.
+        if action.deferred ~= nil then
+            self.current_action = nil
+            action.deferred()
+            self.action_executing = false
+            self:check_battle_end()
             return
         end
 
@@ -7234,7 +7342,6 @@ UiContainer.BattleUi = {
             for _, t in ipairs(targets) do
                 if current.wasted[t] and not self:get_combatant(action.target_group, t).dead then
                     UiContainer.BattleFx:play_model_effect(attack, action.target_group, t, true)
-                    UiContainer.BattleFx:text(action.target_group, t, "Miss", UiContainer.BattleFx.COLOUR_MISS)
                 else others[#others + 1] = t
                 end
             end
@@ -7246,7 +7353,6 @@ UiContainer.BattleUi = {
             -- The ally that covers the target takes the attack (decided when the action started).
             if current.cover ~= nil and target_group == Battle.TargetGroup.PARTY and t == current.cover.covered
               and not self.party[current.cover.index].dead then
-                UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, current.cover.index, "Cover", {1, 1, 0.6})
                 t = current.cover.index
             end
             -- Reflect bounces spells to the other side.
@@ -7255,7 +7361,6 @@ UiContainer.BattleUi = {
                 local bounce = self:random_living(other)
                 if bounce ~= nil then
                     print(attack.name .. " is reflected")
-                    UiContainer.BattleFx:text(target_group, t, "Reflect", {0.7, 0.9, 1})
                     target_group, t = other, bounce
                 end
             end
@@ -7279,7 +7384,6 @@ UiContainer.BattleUi = {
             local physical_cures = self:get_physical_cures(attack, target_group, t)
             if not result.hit then
                 print("Miss")
-                UiContainer.BattleFx:text(target_group, t, "Miss", UiContainer.BattleFx.COLOUR_MISS)
                 UiContainer.BattleFx:miss(attack)
             else
                 UiContainer.BattleFx:hit(attack, target_group, t, result)
@@ -7340,7 +7444,7 @@ UiContainer.BattleUi = {
             if held then
                 current.fallen[t] = true
                 self.enemies[t].death_pending = false
-                self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, nil)
+                self:play_script(target_group, t, self:enemy_hurt_script(target_group, t), false, nil, nil)
             elseif dead then reaction = "death"
             elseif result.hit and result.amount > 0 and not result.mp then reaction = "hurt"
             end
@@ -7367,7 +7471,7 @@ UiContainer.BattleUi = {
                     local function done() current.pending = current.pending - 1 end
                     if enemy.dead and not enemy.final_wait then self:start_enemy_death(t, done) else done() end
                 end
-                if not self:play_script(target_group, t, BattleAnimations.enemy.hurt_script, false, nil, die) then die() end
+                if not self:play_script(target_group, t, self:enemy_hurt_script(target_group, t), false, nil, die) then die() end
             end
         end
     end,
@@ -8289,7 +8393,12 @@ UiContainer.BattleUi = {
     -- weapon model itself, by the two letter prefix. Tune it here (no reinstall needed) until the weapons
     -- look right; models not listed use no rotation.
     WEAPON_ROTATIONS = {
-        rt = {90, 0, 0},
+        -- The Y axis is the one along the weapon (the blade, the barrel, the staff). The weapons are held
+        -- rolled 45 degrees to the negative side around it. The 90 degrees of X of Cloud tilt the weapon, after the roll.
+        rt = {90, -45, 0}, si = {0, -45, 0},
+        ru = {0, -45, 0}, rv = {0, -45, 0}, rx = {0, -45, 0}, ry = {0, -45, 0}, rz = {0, -45, 0},
+        sb = {0, -45, 0}, sc = {0, -45, 0}, sd = {0, -45, 0}, se = {0, -45, 0},
+        sf = {0, -45, 0}, sg = {0, -45, 0}, sh = {0, -45, 0},
     },
 
     --- Battle model of the owner of each character of the kernel, to find the model of a thrown weapon.
@@ -8433,7 +8542,7 @@ UiContainer.BattleUi = {
                     local cost = Game.Attacks[spell] ~= nil and Game.Attacks[spell].mp or nil
                     if cost ~= nil and cost > mp then
                         print("Magic Counter of " .. self:get_combatant_name(Battle.TargetGroup.PARTY, index) .. ": no MP for " .. Game.Attacks[spell].name)
-                        UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "No MP", {1, 0.6, 0.6})
+                        self:show_message("No MP")
                         spell = nil
                     end
                     if spell ~= nil then
@@ -8454,7 +8563,7 @@ UiContainer.BattleUi = {
                     end
                 end
                 if action ~= nil then
-                    UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "Counter", {1, 1, 0.6})
+                    self:show_message("Counter")
                     local position = math.min((self.ai_counter_count or 0) + 1, #self.action_queue + 1)
                     table.insert(self.action_queue, position, action)
                     self.ai_counter_count = position
@@ -8513,7 +8622,7 @@ UiContainer.BattleUi = {
                     if action ~= nil then
                         position = position + 1
                         table.insert(self.action_queue, math.min(position, #self.action_queue + 1), action)
-                        UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "Sneak Attack", {1, 1, 0.6})
+                        self:show_message("Sneak Attack")
                     end
                 end
             end
@@ -8548,7 +8657,7 @@ UiContainer.BattleUi = {
                     local data = Game.Attacks[spell]
                     if data ~= nil and data.mp > mp then
                         print("Final Attack of " .. self:get_combatant_name(Battle.TargetGroup.PARTY, index) .. ": no MP for " .. data.name)
-                        UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "No MP", {1, 0.6, 0.6})
+                        self:show_message("No MP")
                         action = nil
                     elseif data ~= nil then
                         action.type = Battle.ActionType.ATTACK
@@ -8572,7 +8681,7 @@ UiContainer.BattleUi = {
                 end
                 if action ~= nil then
                     member.final_used[key] = (member.final_used[key] or 0) + 1
-                    UiContainer.BattleFx:text(Battle.TargetGroup.PARTY, index, "Final Attack", {1, 1, 0.6})
+                    self:show_message("Final Attack")
                     local position = math.min((self.ai_counter_count or 0) + 1, #self.action_queue + 1)
                     table.insert(self.action_queue, position, action)
                     self.ai_counter_count = position
@@ -8704,9 +8813,9 @@ UiContainer.BattleUi = {
     try_steal = function(self, actor, target, allow_dead, mug)
         local enemy = self.enemies[target]
         if enemy == nil or (enemy.dead and not allow_dead) then do return end end
-        local colour = {1, 1, 0.6}
+        -- The result is said in the message window of the top, not over the enemy.
         if enemy.stolen then
-            UiContainer.BattleFx:text(Battle.TargetGroup.ENEMIES, target, "Nothing left", colour)
+            self:show_message("Nothing left")
             do return end
         end
         local source = battle_manager:get_enemy(target - 1)
@@ -8721,11 +8830,11 @@ UiContainer.BattleUi = {
                 Inventory.add_item(id, 1)
                 enemy.stolen = true
                 print(self:get_combatant_name(Battle.TargetGroup.PARTY, actor) .. " steals " .. (item ~= nil and item.name or tostring(id)))
-                UiContainer.BattleFx:text(Battle.TargetGroup.ENEMIES, target, "Stole " .. (item ~= nil and item.name or tostring(id)), colour)
+                self:show_message("Stole " .. (item ~= nil and item.name or tostring(id)))
                 do return end
             end
         end
-        UiContainer.BattleFx:text(Battle.TargetGroup.ENEMIES, target, "Couldn't steal", colour)
+        self:show_message("Couldn't steal")
     end,
 
     --- Adds a spell or summon to a list, merging the links if it is already there.
