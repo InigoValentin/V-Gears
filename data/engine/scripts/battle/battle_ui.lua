@@ -5741,6 +5741,51 @@ UiContainer.BattleUi = {
         return "Camera " .. tostring(self.camera_index + 1) .. "/" .. tostring(count)
     end,
 
+    --- Debug overlay of the scripts: the queue of actions, one per line as "entity:command:target".
+    --
+    -- The action that is running is the first one and starts with ">". It returns the lines, joined by new lines, or an
+    -- empty text outside of the battle.
+    debug_action_queue = function(self)
+        if self.active ~= true then return "" end
+        local function combatant_name(side, index)
+            local list = side == Battle.TargetGroup.PARTY and self.party or self.enemies
+            if index == nil or list[index] == nil then return "?" end
+            return self:get_combatant_name(side, index)
+        end
+        local function describe(action)
+            local side = action.actor_side or Battle.TargetGroup.PARTY
+            local entity = combatant_name(side, action.actor)
+            if action.text ~= nil then return entity .. ":text:" .. tostring(action.text) end
+            if action.deferred ~= nil then return entity .. ":state change:-" end
+            local command = ""
+            if action.item_id ~= nil and Game.Items[action.item_id] ~= nil then command = Game.Items[action.item_id].name
+            elseif action.attack_id ~= nil and Game.Attacks[action.attack_id] ~= nil then
+                command = Game.Attacks[action.attack_id].name
+            elseif action.command ~= nil and Game.Commands[action.command] ~= nil then
+                command = Game.Commands[action.command].name
+            else command = "?" end
+            local target_side = action.target_group
+            local target = "-"
+            if target_side ~= nil then
+                local names = {}
+                if action.target_list ~= nil then
+                    for _, index in ipairs(action.target_list) do table.insert(names, combatant_name(target_side, index)) end
+                    target = table.concat(names, "+")
+                elseif action.target_type == Battle.TargetType.GROUP or action.target_index == nil then
+                    target = target_side == Battle.TargetGroup.PARTY and "all party" or "all enemies"
+                else target = combatant_name(target_side, action.target_index) end
+            end
+            return entity .. ":" .. command .. ":" .. target
+        end
+        local lines = {}
+        local current = self.current_action
+        if self.action_executing == true and current ~= nil and current.action ~= nil then
+            table.insert(lines, "> " .. describe(current.action))
+        end
+        for _, action in ipairs(self.action_queue) do table.insert(lines, describe(action)) end
+        return table.concat(lines, "\n")
+    end,
+
     --- Debug key (Ctrl+Shift+F7): fills the limit bar of the character whose commands are shown.
     debug_fill_limit = function(self)
         if self.active ~= true or self.ending == true then return "" end

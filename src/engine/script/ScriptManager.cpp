@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include "engine/config/ConfigVar.h"
+#include "engine/entity/EntityManager.h"
 #include "engine/graphics/DebugDraw.h"
 #include "common/Logger.h"
 #include "engine/script/ScriptManager.h"
@@ -261,6 +262,31 @@ void ScriptManager::DrawDebugQueues() const{
         });
         lines.push_back(header);
         lines.insert(lines.end(), entries.begin(), entries.end());
+    }
+    // In the battles, the queue of actions: the running one (marked with >) and the ones waiting, as entity:command:target.
+    if (EntityManager::getSingletonPtr() != nullptr && EntityManager::getSingleton().IsBattleModule()){
+        const Ogre::String queue
+          = const_cast<ScriptManager*>(this)->EvaluateString("UiContainer.BattleUi:debug_action_queue()");
+        std::vector<Ogre::String> actions;
+        size_t start = 0;
+        while (start < queue.size()){
+            size_t end = queue.find('\n', start);
+            if (end == Ogre::String::npos) end = queue.size();
+            if (end > start) actions.push_back(queue.substr(start, end - start));
+            start = end + 1;
+        }
+        std::vector<DebugLine> battle_lines;
+        DebugLine header;
+        header.push_back({
+          "BATTLE ACTIONS (" + Ogre::StringConverter::toString(actions.size()) + ")", Ogre::ColourValue(1.0f, 0.5f, 0.5f, 1.0f)
+        });
+        battle_lines.push_back(header);
+        for (const Ogre::String& action : actions){
+            const bool running = !action.empty() && action[0] == '>';
+            battle_lines.push_back({{action, running ? DEBUG_RUNNING : DEBUG_QUEUED}});
+        }
+        // At the top, so it is not the part that is cut when the list is too long.
+        lines.insert(lines.begin(), battle_lines.begin(), battle_lines.end());
     }
     lines.push_back({
       {"running ", DEBUG_RUNNING}, {"waiting ", DEBUG_WAITING}, {"queued", DEBUG_QUEUED}
