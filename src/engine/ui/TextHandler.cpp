@@ -133,9 +133,10 @@ std::string TextHandler::GetCharacterName(int id){
 }
 
 std::string TextHandler::GetPartyCharacterName(int position){
-    if (position >= 1 && position <= 3){
-        if (current_party_[position - 1] < 0) return "";
-        else return GetCharacterName(current_party_[position - 1]);
+    // The texts write the position from 0, as the codes of the original (F3, F4 and F5).
+    if (position >= 0 && position <= 2){
+        if (current_party_[position] < 0) return "";
+        else return GetCharacterName(current_party_[position]);
     }
     else return "UNKNOWN_PARTY_POS_" + std::to_string(position);
 }
