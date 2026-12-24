@@ -334,6 +334,17 @@ and how ff7.exe blends it with what is behind has not been checked. In ff7.exe `
 (0x634904), and keeps the scroll of the field going while a movie plays (0x643e3c); in the other fields the scroll
 stops while a movie plays. `MPDSP` hides and shows the picture of the field (0x63a4a0). Not tried in the game.
 
+## Field: the models that fall with the bridge (mtnvl3)
+
+While a movie plays behind the models, a model whose script animation ends keeps its last pose, so the three
+characters that fall with the bridge don't stand again at their positions in the middle of the shot. In ff7.exe
+`ANIME2` goes back to the idle animation when it ends (the state machine at 0x60cd96 sets state 0), so this is a
+guess that is limited to movies, not what the original does. Tried only with console commands, not in the natural
+course of the game. The fall animations last 3.3 s at 30 frames per second, and the bridge in the movie breaks at
+about 5.2 s: if the original plays the field animations at 15 frames per second they would last 6.6 s, and the hold
+would not be needed. How fast ff7.exe advances the frame counter of the entities (offset 0x68, speed at 0x66) has
+not been found.
+
 ## Field: parts of the models
 
 `SBOBJ` and `RESET` are converted: they show and hide the parts of a model, which are numbered in the order of its
