@@ -252,4 +252,8 @@ void FieldModuleInstruction::ProcessMAPJUMP(CodeGenerator* code_gen, Function& f
     code_gen->AddOutputLine(
       "load_field_map_request(\"" + target_map_name + "\", \"" + source_spawn_point_name + "\")"
     );
+    // The field is left at once in the original game, so the script that jumps does not go on. Here the scripts keep
+    // running while the screen fades out, and a script that loops (the one that counts the exits of the desert of
+    // Corel) would do its steps again in every frame.
+    code_gen->AddOutputLine("while true do script:wait(1) end");
 }

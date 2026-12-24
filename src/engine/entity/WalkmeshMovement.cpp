@@ -579,6 +579,9 @@ void WalkmeshMovement::JumpStep(Entity* entity){
         entity->UnsetJump();
         entity->SetMoveTriangleId(entity->GetJumpDestTriangle());
         PlaceOnWalkmesh(entity);
+        // The scripts read the destination of the jump as the triangle, and not the one the entity
+        // had when it was placed (a gate of the Gold Saucer sent the player on to the big wheel).
+        entity->SetScriptTriangle(entity->GetJumpDestTriangle());
         // The scripts set the animation of the jump as the default one (DFANM) and don't set it
         // back, but the player stands normally after landing in the original game (the scene of
         // mds6_2 where Cloud jumps down, for example). The scripts that do set it, do it after

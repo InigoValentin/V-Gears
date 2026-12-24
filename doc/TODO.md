@@ -345,6 +345,10 @@ about 5.2 s: if the original plays the field animations at 15 frames per second 
 would not be needed. How fast ff7.exe advances the frame counter of the entities (offset 0x68, speed at 0x66) has
 not been found.
 
+## Field: characters that are not in the party are shown (clsin2_1)
+
+In the first visit to clsin2_1 (story progress 442) all the playable characters are drawn stacked in the same point, whether they are in the party or not: only Cloud, Cait Sith (both mandatory) and one optional member should be there. The script of each character does `CHAR`, `PC`, places it and does `VISI 1`, the same as Cait Sith in games, who has to be shown without being in the party, so the engine does what the script says and a rule that hides the non-party characters breaks games. In ff7.exe the `PC` opcode (0x61bc47) only hides the entity at the start, and a later `VISI 1` shows it again. There is a routine at 0x60c73b that marks the models of the party and unbinds the rest (slot set to 0xff, so `VISI` does nothing), but nothing in the exe calls it (no direct or relative call, jump or stored address), and the flag it sets in the model records is not read anywhere else. Possible explanations: it is left over from the PlayStation version and the original also draws them there, or it is called in a way that was not found. A special case for this field was tried and discarded. Nothing is changed in the engine.
+
 ## Field: parts of the models
 
 `SBOBJ` and `RESET` are converted: they show and hide the parts of a model, which are numbered in the order of its

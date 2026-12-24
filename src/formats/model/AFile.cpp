@@ -14,6 +14,7 @@
  */
 
 
+#include <cmath>
 #include <OgreBone.h>
 #include <OgreLogManager.h>
 #include <OgreKeyFrame.h>
@@ -51,10 +52,48 @@ namespace VGears{
       return bounds;
     }
 
+    /// If every value of a frame is a number of a size that a model can have.
+    static bool IsFrameValid(const AFile::Frame& frame){
+        // The models are about 1100 units tall, and the rotations are in degrees.
+        static const float LIMIT = 100000.0f;
+        const auto valid = [](const Ogre::Vector3& v){
+            return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z)
+              && std::fabs(v.x) < LIMIT && std::fabs(v.y) < LIMIT && std::fabs(v.z) < LIMIT;
+        };
+        if (!valid(frame.root_rotation) || !valid(frame.root_translation)) return false;
+        for (const Ogre::Vector3& rotation : frame.bone_rotations){
+            if (!valid(rotation)) return false;
+        }
+        return true;
+    }
+
     void AFile::loadImpl(){
         AFileSerializer serializer;
         Ogre::DataStreamPtr stream(openResource());
         serializer.ImportAFile(stream, this);
+        // Some animations of the original game have frames with values that are not numbers or that are far too
+        // big (the Cait Sith animation fghe has some, around 1.5 s), in the data that the scripts never reach. Those
+        // frames would put the model out of view when they are played, and make the bounds of the mesh so big that
+        // the model is not drawn some of the time. They are replaced by the closest valid frame before them (or the
+        // first valid one after them).
+        size_t first_valid = frames_.size();
+        for (size_t i = 0; i < frames_.size(); ++ i){
+            if (IsFrameValid(frames_[i])){first_valid = i; break;}
+        }
+        if (first_valid >= frames_.size()) return;
+        unsigned int replaced = 0;
+        for (size_t i = 0; i < frames_.size(); ++ i){
+            if (IsFrameValid(frames_[i])) continue;
+            frames_[i] = i == 0 || i < first_valid ? frames_[first_valid] : frames_[i - 1];
+            ++ replaced;
+        }
+        if (replaced > 0){
+            Ogre::LogManager::getSingleton().logMessage(
+              "[WARNING] The animation " + getName() + " has " + std::to_string(replaced)
+              + " frames with invalid values: they are replaced by the previous valid ones.",
+              Ogre::LML_CRITICAL
+            );
+        }
     }
 
     void AFile::unloadImpl(){

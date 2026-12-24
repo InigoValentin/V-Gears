@@ -869,8 +869,8 @@ class EntityManager : public Manager, public Ogre::Singleton<EntityManager>{
         };
         /// The arrows of the field help (exits and ladders).
         std::vector<FieldArrow> field_arrows_;
-        /// If the help of the field (arrows and pointer) is shown. Select toggles it.
-        bool field_help_visible_ = true;
+        /// If the help of the field (arrows and pointer) is shown. It starts hidden, and Select toggles it.
+        bool field_help_visible_ = false;
         /// If a script hid the pointer over the player (ARROW).
         bool field_pointer_hidden_ = false;
         /// A sprite of the help of the field, and the image that it shows now (-1 for none).

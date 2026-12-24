@@ -427,6 +427,8 @@ int Entity::ScriptGetMoveTriangleId() const{return script_triangle_ >= 0 ? scrip
 
 void Entity::ClearScriptTriangle(){script_triangle_ = -1;}
 
+void Entity::SetScriptTriangle(const int triangle){script_triangle_ = triangle;}
+
 void Entity::SetMoveAutoRotation(const bool rotate){move_auto_rotation_ = rotate;}
 
 bool Entity::GetMoveAutoRotation() const{return move_auto_rotation_ && !direction_fixed_;}
