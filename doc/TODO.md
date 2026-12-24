@@ -224,7 +224,7 @@ chosen by eye.
 
 ## World map: estimates and values not compared with the original
 
-- The Midgar Zolom: its speed (`WorldMapSettings.speed.zolom`) and how close it has to get. Its wake uses the
+- The Midgar Zolom: how close it has to get. Its wake uses the
   frames of ff7.exe (0x74cadc), but the palette of the sheet and the blending are guesses. How often the count that
   keeps it away after its battle (system function 8) goes down is not known: once a frame is assumed.
 - The particles of the effects and trails: they are moved as ff7.exe does (0x75309d). The effects that the scripts
@@ -299,7 +299,15 @@ Not done:
 - The scene is not run by `world_events.lua`, so its sound, camera and other calls do nothing.
 - The records 38 and 39 also have a Warship scene in `world_function_64`; it is not known which fields lead to them and they
   were not tested. The last move of record 37 (direction 176, facing 48) is a plain move without turning.
-- The speeds of the vehicles that the player drives were tuned by eye.
+
+## Field: open points from the playthrough (2026-12-24)
+
+- Yougan and some other maps entered from the world map: Cloud starts walking in a straight line without the stick being pressed, and stops when he hits a character or a wall. Seen on the phone with the stick held while the town trigger fired; not reproduced on the desktop.
+- corel1, first scene: Barret is sometimes drawn at other places of the map for a moment. His script and his animations were checked (he only hops in place) and none has large movements. Needs a screenshot of the DBG overlay when it happens, to see if his position changes or only the drawing.
+
+## Battle: effects without a recording
+
+A spell without a recorded effect uses a simple one made by the engine (the needles of Slow, the fire, ice and bolt of the elements). It is only shown when the spell hits, as the recorded ones used to be; the spells that were checked (Fire, Ice, Bolt, Slow and the rest of the magic) have a recording in the installed data, so it only matters for an attack without one. Not all the attacks were checked.
 
 ## Field: the door of nmkin_2 near Gateway1 (background triggers)
 

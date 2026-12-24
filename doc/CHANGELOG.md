@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+Changes since 1.2.0. Most of the work went into the battles (timing, messages, effects and the flashback), the speed and the camera of the world map, the help of the fields and the debug tools.
+
+### Battle
+- The ATBs of the combatants start between 37.5% and 87.5% of the gauge, as in the original, and the ATBs and the timed statuses stop while the menus stop the time, as the ATB setting of the config menu says: with Recommended while a list is open, with Wait also while a target is chosen.
+- The changes of state that the script of an enemy asks for after its texts and attacks (hidden, not targetable) wait for them, so a Chocobo that runs away is not gone before it has been fed or has said anything.
+- A Chocobo that is given a green keeps its head down, in the idle animation and the reaction to hits that its script asks for, until the script says otherwise. A green that reaches an enemy that had already decided its turn cancels that turn.
+- The results of Steal and Mug, and the messages of counterattacks, sneak attacks, final attacks and the lack of MP, are shown in the message bar at the top. The texts of misses, covers, reflects and status effects are not shown over the combatants.
+- The weapons of the party are held rolled 45 degrees around their length, as in the original.
+- A spell or an enemy attack with a recorded effect (Fire, Fire2, Ice, Bolt and a few more) plays its effect when it misses and shows Miss, and not only when it hits.
+- The spells that the script of a character chooses hit all the targets they aim at without All materia and cost no MP, and the combatants that their scripts make immune to physical or magical damage take none, so the character that fights by itself in the flashbacks casts its spells and can't be hurt.
+- The text of the messages of the materia that gains a level, in the screen of the results, can't be left over the icon and the stars.
+
+### World map
+- Walking, the land vehicles, the flying machines and the Midgar Zolom move at the speeds of the original, which are lower than the ones used before.
+- The model of the player, on foot and in the land vehicles, goes under the ground in the forest and the jungle, and a bit less in the swamp and the river crossings, as in the original, so its lower part is hidden. The depths are in the world settings.
+- In the angled view, left and right turn the camera, so the player walks in a curve, and it swings round to his back; L1 and R1 turn it the same way.
+- The wake of the Midgar Zolom is drawn with its own texture, half as bright and half transparent, so it is a shadow over the swamp and not white pieces.
+- The Chocobo that the player gets off, and that the scripts take out of the world, keeps running by itself in a random direction, turning when something is in its way, instead of vanishing at once.
+
+### Fields
+- The help of the original is shown over the picture: animated red arrows over the exits, green ones over the ladders, and a hand over the character that can be controlled. It is hidden when the game starts, and Select shows it. It is also hidden in the battles, in the world map, in the minigames and while a movie plays.
+- The hidden pixels in the middle of a uniform area of the first color, like the dithered lines of a sky or a wall, are painted instead of hidden, so the skies and walls have less black noise and the pixels of the animated lights don't blink. The field data has to be installed again.
+- The script that jumps to another field does not go on while the screen fades out, as the field is left at once in the original, so the desert of the first visit doesn't ask to ride after the first exit.
+- After a jump the scripts read the destination triangle as the one of the entity, so the character that comes jumping into the gates of the amusement park doesn't go on to the next area by himself.
+- A character that joins a full party takes the third place and is enabled, and Cait Sith and Vincent get their own data and level when they join or are enabled with the slot of a flashback guest, so they show in the PHS and the exchange menu.
+- The models that go over a movie with its own camera keep the last pose of their animation while it plays, and the offsets of the models that the scripts read from the variables are signed, so the character is seen over the movie of the mine cart.
+- The frames of an animation with values that are not numbers or are far too big are replaced by the previous valid frame, so the Cait Sith model is not drawn only some of the time. The field models have to be installed again.
+- The view offset set by field scripts moves the followed point, so the view can't leave the picture and show a black bar.
+
+### Minigames
+- The cloud over each chocobo in the chocobo race shows the number of that chocobo, the one of the board of bets, and goes with it as the order changes.
+
+### Debug tools
+- The game speed buttons go through 0, 0.5, 1, 2, 3, 4, 5 and 6, always to the next or the previous value, and the gaps between the buttons of the panel on Android belong to the closest button.
+- The script overlay shows in battles the queue of actions as entity:command:target, with the running action first.
+
 ## 1.2.0
 
 Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, the Gold Saucer and the Junon minigames), the chocobo race, the snowboard, the battles (rules, materia and damage) and the menus, plus the fixes found playing the game on a phone.
