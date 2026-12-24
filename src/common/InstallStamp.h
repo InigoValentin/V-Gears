@@ -183,8 +183,11 @@ namespace VGears{
          * - 86: The frames of an animation with values that are not numbers or are far too big (the Cait Sith animation
          *   fghe) are replaced by the previous valid frame, so the bounds of the mesh are not huge and the model is not
          *   culled some of the time.
+         * - 87: The script that jumps to another field (MAPJUMP) does not go on while the screen fades out, as the field is
+         *   left at once in the original game, so the scripts that loop do not repeat their steps in each frame (the desert
+         *   of Corel asked "Wanna ride?" in every screen).
          */
-        const int DATA_VERSION = 86;
+        const int DATA_VERSION = 87;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
