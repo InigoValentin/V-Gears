@@ -226,6 +226,21 @@ local function is_guest_id(character)
     return character == 9 or character == 10
 end
 
+--- Makes sure that the slot of Cait Sith or Vincent holds them, and not the guest of the flashbacks that uses it until
+-- they join. Their data is loaded when the window to name them opens (see name_character), but a character that joins
+-- without it (a game that came from before, or a field that doesn't name them) would be left as a guest, that the PHS and
+-- the menus to change the equipment don't show.
+--
+-- @param character Character ID.
+local function ensure_recruited(character)
+    if (character == 6 or character == 7) and Characters[character] ~= nil and Characters[character].char_id ~= character
+      and Characters.load_recruit_record ~= nil then
+        Characters.load_recruit_record(character)
+        -- The level too: it is set when the window to name them closes, that was skipped.
+        Characters.join(character)
+    end
+end
+
 --- Writes in the log that a script changed the party or the PHS flags, with the field it was in, to find out which
 -- script does it when a character is not where it should be.
 --
@@ -351,6 +366,7 @@ add_party_character = function(character)
         print("Tried add to party invalid character \"" .. character .. "\".");
         return
     end
+    ensure_recruited(character)
     -- The lock (MMBLK) only stops the player from moving the character in the PHS: the opcodes of the scripts
     -- (PRTYP, 0x61be05) ignore it.
     -- Check if character already in party
@@ -370,6 +386,14 @@ add_party_character = function(character)
             return
         end
     end
+    -- With the party full, ff7.exe (PRTYP, 0x61bf42) puts the character in the third place, instead of the one that was
+    -- there, and shows it in the PHS too (Cait Sith joining a party of three in the Gold Saucer).
+    local replaced = Party[3]
+    if Party.leader == replaced then Party.leader = nil end
+    Party[3] = character
+    log_phs_change(character, "joined the party in the place of " .. tostring(replaced))
+    if not is_guest_id(character) then Characters[character].enabled = true end
+    export_party_members()
 end
 
 --- Removes a character from the curent party.
@@ -431,6 +455,7 @@ set_character_enable = function(character, enable)
         return
     end
     log_phs_change(character, enable and "shown" or "hidden")
+    if enable then ensure_recruited(character) end
     if not is_guest_id(character) then Characters[character].enabled = enable end
     -- As in ff7.exe (0x61c782), a character that is hidden also leaves the party, locked or not.
     if not enable then
