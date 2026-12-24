@@ -146,7 +146,7 @@ class TextHandler : public Ogre::Singleton<TextHandler>{
         /**
          * Retrieves a character name from it's party position.
          *
-         * @param[in] position Position in the party[1-3].
+         * @param[in] position Position in the party[0-2], as the texts write it.
          * @return The name of the character in the party specified position. If an invalid
          * position is supplied, "UNKNOWN_PARTY_POS_" + id will be returned. If the position is
          * correct, but there is no  character on it, an empty string will be returned.
