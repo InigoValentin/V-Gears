@@ -2515,13 +2515,15 @@ UiContainer.BattleUi = {
             -- otherwise. The animations that a script requests go back to it when they end.
             if side == Battle.TargetGroup.ENEMIES and field == 0x80 and size > 0 then
                 local entity = self:get_entity(side, index)
-                local steps = BattleAnimations.get_scripts(self:get_model_name(side, index))[math.floor(value) % 256]
-                local name = nil
-                -- The number is the one of an animation script, which holds the animation to loop.
-                for _, step in ipairs(steps or {}) do
-                    if step.type == "anim" then name = self:get_animation_name(side, index, step.number) break end
+                if entity ~= nil then
+                    local steps = BattleAnimations.get_scripts(self:get_model_name(side, index))[math.floor(value) % 256]
+                    local name = nil
+                    -- The number is the one of an animation script, which holds the animation to loop.
+                    for _, step in ipairs(steps or {}) do
+                        if step.type == "anim" then name = self:get_animation_name(side, index, step.number) break end
+                    end
+                    if name ~= nil then entity:set_default_animation(name) end
                 end
-                if entity ~= nil and name ~= nil then entity:set_default_animation(name) end
             end
         elseif side == Battle.TargetGroup.ENEMIES and field == 0x270 and size > 0 then
             -- The row: it changes what the melee attacks can reach.
