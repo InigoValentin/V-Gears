@@ -7429,7 +7429,7 @@ UiContainer.BattleUi = {
             local physical_cures = self:get_physical_cures(attack, target_group, t)
             if not result.hit then
                 print("Miss")
-                UiContainer.BattleFx:miss(attack)
+                UiContainer.BattleFx:miss(attack, target_group, t)
             else
                 UiContainer.BattleFx:hit(attack, target_group, t, result)
                 -- Status effects of the attack.
