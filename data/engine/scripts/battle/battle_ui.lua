@@ -4977,9 +4977,44 @@ UiContainer.BattleUi = {
         self:status_changed(side, index)
     end,
 
+    --- Model of a party member with Frog.
+    FROG_MODEL = "rs_playable_frog",
+
+    --- Size of a combatant with Small, 1 is its own. TODO: An estimate, ff7.exe animates the size in its effects.
+    SMALL_SCALE = 0.5,
+
+    --- Shows Frog and Small in the models: the frog one replaces the model of a party member, and the ones with Small
+    -- are smaller. Models that transformed with a limit keep their form.
+    update_status_visuals = function(self, side, index)
+        local combatant = self:get_combatant(side, index)
+        if combatant == nil or combatant.status == nil then do return end end
+        local small = combatant.status[BattleStatus.SMALL] ~= nil
+        local factor = small and self.SMALL_SCALE or 1
+        local changed = false
+        if side == Battle.TargetGroup.PARTY then
+            if combatant.form ~= nil then do return end end
+            local frog = combatant.status[BattleStatus.FROG] ~= nil
+            if frog ~= (combatant.frog_model == true) then
+                combatant.frog_model = frog
+                self:set_party_form_model(index, frog and self.FROG_MODEL or "")
+                -- The new entity has the normal size.
+                changed = true
+            end
+        end
+        if changed or (combatant.small_factor or 1) ~= factor then
+            combatant.small_factor = factor
+            local entity = self:get_entity(side, index)
+            if entity ~= nil then
+                local scale = factor * EffectPlayer.UNIT
+                entity:set_scale(scale, scale, scale)
+            end
+        end
+    end,
+
     --- Updates what depends on the statuses of a combatant after they change.
     status_changed = function(self, side, index)
         self:release_held_actions(side, index)
+        self:update_status_visuals(side, index)
         if side == Battle.TargetGroup.PARTY then
             -- Someone that can't act, or that acts by itself, can't choose a command.
             if self:is_frozen(side, index) or self:acts_by_itself(side, index) then self:remove_from_command_queue(index) end
@@ -6954,6 +6989,7 @@ UiContainer.BattleUi = {
         combatant.held = nil
         combatant.waiting = false
         combatant.acting = false
+        self:update_status_visuals(side, index)
         if side == Battle.TargetGroup.PARTY then
             Characters[combatant.character].stats.hp.current = 1
             self:update_party_bars(index)
