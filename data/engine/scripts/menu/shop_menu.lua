@@ -325,12 +325,14 @@ UiContainer.ShopMenu = UiContainer.Menu.new{
         return count
     end,
 
-    --- How many of a thing are equipped by the characters?
+    --- How many of a thing are equipped by the characters? Only the ones of the PHS count: not the ones that have
+    -- not joined, nor the guests of the flashbacks.
     equipped_count = function(self, entry)
         local count = 0
         for char_id = 0, 8 do
             local character = Characters[char_id]
-            if type(character) == "table" and character.weapon ~= nil then
+            if type(character) == "table" and character.weapon ~= nil and character.enabled == true
+              and not Characters.is_guest(char_id) then
                 if entry.materia then
                     for _, equipment in ipairs({character.weapon, character.armor}) do
                         for slot = 0, 7 do
