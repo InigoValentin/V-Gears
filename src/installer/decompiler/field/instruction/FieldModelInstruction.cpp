@@ -760,7 +760,10 @@ void FieldModelInstruction::ProcessTURA(
 
 void FieldModelInstruction::ProcessMSPED(CodeGenerator* code_gen, const std::string& entity){
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
-    const float scale = 128.0f * cg->GetScaleFactor();
+    // The handler of the exe (0x6182d9) stores the speed as value * scale / 512, with the scale of the header of the
+    // field, and the positions are divided by 128 * scale / 512. So the scale of the field cancels out: a speed of 768
+    // is 0.703125 units per second (the normal walk) in every field.
+    const float scale = 128.0f;
     const auto& speed = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[1]->GetUnsigned(), params_[2]->GetUnsigned(),
       FieldCodeGenerator::ValueType::Float, 256.0f * scale / 30.0f
