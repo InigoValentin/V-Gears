@@ -609,8 +609,16 @@ void DataInstaller::ConvertSubmarine(){
         return;
     }
     SubmarineExe::Tables exe;
+    std::vector<SubmarineHud::Piece> hud;
     try{
-        exe = SubmarineExe::Read(ExeImage(*exe_path));
+        const ExeImage image(*exe_path);
+        exe = SubmarineExe::Read(image);
+        try{
+            hud = SubmarineHud::Read(image);
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the panels of the submarine minigame won't be drawn.");
+        }
     }
     catch (const std::exception& ex){
         Say(std::string("WARNING: ") + ex.what() + ": the submarine minigame will be skipped in the game.");
@@ -618,7 +626,7 @@ void DataInstaller::ConvertSubmarine(){
     }
     Say("Converting the submarine minigame...");
     WorldArchive archive(*archive_path);
-    SubmarineInstaller(data_dir_).Install(archive, exe);
+    SubmarineInstaller(data_dir_).Install(archive, exe, hud);
 }
 
 void DataInstaller::ConvertChocoboRace(){

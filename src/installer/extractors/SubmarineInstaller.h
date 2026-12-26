@@ -16,14 +16,16 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include "installer/extractors/WorldArchive.h"
+#include "installer/effects/SubmarineHud.h"
 #include "installer/formats/SubmarineExe.h"
 
 /**
  * Converts the data of the submarine minigame (data/minigame/sub.lgp and ff7.exe) to game/minigame/submarine.
  *
  * The textures of the archive, which have the panels, the gauges and the font of the minigame, are written as
- * submarine_NAME.png. The tables of ff7.exe are written to submarine.lua (see SubmarineExe::ToLua).
+ * submarine_NAME.png in ui/images/submarine (the interface draws them). The tables of ff7.exe are written to submarine.lua (see SubmarineExe::ToLua).
  */
 class SubmarineInstaller{
 
@@ -39,12 +41,14 @@ class SubmarineInstaller{
          *
          * @param[in] archive The archive of the minigame.
          * @param[in] exe What the minigame takes from ff7.exe.
+         * @param[in] hud The pictures that ff7.exe draws over the minigame; none if they could not be read.
          */
-        void Install(WorldArchive& archive, const SubmarineExe::Tables& exe);
+        void Install(WorldArchive& archive, const SubmarineExe::Tables& exe, const std::vector<SubmarineHud::Piece>& hud = {});
 
     private:
 
         std::string OutputDir() const;
+        std::string ImageDir() const;
 
         std::string data_dir_;
 };

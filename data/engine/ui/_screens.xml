@@ -38,6 +38,7 @@
     <!-- Motorbike chase -->
     <screen file_name="ui/highway/highway_hud.xml" />
     <screen file_name="ui/snowboard/snowboard_hud.xml" />
+    <screen file_name="ui/submarine/submarine_hud.xml" />
     <screen file_name="ui/chocobo/chocobo_hud.xml" />
     <screen file_name="ui/chocobo/chocobo_board.xml" />
 

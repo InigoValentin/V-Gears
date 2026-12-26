@@ -71,16 +71,20 @@ Submarine.play = function(story)
     local pause_was_available = MenuSettings.pause_available
     MenuSettings.pause_available = false
     screen_fade:fade(1, 0, 0, 0, 8)
+    local hud = SubmarineData.hud ~= nil and UiContainer ~= nil and UiContainer.SubmarineHud or nil
+    if hud ~= nil then hud:show(SubmarineData.hud) end
     local start_held = true
     while not submarine_module:is_finished() do
         -- START leaves.
         local down = input_manager:is_game_event_pressed(Config.ACTIONS.START)
         if down and not start_held then submarine_module:finish() end
         start_held = down
+        if hud ~= nil then hud:update(submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw()) end
         script:wait(0)
     end
     screen_fade:fade(2, 0, 0, 0, 8)
     screen_fade:wait()
+    if hud ~= nil then hud:hide() end
     submarine_module:stop()
     entity_manager:set_field_display(true)
     MenuSettings.pause_available = pause_was_available

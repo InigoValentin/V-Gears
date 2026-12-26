@@ -200,8 +200,10 @@ namespace VGears{
          * - 93: The data of the submarine minigame also has the record that sets the player's ship up (where it starts, its
          *   health, angles, the factor that scales its speeds, the camera and the model) and the number that is added to
          *   the digit of a cell to get the depth of its floor.
+         * - 94: The data of the submarine minigame also has the panels that ff7.exe draws over it (the pieces of the
+         *   textures of the HUD, with their places), and its textures are in ui/images/submarine.
          */
-        const int DATA_VERSION = 93;
+        const int DATA_VERSION = 94;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
