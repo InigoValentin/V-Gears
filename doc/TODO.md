@@ -472,7 +472,7 @@ snowboard (2 and 6, in progress), Fort Condor (3), submarine (4) and speed squar
 Started (MINIGAME 4, called by `subin_1b` and `games_2`; `modules/minigame/SubmarineModule`, `SubmarineShip`,
 `scripts/minigame/submarine.lua`): the first stage is shown as in the game and the player drives a ship, with the
 controls and movement of ff7.exe (0x78e730 and 0x78f376: gears with TRIANGLE and CROSS, the arrows turn it, L1 and L2 go
-up and down, the floor and the end of the map stop it), until START. The data comes from the installer
+up and down, the floor and the end of the map stop it), with the pause and the question to quit of the game (START). The data comes from the installer
 (`installer/formats/SubmarineExe`, `installer/extractors/SubmarineInstaller`, to `game/minigame/submarine/`): the
 textures of `sub.lgp` (the panels, gauges and font of the HUD, as PNG), and from ff7.exe the six stages (two maps of 64
 by 64 digits, the table of 128 points that the enemies go through, linked by the number of the next one, and 512 numbers
@@ -489,9 +489,21 @@ and the compass are updated by the script (`update`) with formulas that were mea
 0x7890df, 0x7883c6 and 0x788b61 (they fill the table from the state) with other states: the depth box goes down 7 rows
 in 32 units and shows the depth, the speed box shows 100 times the speed over 12288 (the marker is only approximate,
 one or two rows off) and the compass is a window of 125 pixels of a strip that moves 1/16 of a pixel for each unit of
-the heading. Missing: the other changing parts (the horizon balls with pitch and roll, the trim, the sonar blips,
-health, ammunition, the clock, the warnings, the key help, the text font of the `text` textures) and getting the
-formulas from the code instead of measuring them.
+the heading.
+
+The texts (the `text` textures, from the same table): 0x785650 ends with a test of the bits of the flags 0xe65d40, and
+each bit draws more pictures, which the installer records one bit at a time (the `flag` of a piece; the `texture` says
+if it is from hud or from text). They are: 1 the help window (KEY Control), 2 "QUIT? Y/N", 4 "PAUSE", 8 "MISSION
+COMPLETE", 0x10 "MISSION INCOMPLETE", 0x20 "TIMELIMIT", 0x40 "TARGET 00/00", 0x80 "SCORE 00000" (the digits are zeros: the
+code that fills the numbers is not run, and 0x100 draws nothing). The frame code sets them (0x774451 to 0x7746ce): START
+toggles the pause (bit 0 of 0xe65d54), which shows the help with PAUSE (5) and skips the controls (0x78e730); while
+paused, SELECT asks to quit (2; again goes back to the pause), left chooses yes (bit 8), right no and CONFIRM does it.
+`submarine.lua` does that, and the pause freezes the ship and the enemies (the exe only skips the controls, and it is not
+known what else it stops). Missing: the cursor on Y or N (0x7896d0), the numbers of the target and the score, the
+other changing parts (the horizon balls with pitch and roll, the trim, the sonar blips, health, ammunition, the clock, the
+warnings) and getting the formulas from the code instead of measuring them. The textures have 8 palettes of 16 colours
+and the installer only writes the first one: the code that uses the others is not found (the texture handles are loaded
+three times for the panels and twice for the texts, but they only seem to keep the pictures apart).
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in
@@ -508,7 +520,7 @@ Not done or not known:
   enemy logic (from 0x783970: it looks for the player, shoots, flags 0x20, 0x200...), the inactive records (what makes
   them appear), the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
   parameters are (the ones at 0x979bb8 are used as they are in the exe, and the stage ones are not copied there by the
-  setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the camera of the game, the effects) and the HUD.
+  setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the camera of the game, the effects) and the rest of the HUD.
 - The camera is a plain chase camera, not the one of 0x78e310 (the presets are at 0x9788e0, 0x38 bytes each, the record
   picks one).
 - The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
