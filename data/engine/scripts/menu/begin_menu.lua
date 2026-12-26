@@ -265,6 +265,8 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
         {text = "Motorbike chase (arcade)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Highway.play() end, 1, 53) end},
         {text = "Snowboard (story)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Snowboard ~= nil and Snowboard.play(true) end, nil, 76) end},
         {text = "Snowboard (Gold Saucer)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Snowboard ~= nil and Snowboard.play(false) end, nil, 65) end},
+        {text = "Submarine (story)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Submarine ~= nil and Submarine.play(true) end) end},
+        {text = "Submarine (arcade)", run = function(self) UiContainer.BeginMenu.play_minigame(function() return Submarine ~= nil and Submarine.play(false) end) end},
         {text = "Chocobo race (long track)", run = function(self) UiContainer.BeginMenu.play_chocobo(0, true) end},
         {text = "Chocobo race (short track)", run = function(self) UiContainer.BeginMenu.play_chocobo(1, true) end},
         {text = "Chocobo race (watch and bet)", run = function(self) UiContainer.BeginMenu.play_chocobo(0, false) end},
@@ -282,13 +284,13 @@ UiContainer.BeginMenu = UiContainer.Menu.new{
     -- @param play Function that plays it; returns false if it can't (the data isn't installed).
     -- @param arcade 1 for the arcade version of the motorbike chase, 0 for the story one.
     -- @param music Track that plays while it lasts: the one of the field that starts it, or the one that the code
-    -- of the minigame asks for (the Gold Saucer snowboard).
+    -- of the minigame asks for (the Gold Saucer snowboard). No track if it is nil.
     play_minigame = function(play, arcade, music)
         local menu = UiContainer.BeginMenu
         script:request_end_sync(Script.UI, "BeginMenu", "hide", 0)
         local previous = Banks[3][115]
         if arcade ~= nil then Banks[3][115] = arcade end
-        audio_manager:play_music(tostring(music))
+        if music ~= nil then audio_manager:play_music(tostring(music)) end
         if not play() then print("The minigame is not available: the data isn't installed.") end
         Banks[3][115] = previous
         audio_manager:stop_music()
