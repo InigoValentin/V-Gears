@@ -1,0 +1,259 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <OgreManualObject.h>
+#include <OgreMaterialManager.h>
+#include <OgreRoot.h>
+#include <OgreSceneManager.h>
+#include "common/Logger.h"
+#include "engine/entity/EntityManager.h"
+#include "engine/graphics/CameraManager.h"
+#include "engine/input/InputManager.h"
+#include "engine/Timer.h"
+#include "modules/minigame/SubmarineModule.h"
+
+template<> VGears::SubmarineModule* Ogre::Singleton<VGears::SubmarineModule>::msSingleton = nullptr;
+
+namespace VGears{
+
+    namespace{
+
+        const char* const RESOURCE_GROUP = "MINIGAME_MODELS";
+        const char* const COLOUR_MATERIAL = "submarine/colour";
+        /** Rows of the map in each piece. */
+        const size_t PIECE_ROWS = 8;
+        /** Units that a digit of the map is high. */
+        const float DIGIT_HEIGHT = 32.0f;
+        /** Units of a ship for each unit of depth of the points of a stage (a guess). */
+        const float DEPTH_UNIT = 16.0f;
+        const float NEAR_CLIP = 8.0f;
+        const float FAR_CLIP = 30000.0f;
+        const float CAMERA_SPEED = 600.0f;
+        const float CAMERA_TURN = 1.5f;
+        /** The vertical field of view in degrees. */
+        const float CAMERA_FOV = 60.0f;
+
+        /** The material of the polygons that take the colours of their vertices; it is created the first time. */
+        void CreateMaterial(){
+            Ogre::MaterialManager& manager = Ogre::MaterialManager::getSingleton();
+            if (manager.resourceExists(COLOUR_MATERIAL, RESOURCE_GROUP)) return;
+            Ogre::MaterialPtr material = manager.create(COLOUR_MATERIAL, RESOURCE_GROUP);
+            Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
+            pass->setLightingEnabled(false);
+            pass->setCullingMode(Ogre::CULL_NONE);
+            // With the shaders that replace the fixed pipeline (Android) the colours of the vertices are ignored
+            // unless the material says that they are tracked.
+            pass->setVertexColourTracking(Ogre::TVC_AMBIENT | Ogre::TVC_DIFFUSE);
+        }
+
+        Ogre::ColourValue DigitColour(const char digit){
+            const float level = static_cast<float>(digit - '0') / 8.0f;
+            return Ogre::ColourValue(0.2f + 0.8f * level, 0.5f, 1.0f - 0.8f * level);
+        }
+    }
+
+    SubmarineModule::~SubmarineModule(){
+        // The scene may be gone already, so nothing of it is touched.
+        if (running_) Ogre::Root::getSingleton().removeFrameListener(this);
+    }
+
+    void SubmarineModule::Clear(){
+        models_.clear();
+        map_.clear();
+        ships_.clear();
+    }
+
+    void SubmarineModule::AddModel(
+      const std::vector<int>& points, const std::vector<int>& triangles, const std::vector<int>& colours
+    ){
+        Model model;
+        // ff7.exe has y down: x stays, y and z turn around.
+        for (size_t i = 0; i + 2 < points.size(); i += 3)
+            model.points.emplace_back(static_cast<float>(points[i]), -static_cast<float>(points[i + 1]), -static_cast<float>(points[i + 2]));
+        model.triangles = triangles;
+        for (size_t i = 0; i + 2 < colours.size(); i += 3)
+            model.colours.emplace_back(colours[i] / 255.0f, colours[i + 1] / 255.0f, colours[i + 2] / 255.0f);
+        models_.push_back(model);
+    }
+
+    bool SubmarineModule::Start(){
+        Stop();
+        if (models_.empty()) return false;
+        CreateMaterial();
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        root_ = scene->getRootSceneNode()->createChildSceneNode("Submarine");
+        running_ = true;
+        try{
+            CreateMap();
+            for (size_t i = 0; i < ships_.size(); ++ i) CreateShip(ships_[i], i);
+        }
+        catch (const Ogre::Exception& exception){
+            LOG_ERROR("Could not create the submarine scene: " + exception.getDescription());
+            DestroyScene();
+            running_ = false;
+            return false;
+        }
+        finished_ = false;
+        // The camera starts above the middle of the map, looking along it.
+        position_ = Ogre::Vector3(0, 3000, 3600);
+        yaw_ = 0;
+        pitch_ = -0.7f;
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera_position_ = camera->getPosition();
+        camera_orientation_ = camera->getOrientation();
+        camera_fov_ = camera->getFOVy();
+        // The scroll of the field background moves the projection of the camera while the field is there: the
+        // scene has to be drawn without it, with the camera it sets in each frame.
+        CameraManager::getSingleton().SetMovieCamera(camera_position_, camera_orientation_, camera_fov_);
+        camera->resetFrustumExtents();
+        camera->setFOVy(Ogre::Radian(Ogre::Degree(CAMERA_FOV)));
+        far_clip_ = camera->getFarClipDistance();
+        camera->setFarClipDistance(FAR_CLIP);
+        near_clip_ = camera->getNearClipDistance();
+        camera->setNearClipDistance(NEAR_CLIP);
+        Ogre::Root::getSingleton().addFrameListener(this);
+        UpdateCamera();
+        return true;
+    }
+
+    void SubmarineModule::Stop(){
+        if (!running_) return;
+        running_ = false;
+        Ogre::Root::getSingleton().removeFrameListener(this);
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera->setPosition(camera_position_);
+        camera->setOrientation(camera_orientation_);
+        camera->setFOVy(camera_fov_);
+        camera->setFarClipDistance(far_clip_);
+        camera->setNearClipDistance(near_clip_);
+        // The camera of the field, with its scroll.
+        CameraManager::getSingleton().EndMovieCamera();
+        DestroyScene();
+    }
+
+    void SubmarineModule::DestroyScene(){
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        for (Ogre::MovableObject* object : objects_) scene->destroyMovableObject(object);
+        objects_.clear();
+        if (root_ != nullptr){
+            root_->removeAndDestroyAllChildren();
+            scene->destroySceneNode(root_);
+            root_ = nullptr;
+        }
+    }
+
+    void SubmarineModule::CreateMap(){
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        const size_t rows = map_.size();
+        for (size_t first = 0; first < rows; first += PIECE_ROWS){
+            Ogre::ManualObject* piece = scene->createManualObject("SubmarineMap" + std::to_string(first));
+            objects_.push_back(piece);
+            piece->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+            uint32_t base = 0;
+            for (size_t row = first; row < std::min(first + PIECE_ROWS, rows); ++ row){
+                for (size_t column = 0; column < map_[row].size(); ++ column){
+                    const char digit = map_[row][column];
+                    if (digit <= '0' || digit > '8') continue;
+                    // The map is centred; the first row is the north (z up in the maps, 0x78fef2).
+                    const float x0 = (static_cast<float>(column) - map_[row].size() / 2.0f) * SubmarineModule::CELL;
+                    const float z0 = (static_cast<float>(row) - rows / 2.0f) * SubmarineModule::CELL;
+                    const float height = static_cast<float>(digit - '0') * DIGIT_HEIGHT;
+                    const Ogre::ColourValue colour = DigitColour(digit);
+                    for (int corner = 0; corner < 8; ++ corner){
+                        piece->position(
+                          x0 + ((corner & 1) != 0 ? SubmarineModule::CELL : 0.0f), (corner & 2) != 0 ? height : 0.0f,
+                          z0 + ((corner & 4) != 0 ? SubmarineModule::CELL : 0.0f)
+                        );
+                        piece->colour(colour * ((corner & 2) != 0 ? 1.0f : 0.5f));
+                    }
+                    static const int FACES[12][3] = {
+                        {0, 1, 3}, {0, 3, 2}, {4, 6, 7}, {4, 7, 5}, {0, 2, 6}, {0, 6, 4},
+                        {1, 5, 7}, {1, 7, 3}, {2, 3, 7}, {2, 7, 6}, {0, 4, 5}, {0, 5, 1}
+                    };
+                    for (const auto& face : FACES) piece->triangle(base + face[0], base + face[1], base + face[2]);
+                    base += 8;
+                }
+            }
+            if (base == 0){
+                piece->end();
+                continue;
+            }
+            piece->end();
+            root_->createChildSceneNode()->attachObject(piece);
+        }
+    }
+
+    void SubmarineModule::CreateShip(const Ship& ship, const size_t number){
+        if (ship.model < 0 || ship.model >= static_cast<int>(models_.size())) return;
+        const Model& model = models_[ship.model];
+        Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
+        Ogre::ManualObject* object = scene->createManualObject("SubmarineShip" + std::to_string(number));
+        objects_.push_back(object);
+        object->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+        uint32_t index = 0;
+        for (size_t t = 0; t + 2 < model.triangles.size(); t += 3){
+            for (size_t corner = 0; corner < 3; ++ corner){
+                const size_t point = static_cast<size_t>(model.triangles[t + corner]);
+                if (point >= model.points.size()) continue;
+                object->position(model.points[point]);
+                const size_t colour = t + corner;
+                object->colour(colour < model.colours.size() ? model.colours[colour] : Ogre::ColourValue::White);
+                object->index(index ++);
+            }
+        }
+        object->end();
+        Ogre::SceneNode* node = root_->createChildSceneNode();
+        node->attachObject(object);
+        // A model has points of about 40 units; the points of a stage are cells, and the depth is a guess.
+        node->setPosition(
+          static_cast<float>(ship.position[0]) * SubmarineModule::CELL, -static_cast<float>(ship.position[1]) * DEPTH_UNIT,
+          -static_cast<float>(ship.position[2]) * SubmarineModule::CELL
+        );
+        node->setScale(Ogre::Vector3(4.0f));
+    }
+
+    void SubmarineModule::UpdateCamera(){
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera->setPosition(position_);
+        camera->setOrientation(
+          Ogre::Quaternion(Ogre::Radian(yaw_), Ogre::Vector3::UNIT_Y) * Ogre::Quaternion(Ogre::Radian(pitch_), Ogre::Vector3::UNIT_X)
+        );
+    }
+
+    bool SubmarineModule::frameStarted(const Ogre::FrameEvent& event){
+        if (!running_ || finished_) return true;
+        if (EntityManager::getSingleton().IsPaused()) return true;
+        const InputManager& input = InputManager::getSingleton();
+        const float time = ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
+        if (input.IsGameEventPressed("CANCEL")){
+            finished_ = true;
+            return true;
+        }
+        if (input.IsGameEventPressed("walk_left")) yaw_ += CAMERA_TURN * time;
+        if (input.IsGameEventPressed("walk_right")) yaw_ -= CAMERA_TURN * time;
+        const Ogre::Vector3 ahead = Ogre::Quaternion(Ogre::Radian(yaw_), Ogre::Vector3::UNIT_Y) * -Ogre::Vector3::UNIT_Z;
+        float speed = CAMERA_SPEED;
+        if (input.IsGameEventPressed("walk_up")) position_ += ahead * speed * time;
+        if (input.IsGameEventPressed("walk_down")) position_ -= ahead * speed * time;
+        if (input.IsGameEventPressed("R2")) pitch_ = std::min(pitch_ + CAMERA_TURN * time, 1.5f);
+        if (input.IsGameEventPressed("L2")) pitch_ = std::max(pitch_ - CAMERA_TURN * time, -1.5f);
+        if (input.IsGameEventPressed("R1")) position_.y += speed * time;
+        if (input.IsGameEventPressed("L1")) position_.y -= speed * time;
+        UpdateCamera();
+        return true;
+    }
+}

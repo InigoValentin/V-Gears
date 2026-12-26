@@ -18,6 +18,7 @@
 #include "modules/minigame/HighwayModule.h"
 #include "modules/minigame/ChocoboModule.h"
 #include "modules/minigame/SnowboardModule.h"
+#include "modules/minigame/SubmarineModule.h"
 
 namespace VGears{
 
@@ -411,6 +412,25 @@ namespace VGears{
           "skip_intro", &SnowboardModule::SkipIntro
         );
         lua["snowboard_module"] = SnowboardModule::getSingletonPtr();
+        lua.new_usertype<SubmarineModule>(
+          "submarine_module_type",
+          "clear", &SubmarineModule::Clear,
+          "add_model", [](SubmarineModule& module, const sol::table& points, const sol::table& triangles, const sol::table& colours){
+              module.AddModel(Numbers(points), Numbers(triangles), Numbers(colours));
+          },
+          "set_map", [](SubmarineModule& module, const sol::table& rows){
+              std::vector<std::string> map;
+              for (size_t i = 1; i <= rows.size(); ++ i) map.push_back(rows[i].get<std::string>());
+              module.SetMap(map);
+          },
+          "add_ship", [](SubmarineModule& module, const int model, const int x, const int y, const int z){
+              module.AddShip(model, {x, y, z});
+          },
+          "start", &SubmarineModule::Start,
+          "stop", &SubmarineModule::Stop,
+          "is_finished", &SubmarineModule::IsFinished
+        );
+        lua["submarine_module"] = SubmarineModule::getSingletonPtr();
         lua.new_usertype<ChocoboModule>(
           "chocobo_module_type",
           "clear", &ChocoboModule::Clear,
