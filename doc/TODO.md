@@ -481,19 +481,36 @@ player's among them, and a bigger one) and what the ship needs to be driven (spe
 numbers of the code). The code is at 0x768000 to 0x798000 (init 0x7731e0, exit 0x773c9d, frame 0x774122); only that
 version is known.
 
-Known: the digit of a map is the depth of the floor in units of 64 (0 is land), the cell of a position (0x78f41b) and the
+The panels (`SubmarineHud`, `ui/submarine/submarine_hud.*`): the installer runs 0x789705 (fills the table of pictures) and
+0x785650 (draws them) in the emulator, with the sprite function 0x7992c0 replaced, and records every picture (place on
+a screen of 640 by 480, part of the 512 by 512 texture that is kept as the four quarters hud a to d, mode, colours);
+the pictures that cross a quarter are cut into pieces. The textures are in `ui/images/submarine`. The depth, the speed
+and the compass are updated by the script (`update`) with formulas that were measured by running 0x78935e, 0x788e96,
+0x7890df, 0x7883c6 and 0x788b61 (they fill the table from the state) with other states: the depth box goes down 7 rows
+in 32 units and shows the depth, the speed box shows 100 times the speed over 12288 (the marker is only approximate,
+one or two rows off) and the compass is a window of 125 pixels of a strip that moves 1/16 of a pixel for each unit of
+the heading. Missing: the other changing parts (the horizon balls with pitch and roll, the trim, the sonar blips,
+health, ammunition, the clock, the warnings, the key help, the text font of the `text` textures) and getting the
+formulas from the code instead of measuring them.
+
+Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
+never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in
+cells, health, angles, the factor 12288 that scales the speeds by factor over 16, the camera preset and the model, all
+read by the installer), the cell of a position (0x78f41b) and the
 cells in 16 byte records at 0xeb9090 (+0xa flags, +0xc depth, +0xe floor); the position is in 1/4096 of a unit (a cell is
 64 units), x and z in 0x800000 either way, the depth down.
 
 Not done or not known:
-- The speed of the ship: with the table of the game (16 for the top gear) the ship moves 1/256 of a unit a frame, so the
-  engine multiplies it by 256 (`speed_scale`, a guess). The speed of the enemies (24576 in the table of points) would
-  fit a scale of the same order. To check against the game.
-- What the types, the parameters and the second map of a stage are (the second looks like a copy of the first), which
-  model is the player's and which are the enemies' (the engine uses the first for the player and the second for all the
-  enemies), the rules (mines, torpedoes with SQUARE, damage, sonar, the camera of the game, the effects) and the HUD.
-- The camera is a plain chase camera, not the one of 0x78e310, and the depth of the points of the stage (the engine
-  scales it by 16 units, a guess).
+- The enemies are the active records (flag 1) of the 12 that follow the first 21 numbers of the parameters of a stage
+  (position in cells, health, pitch and yaw, speed, speed to reach, flags, model, first point); they go through the
+  points of the stage (0x782d80 aims, 0x783242 turns by 4 in pitch and 8 in yaw, moves, goes on to the next point when
+  it is nearer than the radius of the point), and the engine does that (`SubmarineEnemies`). Not done: the rest of the
+  enemy logic (from 0x783970: it looks for the player, shoots, flags 0x20, 0x200...), the inactive records (what makes
+  them appear), the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
+  parameters are (the ones at 0x979bb8 are used as they are in the exe, and the stage ones are not copied there by the
+  setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the camera of the game, the effects) and the HUD.
+- The camera is a plain chase camera, not the one of 0x78e310 (the presets are at 0x9788e0, 0x38 bytes each, the record
+  picks one).
 - The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
   0x6612a9, 0x67c95f); the terrain is drawn by 0x796340.
 
