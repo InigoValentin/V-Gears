@@ -58,6 +58,16 @@ namespace SubmarineExe{
         const uint32_t MESH_COUNT = 0x790960;
         const uint32_t MESH_OPERAND = 3;
         const uint32_t MESH_COUNT_OPERAND = 6;
+        /**
+         * The records of the models: 0x78ff2d adds the address of the table to the model number times 16 (the
+         * operand is one byte after the opcode). A record has the addresses of the points (3 shorts and a padding
+         * short), the triangles (3 bytes and a padding byte) and the colours (3 words of red, green, blue and a
+         * padding byte for each triangle), and the number of triangles plus one.
+         */
+        const uint32_t MODELS_INSTRUCTION = 0x78ff30;
+        const uint32_t MODELS_OPERAND = 1;
+        const uint32_t MAX_MODELS = 8;
+        const uint32_t MAX_MODEL_TRIANGLES = 512;
         /** The maps are followed by the parameters of the stage and the table of points, with these distances. */
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
         const uint32_t POINTS_AFTER_MAP = 0x1808;
@@ -113,6 +123,40 @@ namespace SubmarineExe{
         bool AllZero(const Entry& entry){
             for (const int32_t value : entry) if (value != 0) return false;
             return true;
+        }
+
+        /** Reads the records of the models that make sense: with a few triangles that point to points that exist. */
+        std::vector<Model> ReadModels(const ExeImage& exe){
+            const uint32_t table = ReadDword(exe, MODELS_INSTRUCTION + MODELS_OPERAND);
+            std::vector<Model> models;
+            for (uint32_t number = 0; number < MAX_MODELS; ++ number){
+                const uint32_t record = table + 16 * number;
+                const uint32_t vertices = ReadDword(exe, record);
+                const uint32_t triangles = ReadDword(exe, record + 4);
+                const uint32_t colours = ReadDword(exe, record + 8);
+                const uint32_t count = ReadDword(exe, record + 12);
+                if (count < 2 || count > MAX_MODEL_TRIANGLES || triangles <= vertices || Find(exe, colours, 12 * (count - 1)) == nullptr) break;
+                const uint32_t vertex_count = (triangles - vertices) / 8;
+                Model model;
+                for (uint32_t i = 0; i < vertex_count; ++ i)
+                    model.vertices.push_back({ReadShort(exe, vertices + 8 * i), ReadShort(exe, vertices + 8 * i + 2), ReadShort(exe, vertices + 8 * i + 4)});
+                for (uint32_t i = 0; i + 1 < count; ++ i){
+                    std::array<int, 3> triangle{};
+                    for (uint32_t j = 0; j < 3; ++ j){
+                        triangle[j] = ReadByte(exe, triangles + 4 * i + j);
+                        if (static_cast<uint32_t>(triangle[j]) >= vertex_count)
+                            throw std::runtime_error("ff7.exe doesn't have the models of the submarine minigame");
+                    }
+                    model.triangles.push_back(triangle);
+                    std::array<std::array<int, 3>, 3> corners{};
+                    for (uint32_t corner = 0; corner < 3; ++ corner)
+                        for (uint32_t j = 0; j < 3; ++ j) corners[corner][j] = ReadByte(exe, colours + 12 * i + 4 * corner + j);
+                    model.colours.push_back(corners);
+                }
+                models.push_back(model);
+            }
+            if (models.empty()) throw std::runtime_error("ff7.exe doesn't have the models of the submarine minigame");
+            return models;
         }
 
         Mesh ReadMesh(const ExeImage& exe){
@@ -193,6 +237,7 @@ namespace SubmarineExe{
         const uint32_t types = ReadDword(exe, TYPES_INSTRUCTION + TYPES_OPERAND);
         for (size_t i = 0; i < TYPES; ++ i) tables.types.push_back(ReadEntry(exe, types + 32 * static_cast<uint32_t>(i)));
         tables.mine = ReadMesh(exe);
+        tables.models = ReadModels(exe);
         return tables;
     }
 
@@ -201,6 +246,7 @@ namespace SubmarineExe{
         out << "-- The tables of the submarine minigame, from ff7.exe. Stages, points and types are numbered from 0.\n"
           "-- The maps are lists of rows of digits, 0 to 8. A point is: x, y, z (cells), 0, 128, speed, next point, 0.\n"
           "-- The meaning of the types and the parameters is not known yet.\n"
+          "-- The models have points, triangles (indices of the points, from 0) and three colours (r, g, b) for each triangle.\n"
           "SubmarineData = {\n    stages = {\n";
         for (const Stage& stage : tables.stages){
             out << "        {\n";
@@ -230,7 +276,21 @@ namespace SubmarineExe{
         out << " },\n        extra = {";
         for (const auto& colour : tables.mine.extra)
             out << " {" << colour[0] << ", " << colour[1] << ", " << colour[2] << ", " << colour[3] << "},";
-        out << " },\n    },\n}\n";
+        out << " },\n    },\n    models = {\n";
+        for (const Model& model : tables.models){
+            out << "        {\n            vertices = {";
+            for (const auto& vertex : model.vertices) out << " {" << vertex[0] << ", " << vertex[1] << ", " << vertex[2] << "},";
+            out << " },\n            triangles = {";
+            for (const auto& triangle : model.triangles) out << " {" << triangle[0] << ", " << triangle[1] << ", " << triangle[2] << "},";
+            out << " },\n            colours = {";
+            for (const auto& corners : model.colours){
+                out << " {";
+                for (const auto& colour : corners) out << "{" << colour[0] << ", " << colour[1] << ", " << colour[2] << "},";
+                out << "},";
+            }
+            out << " },\n        },\n";
+        }
+        out << "    },\n}\n";
         return out.str();
     }
 }

@@ -194,8 +194,9 @@ namespace VGears{
          *   (Zemzelett could not be manipulated).
          * - 90: The submarine minigame has its data: the textures of the panels, the maps, the points and the types of its
          *   stages and the mesh of the mines, in game/minigame/submarine.
+         * - 91: The data of the submarine minigame also has the models of its ships (points, triangles and colours).
          */
-        const int DATA_VERSION = 90;
+        const int DATA_VERSION = 91;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

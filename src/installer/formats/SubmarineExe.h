@@ -24,7 +24,8 @@
 /**
  * What the submarine minigame takes from ff7.exe.
  *
- * The minigame (MINIGAME 4) has six stages. Each one has two maps of 64 by 64 cells, a table of 128 entries
+ * The minigame (MINIGAME 4) has models of ships, in records of 16 bytes (a pointer to the points, one to the
+ * triangles, one to the colours, and the number of triangles plus one), and six stages. Each one has two maps of 64 by 64 cells, a table of 128 entries
  * of 32 bytes (the points that the enemies go through) and a table of parameters, and all of them share a table
  * of types. The mines are small meshes in the executable. The meaning of most numbers is not known yet, so they
  * are kept as they are.
@@ -68,8 +69,19 @@ namespace SubmarineExe{
         std::vector<std::array<int, 4>> extra;
     };
 
+    /**
+     * A model of a ship: points of 3 shorts, triangles that index them, and three colours (red, green, blue) for
+     * each triangle, one for each corner. Several models share the points and the triangles and have other colours.
+     */
+    struct Model{
+        std::vector<std::array<int, 3>> vertices;
+        std::vector<std::array<int, 3>> triangles;
+        std::vector<std::array<std::array<int, 3>, 3>> colours;
+    };
+
     struct Tables{
         std::vector<Stage> stages;
+        std::vector<Model> models;
         std::vector<Entry> types;
         Mesh mine;
     };

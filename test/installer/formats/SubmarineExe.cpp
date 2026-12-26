@@ -75,6 +75,23 @@ namespace{
                 Write(data, DATA + 0x840 + 4 * i + j, triangles[i][j], 1);
                 Write(data, DATA + 0x860 + 4 * i + j, extra[i][j], 1);
             }
+        // Two models of 3 points and 2 triangles (the count is 3), that share the points and the triangles.
+        Write(code, 0x78ff30 + 1, DATA + 0x38000, 4);
+        const int16_t points[3][3] = {{-5, 1, -12}, {0, 3, 9}, {4, -2, 7}};
+        for (uint32_t i = 0; i < 3; ++ i)
+            for (uint32_t j = 0; j < 3; ++ j) Write(data, DATA + 0x38100 + 8 * i + 2 * j, static_cast<uint16_t>(points[i][j]), 2);
+        const uint8_t model_triangles[2][3] = {{0, 1, 2}, {2, 1, 0}};
+        for (uint32_t i = 0; i < 2; ++ i)
+            for (uint32_t j = 0; j < 3; ++ j) Write(data, DATA + 0x38118 + 4 * i + j, model_triangles[i][j], 1);
+        for (uint32_t model = 0; model < 2; ++ model){
+            Write(data, DATA + 0x38000 + 16 * model, DATA + 0x38100, 4);
+            Write(data, DATA + 0x38000 + 16 * model + 4, DATA + 0x38118, 4);
+            Write(data, DATA + 0x38000 + 16 * model + 8, DATA + 0x38200 + 0x40 * model, 4);
+            Write(data, DATA + 0x38000 + 16 * model + 12, 3, 4);
+            // The first colour of the first triangle tells the models apart.
+            Write(data, DATA + 0x38200 + 0x40 * model, 0x010203 * (model + 1), 4);
+            Write(data, DATA + 0x38200 + 0x40 * model + 4 * 4, 0x0a0b0c, 4);
+        }
         return ExeImage({code, data});
     }
 }
@@ -111,6 +128,30 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheMeshOfTheMines){
     BOOST_CHECK_EQUAL(mesh.extra[1][3], 0x7f);
 }
 
+BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheModels){
+    const std::vector<SubmarineExe::Model> models = SubmarineExe::ReadTables(MakeExe()).models;
+    // The third record has no triangles, so it is not a model.
+    BOOST_REQUIRE_EQUAL(models.size(), 2u);
+    for (const SubmarineExe::Model& model : models){
+        BOOST_REQUIRE_EQUAL(model.vertices.size(), 3u);
+        BOOST_REQUIRE_EQUAL(model.triangles.size(), 2u);
+        BOOST_CHECK_EQUAL(model.vertices[0][2], -12);
+        BOOST_CHECK_EQUAL(model.triangles[1][0], 2);
+        BOOST_CHECK_EQUAL(model.colours[1][1][0], 0x0c);
+    }
+    // The colours are red, green, blue in the order of the bytes.
+    BOOST_CHECK_EQUAL(models[0].colours[0][0][0], 3);
+    BOOST_CHECK_EQUAL(models[0].colours[0][0][2], 1);
+    BOOST_CHECK_EQUAL(models[1].colours[0][0][0], 6);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineExeRefusesATriangleOutsideThePoints){
+    ExeImage exe = MakeExe();
+    ExeImage::Section data = exe.GetSections()[1];
+    data.data[0x38118] = 9;
+    BOOST_CHECK_THROW(SubmarineExe::ReadTables(ExeImage({exe.GetSections()[0], data})), std::runtime_error);
+}
+
 BOOST_AUTO_TEST_CASE(SubmarineExeRefusesAnUnknownVersion){
     BOOST_CHECK(!SubmarineExe::IsKnownVersion(MakeExe()));
     BOOST_CHECK_THROW(SubmarineExe::Read(MakeExe()), std::runtime_error);
@@ -130,4 +171,6 @@ BOOST_AUTO_TEST_CASE(SubmarineExeWritesTheLua){
     BOOST_CHECK(lua.find("map_a = {") != std::string::npos);
     BOOST_CHECK(lua.find("mine = {") != std::string::npos);
     BOOST_CHECK(lua.find("{-16, 0, 16},") != std::string::npos);
+    BOOST_CHECK(lua.find("models = {") != std::string::npos);
+    BOOST_CHECK(lua.find("{-5, 1, -12},") != std::string::npos);
 }
