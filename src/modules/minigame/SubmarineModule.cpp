@@ -307,6 +307,11 @@ namespace VGears{
         if (EntityManager::getSingleton().IsPaused()) return true;
         const float time = ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
         if (driving_){
+            if (paused_){
+                UpdateShip();
+                UpdateEnemies();
+                return true;
+            }
             // The game runs at 30 frames a second.
             time_ += time;
             const double step = 1.0 / 30.0;

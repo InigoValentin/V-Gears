@@ -9,13 +9,26 @@ if UiContainer == nil then UiContainer = {} end
 UiContainer.SubmarineHud = {
 
     --- The sprites that the screen has.
-    PIECES = 80,
+    PIECES = 160,
 
-    --- The names of the images of the quarters of the texture.
+    --- The names of the images of the quarters of the textures: the one of the panels and the one of the texts.
+    TEXTURES = {
+        {
+            "submarine/submarine_huda.png", "submarine/submarine_hudb.png", "submarine/submarine_hudc.png",
+            "submarine/submarine_hudd.png"
+        },
+        {
+            "submarine/submarine_texta.png", "submarine/submarine_textb.png", "submarine/submarine_textc.png",
+            "submarine/submarine_textd.png"
+        },
+    },
     PAGES = {
         "submarine/submarine_huda.png", "submarine/submarine_hudb.png", "submarine/submarine_hudc.png",
         "submarine/submarine_hudd.png"
     },
+
+    --- The flags (bits) of the pieces that only show with them, by the number of the sprite.
+    flagged = {},
 
     --- The widget at a path inside the screen.
     widget = function(self, path)
@@ -119,6 +132,7 @@ UiContainer.SubmarineHud = {
     --
     -- @param hud The data, SubmarineData.hud.
     show = function(self, hud)
+        self.flagged = {}
         for number = 1, self.PIECES do
             local sprite = self:widget("Piece" .. number)
             local piece = hud[number]
@@ -126,7 +140,7 @@ UiContainer.SubmarineHud = {
                 if piece == nil or (piece.index >= self.DYNAMIC_FIRST and piece.index <= self.DYNAMIC_LAST) then
                     sprite:set_visible(false)
                 else
-                    sprite:set_image(self.PAGES[piece.page])
+                    sprite:set_image(self.TEXTURES[piece.texture or 1][piece.page])
                     sprite:set_x(0, piece.x)
                     sprite:set_y(0, piece.y)
                     sprite:set_width(piece.width)
@@ -140,11 +154,22 @@ UiContainer.SubmarineHud = {
                         math.min(1, self:byte(colour, 16) / 128), math.min(1, self:byte(colour, 8) / 128),
                         math.min(1, self:byte(colour, 0) / 128)
                     )
-                    sprite:set_visible(true)
+                    sprite:set_visible((piece.flag or 0) == 0)
+                    if (piece.flag or 0) ~= 0 then self.flagged[number] = piece.flag end
                 end
             end
         end
         ui_manager:get_widget("SubmarineHud"):set_visible(true)
+    end,
+
+    --- Shows the pieces of the windows that the flags ask for (the bits of 0xe65d40 of ff7.exe: 1 and 4 are the help).
+    --
+    -- @param mask The flags that are on.
+    set_flags = function(self, mask)
+        for number, flag in pairs(self.flagged) do
+            local sprite = self:widget("Piece" .. number)
+            if sprite ~= nil then sprite:set_visible(math.floor(mask / flag) % 2 == 1) end
+        end
     end,
 
     --- Hides the pieces.

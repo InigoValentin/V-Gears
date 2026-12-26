@@ -202,8 +202,11 @@ namespace VGears{
          *   the digit of a cell to get the depth of its floor.
          * - 94: The data of the submarine minigame also has the panels that ff7.exe draws over it (the pieces of the
          *   textures of the HUD, with their places), and its textures are in ui/images/submarine.
+         * - 95: The panels of the submarine minigame also have the pictures that the game draws with the flags of the
+         *   panels (the help, the pause, the question to quit and the messages of the end), from the texture of the
+         *   texts, and each picture says which texture it is from.
          */
-        const int DATA_VERSION = 94;
+        const int DATA_VERSION = 95;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

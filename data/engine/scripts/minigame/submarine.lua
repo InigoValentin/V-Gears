@@ -2,7 +2,7 @@
 --
 -- It shows the data that the installer read from ff7.exe (game/minigame/submarine/submarine.lua): the map of a stage
 -- (the digit is the depth of the floor, 0 is land) and the ships at its points, and the player drives a ship as the game
--- does (TRIANGLE and CROSS change the gear, the arrows turn it, L1 and L2 go up and down), until START. It has none of
+-- does (TRIANGLE and CROSS change the gear, the arrows turn it, L1 and L2 go up and down), until the player quits. It has none of
 -- the rules of the game yet. Data installed by an older version has no ship: the scene is then seen from a free camera.
 Submarine = {}
 
@@ -73,12 +73,48 @@ Submarine.play = function(story)
     screen_fade:fade(1, 0, 0, 0, 8)
     local hud = SubmarineData.hud ~= nil and UiContainer ~= nil and UiContainer.SubmarineHud or nil
     if hud ~= nil then hud:show(SubmarineData.hud) end
-    local start_held = true
+    -- The pause and the question to quit, as in ff7.exe (0x774451 and the code after it): START pauses and shows the
+    -- help; while paused, SELECT asks "QUIT? Y/N" (and again goes back to the pause); left and right choose, and
+    -- CONFIRM does what is chosen (yes leaves, no goes back to the pause).
+    local start_held, select_held, confirm_held, left_held, right_held = true, true, true, true, true
+    local paused, asking, yes = false, false, false
+    local show = function()
+        submarine_module:set_paused(paused)
+        if hud ~= nil then hud:set_flags(paused and (asking and 2 or 5) or 0) end
+    end
     while not submarine_module:is_finished() do
-        -- START leaves.
         local down = input_manager:is_game_event_pressed(Config.ACTIONS.START)
-        if down and not start_held then submarine_module:finish() end
+        if down and not start_held then
+            paused = not paused
+            asking = false
+            show()
+        end
         start_held = down
+        down = input_manager:is_game_event_pressed(Config.ACTIONS.SELECT)
+        if down and not select_held and paused then
+            asking = not asking
+            yes = false
+            show()
+        end
+        select_held = down
+        if paused and asking then
+            down = input_manager:is_game_event_pressed("walk_left")
+            if down and not left_held then yes = true end
+            left_held = down
+            down = input_manager:is_game_event_pressed("walk_right")
+            if down and not right_held then yes = false end
+            right_held = down
+            down = input_manager:is_game_event_pressed(Config.ACTIONS.CONFIRM)
+            if down and not confirm_held then
+                if yes then
+                    submarine_module:finish()
+                else
+                    asking = false
+                    show()
+                end
+            end
+            confirm_held = down
+        end
         if hud ~= nil then hud:update(submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw()) end
         script:wait(0)
     end

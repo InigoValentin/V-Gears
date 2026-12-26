@@ -457,6 +457,7 @@ namespace VGears{
           "get_speed", &SubmarineModule::GetSpeed,
           "get_depth", &SubmarineModule::GetDepth,
           "get_yaw", &SubmarineModule::GetYaw,
+          "set_paused", &SubmarineModule::SetPaused,
           "start", &SubmarineModule::Start,
           "stop", &SubmarineModule::Stop,
           "is_finished", &SubmarineModule::IsFinished

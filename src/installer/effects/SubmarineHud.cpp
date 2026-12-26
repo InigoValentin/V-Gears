@@ -43,11 +43,25 @@ namespace SubmarineHud{
         const int PAGE = 256;
         /** Functions that the drawing would call and that don't matter for the places and the parts. */
         const uint32_t STUBS[] = {0x66dc3bu, 0x66e115u, 0x66e0d3u, 0x66c8b0u};
-        /** Where the code keeps the pointers to the groups of the textures (hud, a, b, c, d). */
-        const uint32_t GROUPS[] = {0xe8aa34u, 0xe8aa3cu, 0xe8a108u, 0xe8a754u, 0xe8ab70u};
+        /**
+         * Where the code keeps the pointers to the groups of the textures: first the ones of the panels (hud, a, b, c
+         * and d; ff7.exe loads them three times) and then the ones of the texts (text, a, b, c and d; twice).
+         */
+        const uint32_t GROUPS[] = {
+          0xe8aa34u, 0xe8aa3cu, 0xe8a108u, 0xe8a754u, 0xe8ab70u, 0xe89854u, 0xe8a758u, 0xe8a748u, 0xe8aa40u, 0xe89850u,
+          0xe8aa38u, 0xe8a15cu, 0xe8ab6cu, 0xe8a5dcu, 0xe89fb8u,
+          0xe89a3cu, 0xe89a40u, 0xe8a74cu, 0xe8a1f8u, 0xe8ab84u, 0xe89858u, 0xe8a750u, 0xe89b9cu, 0xe8a160u, 0xe8a104u
+        };
+        /** How many of the groups are of the panels, the rest are of the texts. */
+        const size_t PANEL_GROUPS = 15;
+        /** The bits of the flags of the panels (0xe65d40) that the code of ff7.exe tests to draw more pictures. */
+        const uint32_t FLAGS = 0xe65d40;
+        const uint32_t FLAG_BITS[] = {0x1u, 0x2u, 0x4u, 0x8u, 0x10u, 0x20u, 0x40u, 0x80u, 0x100u};
 
         struct Raw{
             int x, y, u, v, width, height, mode;
+            int texture;
+            int flag;
             std::array<uint32_t, 4> colours;
         };
 
@@ -76,6 +90,10 @@ namespace SubmarineHud{
             machine.WriteDword(group, next);
             next += 0x200;
         }
+        // The texture of a picture is told by which of the groups it draws with.
+        const auto texture_of = [](const uint32_t group){
+            return group >= X86Machine::SCRATCH + PANEL_GROUPS * 0x200 ? 1 : 0;
+        };
         std::vector<Raw> raws;
         machine.Replace(DRAW_SPRITE, [&](){
             // x, y, u, v, width, height, mode, five numbers of the groups, and the colours of the corners.
@@ -88,12 +106,36 @@ namespace SubmarineHud{
             raw.height = static_cast<int16_t>(machine.GetArgument(5));
             raw.mode = static_cast<int16_t>(machine.GetArgument(6));
             for (unsigned int i = 0; i < 4; ++ i) raw.colours[i] = machine.GetArgument(12 + i);
+            // The four groups are the quarters of the texture; the first one that is set tells the texture.
+            for (unsigned int i = 0; i < 4; ++ i){
+                const uint32_t group = machine.GetArgument(8 + i);
+                if (group >= X86Machine::SCRATCH){
+                    raw.texture = texture_of(group);
+                    break;
+                }
+            }
             raws.push_back(raw);
             return 0u;
         }, 0);
         machine.Call(FILL_TABLE);
         machine.Call(DRAW_HUD);
         if (raws.empty()) throw std::runtime_error("ff7.exe doesn't draw the panels of the submarine minigame as expected");
+        // The code ends with the pictures that depend on the flags: the ones that a bit adds come after the others.
+        const std::vector<Raw> always = raws;
+        std::vector<Raw> extra;
+        for (const uint32_t bit : FLAG_BITS){
+            raws.clear();
+            machine.WriteDword(FLAGS, bit);
+            machine.Call(DRAW_HUD);
+            for (size_t number = always.size(); number < raws.size(); ++ number){
+                Raw raw = raws[number];
+                raw.flag = static_cast<int>(bit);
+                extra.push_back(raw);
+            }
+        }
+        machine.WriteDword(FLAGS, 0);
+        raws = always;
+        raws.insert(raws.end(), extra.begin(), extra.end());
         std::vector<Piece> pieces;
         for (size_t number = 0; number < raws.size(); ++ number){
             const Raw& raw = raws[number];
@@ -107,6 +149,8 @@ namespace SubmarineHud{
                     Piece piece;
                     piece.index = static_cast<int>(number);
                     piece.page = (across.first >= PAGE ? 1 : 0) + (down.first >= PAGE ? 2 : 0);
+                    piece.texture = raw.texture;
+                    piece.flag = raw.flag;
                     piece.x = raw.x + (across.first - u);
                     piece.y = raw.y - TOP + (down.first - v);
                     piece.width = across.second;
@@ -126,7 +170,8 @@ namespace SubmarineHud{
         std::ostringstream out;
         out << "    hud = {\n";
         for (const Piece& piece : pieces){
-            out << "        {index = " << piece.index << ", page = " << piece.page + 1 << ", x = " << piece.x << ", y = " << piece.y << ", width = "
+            out << "        {index = " << piece.index << ", page = " << piece.page + 1 << ", texture = " << piece.texture + 1
+              << ", flag = " << piece.flag << ", x = " << piece.x << ", y = " << piece.y << ", width = "
               << piece.width << ", height = " << piece.height << ", u = " << piece.u << ", v = " << piece.v
               << ", mode = " << piece.mode << ", colour = {";
             for (size_t i = 0; i < piece.colours.size(); ++ i) out << (i > 0 ? ", " : "") << piece.colours[i];

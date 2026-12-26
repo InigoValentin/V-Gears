@@ -34,8 +34,12 @@ namespace SubmarineHud{
     struct Piece{
         /** The number of the picture in the order that ff7.exe draws them, from 0 (a picture can give several pieces). */
         int index = 0;
-        /** The quarter of the texture: 0 to 3 for hud a, b, c and d. */
+        /** The quarter of the texture: 0 to 3 for hud a, b, c and d (or text a, b, c and d). */
         int page = 0;
+        /** The texture the picture is taken from: 0 for the one of the panels (hud) and 1 for the one of the texts. */
+        int texture = 0;
+        /** 0 for a picture that is always drawn, or the bit of the flags of ff7.exe (0xe65d40) that makes it draw. */
+        int flag = 0;
         /** Where it goes on the screen of 640 x 480, and its size there. */
         int x = 0;
         int y = 0;
@@ -50,7 +54,10 @@ namespace SubmarineHud{
         std::array<uint32_t, 4> colours{};
     };
 
-    /** The pictures of the stage in the state it starts: the ship stopped, with its health full. */
+    /**
+     * The pictures of the stage in the state it starts: the ship stopped, with its health full, and then the ones that
+     * ff7.exe adds for each bit of the flags of the panels (the windows of the texts and of the help).
+     */
     std::vector<Piece> Read(const ExeImage& exe);
 
     /** The pieces as a Lua table, "hud = {...}", to be put in the table of the data of the minigame. */

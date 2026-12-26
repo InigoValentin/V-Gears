@@ -90,6 +90,9 @@ namespace VGears{
             int GetGear() const{return ship_ready_ ? ship_.GetGear() : 0;}
             int GetSpeed() const{return ship_ready_ ? ship_.GetSpeed() : 0;}
             int GetDepth() const{return ship_ready_ ? ship_.GetPosition()[1] >> 12 : 0;}
+            /** Stops or goes on with the ship and the enemies (the pause of the game). */
+            void SetPaused(const bool paused){paused_ = paused;}
+
             /** The heading, in 4096 to the turn. */
             int GetYaw() const{return ship_ready_ ? ship_.GetAngles()[1] : 0;}
 
@@ -136,6 +139,7 @@ namespace VGears{
             SubmarineEnemies enemies_;
             std::vector<Ogre::SceneNode*> enemy_nodes_;
             bool running_ = false;
+            bool paused_ = false;
             bool finished_ = false;
             Ogre::SceneNode* root_ = nullptr;
             std::vector<Ogre::MovableObject*> objects_;
