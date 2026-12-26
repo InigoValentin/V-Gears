@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <map>
 #include <stdexcept>
 #include <boost/test/unit_test.hpp>
 #include "installer/formats/SubmarineExe.h"
@@ -92,6 +93,20 @@ namespace{
             Write(data, DATA + 0x38200 + 0x40 * model, 0x010203 * (model + 1), 4);
             Write(data, DATA + 0x38200 + 0x40 * model + 4 * 4, 0x0a0b0c, 4);
         }
+        // The ship: the speeds of the gears, four tables of the controls, the surface and some numbers of the code.
+        Write(code, 0x78e7a8 + 3, DATA + 0x3a000, 4);
+        for (uint32_t i = 0; i < 19; ++ i) Write(data, DATA + 0x3a000 + 4 * i, static_cast<uint32_t>(static_cast<int>(i) - 9), 4);
+        const uint32_t response_instructions[4] = {0x78ee18, 0x78ee29, 0x78ee3b, 0x78ee4d};
+        for (uint32_t table = 0; table < 4; ++ table){
+            Write(code, response_instructions[table] + 4, DATA + 0x3a100 + 0x100 * table + 32, 4);
+            for (uint32_t i = 0; i < 33; ++ i)
+                Write(data, DATA + 0x3a100 + 0x100 * table + 2 * i, static_cast<uint16_t>((static_cast<int>(i) - 16) * 4 * (table + 1)), 2);
+        }
+        Write(code, 0x78f464 + 2, DATA + 0x3a800, 4);
+        Write(data, DATA + 0x3a800, 5, 4);
+        Write(code, 0x78e782 + 3, 17, 1);
+        Write(code, 0x78e92d + 3, 1008, 4);
+        Write(code, 0x78eda7 + 3, 0xf0, 1);
         return ExeImage({code, data});
     }
 }
@@ -145,6 +160,25 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheModels){
     BOOST_CHECK_EQUAL(models[1].colours[0][0][0], 6);
 }
 
+BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
+    const SubmarineExe::Ship ship = SubmarineExe::ReadTables(MakeExe()).ship;
+    BOOST_REQUIRE_EQUAL(ship.speeds.size(), 19u);
+    BOOST_CHECK_EQUAL(ship.speeds[0], -9);
+    BOOST_CHECK_EQUAL(ship.speeds[18], 9);
+    // The tables of the controls start at the control -16.
+    for (size_t table = 0; table < 4; ++ table){
+        BOOST_REQUIRE_EQUAL(ship.responses[table].size(), 33u);
+        BOOST_CHECK_EQUAL(ship.responses[table][0], -64 * static_cast<int>(table + 1));
+        BOOST_CHECK_EQUAL(ship.responses[table][16], 0);
+    }
+    std::map<std::string, int> constants(ship.constants.begin(), ship.constants.end());
+    BOOST_CHECK_EQUAL(constants["gear_max"], 17);
+    BOOST_CHECK_EQUAL(constants["pitch_limit"], 1008);
+    // A number of one byte has its sign.
+    BOOST_CHECK_EQUAL(constants["control_limit"], -16);
+    BOOST_CHECK_EQUAL(constants["surface"], 5);
+}
+
 BOOST_AUTO_TEST_CASE(SubmarineExeRefusesATriangleOutsideThePoints){
     ExeImage exe = MakeExe();
     ExeImage::Section data = exe.GetSections()[1];
@@ -173,4 +207,5 @@ BOOST_AUTO_TEST_CASE(SubmarineExeWritesTheLua){
     BOOST_CHECK(lua.find("{-16, 0, 16},") != std::string::npos);
     BOOST_CHECK(lua.find("models = {") != std::string::npos);
     BOOST_CHECK(lua.find("{-5, 1, -12},") != std::string::npos);
+    BOOST_CHECK(lua.find("gear_max = 17,") != std::string::npos);
 }

@@ -1,8 +1,9 @@
 --- The submarine minigame (minigame 4).
 --
--- First scene: it shows the data that the installer read from ff7.exe (game/minigame/submarine/submarine.lua): the map
--- of a stage as columns and the ships at its points, from a camera that the player moves (the arrows, L1 and R1 for
--- up and down), until CANCEL. It has none of the rules of the game yet.
+-- It shows the data that the installer read from ff7.exe (game/minigame/submarine/submarine.lua): the map of a stage
+-- (the digit is the depth of the floor, 0 is land) and the ships at its points, and the player drives a ship as the game
+-- does (TRIANGLE and CROSS change the gear, the arrows turn it, L1 and L2 go up and down), until START. It has none of
+-- the rules of the game yet. Data installed by an older version has no ship: the scene is then seen from a free camera.
 Submarine = {}
 
 --- Gives the module the models, the map and the ships of a stage.
@@ -31,6 +32,7 @@ Submarine.set_up = function(stage)
     local data = SubmarineData.stages[stage]
     if data == nil then return false end
     submarine_module:set_map(data.map_a)
+    if SubmarineData.ship ~= nil then submarine_module:set_ship(SubmarineData.ship) end
     for _, point in ipairs(data.points) do
         -- The player's ship is not known yet: the blue model stands at each point.
         submarine_module:add_ship(1, point[1], point[2], point[3])
@@ -54,7 +56,12 @@ Submarine.play = function(story)
     local pause_was_available = MenuSettings.pause_available
     MenuSettings.pause_available = false
     screen_fade:fade(1, 0, 0, 0, 8)
+    local start_held = true
     while not submarine_module:is_finished() do
+        -- START leaves.
+        local down = input_manager:is_game_event_pressed(Config.ACTIONS.START)
+        if down and not start_held then submarine_module:finish() end
+        start_held = down
         script:wait(0)
     end
     screen_fade:fade(2, 0, 0, 0, 8)

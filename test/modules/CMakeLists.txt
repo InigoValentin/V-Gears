@@ -8,5 +8,6 @@ vgears_tests(
     SnowboardCourseObjects.cpp
     SnowboardRide.cpp
     SnowboardSky.cpp
+    SubmarineShip.cpp
     WorldmapBend.cpp
 )

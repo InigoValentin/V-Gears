@@ -18,6 +18,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 #include "installer/effects/ExeImage.h"
 
@@ -40,6 +41,9 @@ namespace SubmarineExe{
     /** Numbers in an entry of the points or the types, and in the parameters of a stage. */
     const size_t ENTRY_NUMBERS = 8;
     const size_t PARAMETER_NUMBERS = 512;
+    /** Gears of the ship (the speeds table has one more at each end, that are not used) and values of a control. */
+    const size_t SPEEDS = 19;
+    const size_t RESPONSES = 33;
 
     /**
      * An entry of the table of points. The first three numbers are a position in cells, the sixth looks like a
@@ -79,9 +83,21 @@ namespace SubmarineExe{
         std::vector<std::array<std::array<int, 3>, 3>> colours;
     };
 
+    /**
+     * What the player's ship needs to be driven (the control at 0x78e730 and the movement at 0x78f376): the speed of
+     * each gear, the four tables that turn a control (-16 to 16) into an angle, and a list of numbers that the code
+     * has in instructions. The names are the ones the engine looks for.
+     */
+    struct Ship{
+        std::vector<int> speeds;
+        std::array<std::vector<int>, 4> responses;
+        std::vector<std::pair<std::string, int>> constants;
+    };
+
     struct Tables{
         std::vector<Stage> stages;
         std::vector<Model> models;
+        Ship ship;
         std::vector<Entry> types;
         Mesh mine;
     };

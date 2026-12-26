@@ -469,15 +469,33 @@ snowboard (2 and 6, in progress), Fort Condor (3), submarine (4) and speed squar
 
 ### Submarine
 
-Only its data is installed (`installer/formats/SubmarineExe`, `installer/extractors/SubmarineInstaller`, to
-`game/minigame/submarine/`), the minigame itself (MINIGAME 4, called by `subin_1b` and `games_2`) is not started by the
-engine yet. Installed: the textures of `sub.lgp` (the panels, gauges and font of the HUD, as PNG), and from ff7.exe the
-six stages (two maps of 64 by 64 digits, the table of 128 points that the enemies go through, linked by the number of
-the next one, and 512 numbers of parameters), the table of types and the mesh of the mines (an octahedron). The code is
-at 0x768000 to 0x798000 (init 0x7731e0, exit 0x773c9d, frame 0x774122); only that version is known. Not found yet: the
-models of the player's submarine and of the enemies (`sub.lgp` has none), what the types, the parameters and the
-second map are, and the rules. The mines, the enemies and the sea are drawn with the helpers of the PlayStation library
-(0x660acd, 0x6612a9, 0x67c95f).
+Started (MINIGAME 4, called by `subin_1b` and `games_2`; `modules/minigame/SubmarineModule`, `SubmarineShip`,
+`scripts/minigame/submarine.lua`): the first stage is shown as in the game and the player drives a ship, with the
+controls and movement of ff7.exe (0x78e730 and 0x78f376: gears with TRIANGLE and CROSS, the arrows turn it, L1 and L2 go
+up and down, the floor and the end of the map stop it), until START. The data comes from the installer
+(`installer/formats/SubmarineExe`, `installer/extractors/SubmarineInstaller`, to `game/minigame/submarine/`): the
+textures of `sub.lgp` (the panels, gauges and font of the HUD, as PNG), and from ff7.exe the six stages (two maps of 64
+by 64 digits, the table of 128 points that the enemies go through, linked by the number of the next one, and 512 numbers
+of parameters), the table of types, the mesh of the mines, the four models of the ships (a hull in three colours, the
+player's among them, and a bigger one) and what the ship needs to be driven (speeds, tables of the controls and the
+numbers of the code). The code is at 0x768000 to 0x798000 (init 0x7731e0, exit 0x773c9d, frame 0x774122); only that
+version is known.
+
+Known: the digit of a map is the depth of the floor in units of 64 (0 is land), the cell of a position (0x78f41b) and the
+cells in 16 byte records at 0xeb9090 (+0xa flags, +0xc depth, +0xe floor); the position is in 1/4096 of a unit (a cell is
+64 units), x and z in 0x800000 either way, the depth down.
+
+Not done or not known:
+- The speed of the ship: with the table of the game (16 for the top gear) the ship moves 1/256 of a unit a frame, so the
+  engine multiplies it by 256 (`speed_scale`, a guess). The speed of the enemies (24576 in the table of points) would
+  fit a scale of the same order. To check against the game.
+- What the types, the parameters and the second map of a stage are (the second looks like a copy of the first), which
+  model is the player's and which are the enemies' (the engine uses the first for the player and the second for all the
+  enemies), the rules (mines, torpedoes with SQUARE, damage, sonar, the camera of the game, the effects) and the HUD.
+- The camera is a plain chase camera, not the one of 0x78e310, and the depth of the points of the stage (the engine
+  scales it by 16 units, a guess).
+- The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
+  0x6612a9, 0x67c95f); the terrain is drawn by 0x796340.
 
 ### Motorbike chase
 

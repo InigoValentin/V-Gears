@@ -195,8 +195,10 @@ namespace VGears{
          * - 90: The submarine minigame has its data: the textures of the panels, the maps, the points and the types of its
          *   stages and the mesh of the mines, in game/minigame/submarine.
          * - 91: The data of the submarine minigame also has the models of its ships (points, triangles and colours).
+         * - 92: The data of the submarine minigame also has what the player's ship needs to be driven: the speeds, the
+         *   tables of the controls and the numbers of its control and movement.
          */
-        const int DATA_VERSION = 91;
+        const int DATA_VERSION = 92;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

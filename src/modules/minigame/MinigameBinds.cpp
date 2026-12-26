@@ -426,6 +426,21 @@ namespace VGears{
           "add_ship", [](SubmarineModule& module, const int model, const int x, const int y, const int z){
               module.AddShip(model, {x, y, z});
           },
+          "set_ship", [](SubmarineModule& module, const sol::table& ship){
+              SubmarineShip::Settings settings;
+              settings.speeds = Numbers(ship["speeds"]);
+              const sol::table responses = ship["responses"];
+              for (size_t i = 0; i < settings.responses.size(); ++ i) settings.responses[i] = Numbers(responses[i + 1]);
+              const sol::table constants = ship["constants"];
+              for (const auto& constant : constants) settings.constants[constant.first.as<std::string>()] = constant.second.as<int>();
+              settings.speed_scale = ship.get_or("speed_scale", settings.speed_scale);
+              return module.SetShip(settings);
+          },
+          "finish", &SubmarineModule::Finish,
+          "set_held", &SubmarineModule::SetHeld,
+          "get_gear", &SubmarineModule::GetGear,
+          "get_speed", &SubmarineModule::GetSpeed,
+          "get_depth", &SubmarineModule::GetDepth,
           "start", &SubmarineModule::Start,
           "stop", &SubmarineModule::Stop,
           "is_finished", &SubmarineModule::IsFinished

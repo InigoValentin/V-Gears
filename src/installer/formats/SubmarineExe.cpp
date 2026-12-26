@@ -68,6 +68,30 @@ namespace SubmarineExe{
         const uint32_t MODELS_OPERAND = 1;
         const uint32_t MAX_MODELS = 8;
         const uint32_t MAX_MODEL_TRIANGLES = 512;
+        /**
+         * The ship: the instructions that read the speed of a gear and the four tables of the controls (their operands
+         * are 3 and 4 bytes after; the controls are indexed from -16, so the tables start 32 bytes before), and the
+         * numbers that the code of the control and the movement have in its instructions: the name, the address of
+         * the instruction, the bytes to the number, its size in bytes and whether it has a sign.
+         */
+        const uint32_t SPEEDS_INSTRUCTION = 0x78e7a8;
+        const uint32_t SPEEDS_OPERAND = 3;
+        const uint32_t RESPONSE_INSTRUCTIONS[4] = {0x78ee18, 0x78ee29, 0x78ee3b, 0x78ee4d};
+        const uint32_t RESPONSE_OPERAND = 4;
+        const uint32_t RESPONSE_ORIGIN = 32;
+        struct Immediate{const char* name; uint32_t address; uint32_t offset; int size; bool sign;};
+        const Immediate IMMEDIATES[] = {
+            {"gear_max", 0x78e782, 3, 1, true}, {"gear_min", 0x78e78f, 3, 1, true},
+            {"depth_step", 0x78e83f, 2, 4, true}, {"depth_limit", 0x78e875, 3, 4, true},
+            {"pitch_step", 0x78e8d9, 2, 1, true}, {"yaw_step", 0x78e90d, 2, 1, true},
+            {"pitch_limit", 0x78e92d, 3, 4, true}, {"yaw_limit", 0x78e94d, 3, 4, true},
+            {"yaw_wrap", 0x78e959, 2, 4, true}, {"control_limit", 0x78eda7, 3, 1, true},
+            {"pitch_recovery", 0x78f4ca, 2, 2, true}, {"world_limit", 0x78f476, 3, 4, true},
+            {"floor_shift", 0x7957c1, 2, 1, false}
+        };
+        /** The surface: the operand of the move that reads the depth limit above the water (2 bytes after). */
+        const uint32_t SURFACE_INSTRUCTION = 0x78f464;
+        const uint32_t SURFACE_OPERAND = 2;
         /** The maps are followed by the parameters of the stage and the table of points, with these distances. */
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
         const uint32_t POINTS_AFTER_MAP = 0x1808;
@@ -159,6 +183,29 @@ namespace SubmarineExe{
             return models;
         }
 
+        int ReadSigned(const ExeImage& exe, const uint32_t address, const int size, const bool sign){
+            uint32_t value = 0;
+            for (int i = 0; i < size; ++ i) value |= static_cast<uint32_t>(ReadByte(exe, address + i)) << (8 * i);
+            if (!sign || size >= 4) return static_cast<int>(value);
+            const uint32_t top = 1u << (8 * size - 1);
+            return (value & top) != 0 ? static_cast<int>(value) - static_cast<int>(top << 1) : static_cast<int>(value);
+        }
+
+        Ship ReadShip(const ExeImage& exe){
+            Ship ship;
+            const uint32_t speeds = ReadDword(exe, SPEEDS_INSTRUCTION + SPEEDS_OPERAND);
+            for (size_t i = 0; i < SPEEDS; ++ i) ship.speeds.push_back(static_cast<int32_t>(ReadDword(exe, speeds + 4 * static_cast<uint32_t>(i))));
+            for (size_t table = 0; table < 4; ++ table){
+                const uint32_t start = ReadDword(exe, RESPONSE_INSTRUCTIONS[table] + RESPONSE_OPERAND) - RESPONSE_ORIGIN;
+                for (size_t i = 0; i < RESPONSES; ++ i) ship.responses[table].push_back(ReadShort(exe, start + 2 * static_cast<uint32_t>(i)));
+            }
+            for (const Immediate& immediate : IMMEDIATES)
+                ship.constants.emplace_back(immediate.name, ReadSigned(exe, immediate.address + immediate.offset, immediate.size, immediate.sign));
+            const uint32_t surface = ReadDword(exe, SURFACE_INSTRUCTION + SURFACE_OPERAND);
+            ship.constants.emplace_back("surface", static_cast<int32_t>(ReadDword(exe, surface)));
+            return ship;
+        }
+
         Mesh ReadMesh(const ExeImage& exe){
             const uint32_t vertices = ReadDword(exe, MESH_VERTICES + MESH_OPERAND);
             const uint32_t triangles = ReadDword(exe, MESH_TRIANGLES + MESH_OPERAND);
@@ -238,6 +285,7 @@ namespace SubmarineExe{
         for (size_t i = 0; i < TYPES; ++ i) tables.types.push_back(ReadEntry(exe, types + 32 * static_cast<uint32_t>(i)));
         tables.mine = ReadMesh(exe);
         tables.models = ReadModels(exe);
+        tables.ship = ReadShip(exe);
         return tables;
     }
 
@@ -290,7 +338,17 @@ namespace SubmarineExe{
             }
             out << " },\n        },\n";
         }
-        out << "    },\n}\n";
+        out << "    },\n    ship = {\n        speeds = {";
+        for (const int speed : tables.ship.speeds) out << " " << speed << ",";
+        out << " },\n        responses = {\n";
+        for (const auto& table : tables.ship.responses){
+            out << "            {";
+            for (const int value : table) out << " " << value << ",";
+            out << " },\n";
+        }
+        out << "        },\n        constants = {\n";
+        for (const auto& constant : tables.ship.constants) out << "            " << constant.first << " = " << constant.second << ",\n";
+        out << "        },\n    },\n}\n";
         return out.str();
     }
 }

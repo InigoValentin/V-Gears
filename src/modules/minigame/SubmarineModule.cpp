@@ -36,8 +36,10 @@ namespace VGears{
         const char* const COLOUR_MATERIAL = "submarine/colour";
         /** Rows of the map in each piece. */
         const size_t PIECE_ROWS = 8;
-        /** Units that a digit of the map is high. */
-        const float DIGIT_HEIGHT = 32.0f;
+        /** Units that a digit of the map is deep (the digit shifted by 6, 0x7957c1) and the bottom of the drawing. */
+        const float DIGIT_DEPTH = 64.0f;
+        const float MAP_BOTTOM = -640.0f;
+        const float LAND_HEIGHT = 64.0f;
         /** Units of a ship for each unit of depth of the points of a stage (a guess). */
         const float DEPTH_UNIT = 16.0f;
         const float NEAR_CLIP = 8.0f;
@@ -60,9 +62,11 @@ namespace VGears{
             pass->setVertexColourTracking(Ogre::TVC_AMBIENT | Ogre::TVC_DIFFUSE);
         }
 
+        /** The colour of the floor of a cell: land is brown, and the sea gets darker with the depth. */
         Ogre::ColourValue DigitColour(const char digit){
-            const float level = static_cast<float>(digit - '0') / 8.0f;
-            return Ogre::ColourValue(0.2f + 0.8f * level, 0.5f, 1.0f - 0.8f * level);
+            if (digit <= '0') return Ogre::ColourValue(0.55f, 0.45f, 0.3f);
+            const float level = static_cast<float>(std::min(digit - '0', 8)) / 8.0f;
+            return Ogre::ColourValue(0.55f - 0.45f * level, 0.8f - 0.5f * level, 0.9f - 0.4f * level);
         }
     }
 
@@ -100,6 +104,24 @@ namespace VGears{
         try{
             CreateMap();
             for (size_t i = 0; i < ships_.size(); ++ i) CreateShip(ships_[i], i);
+            if (ship_ready_){
+                // The player's ship: the first model, at the deepest cell nearest to the middle of the map.
+                int best = -1;
+                float start_x = 0, start_z = 0;
+                for (int row = 0; row < SubmarineShip::CELLS; ++ row)
+                    for (int column = 0; column < SubmarineShip::CELLS; ++ column){
+                        const int floor = Floor(column, row);
+                        const int score = floor * 1000 - (std::abs(column - 32) + std::abs(row - 32));
+                        if (floor >= 4 && score > best){
+                            best = score;
+                            start_x = (static_cast<float>(column) - 32 + 0.5f) * SubmarineModule::CELL;
+                            start_z = (32 - static_cast<float>(row) - 0.5f) * SubmarineModule::CELL;
+                        }
+                    }
+                ship_.Start(start_x, 100, start_z);
+                ship_node_ = CreateShip(Ship{0, {0, 0, 0}}, ships_.size());
+                driving_ = ship_node_ != nullptr;
+            }
         }
         catch (const Ogre::Exception& exception){
             LOG_ERROR("Could not create the submarine scene: " + exception.getDescription());
@@ -154,6 +176,8 @@ namespace VGears{
             scene->destroySceneNode(root_);
             root_ = nullptr;
         }
+        ship_node_ = nullptr;
+        driving_ = false;
     }
 
     void SubmarineModule::CreateMap(){
@@ -167,15 +191,16 @@ namespace VGears{
             for (size_t row = first; row < std::min(first + PIECE_ROWS, rows); ++ row){
                 for (size_t column = 0; column < map_[row].size(); ++ column){
                     const char digit = map_[row][column];
-                    if (digit <= '0' || digit > '8') continue;
+                    if (digit < '0' || digit > '8') continue;
                     // The map is centred; the first row is the north (z up in the maps, 0x78fef2).
                     const float x0 = (static_cast<float>(column) - map_[row].size() / 2.0f) * SubmarineModule::CELL;
                     const float z0 = (static_cast<float>(row) - rows / 2.0f) * SubmarineModule::CELL;
-                    const float height = static_cast<float>(digit - '0') * DIGIT_HEIGHT;
+                    // The top of the column is the floor of the sea: the depth is down, and land is above the water.
+                    const float height = digit == '0' ? LAND_HEIGHT : -static_cast<float>(digit - '0') * DIGIT_DEPTH;
                     const Ogre::ColourValue colour = DigitColour(digit);
                     for (int corner = 0; corner < 8; ++ corner){
                         piece->position(
-                          x0 + ((corner & 1) != 0 ? SubmarineModule::CELL : 0.0f), (corner & 2) != 0 ? height : 0.0f,
+                          x0 + ((corner & 1) != 0 ? SubmarineModule::CELL : 0.0f), (corner & 2) != 0 ? height : MAP_BOTTOM,
                           z0 + ((corner & 4) != 0 ? SubmarineModule::CELL : 0.0f)
                         );
                         piece->colour(colour * ((corner & 2) != 0 ? 1.0f : 0.5f));
@@ -197,8 +222,8 @@ namespace VGears{
         }
     }
 
-    void SubmarineModule::CreateShip(const Ship& ship, const size_t number){
-        if (ship.model < 0 || ship.model >= static_cast<int>(models_.size())) return;
+    Ogre::SceneNode* SubmarineModule::CreateShip(const Ship& ship, const size_t number){
+        if (ship.model < 0 || ship.model >= static_cast<int>(models_.size())) return nullptr;
         const Model& model = models_[ship.model];
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         Ogre::ManualObject* object = scene->createManualObject("SubmarineShip" + std::to_string(number));
@@ -223,7 +248,7 @@ namespace VGears{
           static_cast<float>(ship.position[0]) * SubmarineModule::CELL, -static_cast<float>(ship.position[1]) * DEPTH_UNIT,
           -static_cast<float>(ship.position[2]) * SubmarineModule::CELL
         );
-        node->setScale(Ogre::Vector3(4.0f));
+        return node;
     }
 
     void SubmarineModule::UpdateCamera(){
@@ -234,19 +259,68 @@ namespace VGears{
         );
     }
 
+    int SubmarineModule::Floor(int column, int row) const{
+        if (row < 0 || row >= static_cast<int>(map_.size()) || column < 0 || column >= static_cast<int>(map_[row].size())) return 0;
+        // 0x7957c1: the depth of the floor of a cell is its digit, from 0 (land) to 8.
+        return std::max(0, std::min(16, map_[row][column] - '0'));
+    }
+
+    uint16_t SubmarineModule::ReadButtons(){
+        const InputManager& input = InputManager::getSingleton();
+        const std::pair<const char*, uint16_t> buttons[] = {
+            {"L2", SubmarineShip::L2}, {"R2", SubmarineShip::R2}, {"L1", SubmarineShip::L1}, {"R1", SubmarineShip::R1},
+            {"MENU", SubmarineShip::TRIANGLE}, {"CONFIRM", SubmarineShip::CIRCLE}, {"CANCEL", SubmarineShip::CROSS},
+            {"EXTRA", SubmarineShip::SQUARE}, {"walk_up", SubmarineShip::UP}, {"walk_right", SubmarineShip::RIGHT},
+            {"walk_down", SubmarineShip::DOWN}, {"walk_left", SubmarineShip::LEFT}
+        };
+        uint16_t held = 0;
+        for (const auto& button : buttons) if (input.IsGameEventPressed(button.first)) held |= button.second;
+        return held;
+    }
+
+    void SubmarineModule::UpdateShip(){
+        // ff7.exe has y down and z the other way: x stays, y and z turn around.
+        const std::array<int, 3>& position = ship_.GetPosition();
+        const std::array<int, 3>& angles = ship_.GetAngles();
+        const float turn = static_cast<float>(Ogre::Math::TWO_PI) / 4096.0f;
+        const Ogre::Vector3 eye(position[0] / 4096.0f, -position[1] / 4096.0f, -position[2] / 4096.0f);
+        const Ogre::Quaternion orientation =
+          Ogre::Quaternion(Ogre::Radian(-angles[1] * turn), Ogre::Vector3::UNIT_Y)
+          * Ogre::Quaternion(Ogre::Radian(angles[0] * turn), Ogre::Vector3::UNIT_X)
+          * Ogre::Quaternion(Ogre::Radian(angles[2] * turn), Ogre::Vector3::UNIT_Z);
+        if (ship_node_ != nullptr){
+            ship_node_->setPosition(eye);
+            ship_node_->setOrientation(orientation);
+        }
+        // A camera behind and over the ship (the camera of the game is not known yet).
+        const Ogre::Vector3 ahead = orientation * -Ogre::Vector3::UNIT_Z;
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        camera->setPosition(eye - ahead * 130.0f + Ogre::Vector3(0, 45.0f, 0));
+        camera->setOrientation(orientation * Ogre::Quaternion(Ogre::Radian(-0.2f), Ogre::Vector3::UNIT_X));
+    }
+
     bool SubmarineModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_ || finished_) return true;
         if (EntityManager::getSingleton().IsPaused()) return true;
-        const InputManager& input = InputManager::getSingleton();
         const float time = ::Timer::getSingleton().GetGameFrameTime(event.timeSinceLastFrame);
-        if (input.IsGameEventPressed("CANCEL")){
-            finished_ = true;
+        if (driving_){
+            // The game runs at 30 frames a second.
+            time_ += time;
+            const double step = 1.0 / 30.0;
+            const uint16_t held = ReadButtons() | forced_;
+            const SubmarineShip::Floor floor = [this](int column, int row){return Floor(column, row);};
+            while (time_ >= step){
+                time_ -= step;
+                ship_.Step(held, floor);
+            }
+            UpdateShip();
             return true;
         }
+        const InputManager& input = InputManager::getSingleton();
         if (input.IsGameEventPressed("walk_left")) yaw_ += CAMERA_TURN * time;
         if (input.IsGameEventPressed("walk_right")) yaw_ -= CAMERA_TURN * time;
         const Ogre::Vector3 ahead = Ogre::Quaternion(Ogre::Radian(yaw_), Ogre::Vector3::UNIT_Y) * -Ogre::Vector3::UNIT_Z;
-        float speed = CAMERA_SPEED;
+        const float speed = CAMERA_SPEED;
         if (input.IsGameEventPressed("walk_up")) position_ += ahead * speed * time;
         if (input.IsGameEventPressed("walk_down")) position_ -= ahead * speed * time;
         if (input.IsGameEventPressed("R2")) pitch_ = std::min(pitch_ + CAMERA_TURN * time, 1.5f);

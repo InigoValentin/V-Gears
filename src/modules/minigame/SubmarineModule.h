@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <Ogre.h>
+#include "modules/minigame/SubmarineShip.h"
 
 namespace VGears{
 
@@ -63,6 +64,23 @@ namespace VGears{
              */
             void AddShip(const int model, const std::array<int, 3>& position){ships_.push_back({model, position});}
 
+            /** Gives the player's ship what the installer read; without it, the scene is only shown. */
+            bool SetShip(const SubmarineShip::Settings& settings){
+                ship_ready_ = ship_.SetUp(settings);
+                return ship_ready_;
+            }
+
+            /** Leaves the minigame. */
+            void Finish(){finished_ = true;}
+
+            /** Buttons that are held besides the ones of the player (for the tests of the scripts). */
+            void SetHeld(const uint16_t buttons){forced_ = buttons;}
+
+            /** The ship: gear, speed, depth in units and the angles; 0 without a ship. */
+            int GetGear() const{return ship_ready_ ? ship_.GetGear() : 0;}
+            int GetSpeed() const{return ship_ready_ ? ship_.GetSpeed() : 0;}
+            int GetDepth() const{return ship_ready_ ? ship_.GetPosition()[1] >> 12 : 0;}
+
             /**
              * Shows the scene.
              *
@@ -92,9 +110,12 @@ namespace VGears{
             };
 
             void CreateMap();
-            void CreateShip(const Ship& ship, const size_t number);
+            Ogre::SceneNode* CreateShip(const Ship& ship, const size_t number);
             void DestroyScene();
             void UpdateCamera();
+            void UpdateShip();
+            int Floor(int column, int row) const;
+            static uint16_t ReadButtons();
 
             std::vector<Model> models_;
             std::vector<std::string> map_;
@@ -109,6 +130,12 @@ namespace VGears{
             Ogre::Vector3 camera_position_;
             Ogre::Quaternion camera_orientation_;
             Ogre::Radian camera_fov_;
+            SubmarineShip ship_;
+            bool ship_ready_ = false;
+            bool driving_ = false;
+            uint16_t forced_ = 0;
+            double time_ = 0;
+            Ogre::SceneNode* ship_node_ = nullptr;
             float far_clip_ = 0;
             float near_clip_ = 0;
     };
