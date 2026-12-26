@@ -557,7 +557,11 @@ collides with several solid NPCs that stop around it (`WalkmeshMovement::CheckSo
 
 ## Field: Vincent disappears from the PHS
 
-In a playthrough (2026-12-16), after the Wutai part where Yuffie steals the materia, Vincent was not available in the PHS at the Gold Saucer, although he had been in the party in Wutai. The scene of the theft (yufy1, script_6 of YUFI) hides the characters that are available but not in the party, and shows them again afterwards; it is correct for a character in the party, and nothing in the Gold Saucer fields hides him. Every change of the PHS flags (`set_character_enable`, `set_party_lock`) is now written in the log as `PHS: character N hidden in field "..."`: when it happens again, look for those lines to see which field does it.
+In a playthrough (2026-12-16), after the Wutai part where Yuffie steals the materia, Vincent was not available in the PHS at the Gold Saucer, although he had been in the party in Wutai. The scene of the theft (yufy1, script_6 of YUFI) hides the characters that are available but not in the party, and shows them again afterwards; it is correct for a character in the party, and nothing in the Gold Saucer fields hides him. A possible cause was found later, and fixed: loading a game read the saved entries 9 and 10 (young Cloud and Sephiroth, which share the slots of Cait Sith and Vincent) over the entries of those two, so they came back disabled with the data of the guests. Confirm that Vincent is no longer lost after loading a game. Every change of the PHS flags (`set_character_enable`, `set_party_lock`) is now written in the log as `PHS: character N hidden in field "..."`: when it happens again, look for those lines to see which field does it.
+
+## Battle: status immunities of the enemies
+
+The installer reads the status mask of each enemy (the 32 bits at offset 0xB0 of its data) as "a set bit is a status that can hit the enemy, a clear bit is an immunity". This was decided from the data (the bosses have few bits set, the enemies with a mask of all ones have no immunities, and all the enemies that are immune to the Manipulate status are not manipulable by their data), not from the loader of ff7.exe, which was not found: the check of the status context there is `statuses & ~mask`. Check it in the game with some bosses and common enemies (Sleep, Poison, Death, Confuse on them). The status-immune rates are all 100%.
 
 ## Field: Gold Saucer arena battles
 

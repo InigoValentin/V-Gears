@@ -13,6 +13,9 @@ Changes since 1.2.0. Most of the work went into the battles (timing, messages, e
 - A spell or an enemy attack with a recorded effect (Fire, Fire2, Ice, Bolt and a few more) plays its effect when it misses and shows Miss, and not only when it hits.
 - The spells that the script of a character chooses hit all the targets they aim at without All materia and cost no MP, and the combatants that their scripts make immune to physical or magical damage take none, so the character that fights by itself in the flashbacks casts its spells and can't be hurt.
 - The text of the messages of the materia that gains a level, in the screen of the results, can't be left over the icon and the stars.
+- A party member with Frog is shown with the frog model until the status ends or they are revived, and a combatant with Small is shown at half size.
+- The status immunities of the enemies are read from the clear bits of their status mask (a set bit is a status that can hit them), as the data shows: Zemzelett and the other enemies can be manipulated, the bosses are immune to the harmful statuses, and the enemies with no immunities have none. The battle data has to be installed again.
+- The attacks of a manipulated enemy are no longer kept from the covered enemies by the short range rule, so Manipulate doesn't answer "Can't reach".
 
 ### World map
 - Walking, the land vehicles, the flying machines and the Midgar Zolom move at the speeds of the original, which are lower than the ones used before.
@@ -30,6 +33,12 @@ Changes since 1.2.0. Most of the work went into the battles (timing, messages, e
 - The models that go over a movie with its own camera keep the last pose of their animation while it plays, and the offsets of the models that the scripts read from the variables are signed, so the character is seen over the movie of the mine cart.
 - The frames of an animation with values that are not numbers or are far too big are replaced by the previous valid frame, so the Cait Sith model is not drawn only some of the time. The field models have to be installed again.
 - The view offset set by field scripts moves the followed point, so the view can't leave the picture and show a black bar.
+- The speed of the walks that the scripts order doesn't depend on the scale of the field, as in the original, so the party no longer takes eight times longer to walk in the scenes of some fields. The field data has to be installed again.
+- The name of a party member in a text is read from the position that the texts write, from 0 to 2, so it is no longer shown as UNKNOWN_PARTY_POS_0 and the second and third names of the texts are the right ones.
+- When a game is loaded, the saved entries of the flashback characters are no longer read over the data of the characters that share their slots, so Cait Sith and Vincent stay in the PHS after loading.
+
+### Menus
+- The equipped counter of the shops only counts the characters of the PHS, and not the ones that have not joined or the guests of the flashbacks.
 
 ### Minigames
 - The cloud over each chocobo in the chocobo race shows the number of that chocobo, the one of the board of bets, and goes with it as the order changes.

@@ -35,7 +35,7 @@ The default bindings are in `user/config.cfg` of the installation directory, in 
 |M|MENU|Open the main menu|
 |Backspace|EXTRA|Extra action in some menus|
 |P|START|Start|
-|V|SELECT|Select|
+|V|SELECT|Show or hide the help of the fields (red arrows over the exits, green ones over the ladders and a hand over the character), hidden when the game starts|
 |Page Up / Page Down|L1 / R1|Switch tab or character in menus, turn the camera of the world map|
 |Home / End|L2 / R2|Change the view of the world map (high or low)|
 |Z|run|Run in the field|
