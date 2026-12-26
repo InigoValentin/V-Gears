@@ -467,6 +467,18 @@ frames and its way to turn were swapped). None of this has been tried in the gam
 Only the motorbike chase (0) has a first version (`src/modules/minigame`), the others are skipped: chocobo race (1),
 snowboard (2 and 6, in progress), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
 
+### Submarine
+
+Only its data is installed (`installer/formats/SubmarineExe`, `installer/extractors/SubmarineInstaller`, to
+`game/minigame/submarine/`), the minigame itself (MINIGAME 4, called by `subin_1b` and `games_2`) is not started by the
+engine yet. Installed: the textures of `sub.lgp` (the panels, gauges and font of the HUD, as PNG), and from ff7.exe the
+six stages (two maps of 64 by 64 digits, the table of 128 points that the enemies go through, linked by the number of
+the next one, and 512 numbers of parameters), the table of types and the mesh of the mines (an octahedron). The code is
+at 0x768000 to 0x798000 (init 0x7731e0, exit 0x773c9d, frame 0x774122); only that version is known. Not found yet: the
+models of the player's submarine and of the enemies (`sub.lgp` has none), what the types, the parameters and the
+second map are, and the rules. The mines, the enemies and the sea are drawn with the helpers of the PlayStation library
+(0x660acd, 0x6612a9, 0x67c95f).
+
 ### Motorbike chase
 
 Taken from ff7.exe (highway code at 0x64ff90 to 0x660000) and the data of the game: the story or arcade mode

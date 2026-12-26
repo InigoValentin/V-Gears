@@ -8,5 +8,6 @@ vgears_tests(
     HighwayData.cpp
     HighwayExe.cpp
     Lzs.cpp
+    SubmarineExe.cpp
     TmdFile.cpp
 )

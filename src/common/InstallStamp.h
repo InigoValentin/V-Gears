@@ -192,8 +192,10 @@ namespace VGears{
          * - 89: The status immunities of the enemies are the clear bits of their status mask, not the set ones, so the
          *   common enemies are no longer immune to nearly everything and the bosses are immune to the harmful statuses
          *   (Zemzelett could not be manipulated).
+         * - 90: The submarine minigame has its data: the textures of the panels, the maps, the points and the types of its
+         *   stages and the mesh of the mines, in game/minigame/submarine.
          */
-        const int DATA_VERSION = 89;
+        const int DATA_VERSION = 90;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

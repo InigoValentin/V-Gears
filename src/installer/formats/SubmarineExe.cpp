@@ -1,0 +1,236 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#include <sstream>
+#include <stdexcept>
+#include "installer/formats/SubmarineExe.h"
+
+namespace SubmarineExe{
+
+    namespace{
+
+        /** The code of the minigame, and the FNV-1a hash it has in the version the addresses are for. */
+        const uint32_t CODE_START = 0x768000;
+        const uint32_t CODE_END = 0x798000;
+        const uint32_t CODE_HASH = 0x6636b855;
+
+        /**
+         * 0x7752e1 sets up a stage: a jump table, at the address of this operand, has the start of the code of each
+         * stage, which pushes the second map of the stage (a push, so its operand is one byte after).
+         */
+        const uint32_t SETUP_TABLE = 0x7754bc;
+        const uint32_t SETUP_MAP_OPERAND = 1;
+        /**
+         * 0x7846b3 copies the points of a stage: its jump table has the start of the code of each stage, whose first
+         * instruction sets a pointer to the table of points (its operand is 3 bytes after), and the instruction that
+         * adds the address of the table of types to the number of the type, whose operand is 2 bytes after.
+         */
+        const uint32_t POINTS_TABLE = 0x784a1a;
+        const uint32_t POINTS_OPERAND = 3;
+        const uint32_t TYPES_INSTRUCTION = 0x784733;
+        const uint32_t TYPES_OPERAND = 2;
+        /**
+         * The first map of each stage is loaded by a move to the register esi (its operand is one byte after), in the
+         * code of 0x77571d, in the order of the stages.
+         */
+        const uint32_t FIRST_MAPS[STAGES] = {0x776f58, 0x779610, 0x77bcc8, 0x77d83a, 0x77ecf8, 0x7805fa};
+        const uint32_t FIRST_MAP_OPERAND = 1;
+        /**
+         * The mesh of the mines, which 0x7907ce gives to its objects: the instructions that set the addresses of the
+         * vertices and the triangles (operands 3 bytes after), the one that reads the extra word of a triangle (3 bytes
+         * after) and the one that compares the number of triangles (an 8 bit operand, 6 bytes after).
+         */
+        const uint32_t MESH_VERTICES = 0x790812;
+        const uint32_t MESH_TRIANGLES = 0x79081c;
+        const uint32_t MESH_EXTRA = 0x7909a7;
+        const uint32_t MESH_COUNT = 0x790960;
+        const uint32_t MESH_OPERAND = 3;
+        const uint32_t MESH_COUNT_OPERAND = 6;
+        /** The maps are followed by the parameters of the stage and the table of points, with these distances. */
+        const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
+        const uint32_t POINTS_AFTER_MAP = 0x1808;
+        const uint32_t MAX_TRIANGLES = 64;
+
+        const ExeImage::Section* Find(const ExeImage& exe, const uint32_t address, const uint32_t size){
+            for (const ExeImage::Section& section : exe.GetSections()){
+                if (address < section.address) continue;
+                if (address - section.address + static_cast<size_t>(size) <= section.data.size()) return &section;
+            }
+            return nullptr;
+        }
+
+        uint8_t ReadByte(const ExeImage& exe, const uint32_t address){
+            const ExeImage::Section* section = Find(exe, address, 1);
+            if (section == nullptr) throw std::runtime_error("ff7.exe doesn't have the tables of the submarine minigame");
+            return section->data[address - section->address];
+        }
+
+        uint32_t ReadDword(const ExeImage& exe, const uint32_t address){
+            uint32_t value = 0;
+            for (uint32_t i = 0; i < 4; ++ i) value |= static_cast<uint32_t>(ReadByte(exe, address + i)) << (8 * i);
+            return value;
+        }
+
+        int16_t ReadShort(const ExeImage& exe, const uint32_t address){
+            return static_cast<int16_t>(ReadByte(exe, address) | (ReadByte(exe, address + 1) << 8));
+        }
+
+        /** Reads a map: the rows of digits that end in a zero byte. */
+        std::vector<std::string> ReadMap(const ExeImage& exe, const uint32_t address){
+            std::vector<std::string> rows;
+            for (size_t row = 0; row < MAP_SIDE; ++ row){
+                std::string text;
+                for (size_t column = 0; column < MAP_SIDE; ++ column){
+                    const uint8_t cell = ReadByte(exe, address + static_cast<uint32_t>(row * MAP_SIDE + column));
+                    if (cell < '0' || cell > '8') throw std::runtime_error("ff7.exe doesn't have the maps of the submarine minigame");
+                    text += static_cast<char>(cell);
+                }
+                rows.push_back(text);
+            }
+            if (ReadByte(exe, address + static_cast<uint32_t>(MAP_SIDE * MAP_SIDE)) != 0)
+                throw std::runtime_error("ff7.exe doesn't have the maps of the submarine minigame");
+            return rows;
+        }
+
+        Entry ReadEntry(const ExeImage& exe, const uint32_t address){
+            Entry entry{};
+            for (size_t i = 0; i < ENTRY_NUMBERS; ++ i) entry[i] = static_cast<int32_t>(ReadDword(exe, address + 4 * i));
+            return entry;
+        }
+
+        bool AllZero(const Entry& entry){
+            for (const int32_t value : entry) if (value != 0) return false;
+            return true;
+        }
+
+        Mesh ReadMesh(const ExeImage& exe){
+            const uint32_t vertices = ReadDword(exe, MESH_VERTICES + MESH_OPERAND);
+            const uint32_t triangles = ReadDword(exe, MESH_TRIANGLES + MESH_OPERAND);
+            const uint32_t extra = ReadDword(exe, MESH_EXTRA + MESH_OPERAND);
+            const uint32_t count = ReadByte(exe, MESH_COUNT + MESH_COUNT_OPERAND);
+            if (count == 0 || count > MAX_TRIANGLES) throw std::runtime_error("ff7.exe doesn't have the mine of the submarine minigame");
+            Mesh mesh;
+            int highest = -1;
+            for (uint32_t i = 0; i < count; ++ i){
+                std::array<int, 3> triangle{};
+                for (uint32_t j = 0; j < 3; ++ j){
+                    triangle[j] = ReadByte(exe, triangles + 4 * i + j);
+                    if (triangle[j] > highest) highest = triangle[j];
+                }
+                mesh.triangles.push_back(triangle);
+                std::array<int, 4> colour{};
+                for (uint32_t j = 0; j < 4; ++ j) colour[j] = ReadByte(exe, extra + 4 * i + j);
+                mesh.extra.push_back(colour);
+            }
+            // A vertex is three numbers of 16 bits and one of padding.
+            for (int i = 0; i <= highest; ++ i){
+                const uint32_t address = vertices + 8 * static_cast<uint32_t>(i);
+                mesh.vertices.push_back({ReadShort(exe, address), ReadShort(exe, address + 2), ReadShort(exe, address + 4)});
+            }
+            return mesh;
+        }
+
+        template<typename Rows> void WriteRows(std::ostream& out, const char* name, const Rows& rows, const char* indent){
+            out << indent << name << " = {\n";
+            for (const std::string& row : rows) out << indent << "    \"" << row << "\",\n";
+            out << indent << "},\n";
+        }
+
+        void WriteEntry(std::ostream& out, const Entry& entry){
+            out << "{";
+            for (size_t i = 0; i < entry.size(); ++ i) out << (i > 0 ? ", " : "") << entry[i];
+            out << "}";
+        }
+    }
+
+    bool IsKnownVersion(const ExeImage& exe){
+        const ExeImage::Section* section = Find(exe, CODE_START, CODE_END - CODE_START);
+        if (section == nullptr) return false;
+        uint32_t hash = 0x811c9dc5;
+        for (uint32_t address = CODE_START; address < CODE_END; ++ address)
+            hash = (hash ^ section->data[address - section->address]) * 0x01000193;
+        return hash == CODE_HASH;
+    }
+
+    Tables Read(const ExeImage& exe){
+        if (!IsKnownVersion(exe))
+            throw std::runtime_error("The code of the submarine minigame in ff7.exe is not of a known version");
+        return ReadTables(exe);
+    }
+
+    Tables ReadTables(const ExeImage& exe){
+        Tables tables;
+        for (size_t stage_number = 0; stage_number < STAGES; ++ stage_number){
+            Stage stage;
+            const uint32_t second_start = ReadDword(exe, SETUP_TABLE + 4 * static_cast<uint32_t>(stage_number));
+            const uint32_t map_b = ReadDword(exe, second_start + SETUP_MAP_OPERAND);
+            const uint32_t points_start = ReadDword(exe, POINTS_TABLE + 4 * static_cast<uint32_t>(stage_number));
+            const uint32_t points = ReadDword(exe, points_start + POINTS_OPERAND);
+            // The tables of a stage follow its second map.
+            if (points != map_b + POINTS_AFTER_MAP)
+                throw std::runtime_error("ff7.exe doesn't have the tables of the stages of the submarine minigame");
+            stage.map_b = ReadMap(exe, map_b);
+            stage.map_a = ReadMap(exe, ReadDword(exe, FIRST_MAPS[stage_number] + FIRST_MAP_OPERAND));
+            for (size_t i = 0; i < POINTS; ++ i) stage.points.push_back(ReadEntry(exe, points + 32 * static_cast<uint32_t>(i)));
+            while (!stage.points.empty() && AllZero(stage.points.back())) stage.points.pop_back();
+            const uint32_t parameters = map_b + PARAMETERS_AFTER_MAP;
+            for (size_t i = 0; i < PARAMETER_NUMBERS; ++ i)
+                stage.parameters[i] = static_cast<int32_t>(ReadDword(exe, parameters + 4 * static_cast<uint32_t>(i)));
+            tables.stages.push_back(stage);
+        }
+        const uint32_t types = ReadDword(exe, TYPES_INSTRUCTION + TYPES_OPERAND);
+        for (size_t i = 0; i < TYPES; ++ i) tables.types.push_back(ReadEntry(exe, types + 32 * static_cast<uint32_t>(i)));
+        tables.mine = ReadMesh(exe);
+        return tables;
+    }
+
+    std::string ToLua(const Tables& tables){
+        std::ostringstream out;
+        out << "-- The tables of the submarine minigame, from ff7.exe. Stages, points and types are numbered from 0.\n"
+          "-- The maps are lists of rows of digits, 0 to 8. A point is: x, y, z (cells), 0, 128, speed, next point, 0.\n"
+          "-- The meaning of the types and the parameters is not known yet.\n"
+          "SubmarineData = {\n    stages = {\n";
+        for (const Stage& stage : tables.stages){
+            out << "        {\n";
+            WriteRows(out, "map_a", stage.map_a, "            ");
+            WriteRows(out, "map_b", stage.map_b, "            ");
+            out << "            points = {\n";
+            for (const Entry& point : stage.points){
+                out << "                ";
+                WriteEntry(out, point);
+                out << ",\n";
+            }
+            out << "            },\n            parameters = {";
+            for (size_t i = 0; i < stage.parameters.size(); ++ i)
+                out << (i % 16 == 0 ? "\n                " : " ") << stage.parameters[i] << ",";
+            out << "\n            },\n        },\n";
+        }
+        out << "    },\n    types = {\n";
+        for (const Entry& type : tables.types){
+            out << "        ";
+            WriteEntry(out, type);
+            out << ",\n";
+        }
+        out << "    },\n    mine = {\n        vertices = {";
+        for (const auto& vertex : tables.mine.vertices) out << " {" << vertex[0] << ", " << vertex[1] << ", " << vertex[2] << "},";
+        out << " },\n        triangles = {";
+        for (const auto& triangle : tables.mine.triangles) out << " {" << triangle[0] << ", " << triangle[1] << ", " << triangle[2] << "},";
+        out << " },\n        extra = {";
+        for (const auto& colour : tables.mine.extra)
+            out << " {" << colour[0] << ", " << colour[1] << ", " << colour[2] << ", " << colour[3] << "},";
+        out << " },\n    },\n}\n";
+        return out.str();
+    }
+}

@@ -19,6 +19,7 @@ vgears_sources(
     ChocoboTrack.cpp
     SnowboardExe.cpp
     SnowboardModels.cpp
+    SubmarineExe.cpp
     TexFile.cpp
     TmdFile.cpp
 )

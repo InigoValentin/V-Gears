@@ -1,0 +1,101 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+#include "installer/effects/ExeImage.h"
+
+/**
+ * What the submarine minigame takes from ff7.exe.
+ *
+ * The minigame (MINIGAME 4) has six stages. Each one has two maps of 64 by 64 cells, a table of 128 entries
+ * of 32 bytes (the points that the enemies go through) and a table of parameters, and all of them share a table
+ * of types. The mines are small meshes in the executable. The meaning of most numbers is not known yet, so they
+ * are kept as they are.
+ */
+namespace SubmarineExe{
+
+    /** Cells on each side of a map, stages, entries of the table of points and of the table of types. */
+    const size_t MAP_SIDE = 64;
+    const size_t STAGES = 6;
+    const size_t POINTS = 128;
+    const size_t TYPES = 128;
+    /** Numbers in an entry of the points or the types, and in the parameters of a stage. */
+    const size_t ENTRY_NUMBERS = 8;
+    const size_t PARAMETER_NUMBERS = 512;
+
+    /**
+     * An entry of the table of points. The first three numbers are a position in cells, the sixth looks like a
+     * speed (24576, 20480 in the first stage) and the seventh is the number of the next entry, so the points make
+     * rings. The rest are 0 or 128.
+     */
+    typedef std::array<int32_t, ENTRY_NUMBERS> Entry;
+
+    struct Stage{
+        /** The two maps, with MAP_SIDE rows of MAP_SIDE digits (0 to 8). */
+        std::vector<std::string> map_a;
+        std::vector<std::string> map_b;
+        /** The table of points, up to its last entry that is not all zeros. */
+        std::vector<Entry> points;
+        /** The parameters of the stage. */
+        std::array<int32_t, PARAMETER_NUMBERS> parameters{};
+    };
+
+    /** The mesh of the mines: an octahedron, with four numbers for each triangle that are not understood yet. */
+    struct Mesh{
+        std::vector<std::array<int, 3>> vertices;
+        std::vector<std::array<int, 3>> triangles;
+        /**
+         * The four bytes of a word for each triangle: 255, 0 or 128, 128 in the first two, which look like texture
+         * coordinates.
+         */
+        std::vector<std::array<int, 4>> extra;
+    };
+
+    struct Tables{
+        std::vector<Stage> stages;
+        std::vector<Entry> types;
+        Mesh mine;
+    };
+
+    /**
+     * Whether the code of the minigame is the one the places of the tables are for.
+     */
+    bool IsKnownVersion(const ExeImage& exe);
+
+    /**
+     * Reads the tables, without checking the version.
+     *
+     * @throws std::runtime_error If the executable doesn't have them.
+     */
+    Tables ReadTables(const ExeImage& exe);
+
+    /**
+     * Reads the tables of a known version.
+     *
+     * @throws std::runtime_error If the version is not known or the executable doesn't have the tables.
+     */
+    Tables Read(const ExeImage& exe);
+
+    /**
+     * Writes the tables as a Lua script that sets SubmarineData. Stages, points and types are numbered from 0, as
+     * ff7.exe numbers them, and the maps are lists of rows.
+     */
+    std::string ToLua(const Tables& tables);
+}

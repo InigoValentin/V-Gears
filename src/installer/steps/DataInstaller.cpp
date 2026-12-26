@@ -23,6 +23,7 @@
 #include "installer/extractors/ChocoboModelInstaller.h"
 #include "installer/extractors/ChocoboRaceInstaller.h"
 #include "installer/extractors/SnowboardInstaller.h"
+#include "installer/extractors/SubmarineInstaller.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
 #include "formats/model/AFileManager.h"
@@ -515,6 +516,7 @@ void DataInstaller::FieldModelStep(){
     if (NextSubstep()){
         ConvertMinigameModels();
         ConvertSnowboard();
+        ConvertSubmarine();
         ConvertChocoboRace();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
@@ -597,6 +599,26 @@ void DataInstaller::ConvertSnowboard(){
     Say("Converting the snowboard minigame...");
     WorldArchive archive(*archive_path);
     SnowboardInstaller(data_dir_).Install(archive, exe, riders, objects.get());
+}
+
+void DataInstaller::ConvertSubmarine(){
+    const auto archive_path = disk_image_.filePath("data/minigame/sub.lgp");
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (!archive_path || !exe_path){
+        Say("data/minigame/sub.lgp or ff7.exe not found: the submarine minigame will be skipped in the game.");
+        return;
+    }
+    SubmarineExe::Tables exe;
+    try{
+        exe = SubmarineExe::Read(ExeImage(*exe_path));
+    }
+    catch (const std::exception& ex){
+        Say(std::string("WARNING: ") + ex.what() + ": the submarine minigame will be skipped in the game.");
+        return;
+    }
+    Say("Converting the submarine minigame...");
+    WorldArchive archive(*archive_path);
+    SubmarineInstaller(data_dir_).Install(archive, exe);
 }
 
 void DataInstaller::ConvertChocoboRace(){
