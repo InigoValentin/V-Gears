@@ -7048,7 +7048,10 @@ UiContainer.BattleUi = {
 
     --- Checks if the cover of the enemies stops an attack: a short range one, without Long Range.
     is_blocked_by_cover = function(self, attack, side, index, target_group, target)
-        return target_group == Battle.TargetGroup.ENEMIES and attack.target ~= nil and attack.target.short_range == 1
+        -- Only the party is kept from the covered enemies: a manipulated enemy (an actor of the enemies that aims at the
+        -- other enemies) uses its attacks on any of them.
+        return side == Battle.TargetGroup.PARTY and target_group == Battle.TargetGroup.ENEMIES
+          and attack.target ~= nil and attack.target.short_range == 1
           and not self:has_long_range(side, index) and self:is_covered(target)
     end,
 

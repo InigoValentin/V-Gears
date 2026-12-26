@@ -166,13 +166,16 @@ namespace{
     /**
      * Adds the status immunities of an enemy.
      *
-     * They are a bitmask: the bit position is the status ID, as in the original game (0 death,
-     * 1 near death, 2 sleep, 3 poison, 4 sadness, 5 fury, 6 confusion, 7 silence...).
+     * The field is a bitmask with the status ID as the bit position (0 death, 1 near death, 2 sleep, 3 poison,
+     * 4 sadness, 5 fury, 6 confusion, 7 silence...), and a bit that is SET means that the status can hit the
+     * enemy. The statuses of the clear bits are the immunities. Common enemies have almost all the bits set (the
+     * ones with 0xFFFFFFFF are not immune to anything), and bosses have only a few of them (the clear bits of
+     * Hojo or the Weapons include Death, Sleep, Poison and Manipulate). Zemzelett, which can be manipulated, has
+     * the bit of Manipulate set.
      */
     void AddImmunities(const BattleSceneData::EnemyData& data, Enemy& enemy){
-        if (data.immunities == 0xFFFFFFFF) return;
         for (int bit = 0; bit < 32; bit ++){
-            if ((data.immunities & (1u << bit)) == 0) continue;
+            if ((data.immunities & (1u << bit)) != 0) continue;
             Enemy::Immunity immunity;
             immunity.status = bit;
             immunity.rate = 1.0f;

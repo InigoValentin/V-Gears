@@ -189,8 +189,11 @@ namespace VGears{
          * - 88: The speed of the scripted walks (MSPED) does not depend on the scale of the field: the exe multiplies it by the
          *   scale, as it divides the positions by it, so fields with a scale other than 512 had the party walking 8 times too
          *   slow in the cutscenes.
+         * - 89: The status immunities of the enemies are the clear bits of their status mask, not the set ones, so the
+         *   common enemies are no longer immune to nearly everything and the bosses are immune to the harmful statuses
+         *   (Zemzelett could not be manipulated).
          */
-        const int DATA_VERSION = 88;
+        const int DATA_VERSION = 89;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

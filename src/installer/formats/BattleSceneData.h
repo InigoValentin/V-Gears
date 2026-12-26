@@ -355,9 +355,8 @@ struct BattleSceneData{
         u32 money;
 
         /**
-         * Status immunities.
-         *
-         * @todo: a bit set is an immunity?
+         * Status mask, with the status ID as the bit position. A bit that is set means that the status can hit the
+         * enemy, and the clear bits are the immunities.
          */
         u32 immunities;
 
