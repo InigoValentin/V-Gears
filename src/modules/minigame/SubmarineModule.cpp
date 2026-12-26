@@ -38,10 +38,9 @@ namespace VGears{
         const size_t PIECE_ROWS = 8;
         /** Units that a digit of the map is deep (the digit shifted by 6, 0x7957c1) and the bottom of the drawing. */
         const float DIGIT_DEPTH = 64.0f;
-        const float MAP_BOTTOM = -640.0f;
-        const float LAND_HEIGHT = 64.0f;
+        const float MAP_BOTTOM = -1200.0f;
         /** Units of a ship for each unit of depth of the points of a stage (a guess). */
-        const float DEPTH_UNIT = 16.0f;
+        const float DEPTH_UNIT = 64.0f;
         const float NEAR_CLIP = 8.0f;
         const float FAR_CLIP = 30000.0f;
         const float CAMERA_SPEED = 600.0f;
@@ -104,22 +103,12 @@ namespace VGears{
         try{
             CreateMap();
             for (size_t i = 0; i < ships_.size(); ++ i) CreateShip(ships_[i], i);
+            for (size_t i = 0; i < enemies_.Get().size(); ++ i)
+                enemy_nodes_.push_back(CreateShip(Ship{enemies_.Get()[i].model, {0, 0, 0}}, ships_.size() + 1 + i));
             if (ship_ready_){
-                // The player's ship: the first model, at the deepest cell nearest to the middle of the map.
-                int best = -1;
-                float start_x = 0, start_z = 0;
-                for (int row = 0; row < SubmarineShip::CELLS; ++ row)
-                    for (int column = 0; column < SubmarineShip::CELLS; ++ column){
-                        const int floor = Floor(column, row);
-                        const int score = floor * 1000 - (std::abs(column - 32) + std::abs(row - 32));
-                        if (floor >= 4 && score > best){
-                            best = score;
-                            start_x = (static_cast<float>(column) - 32 + 0.5f) * SubmarineModule::CELL;
-                            start_z = (32 - static_cast<float>(row) - 0.5f) * SubmarineModule::CELL;
-                        }
-                    }
-                ship_.Start(start_x, 100, start_z);
-                ship_node_ = CreateShip(Ship{0, {0, 0, 0}}, ships_.size());
+                // The player's ship starts where the exe says, and is drawn with the model of its record.
+                ship_.StartAtRecord();
+                ship_node_ = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size());
                 driving_ = ship_node_ != nullptr;
             }
         }
@@ -177,6 +166,7 @@ namespace VGears{
             root_ = nullptr;
         }
         ship_node_ = nullptr;
+        enemy_nodes_.clear();
         driving_ = false;
     }
 
@@ -195,8 +185,8 @@ namespace VGears{
                     // The map is centred; the first row is the north (z up in the maps, 0x78fef2).
                     const float x0 = (static_cast<float>(column) - map_[row].size() / 2.0f) * SubmarineModule::CELL;
                     const float z0 = (static_cast<float>(row) - rows / 2.0f) * SubmarineModule::CELL;
-                    // The top of the column is the floor of the sea: the depth is down, and land is above the water.
-                    const float height = digit == '0' ? LAND_HEIGHT : -static_cast<float>(digit - '0') * DIGIT_DEPTH;
+                    // The top of the column is the floor of the sea: the depth is down.
+                    const float height = -static_cast<float>(Floor(static_cast<int>(column), static_cast<int>(row))) * DIGIT_DEPTH;
                     const Ogre::ColourValue colour = DigitColour(digit);
                     for (int corner = 0; corner < 8; ++ corner){
                         piece->position(
@@ -243,7 +233,7 @@ namespace VGears{
         object->end();
         Ogre::SceneNode* node = root_->createChildSceneNode();
         node->attachObject(object);
-        // A model has points of about 40 units; the points of a stage are cells, and the depth is a guess.
+        // A model has points of about 40 units; the points of a stage are cells of 64 units, in the three directions.
         node->setPosition(
           static_cast<float>(ship.position[0]) * SubmarineModule::CELL, -static_cast<float>(ship.position[1]) * DEPTH_UNIT,
           -static_cast<float>(ship.position[2]) * SubmarineModule::CELL
@@ -261,8 +251,8 @@ namespace VGears{
 
     int SubmarineModule::Floor(int column, int row) const{
         if (row < 0 || row >= static_cast<int>(map_.size()) || column < 0 || column >= static_cast<int>(map_[row].size())) return 0;
-        // 0x7957c1: the depth of the floor of a cell is its digit, from 0 (land) to 8.
-        return std::max(0, std::min(16, map_[row][column] - '0'));
+        // 0x795770: the depth of the floor of a cell is its digit plus a number of the exe, in cells of 64 units.
+        return std::max(0, std::min(16, map_[row][column] - '0' + ship_.Constant("floor_offset")));
     }
 
     uint16_t SubmarineModule::ReadButtons(){
@@ -299,6 +289,19 @@ namespace VGears{
         camera->setOrientation(orientation * Ogre::Quaternion(Ogre::Radian(-0.2f), Ogre::Vector3::UNIT_X));
     }
 
+    void SubmarineModule::UpdateEnemies(){
+        const float turn = static_cast<float>(Ogre::Math::TWO_PI) / 4096.0f;
+        for (size_t i = 0; i < enemy_nodes_.size() && i < enemies_.Get().size(); ++ i){
+            if (enemy_nodes_[i] == nullptr) continue;
+            const SubmarineEnemies::Enemy& enemy = enemies_.Get()[i];
+            enemy_nodes_[i]->setPosition(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
+            enemy_nodes_[i]->setOrientation(
+              Ogre::Quaternion(Ogre::Radian(-enemy.yaw * turn), Ogre::Vector3::UNIT_Y)
+              * Ogre::Quaternion(Ogre::Radian(enemy.pitch * turn), Ogre::Vector3::UNIT_X)
+            );
+        }
+    }
+
     bool SubmarineModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_ || finished_) return true;
         if (EntityManager::getSingleton().IsPaused()) return true;
@@ -312,8 +315,10 @@ namespace VGears{
             while (time_ >= step){
                 time_ -= step;
                 ship_.Step(held, floor);
+                enemies_.Step();
             }
             UpdateShip();
+            UpdateEnemies();
             return true;
         }
         const InputManager& input = InputManager::getSingleton();

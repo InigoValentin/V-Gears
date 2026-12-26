@@ -426,6 +426,22 @@ namespace VGears{
           "add_ship", [](SubmarineModule& module, const int model, const int x, const int y, const int z){
               module.AddShip(model, {x, y, z});
           },
+          "set_nodes", [](SubmarineModule& module, const sol::table& points){
+              std::vector<SubmarineEnemies::Node> nodes;
+              for (size_t i = 1; points[i].valid(); ++ i){
+                  const sol::table point = points[i];
+                  SubmarineEnemies::Node node;
+                  node.cell = {point[1].get<int>(), point[2].get<int>(), point[3].get<int>()};
+                  node.radius = point[5].get<int>();
+                  node.next = point[7].get<int>();
+                  nodes.push_back(node);
+              }
+              module.SetNodes(nodes);
+          },
+          "add_enemy", [](SubmarineModule& module, const int model, const int x, const int y, const int z, const int pitch,
+            const int yaw, const int speed, const int target_speed, const int node, const int health){
+              module.AddEnemy(model, {x, y, z}, pitch, yaw, speed, target_speed, node, health);
+          },
           "set_ship", [](SubmarineModule& module, const sol::table& ship){
               SubmarineShip::Settings settings;
               settings.speeds = Numbers(ship["speeds"]);
@@ -433,7 +449,6 @@ namespace VGears{
               for (size_t i = 0; i < settings.responses.size(); ++ i) settings.responses[i] = Numbers(responses[i + 1]);
               const sol::table constants = ship["constants"];
               for (const auto& constant : constants) settings.constants[constant.first.as<std::string>()] = constant.second.as<int>();
-              settings.speed_scale = ship.get_or("speed_scale", settings.speed_scale);
               return module.SetShip(settings);
           },
           "finish", &SubmarineModule::Finish,
@@ -441,6 +456,7 @@ namespace VGears{
           "get_gear", &SubmarineModule::GetGear,
           "get_speed", &SubmarineModule::GetSpeed,
           "get_depth", &SubmarineModule::GetDepth,
+          "get_yaw", &SubmarineModule::GetYaw,
           "start", &SubmarineModule::Start,
           "stop", &SubmarineModule::Stop,
           "is_finished", &SubmarineModule::IsFinished

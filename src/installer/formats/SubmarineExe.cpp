@@ -87,11 +87,27 @@ namespace SubmarineExe{
             {"pitch_limit", 0x78e92d, 3, 4, true}, {"yaw_limit", 0x78e94d, 3, 4, true},
             {"yaw_wrap", 0x78e959, 2, 4, true}, {"control_limit", 0x78eda7, 3, 1, true},
             {"pitch_recovery", 0x78f4ca, 2, 2, true}, {"world_limit", 0x78f476, 3, 4, true},
-            {"floor_shift", 0x7957c1, 2, 1, false}
+            {"floor_shift", 0x7957c1, 2, 1, false}, {"speed_shift", 0x79008e, 2, 1, false}
+        };
+        /**
+         * The record that sets the ship up (the function at 0x78fd76 reads it; the setup of the minigame passes it
+         * from 0x773bd2): position in cells (x, depth, z), health, pitch, yaw, roll (shorts), the factor that
+         * scales the speeds, the number of the camera and the model. Names and offsets.
+         */
+        const uint32_t START_INSTRUCTION = 0x773bd2;
+        const uint32_t START_OPERAND = 1;
+        struct StartField{const char* name; uint32_t offset; int size;};
+        const StartField START_FIELDS[] = {
+            {"start_x", 0x00, 4}, {"start_depth", 0x04, 4}, {"start_z", 0x08, 4}, {"health", 0x10, 4},
+            {"start_pitch", 0x14, 2}, {"start_yaw", 0x16, 2}, {"start_roll", 0x18, 2}, {"speed_factor", 0x1c, 4},
+            {"camera", 0x20, 4}, {"model", 0x24, 4}
         };
         /** The surface: the operand of the move that reads the depth limit above the water (2 bytes after). */
         const uint32_t SURFACE_INSTRUCTION = 0x78f464;
         const uint32_t SURFACE_OPERAND = 2;
+        /** The number that is added to the digit of a cell to get its floor (0x795770, the move that reads it). */
+        const uint32_t OFFSET_INSTRUCTION = 0x795776;
+        const uint32_t OFFSET_OPERAND = 1;
         /** The maps are followed by the parameters of the stage and the table of points, with these distances. */
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
         const uint32_t POINTS_AFTER_MAP = 0x1808;
@@ -201,7 +217,12 @@ namespace SubmarineExe{
             }
             for (const Immediate& immediate : IMMEDIATES)
                 ship.constants.emplace_back(immediate.name, ReadSigned(exe, immediate.address + immediate.offset, immediate.size, immediate.sign));
+            const uint32_t start = ReadDword(exe, START_INSTRUCTION + START_OPERAND);
+            for (const StartField& field : START_FIELDS)
+                ship.constants.emplace_back(field.name, ReadSigned(exe, start + field.offset, field.size, true));
             const uint32_t surface = ReadDword(exe, SURFACE_INSTRUCTION + SURFACE_OPERAND);
+            const uint32_t offset = ReadDword(exe, OFFSET_INSTRUCTION + OFFSET_OPERAND);
+            ship.constants.emplace_back("floor_offset", static_cast<int32_t>(ReadDword(exe, offset)));
             ship.constants.emplace_back("surface", static_cast<int32_t>(ReadDword(exe, surface)));
             return ship;
         }

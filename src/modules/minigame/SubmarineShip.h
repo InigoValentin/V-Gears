@@ -46,11 +46,6 @@ namespace VGears{
                 std::vector<int> speeds;
                 std::array<std::vector<int>, 4> responses;
                 std::map<std::string, int> constants;
-                /**
-                 * Raw units that the speed of the table moves the ship in a frame, for each unit of the speed. It is not
-                 * known: with 1 the ship takes 16384 frames to cross a cell, so it is a guess.
-                 */
-                int speed_scale = 256;
             };
 
             /**
@@ -71,6 +66,9 @@ namespace VGears{
 
             /** Puts the ship still, in neutral, at a position in units. */
             void Start(const float x, const float depth, const float z);
+
+            /** Starts at the place and with the angles of the record that the installer read. */
+            void StartAtRecord();
 
             /** One frame (1/30 of a second). */
             void Step(const uint16_t held, const Floor& floor);
@@ -93,9 +91,11 @@ namespace VGears{
             /** The cell (column, row) of a position in raw units. */
             static std::array<int, 2> Cell(const int x, const int z);
 
+            /** A number that the installer read, 0 if there is none. */
+            int Constant(const std::string& name) const;
+
         private:
 
-            int Constant(const std::string& name) const;
             void Control(const uint16_t held, const Floor& floor);
             void Move(const Floor& floor);
 

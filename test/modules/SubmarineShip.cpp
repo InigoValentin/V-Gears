@@ -29,9 +29,10 @@ namespace{
         settings.constants = {
             {"gear_max", 17}, {"gear_min", 1}, {"depth_step", 4096}, {"depth_limit", 0x400000}, {"pitch_step", 4},
             {"yaw_step", 8}, {"pitch_limit", 1008}, {"yaw_limit", 2048}, {"yaw_wrap", 4096}, {"control_limit", -16},
-            {"pitch_recovery", 16}, {"world_limit", 0x800000}, {"floor_shift", 6}, {"surface", 0}
+            {"pitch_recovery", 16}, {"world_limit", 0x800000}, {"floor_shift", 6}, {"surface", 0},
+            {"speed_factor", 4096}, {"speed_shift", 4}, {"start_x", -27}, {"start_depth", 8}, {"start_z", 3}, {"start_pitch", 0},
+            {"start_yaw", 512}, {"start_roll", 0}
         };
-        settings.speed_scale = 256;
         return settings;
     }
 
@@ -83,6 +84,22 @@ BOOST_AUTO_TEST_CASE(SubmarineShipMovesAheadAlongItsYaw){
     SubmarineShip turned = MakeShip();
     for (int i = 0; i < 128; ++ i) turned.Step(SubmarineShip::RIGHT, DeepSea);
     BOOST_CHECK_EQUAL(turned.GetAngles()[1], 1024);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineShipStartsAtTheRecordAndScalesTheSpeeds){
+    SubmarineShip ship = MakeShip();
+    ship.StartAtRecord();
+    // The record has cells of 64 units and the angles as they are.
+    BOOST_CHECK_EQUAL(ship.GetPosition()[0], -27 * 64 * 4096);
+    BOOST_CHECK_EQUAL(ship.GetPosition()[1], 8 * 64 * 4096);
+    BOOST_CHECK_EQUAL(ship.GetPosition()[2], 3 * 64 * 4096);
+    BOOST_CHECK_EQUAL(ship.GetAngles()[1], 512);
+    // The factor 4096 over 16 scales the speeds by 256, and the negative ones round towards zero.
+    SubmarineShip::Settings settings = MakeSettings();
+    settings.constants["speed_factor"] = 12288;
+    SubmarineShip scaled;
+    BOOST_REQUIRE(scaled.SetUp(settings));
+    BOOST_CHECK_EQUAL(scaled.Constant("speed_factor"), 12288);
 }
 
 BOOST_AUTO_TEST_CASE(SubmarineShipStopsAtTheFloor){

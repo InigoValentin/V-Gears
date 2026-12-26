@@ -26,7 +26,8 @@ namespace VGears{
         const int TURN = 4096;
         const char* const NAMES[] = {
             "gear_max", "gear_min", "depth_step", "depth_limit", "pitch_step", "yaw_step", "pitch_limit", "yaw_limit",
-            "yaw_wrap", "control_limit", "pitch_recovery", "world_limit", "floor_shift", "surface"
+            "yaw_wrap", "control_limit", "pitch_recovery", "world_limit", "floor_shift", "surface", "speed_factor", "speed_shift",
+            "start_x", "start_depth", "start_z", "start_pitch", "start_yaw", "start_roll"
         };
 
         int Sin(const int angle){return static_cast<int>(std::lround(std::sin(angle * TWO_PI / TURN) * 4096.0));}
@@ -49,8 +50,20 @@ namespace VGears{
         for (const char* name : NAMES) if (settings_.constants.count(name) == 0) return false;
         if (settings_.speeds.size() < 19) return false;
         for (const auto& table : settings_.responses) if (table.size() < 33) return false;
+        // The speeds are scaled as the setup of the ship does (0x78fd76): the factor of the record times the speed, shifted.
+        const int mask = (1 << Constant("speed_shift")) - 1;
+        for (int& speed : settings_.speeds){
+            const int product = Constant("speed_factor") * speed;
+            speed = (product + (product < 0 ? mask : 0)) >> Constant("speed_shift");
+        }
         ready_ = true;
         return true;
+    }
+
+    void SubmarineShip::StartAtRecord(){
+        // The record has the position in cells of 64 units.
+        Start(static_cast<float>(Constant("start_x") * 64), static_cast<float>(Constant("start_depth") * 64), static_cast<float>(Constant("start_z") * 64));
+        angles_ = {Constant("start_pitch"), Constant("start_yaw"), Constant("start_roll")};
     }
 
     int SubmarineShip::Constant(const std::string& name) const{
@@ -141,7 +154,7 @@ namespace VGears{
         const int yaw_sin = Sin(angles_[1]);
         const int yaw_cos = Cos(angles_[1]);
         const std::array<int, 3> direction = {(pitch_cos * yaw_sin) >> 12, -pitch_sin, (pitch_cos * yaw_cos) >> 12};
-        const int speed = speed_ * settings_.speed_scale;
+        const int speed = speed_;
         const std::array<int, 3> next = {
             position_[0] + ((direction[0] * speed) >> 12), position_[1] + ((direction[1] * speed) >> 12),
             position_[2] + ((direction[2] * speed) >> 12)

@@ -33,9 +33,24 @@ Submarine.set_up = function(stage)
     if data == nil then return false end
     submarine_module:set_map(data.map_a)
     if SubmarineData.ship ~= nil then submarine_module:set_ship(SubmarineData.ship) end
-    for _, point in ipairs(data.points) do
-        -- The player's ship is not known yet: the blue model stands at each point.
-        submarine_module:add_ship(1, point[1], point[2], point[3])
+    -- The points that the enemies go through, and the enemies: the 12 records of the stage that follow the first 21
+    -- numbers of its parameters (position in cells, health, pitch and yaw as two shorts of a number, speed, speed to
+    -- reach, flags (1 is active), model, first point). Only the active ones are on the map.
+    submarine_module:set_nodes(data.points)
+    for number = 0, 11 do
+        local first = 22 + number * 12
+        local record = data.parameters
+        if record[first + 9] % 2 == 1 then
+            local angles = record[first + 5] % 0x100000000
+            local pitch = angles % 0x10000
+            local yaw = (angles - pitch) / 0x10000
+            if pitch >= 0x8000 then pitch = pitch - 0x10000 end
+            if yaw >= 0x8000 then yaw = yaw - 0x10000 end
+            submarine_module:add_enemy(
+              record[first + 10], record[first], record[first + 1], record[first + 2], pitch, yaw, record[first + 7],
+              record[first + 8], record[first + 11], record[first + 4]
+            )
+        end
     end
     return true
 end

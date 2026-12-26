@@ -197,8 +197,11 @@ namespace VGears{
          * - 91: The data of the submarine minigame also has the models of its ships (points, triangles and colours).
          * - 92: The data of the submarine minigame also has what the player's ship needs to be driven: the speeds, the
          *   tables of the controls and the numbers of its control and movement.
+         * - 93: The data of the submarine minigame also has the record that sets the player's ship up (where it starts, its
+         *   health, angles, the factor that scales its speeds, the camera and the model) and the number that is added to
+         *   the digit of a cell to get the depth of its floor.
          */
-        const int DATA_VERSION = 92;
+        const int DATA_VERSION = 93;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

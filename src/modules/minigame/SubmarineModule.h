@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <Ogre.h>
+#include "modules/minigame/SubmarineEnemies.h"
 #include "modules/minigame/SubmarineShip.h"
 
 namespace VGears{
@@ -64,6 +65,15 @@ namespace VGears{
              */
             void AddShip(const int model, const std::array<int, 3>& position){ships_.push_back({model, position});}
 
+            /** The points of the stage that the enemies go through (see SubmarineEnemies). */
+            void SetNodes(const std::vector<SubmarineEnemies::Node>& nodes){enemies_.SetNodes(nodes);}
+
+            /** Adds an enemy at its start (the position in cells, the numbers as in the records of the stage). */
+            void AddEnemy(const int model, const std::array<int, 3>& cell, const int pitch, const int yaw, const int speed,
+              const int target_speed, const int node, const int health){
+                enemies_.Add(model, cell, pitch, yaw, speed, target_speed, node, health);
+            }
+
             /** Gives the player's ship what the installer read; without it, the scene is only shown. */
             bool SetShip(const SubmarineShip::Settings& settings){
                 ship_ready_ = ship_.SetUp(settings);
@@ -80,6 +90,8 @@ namespace VGears{
             int GetGear() const{return ship_ready_ ? ship_.GetGear() : 0;}
             int GetSpeed() const{return ship_ready_ ? ship_.GetSpeed() : 0;}
             int GetDepth() const{return ship_ready_ ? ship_.GetPosition()[1] >> 12 : 0;}
+            /** The heading, in 4096 to the turn. */
+            int GetYaw() const{return ship_ready_ ? ship_.GetAngles()[1] : 0;}
 
             /**
              * Shows the scene.
@@ -114,12 +126,15 @@ namespace VGears{
             void DestroyScene();
             void UpdateCamera();
             void UpdateShip();
+            void UpdateEnemies();
             int Floor(int column, int row) const;
             static uint16_t ReadButtons();
 
             std::vector<Model> models_;
             std::vector<std::string> map_;
             std::vector<Ship> ships_;
+            SubmarineEnemies enemies_;
+            std::vector<Ogre::SceneNode*> enemy_nodes_;
             bool running_ = false;
             bool finished_ = false;
             Ogre::SceneNode* root_ = nullptr;

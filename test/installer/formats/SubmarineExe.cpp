@@ -104,6 +104,18 @@ namespace{
         }
         Write(code, 0x78f464 + 2, DATA + 0x3a800, 4);
         Write(data, DATA + 0x3a800, 5, 4);
+        Write(code, 0x773bd2 + 1, DATA + 0x3a900, 4);
+        Write(data, DATA + 0x3a900, static_cast<uint32_t>(-27), 4);
+        Write(data, DATA + 0x3a900 + 4, 8, 4);
+        Write(data, DATA + 0x3a900 + 8, static_cast<uint32_t>(-26), 4);
+        Write(data, DATA + 0x3a900 + 0x10, 16384, 4);
+        Write(data, DATA + 0x3a900 + 0x16, static_cast<uint16_t>(-5), 2);
+        Write(data, DATA + 0x3a900 + 0x1c, 12288, 4);
+        Write(data, DATA + 0x3a900 + 0x20, 1, 4);
+        Write(data, DATA + 0x3a900 + 0x24, 2, 4);
+        Write(code, 0x79008e + 2, 4, 1);
+        Write(code, 0x795776 + 1, DATA + 0x3a980, 4);
+        Write(data, DATA + 0x3a980, 8, 4);
         Write(code, 0x78e782 + 3, 17, 1);
         Write(code, 0x78e92d + 3, 1008, 4);
         Write(code, 0x78eda7 + 3, 0xf0, 1);
@@ -177,6 +189,17 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     // A number of one byte has its sign.
     BOOST_CHECK_EQUAL(constants["control_limit"], -16);
     BOOST_CHECK_EQUAL(constants["surface"], 5);
+    // The record that sets the ship up, with its signs.
+    BOOST_CHECK_EQUAL(constants["start_x"], -27);
+    BOOST_CHECK_EQUAL(constants["start_depth"], 8);
+    BOOST_CHECK_EQUAL(constants["start_z"], -26);
+    BOOST_CHECK_EQUAL(constants["health"], 16384);
+    BOOST_CHECK_EQUAL(constants["start_yaw"], -5);
+    BOOST_CHECK_EQUAL(constants["speed_factor"], 12288);
+    BOOST_CHECK_EQUAL(constants["camera"], 1);
+    BOOST_CHECK_EQUAL(constants["model"], 2);
+    BOOST_CHECK_EQUAL(constants["speed_shift"], 4);
+    BOOST_CHECK_EQUAL(constants["floor_offset"], 8);
 }
 
 BOOST_AUTO_TEST_CASE(SubmarineExeRefusesATriangleOutsideThePoints){
