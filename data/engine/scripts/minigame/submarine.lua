@@ -77,15 +77,22 @@ end
 
 --- Plays the minigame.
 --
--- @param story True in the story, false in the Gold Saucer.
+-- The level is the byte that ff7.exe reads (0xdb2221, Banks[13][93]): 0 is the mission of the story, and 1 to 5 are the
+-- missions of the Gold Saucer (a bigger number is the fifth). It is also the stage, so the story is the first of the
+-- six stages and the levels are the others. When it ends, the word 0xdb2222 (Banks[14][94], and its two bytes in the
+-- bank 13) says if the mission was won (1) or not (0), and the field that follows reads it.
+--
+-- @param level The level, from 0.
 -- @return False if it can't be played (the data is not installed).
-Submarine.play = function(story)
+Submarine.play = function(level)
+    level = math.min(math.max(math.floor(tonumber(level) or 0), 0), 5)
+    local story = level == 0
     if SubmarineData == nil then
         local data = loadfile("game/minigame/submarine/submarine.lua")
         if data == nil then return false end
         data()
     end
-    if SubmarineData.models == nil or not Submarine.set_up(1) then return false end
+    if SubmarineData.models == nil or not Submarine.set_up(level + 1) then return false end
     if not submarine_module:start() then return false end
     entity_manager:set_field_display(false)
     local pause_was_available = MenuSettings.pause_available
@@ -108,6 +115,7 @@ Submarine.play = function(story)
     local constants = SubmarineData.ship ~= nil and SubmarineData.ship.constants or {}
     local time_limit = constants.time_limit or 36000
     local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
+    local won = false
     -- The warning lights (the flags above 0x1000 of the panels): 0x1000 is the one of the upper left corner, that
     -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor.
     local warning = 0
@@ -125,6 +133,7 @@ Submarine.play = function(story)
             if submarine_module:is_mission_complete(story) then result = 1 end
             if result ~= 0 then
                 ending = true
+                won = result == 1
                 end_start = ticks
                 end_ticks = story and 900 or 1200
                 end_flags = result == 1 and 8 or (result == 3 and 0x20 or 0x10)
@@ -197,5 +206,10 @@ Submarine.play = function(story)
     submarine_module:stop()
     entity_manager:set_field_display(true)
     MenuSettings.pause_available = pause_was_available
+    -- The result for the field (0x7740d4): the scripts keep the 8 and the 16 bit variables apart, so all are written.
+    local result = won and 1 or 0
+    Banks[14][94] = result
+    Banks[13][94] = result % 256
+    Banks[13][95] = math.floor(result / 256)
     return true
 end

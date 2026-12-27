@@ -556,8 +556,10 @@ drifts forward by a quarter of the direction it was moving in; when it reaches t
 explosion or effect of its own is drawn (the one of the torpedo that killed it is). The engine does it the same way, but
 it was seen sinking on the screen. The mission is won (0x774a37 to 0x774aec) when every enemy is down (sunk or sinking) or,
 in the story, when the first enemy of the stage is (the big ship); it is lost when the health runs out or the time does,
-and a win wins over a loss in the same frame. The score that a win stores (0x97248c) and the result for the story of the
-game are not done. Not done: the exe only draws an enemy (0x7845ab) when the sonar shows it (status 0xf00) and it is in
+and a win wins over a loss in the same frame. The level is the byte 0xdb2221 (Banks[13][93]: 0 is the story, 1 to 5 the
+missions of the Gold Saucer, which are also the stage), and the result goes back in the word 0xdb2222 (Banks[14][94]: 1 won,
+0 not) for the fields to read, as the exe does; the field scripts of the story and of the Gold Saucer read it. The score
+that a win stores (0x97248c, the time that is left) is not used, as the exe only shows it. Not done: the exe only draws an enemy (0x7845ab) when the sonar shows it (status 0xf00) and it is in
 range, or when it is sinking, while the engine draws them all.
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
