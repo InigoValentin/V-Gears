@@ -71,6 +71,8 @@
         <sprite name="Piece64" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Piece65" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Piece66" x="0" y="0" width="1" height="1" visible="false" />
+        <!-- The bar of the health: it has no image, only the colours of its corners (the script sets them). -->
+        <sprite name="Health" x="194" y="390" width="1" height="22" visible="false" />
         <sprite name="Piece67" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Piece68" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Piece69" x="0" y="0" width="1" height="1" visible="false" />

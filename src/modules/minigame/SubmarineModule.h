@@ -96,6 +96,12 @@ namespace VGears{
             /** The heading, in 4096 to the turn. */
             int GetYaw() const{return ship_ready_ ? ship_.GetAngles()[1] : 0;}
 
+            /** The time that the game has run, in sixtieths of a second (not while it is paused). */
+            int GetTicks() const{return ticks_;}
+
+            /** The pitch (the nose up is positive), in 4096 to the turn. */
+            int GetPitch() const{return ship_ready_ ? ship_.GetAngles()[0] : 0;}
+
             /**
              * Shows the scene.
              *
@@ -154,6 +160,8 @@ namespace VGears{
             bool driving_ = false;
             uint16_t forced_ = 0;
             double time_ = 0;
+            /** The time that the game has run, in sixtieths of a second. */
+            int ticks_ = 0;
             Ogre::SceneNode* ship_node_ = nullptr;
             float far_clip_ = 0;
             float near_clip_ = 0;

@@ -78,11 +78,47 @@ Submarine.play = function(story)
     -- CONFIRM does what is chosen (yes leaves, no goes back to the pause).
     local start_held, select_held, confirm_held, left_held, right_held = true, true, true, true, true
     local paused, asking, yes = false, false, false
+    -- The mission, as in ff7.exe (0x774a37 and the code after it): the clock goes down from the time of the mission
+    -- (in sixtieths of a second), and the mission ends when it reaches zero (TIMELIMIT, then MISSION INCOMPLETE) or
+    -- when the ship has no health left (MISSION INCOMPLETE). Then a countdown of 15 seconds (20 in the arcade) runs
+    -- before the game leaves; in the arcade the messages are followed by the target (at 10 seconds) and the score
+    -- (at 12.5). The flags are the ones of the panels: 8 complete, 0x10 incomplete, 0x20 time limit, 0x40 target
+    -- and 0x80 score. Nothing hurts the ship yet, and the mission can't be completed.
+    local constants = SubmarineData.ship ~= nil and SubmarineData.ship.constants or {}
+    local time_limit = constants.time_limit or 36000
+    local health = constants.health or 16384
+    local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
     local show = function()
         submarine_module:set_paused(paused)
-        if hud ~= nil then hud:set_flags(paused and (asking and 2 or 5) or 0) end
+        if hud ~= nil then hud:set_flags(paused and (asking and 2 or 5) or end_flags) end
     end
     while not submarine_module:is_finished() do
+        local ticks = submarine_module:get_ticks()
+        if not ending then
+            local result = 0
+            if health <= 0 then result = 2 end
+            if ticks > time_limit then result = 3 end
+            if result ~= 0 then
+                ending = true
+                end_start = ticks
+                end_ticks = story and 900 or 1200
+                end_flags = result == 3 and 0x20 or 0x10
+                show()
+            end
+        else
+            local left = end_ticks - (ticks - end_start)
+            local flags = end_flags
+            if story then
+                if end_flags == 0x20 and left <= 450 then flags = 0x10 end
+            elseif left <= 600 then
+                flags = left <= 450 and 0x40 + 0x80 or 0x40
+            end
+            if flags ~= end_flags then
+                end_flags = flags
+                show()
+            end
+            if left <= 0 then submarine_module:finish() end
+        end
         local down = input_manager:is_game_event_pressed(Config.ACTIONS.START)
         if down and not start_held then
             paused = not paused
@@ -115,7 +151,12 @@ Submarine.play = function(story)
             end
             confirm_held = down
         end
-        if hud ~= nil then hud:update(submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw()) end
+        if hud ~= nil then
+            hud:update(
+              submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw(),
+              submarine_module:get_pitch(), health, (time_limit - ticks) / 60
+            )
+        end
         script:wait(0)
     end
     screen_fade:fade(2, 0, 0, 0, 8)

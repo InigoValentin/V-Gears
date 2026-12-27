@@ -116,6 +116,8 @@ namespace{
         Write(code, 0x79008e + 2, 4, 1);
         Write(code, 0x795776 + 1, DATA + 0x3a980, 4);
         Write(data, DATA + 0x3a980, 8, 4);
+        Write(code, 0x773c60 + 2, DATA + 0x3a9c0, 4);
+        Write(data, DATA + 0x3a9c0, 36000, 4);
         Write(code, 0x78e782 + 3, 17, 1);
         Write(code, 0x78e92d + 3, 1008, 4);
         Write(code, 0x78eda7 + 3, 0xf0, 1);
@@ -200,6 +202,7 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["model"], 2);
     BOOST_CHECK_EQUAL(constants["speed_shift"], 4);
     BOOST_CHECK_EQUAL(constants["floor_offset"], 8);
+    BOOST_CHECK_EQUAL(constants["time_limit"], 36000);
 }
 
 BOOST_AUTO_TEST_CASE(SubmarineExeRefusesATriangleOutsideThePoints){

@@ -11,21 +11,33 @@ UiContainer.SubmarineHud = {
     --- The sprites that the screen has.
     PIECES = 160,
 
-    --- The names of the images of the quarters of the textures: the one of the panels and the one of the texts.
+    --- The names of the images of the quarters of the textures (without the palette and the extension): the one of
+    -- the panels and the one of the texts. The texture has 8 palettes (the colours of the pictures change with them):
+    -- the installer saves the first with this name and the others with _p and their number.
     TEXTURES = {
         {
-            "submarine/submarine_huda.png", "submarine/submarine_hudb.png", "submarine/submarine_hudc.png",
-            "submarine/submarine_hudd.png"
+            "submarine/submarine_huda", "submarine/submarine_hudb", "submarine/submarine_hudc",
+            "submarine/submarine_hudd"
         },
         {
-            "submarine/submarine_texta.png", "submarine/submarine_textb.png", "submarine/submarine_textc.png",
-            "submarine/submarine_textd.png"
+            "submarine/submarine_texta", "submarine/submarine_textb", "submarine/submarine_textc",
+            "submarine/submarine_textd"
         },
     },
-    PAGES = {
-        "submarine/submarine_huda.png", "submarine/submarine_hudb.png", "submarine/submarine_hudc.png",
-        "submarine/submarine_hudd.png"
-    },
+
+    --- The pieces of the table of ff7.exe, by their order in it (SubmarineData.hud[].index), once shown.
+    pieces = {},
+
+    --- The name of the image of a quarter of a texture with a palette.
+    --
+    -- @param texture 1 for the panels, 2 for the texts.
+    -- @param page The quarter, from 1 to 4.
+    -- @param mode The palette, from 0 to 7 (the mode of the picture in ff7.exe).
+    image = function(self, texture, page, mode)
+        local name = self.TEXTURES[texture or 1][page]
+        if (mode or 0) > 0 then name = name .. "_p" .. mode end
+        return name .. ".png"
+    end,
 
     --- The flags (bits) of the pieces that only show with them, by the number of the sprite.
     flagged = {},
@@ -46,6 +58,9 @@ UiContainer.SubmarineHud = {
     -- with different states (see doc/TODO.md); the exe has it in the functions 0x788e96 and the ones around.
     DYNAMIC_FIRST = 20,
     DYNAMIC_LAST = 31,
+    --- The four digits of the clock.
+    CLOCK_FIRST = 57,
+    CLOCK_LAST = 60,
 
     --- The sprites of the changing pictures that are in use.
     dynamic_used = 0,
@@ -58,7 +73,8 @@ UiContainer.SubmarineHud = {
     -- @param v Top.
     -- @param width Width of the part, in the same pixels.
     -- @param height Height.
-    dynamic = function(self, x, y, u, v, width, height)
+    -- @param mode The palette, 0 if it is not said.
+    dynamic = function(self, x, y, u, v, width, height, mode)
         -- The screen shows them at twice the size, and the texture has four quarters of 256 pixels.
         local u2, v2, w2, h2 = u * 2, v * 2, width * 2, height * 2
         local pieces_u = {{u2, w2}}
@@ -73,7 +89,7 @@ UiContainer.SubmarineHud = {
                     local page = (across[1] >= 256 and 1 or 0) + (down[1] >= 256 and 2 or 0) + 1
                     local left = across[1] % 256
                     local top = down[1] % 256
-                    sprite:set_image(self.PAGES[page])
+                    sprite:set_image(self:image(1, page, mode))
                     sprite:set_x(0, x + across[1] - u2)
                     sprite:set_y(0, y + down[1] - v2)
                     sprite:set_width(across[2])
@@ -100,7 +116,10 @@ UiContainer.SubmarineHud = {
     -- @param depth The depth, in units of the models (a cell of the map is 64).
     -- @param speed The speed, in raw units of ff7.exe (12288 is the top gear).
     -- @param yaw The heading, in 4096 to the turn.
-    update = function(self, depth, speed, yaw)
+    -- @param pitch The pitch, in 4096 to the turn (the nose up is positive).
+    -- @param health The health of the ship (16384 is full).
+    -- @param seconds The time that is left, in seconds.
+    update = function(self, depth, speed, yaw, pitch, health, seconds)
         for number = self.DYNAMIC_LAST + 1, 24 do
             local sprite = self:widget("Dyn" .. number)
             if sprite ~= nil then sprite:set_visible(false) end
@@ -122,6 +141,45 @@ UiContainer.SubmarineHud = {
         local first = math.min(125, 256 - start)
         self:dynamic(195, 1, start, 241, first, 9)
         if first < 125 then self:dynamic(195 + 2 * first + 1, 1, 0, 241, 125 - first, 9) end
+        -- The clock: minutes and seconds in two digits each (8 by 8 pixels of the panels, in the green palette).
+        if seconds ~= nil then
+            seconds = math.max(0, math.min(5999, math.floor(seconds)))
+            local minutes = math.floor(seconds / 60)
+            seconds = seconds % 60
+            local places = {
+                {536, math.floor(minutes / 10)}, {554, minutes % 10}, {580, math.floor(seconds / 10)}, {598, seconds % 10}
+            }
+            for _, place in ipairs(places) do
+                self:dynamic(place[1], 390, 120 + 8 * place[2], 192, 8, 8, 7)
+            end
+        end
+        -- The pitch: the mark goes up 2 pixels for each 32 units of pitch, and the line at the middle is lit (in the
+        -- green palette) when the ship is not level.
+        if pitch ~= nil then
+            -- (the sprite of the piece number n of the table, from 0, is Piece(n + 1))
+            local mark = self:widget("Piece20")
+            if mark ~= nil then
+                local steps = pitch >= 0 and math.floor(pitch / 32) or -math.floor(-pitch / 32)
+                mark:set_y(0, 160 - 2 * steps)
+            end
+            local level = self:widget("Piece17")
+            local piece = self.pieces[16]
+            if level ~= nil and piece ~= nil then level:set_image(self:image(piece.texture, piece.page, pitch ~= 0 and 7 or 0)) end
+        end
+        -- The health: a bar of up to 254 pixels that goes from red (at its left) to a colour that goes from red to
+        -- green with the health (at its right).
+        if health ~= nil then
+            local bar = self:widget("Health")
+            if bar ~= nil then
+                health = math.max(0, math.min(16384, health))
+                local width = math.floor(health * 127 / 16384)
+                if width == 0 and health > 0 then width = 1 end
+                local green = math.floor(health * 255 / 16384) / 255
+                bar:set_width(width * 2)
+                bar:set_colours(1, 0, 0, 1 - green, green, 0, 1 - green, green, 0, 1, 0, 0)
+                bar:set_visible(width > 0)
+            end
+        end
         for number = self.dynamic_used + 1, 24 do
             local sprite = self:widget("Dyn" .. number)
             if sprite ~= nil then sprite:set_visible(false) end
@@ -133,14 +191,17 @@ UiContainer.SubmarineHud = {
     -- @param hud The data, SubmarineData.hud.
     show = function(self, hud)
         self.flagged = {}
+        self.pieces = {}
+        for _, piece in ipairs(hud) do self.pieces[piece.index] = piece end
         for number = 1, self.PIECES do
             local sprite = self:widget("Piece" .. number)
             local piece = hud[number]
             if sprite ~= nil then
-                if piece == nil or (piece.index >= self.DYNAMIC_FIRST and piece.index <= self.DYNAMIC_LAST) then
+                if piece == nil or (piece.index >= self.DYNAMIC_FIRST and piece.index <= self.DYNAMIC_LAST)
+                  or (piece.index >= self.CLOCK_FIRST and piece.index <= self.CLOCK_LAST) then
                     sprite:set_visible(false)
                 else
-                    sprite:set_image(self.TEXTURES[piece.texture or 1][piece.page])
+                    sprite:set_image(self:image(piece.texture, piece.page, piece.mode))
                     sprite:set_x(0, piece.x)
                     sprite:set_y(0, piece.y)
                     sprite:set_width(piece.width)

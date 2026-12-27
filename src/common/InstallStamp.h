@@ -205,8 +205,10 @@ namespace VGears{
          * - 95: The panels of the submarine minigame also have the pictures that the game draws with the flags of the
          *   panels (the help, the pause, the question to quit and the messages of the end), from the texture of the
          *   texts, and each picture says which texture it is from.
+         * - 96: The quarters of the textures of the submarine minigame are saved with all their palettes (the pictures
+         *   say which one they use), and its data has the time of a mission.
          */
-        const int DATA_VERSION = 95;
+        const int DATA_VERSION = 96;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

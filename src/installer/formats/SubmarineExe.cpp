@@ -108,6 +108,9 @@ namespace SubmarineExe{
         /** The number that is added to the digit of a cell to get its floor (0x795770, the move that reads it). */
         const uint32_t OFFSET_INSTRUCTION = 0x795776;
         const uint32_t OFFSET_OPERAND = 1;
+        /** The time of a mission, in sixtieths of a second: the move that reads it (0x773c60) into the clock. */
+        const uint32_t TIME_INSTRUCTION = 0x773c60;
+        const uint32_t TIME_OPERAND = 2;
         /** The maps are followed by the parameters of the stage and the table of points, with these distances. */
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
         const uint32_t POINTS_AFTER_MAP = 0x1808;
@@ -224,6 +227,7 @@ namespace SubmarineExe{
             const uint32_t offset = ReadDword(exe, OFFSET_INSTRUCTION + OFFSET_OPERAND);
             ship.constants.emplace_back("floor_offset", static_cast<int32_t>(ReadDword(exe, offset)));
             ship.constants.emplace_back("surface", static_cast<int32_t>(ReadDword(exe, surface)));
+            ship.constants.emplace_back("time_limit", static_cast<int32_t>(ReadDword(exe, ReadDword(exe, TIME_INSTRUCTION + TIME_OPERAND))));
             return ship;
         }
 

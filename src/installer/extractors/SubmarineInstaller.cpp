@@ -44,7 +44,17 @@ void SubmarineInstaller::Install(
                 TexFile texture(archive.Open(entry));
                 // The black of the pictures is the hole of the original.
                 texture.ApplyColourKey();
-                texture.SavePng(ImageDir() + "submarine_" + name.substr(0, name.size() - TEXTURE_EXTENSION.size()) + ".png", 0);
+                const std::string stem = name.substr(0, name.size() - TEXTURE_EXTENSION.size());
+                const std::string base = ImageDir() + "submarine_" + stem;
+                texture.SavePng(base + ".png", 0);
+                // The pictures say which of the palettes of the texture they use (the colours of the panels and of
+                // the texts change with it), so the quarters of the textures are saved with all of them: the first
+                // is the plain name and the others have _p and its number.
+                const bool quarter =
+                  (stem.size() == 4 && stem.compare(0, 3, "hud") == 0) || (stem.size() == 5 && stem.compare(0, 4, "text") == 0);
+                if (quarter) for (unsigned int palette = 1; palette < texture.GetPaletteCount(); ++ palette){
+                    texture.SavePng(base + "_p" + std::to_string(palette) + ".png", palette);
+                }
             }
             catch (const std::exception& ex){
                 std::cerr << "[ERROR] Submarine texture " << name << ": " << ex.what() << std::endl;

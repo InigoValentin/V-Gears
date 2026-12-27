@@ -499,11 +499,23 @@ code that fills the numbers is not run, and 0x100 draws nothing). The frame code
 toggles the pause (bit 0 of 0xe65d54), which shows the help with PAUSE (5) and skips the controls (0x78e730); while
 paused, SELECT asks to quit (2; again goes back to the pause), left chooses yes (bit 8), right no and CONFIRM does it.
 `submarine.lua` does that, and the pause freezes the ship and the enemies (the exe only skips the controls, and it is not
-known what else it stops). Missing: the cursor on Y or N (0x7896d0), the numbers of the target and the score, the
-other changing parts (the horizon balls with pitch and roll, the trim, the sonar blips, health, ammunition, the clock, the
-warnings) and getting the formulas from the code instead of measuring them. The textures have 8 palettes of 16 colours
-and the installer only writes the first one: the code that uses the others is not found (the texture handles are loaded
-three times for the panels and twice for the texts, but they only seem to keep the pictures apart).
+known what else it stops). The seventh argument of the call that draws a picture (the `mode` of a piece) is the palette
+of the texture, which has 8 of 16 colours (white, yellow, blue, red, magenta, white, dark and green): the installer saves
+the quarters of the textures with all of them (`submarine_huda_p3.png` is the palette 3, without `_p` is the 0) and the
+screen takes the image of each piece by its mode. The parts that change are drawn by `update` with what was measured in
+the exe: the clock (the digits at 0x97248c, the time that is left in sixtieths of a second, as minutes and seconds in the
+green palette; the mission lasts 36000, read by the installer from 0x979bb8), the health (a bar of 2 pixels for each
+1/128 of 16384 that goes from red at its left to a colour that goes from red to green with the health, drawn by 0x67184f
+and not by the picture call) and the pitch (the arrow goes up 2 pixels for each 32 of pitch, and the label TRIM is in the
+palette 7 when the ship is not level). The mission ends as in 0x774a37: with no health (MISSION INCOMPLETE) or when the
+time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 seconds after it (20 in the arcade, where TARGET
+shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
+of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
+when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the numbers of the target
+and the score (0x789679 and 0x789485 write them), the sonar blips (0x788e96 and 0x7890df, from the positions of the
+enemies and the mines), the red flash of the screen for the warning (0x6716a4, colour 0x7f7f0000), the ammunition, the
+pictures that 0x788b61 draws with 0x73ef29, 0x73f24d and 0x73f38b, the damage (a mine takes 0x800 of the health, in
+0x78f7c8) and getting the formulas from the code instead of measuring them.
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in

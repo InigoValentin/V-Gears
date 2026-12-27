@@ -119,6 +119,8 @@ namespace VGears{
             return false;
         }
         finished_ = false;
+        ticks_ = 0;
+        time_ = 0;
         // The camera starts above the middle of the map, looking along it.
         position_ = Ogre::Vector3(0, 3000, 3600);
         yaw_ = 0;
@@ -321,6 +323,7 @@ namespace VGears{
                 time_ -= step;
                 ship_.Step(held, floor);
                 enemies_.Step();
+                ticks_ += 2;
             }
             UpdateShip();
             UpdateEnemies();
