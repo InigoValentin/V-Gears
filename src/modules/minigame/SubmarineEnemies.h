@@ -60,6 +60,8 @@ namespace VGears{
                 int lock_timer = 0;
                 /** True when its health ran out: it is gone and nothing can lock it. */
                 bool destroyed = false;
+                /** The frames that each of its four launchers needs to be charged (0 is charged). */
+                std::array<int, 4> waits{};
             };
 
             /**
@@ -79,6 +81,22 @@ namespace VGears{
                 window_ = window;
                 speed_ = speed;
             }
+
+            /** The frames that a launcher of an enemy needs to charge, and how far its shots go, in units. */
+            void SetLaunchers(const int recharge, const int reach){
+                recharge_ = recharge;
+                reach_ = reach;
+            }
+
+            /**
+             * Tells if an enemy wants to shoot (0x783d40 to 0x783e1d): the sonar has shown it, it is within the
+             * reach, it looks at the ship within 45 degrees and one of its launchers is charged. Doesn't charge or
+             * spend anything.
+             */
+            bool Shoots(const size_t enemy, const std::array<int, 3>& ship) const;
+
+            /** An enemy fired: its first charged launcher needs to charge again. */
+            void Fired(const size_t enemy);
 
             /** Sets the points of the stage. */
             void SetNodes(const std::vector<Node>& nodes){nodes_ = nodes;}
@@ -114,5 +132,7 @@ namespace VGears{
             int window_ = 0;
             int speed_ = 0;
             int radius_ = 0;
+            int recharge_ = 0;
+            int reach_ = 0;
     };
 }

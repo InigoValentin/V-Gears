@@ -87,7 +87,8 @@ namespace SubmarineExe{
             {"pitch_limit", 0x78e92d, 3, 4, true}, {"yaw_limit", 0x78e94d, 3, 4, true},
             {"yaw_wrap", 0x78e959, 2, 4, true}, {"control_limit", 0x78eda7, 3, 1, true},
             {"pitch_recovery", 0x78f4ca, 2, 2, true}, {"world_limit", 0x78f476, 3, 4, true},
-            {"floor_shift", 0x7957c1, 2, 1, false}, {"speed_shift", 0x79008e, 2, 1, false}
+            {"floor_shift", 0x7957c1, 2, 1, false}, {"speed_shift", 0x79008e, 2, 1, false},
+            {"mine_damage", 0x78f7b6, 3, 4, true}, {"hit_damage", 0x79343f, 2, 4, true}
         };
         /**
          * The record that sets the ship up (the function at 0x78fd76 reads it; the setup of the minigame passes it
@@ -128,7 +129,8 @@ namespace SubmarineExe{
             {"sonar_speed", 0x10}
         };
         struct Number{const char* name; uint32_t instruction;};
-        const Number NUMBERS[] = {{"launcher_recharge", 0x78faae}, {"torpedo_speed", 0x795279}, {"shot_speed", 0x7952a8}};
+        const Number NUMBERS[] = {{"launcher_recharge", 0x78faae}, {"torpedo_speed", 0x795279}, {"shot_speed", 0x7952a8},
+            {"mine_count", 0x773c18}, {"shake", 0x793427}};
         const uint32_t NUMBER_OPERAND = 2;
 
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;

@@ -29,6 +29,26 @@ Submarine.set_up = function(stage)
         end
         submarine_module:add_model(points, triangles, colours)
     end
+    -- The mines are one more model: an octahedron whose faces have the colours that the installer read.
+    local mine = SubmarineData.mine
+    if mine ~= nil then
+        local points = {}
+        for _, point in ipairs(mine.vertices) do
+            for _, value in ipairs(point) do table.insert(points, value) end
+        end
+        local triangles = {}
+        for _, triangle in ipairs(mine.triangles) do
+            for _, index in ipairs(triangle) do table.insert(triangles, index) end
+        end
+        local colours = {}
+        for _, colour in ipairs(mine.extra) do
+            for _ = 1, 3 do
+                for channel = 1, 3 do table.insert(colours, colour[channel]) end
+            end
+        end
+        submarine_module:add_model(points, triangles, colours)
+        submarine_module:set_mine_model(#SubmarineData.models)
+    end
     local data = SubmarineData.stages[stage]
     if data == nil then return false end
     submarine_module:set_map(data.map_a)
@@ -83,10 +103,9 @@ Submarine.play = function(story)
     -- when the ship has no health left (MISSION INCOMPLETE). Then a countdown of 15 seconds (20 in the arcade) runs
     -- before the game leaves; in the arcade the messages are followed by the target (at 10 seconds) and the score
     -- (at 12.5). The flags are the ones of the panels: 8 complete, 0x10 incomplete, 0x20 time limit, 0x40 target
-    -- and 0x80 score. Nothing hurts the ship yet, and the mission can't be completed.
+    -- and 0x80 score. The mines and the shots of the enemies hurt the ship; the mission can't be completed yet.
     local constants = SubmarineData.ship ~= nil and SubmarineData.ship.constants or {}
     local time_limit = constants.time_limit or 36000
-    local health = constants.health or 16384
     local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
     -- The warning lights (the flags above 0x1000 of the panels): 0x1000 is the one of the upper left corner, that
     -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor.
@@ -99,7 +118,7 @@ Submarine.play = function(story)
         local ticks = submarine_module:get_ticks()
         if not ending then
             local result = 0
-            if health <= 0 then result = 2 end
+            if submarine_module:get_health() <= 0 then result = 2 end
             if ticks > time_limit then result = 3 end
             if result ~= 0 then
                 ending = true
@@ -164,7 +183,7 @@ Submarine.play = function(story)
             hud:set_lock(visible, lock_x, lock_y)
             hud:update(
               submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw(),
-              submarine_module:get_pitch(), health, (time_limit - ticks) / 60
+              submarine_module:get_pitch(), math.max(submarine_module:get_health(), 0), (time_limit - ticks) / 60
             )
         end
         script:wait(0)

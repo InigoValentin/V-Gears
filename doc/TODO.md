@@ -539,9 +539,17 @@ yellow square as a mark, which is not the picture of the original (unknown). SQU
 sixteenth of the angle each frame, lose it when it is more than 60 degrees away or has no health, last 48 frames, explode
 when they get within 32 units of the target (512 of its health) or when they touch the floor, as 0x7930f7 and 0x79268f do.
 The angles of the steering use direct geometry, not the matrices of 0x7921e0, and the torpedoes and the explosions are
-small copies of the model of the ship (the shapes of the original are unknown). An enemy without health is hidden. Missing:
-the mines that a torpedo destroys, what the enemies do when they die (the effect of the original), their shots at the
-player and the damage that the player takes, the speed that a torpedo gains in flight, and the sounds.
+small copies of the model of the ship (the shapes of the original are unknown). An enemy without health is hidden.
+The enemies shoot (0x783d40 to 0x783fb6): when the sonar has shown them, they are within 512 units, they look at the ship
+within 45 degrees and one of their four launchers is charged (96 frames); the shot is a torpedo that follows the ship
+(speed half of the top one) and takes 512 health on a hit. The mines (0x7958ff) are put at random when the stage starts:
+350, in cells of the sea that are not within two cells of the start, 512 to 1024 units deep but never under the floor; a mine
+blows up (and takes 2048 health) when the ship is above it by less than 64 units, and also when a torpedo or a shot is. The
+installer reads the number of mines, the damage of the mines and of the hits, the shake and the mesh of the mines (red and
+dark yellow faces, one more model). The health is in the module, and the health bar, the end of the mission by health and
+the missions use it. Missing: the shake of the camera when something hits, the 0x400 and 0x800 warning lights (they
+need the records of the mines and the enemies, which the engine now has), what the enemies do when they die (the effect
+of the original), the speed that a torpedo gains in flight, the sounds, and what is drawn for the shots.
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in

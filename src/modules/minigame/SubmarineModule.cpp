@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 #include <OgreManualObject.h>
 #include <OgreMaterialManager.h>
 #include <OgreRoot.h>
@@ -110,7 +111,6 @@ namespace VGears{
                 ship_.StartAtRecord();
                 ship_node_ = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size());
                 driving_ = ship_node_ != nullptr;
-                torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed")});
                 torpedoes_.Clear();
                 fire_held_ = false;
                 // The shape of the torpedoes is not known yet: small copies of the model of the ship.
@@ -122,6 +122,20 @@ namespace VGears{
                     }
                     torpedo_nodes_.push_back(node);
                 }
+                // The shots of the enemies: the same placeholder, smaller, and the mines.
+                shots_.SetUp({0, 0, 0, 0, ship_.Constant("hit_damage")});
+                shots_.Clear();
+                torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed"), ship_.Constant("hit_damage")});
+                health_ = ship_.Constant("health");
+                for (size_t i = 0; i < SubmarineTorpedoes::COUNT; ++ i){
+                    Ogre::SceneNode* node = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size() + 1 + enemy_nodes_.size() + SubmarineTorpedoes::COUNT + i);
+                    if (node != nullptr){
+                        node->setScale(0.1f, 0.1f, 0.1f);
+                        node->setVisible(false);
+                    }
+                    shot_nodes_.push_back(node);
+                }
+                PlaceMines();
             }
         }
         catch (const Ogre::Exception& exception){
@@ -182,6 +196,8 @@ namespace VGears{
         ship_node_ = nullptr;
         enemy_nodes_.clear();
         torpedo_nodes_.clear();
+        shot_nodes_.clear();
+        mine_nodes_.clear();
         driving_ = false;
     }
 
@@ -357,22 +373,78 @@ namespace VGears{
         });
     }
 
-    void SubmarineModule::UpdateTorpedoes(){
+    void SubmarineModule::PlaceMines(){
+        mines_.Clear();
+        if (mine_model_ < 0 || map_.empty()) return;
+        const int columns = static_cast<int>(map_[0].size());
+        const int rows = static_cast<int>(map_.size());
+        const int shift = ship_.Constant("floor_shift");
+        const std::array<int, 2> start = SubmarineShip::Cell(ship_.GetPosition()[0], ship_.GetPosition()[2]);
+        mines_.Place(columns, rows, [this, shift](int column, int row){return Floor(column, row) << shift;},
+          ship_.Constant("surface") >> 12, start, ship_.Constant("mine_count"), static_cast<uint32_t>(std::random_device()()));
+        for (const SubmarineMines::Mine& mine : mines_.Get()){
+            Ogre::SceneNode* node = CreateShip(Ship{mine_model_, {0, 0, 0}}, 5000 + mine_nodes_.size());
+            if (node != nullptr){
+                // The middle of the cell: the map is centred and its first row is the north.
+                node->setPosition(
+                  (static_cast<float>(mine.column) + 0.5f - columns / 2.0f) * SubmarineModule::CELL, -static_cast<float>(mine.depth),
+                  (static_cast<float>(mine.row) + 0.5f - rows / 2.0f) * SubmarineModule::CELL
+                );
+            }
+            mine_nodes_.push_back(node);
+        }
+    }
+
+    void SubmarineModule::StepEnemyFire(const SubmarineShip::Floor& floor){
+        const std::array<int, 3>& position = ship_.GetPosition();
+        // The ship hits a mine (0x78f730): it takes health and the mine is gone.
+        if (mines_.Hit(position) >= 0) health_ -= ship_.Constant("mine_damage");
+        // The enemies shoot at the ship (0x783d40 to 0x783fb6), with the speed of half the top one.
+        for (size_t i = 0; i < enemies_.Get().size(); ++ i){
+            if (!enemies_.Shoots(i, position)) continue;
+            const SubmarineEnemies::Enemy& enemy = enemies_.Get()[i];
+            if (shots_.FireShot(enemy.position, enemy.yaw, enemy.pitch, 0, ship_.Constant("shot_speed") / 2)) enemies_.Fired(i);
+        }
+        SubmarineTorpedoes::Player player;
+        player.position = position;
+        player.alive = health_ > 0;
+        const int shift = ship_.Constant("floor_shift");
+        SubmarineTorpedoes::Extras extras;
+        extras.player = &player;
+        extras.mines = [this](const std::array<int, 3>& at){return mines_.Hit(at) >= 0;};
+        shots_.Step(enemies_, [this, &floor, shift](int x, int z){
+            const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
+            return (floor(cell[0], cell[1]) << shift) * 4096;
+        }, extras);
+        health_ -= player.damage;
+    }
+
+    void SubmarineModule::UpdateMines(){
+        for (size_t i = 0; i < mine_nodes_.size() && i < mines_.Get().size(); ++ i)
+            if (mine_nodes_[i] != nullptr) mine_nodes_[i]->setVisible(!mines_.Get()[i].destroyed);
+    }
+
+    void SubmarineModule::PlaceTorpedoes(const SubmarineTorpedoes& group, const std::vector<Ogre::SceneNode*>& nodes, const float size){
         const float turn = static_cast<float>(Ogre::Math::TWO_PI) / 4096.0f;
-        for (size_t i = 0; i < torpedo_nodes_.size() && i < SubmarineTorpedoes::COUNT; ++ i){
-            if (torpedo_nodes_[i] == nullptr) continue;
-            const SubmarineTorpedoes::Torpedo& torpedo = torpedoes_.Get()[i];
-            // The explosions are bigger than the torpedoes, until their shape is known.
+        for (size_t i = 0; i < nodes.size() && i < SubmarineTorpedoes::COUNT; ++ i){
+            if (nodes[i] == nullptr) continue;
+            const SubmarineTorpedoes::Torpedo& torpedo = group.Get()[i];
             const bool exploding = torpedo.state == SubmarineTorpedoes::MINE || torpedo.state == SubmarineTorpedoes::TIMEOUT || torpedo.state == SubmarineTorpedoes::HIT;
-            torpedo_nodes_[i]->setVisible(torpedo.state != SubmarineTorpedoes::FREE);
-            torpedo_nodes_[i]->setScale(Ogre::Vector3(exploding ? 0.6f : 0.15f));
-            torpedo_nodes_[i]->setPosition(torpedo.position[0] / 4096.0f, -torpedo.position[1] / 4096.0f, -torpedo.position[2] / 4096.0f);
-            torpedo_nodes_[i]->setOrientation(
+            nodes[i]->setVisible(torpedo.state != SubmarineTorpedoes::FREE);
+            nodes[i]->setScale(Ogre::Vector3(exploding ? size * 4.0f : size));
+            nodes[i]->setPosition(torpedo.position[0] / 4096.0f, -torpedo.position[1] / 4096.0f, -torpedo.position[2] / 4096.0f);
+            nodes[i]->setOrientation(
               Ogre::Quaternion(Ogre::Radian(-torpedo.yaw * turn), Ogre::Vector3::UNIT_Y)
               * Ogre::Quaternion(Ogre::Radian(torpedo.pitch * turn), Ogre::Vector3::UNIT_X)
               * Ogre::Quaternion(Ogre::Radian(torpedo.roll * turn), Ogre::Vector3::UNIT_Z)
             );
         }
+    }
+
+    void SubmarineModule::UpdateTorpedoes(){
+        PlaceTorpedoes(torpedoes_, torpedo_nodes_, 0.15f);
+        PlaceTorpedoes(shots_, shot_nodes_, 0.1f);
+        UpdateMines();
     }
 
     bool SubmarineModule::frameStarted(const Ogre::FrameEvent& event){
@@ -397,6 +469,7 @@ namespace VGears{
                 enemies_.Step();
                 enemies_.Sonar(ship_.GetPosition());
                 StepTorpedoes(held, floor);
+                StepEnemyFire(floor);
                 ticks_ += 2;
             }
             UpdateShip();

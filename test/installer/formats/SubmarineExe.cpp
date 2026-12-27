@@ -129,6 +129,12 @@ namespace{
         Write(data, DATA + 0x3aa84, 49152, 4);
         Write(code, 0x7952a8 + 2, DATA + 0x3aa88, 4);
         Write(data, DATA + 0x3aa88, 16384, 4);
+        Write(code, 0x773c18 + 2, DATA + 0x3aa8c, 4);
+        Write(data, DATA + 0x3aa8c, 350, 4);
+        Write(code, 0x793427 + 2, DATA + 0x3aa90, 4);
+        Write(data, DATA + 0x3aa90, 512, 4);
+        Write(code, 0x78f7b6 + 3, 2048, 4);
+        Write(code, 0x79343f + 2, 512, 4);
         Write(code, 0x78e782 + 3, 17, 1);
         Write(code, 0x78e92d + 3, 1008, 4);
         Write(code, 0x78eda7 + 3, 0xf0, 1);
@@ -221,6 +227,10 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["sonar_window"], 384);
     BOOST_CHECK_EQUAL(constants["sonar_speed"], 12);
     BOOST_CHECK_EQUAL(constants["launcher_recharge"], 96);
+    BOOST_CHECK_EQUAL(constants["mine_count"], 350);
+    BOOST_CHECK_EQUAL(constants["shake"], 512);
+    BOOST_CHECK_EQUAL(constants["mine_damage"], 2048);
+    BOOST_CHECK_EQUAL(constants["hit_damage"], 512);
     BOOST_CHECK_EQUAL(constants["torpedo_speed"], 49152);
     BOOST_CHECK_EQUAL(constants["shot_speed"], 16384);
 }

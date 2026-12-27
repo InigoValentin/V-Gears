@@ -21,6 +21,7 @@
 #include <vector>
 #include <Ogre.h>
 #include "modules/minigame/SubmarineEnemies.h"
+#include "modules/minigame/SubmarineMines.h"
 #include "modules/minigame/SubmarineShip.h"
 #include "modules/minigame/SubmarineTorpedoes.h"
 
@@ -83,9 +84,16 @@ namespace VGears{
                     return found != settings.constants.end() ? found->second : 0;
                 };
                 enemies_.SetSonar(number("sonar_range"), number("sonar_window"), number("sonar_speed"));
+                enemies_.SetLaunchers(number("launcher_recharge"), 512);
                 ship_ready_ = ship_.SetUp(settings);
                 return ship_ready_;
             }
+
+            /** The model of the mines (it has to be one of the models that were added). */
+            void SetMineModel(const int model){mine_model_ = model;}
+
+            /** The health of the ship; it starts with the number of the record of the ship. */
+            int GetHealth() const{return health_;}
 
             /** Leaves the minigame. */
             void Finish(){finished_ = true;}
@@ -161,6 +169,18 @@ namespace VGears{
             void StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor);
 
             void UpdateTorpedoes();
+
+            /** The enemies shoot and the shots fly; the mines blow up on the ship, and the health goes down. */
+            void StepEnemyFire(const SubmarineShip::Floor& floor);
+
+            /** Moves the nodes of a group of torpedoes. */
+            void PlaceTorpedoes(const SubmarineTorpedoes& group, const std::vector<Ogre::SceneNode*>& nodes, const float size);
+
+            /** Puts the mines in the sea at random, and their nodes. */
+            void PlaceMines();
+
+            /** Hides the mines that blew up. */
+            void UpdateMines();
             int Floor(int column, int row) const;
             static uint16_t ReadButtons();
 
@@ -182,6 +202,13 @@ namespace VGears{
             Ogre::Radian camera_fov_;
             SubmarineShip ship_;
             SubmarineTorpedoes torpedoes_;
+            /** The shots of the enemies are torpedoes too, that follow the ship. */
+            SubmarineTorpedoes shots_;
+            std::vector<Ogre::SceneNode*> shot_nodes_;
+            SubmarineMines mines_;
+            std::vector<Ogre::SceneNode*> mine_nodes_;
+            int mine_model_ = -1;
+            int health_ = 0;
             /** The nodes of the torpedoes, hidden while the torpedo is free. */
             std::vector<Ogre::SceneNode*> torpedo_nodes_;
             /** Whether the fire button was down in the last frame. */

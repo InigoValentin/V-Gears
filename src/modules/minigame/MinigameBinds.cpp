@@ -451,6 +451,8 @@ namespace VGears{
               for (const auto& constant : constants) settings.constants[constant.first.as<std::string>()] = constant.second.as<int>();
               return module.SetShip(settings);
           },
+          "set_mine_model", &SubmarineModule::SetMineModel,
+          "get_health", &SubmarineModule::GetHealth,
           "finish", &SubmarineModule::Finish,
           "set_held", &SubmarineModule::SetHeld,
           "get_gear", &SubmarineModule::GetGear,

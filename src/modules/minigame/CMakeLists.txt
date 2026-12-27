@@ -15,6 +15,7 @@ vgears_sources(
     SnowboardSky.cpp
     SubmarineEnemies.cpp
     SubmarineTorpedoes.cpp
+    SubmarineMines.cpp
     SubmarineModule.cpp
     SubmarineShip.cpp
 )

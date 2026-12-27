@@ -53,7 +53,26 @@ namespace VGears{
                 int up = 0;
                 int recharge = 0;
                 int speed = 0;
+                /** The health that a hit takes (0x79343f). */
+                int damage = 0x200;
             };
+
+            /** The ship of the player, as the target of the shots of the enemies. */
+            struct Player{
+                std::array<int, 3> position{};
+                bool alive = true;
+                /** The health that the shots took since it was last cleared. */
+                int damage = 0;
+            };
+
+            /** What else a frame of flight needs: the mines (true when a place blows one up) and the player. */
+            struct Extras{
+                std::function<bool(const std::array<int, 3>&)> mines;
+                Player* player = nullptr;
+            };
+
+            /** The target of a shot of an enemy. */
+            static const int PLAYER = -2;
 
             static const size_t COUNT = 16;
             static const size_t LAUNCHERS = 4;
@@ -80,7 +99,18 @@ namespace VGears{
              * One frame of flight. The floor tells the depth of the floor, in 1/4096 of a unit, under a place; a
              * torpedo that hits an enemy takes health from it.
              */
-            void Step(SubmarineEnemies& enemies, const std::function<int(int, int)>& floor);
+            void Step(SubmarineEnemies& enemies, const std::function<int(int, int)>& floor, const Extras& extras);
+
+            /** One frame of flight without mines or a player. */
+            void Step(SubmarineEnemies& enemies, const std::function<int(int, int)>& floor){Step(enemies, floor, Extras());}
+
+            /**
+             * Fires a shot of an enemy at the player (0x783e16 to 0x783fb6): from the place of the enemy, with its
+             * angles, and no launcher: it only needs a free torpedo.
+             *
+             * @return True if there was one.
+             */
+            bool FireShot(const std::array<int, 3>& position, const int yaw, const int pitch, const int roll, const int speed);
 
             const std::array<Torpedo, COUNT>& Get() const{return torpedoes_;}
 

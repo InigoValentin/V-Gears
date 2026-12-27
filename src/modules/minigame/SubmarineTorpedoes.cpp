@@ -26,10 +26,9 @@ namespace VGears{
         /** The limits of the area, as for the ship (0x7931c7). */
         const int WORLD_LIMIT = 0x800000;
         const int DEPTH_LIMIT = 0x400000;
-        /** A torpedo lasts this many frames (0x30), hits at this distance in units (0x20), and takes this much health. */
+        /** A torpedo lasts this many frames (0x30) and hits at this distance in units (0x20). */
         const int LIFETIME = 0x30;
         const int HIT_RADIUS = 0x20;
-        const int DAMAGE = 0x200;
         /** The frames of an explosion (0xc), the ones that a lost torpedo has left at most (0x20) and the roll a frame. */
         const int EXPLOSION = 12;
         const int LOST_LIFETIME = 0x20;
@@ -117,7 +116,23 @@ namespace VGears{
         return true;
     }
 
-    void SubmarineTorpedoes::Step(SubmarineEnemies& enemies, const std::function<int(int, int)>& floor){
+    bool SubmarineTorpedoes::FireShot(const std::array<int, 3>& position, const int yaw, const int pitch, const int roll, const int speed){
+        size_t number = 0;
+        while (number < COUNT && torpedoes_[number].state != FREE) ++ number;
+        if (number >= COUNT) return false;
+        Torpedo& torpedo = torpedoes_[number];
+        torpedo.position = position;
+        torpedo.yaw = yaw;
+        torpedo.pitch = pitch;
+        torpedo.roll = roll;
+        torpedo.speed = speed;
+        torpedo.timer = LIFETIME;
+        torpedo.target = PLAYER;
+        torpedo.state = GUIDED;
+        return true;
+    }
+
+    void SubmarineTorpedoes::Step(SubmarineEnemies& enemies, const std::function<int(int, int)>& floor, const Extras& extras){
         for (Torpedo& torpedo : torpedoes_){
             if (torpedo.state == FREE) continue;
             if (torpedo.state == MINE || torpedo.state == TIMEOUT || torpedo.state == HIT){
@@ -126,10 +141,12 @@ namespace VGears{
                 }
                 continue;
             }
-            const bool alive = torpedo.target >= 0 && static_cast<size_t>(torpedo.target) < enemies.Get().size()
+            const bool at_player = torpedo.target == PLAYER;
+            const bool alive = at_player ? (extras.player != nullptr && extras.player->alive)
+              : torpedo.target >= 0 && static_cast<size_t>(torpedo.target) < enemies.Get().size()
               && !enemies.Get()[static_cast<size_t>(torpedo.target)].destroyed;
             if (torpedo.state == GUIDED && alive)
-                torpedo.point = enemies.Get()[static_cast<size_t>(torpedo.target)].position;
+                torpedo.point = at_player ? extras.player->position : enemies.Get()[static_cast<size_t>(torpedo.target)].position;
             // The angles to the point, the way the enemies aim.
             const double x = (torpedo.point[0] - torpedo.position[0]) / 4096.0;
             const double y = (torpedo.point[1] - torpedo.position[1]) / 4096.0;
@@ -154,7 +171,7 @@ namespace VGears{
                 continue;
             }
             // The floor (0x793375): under it, the torpedo explodes.
-            if (at[1] > floor(at[0], at[2])){
+            if (at[1] > floor(at[0], at[2]) || (extras.mines && extras.mines(at))){
                 torpedo.state = MINE;
                 torpedo.timer = EXPLOSION;
                 torpedo.target = -1;
@@ -168,7 +185,8 @@ namespace VGears{
             }
             else if (torpedo.state == GUIDED){
                 if (near){
-                    if (alive) enemies.Damage(static_cast<size_t>(torpedo.target), DAMAGE);
+                    if (alive && at_player) extras.player->damage += settings_.damage;
+                    else if (alive) enemies.Damage(static_cast<size_t>(torpedo.target), settings_.damage);
                     torpedo.state = HIT;
                     torpedo.timer = EXPLOSION;
                     torpedo.target = -1;

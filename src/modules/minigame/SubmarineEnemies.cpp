@@ -29,6 +29,8 @@ namespace VGears{
         /** The limits of the area, as for the ship of the player (0x7835a6). */
         const int WORLD_LIMIT = 0x800000;
         const int DEPTH_LIMIT = 0x400000;
+        /** The enemy shoots when the ship is within 45 degrees of its heading: 2896 of 4096 (0x783d00). */
+        const double AIM_LIMIT = 2896.0 / 4096.0;
 
         int Sin(const int angle){return static_cast<int>(std::lround(std::sin(angle * TWO_PI / TURN) * 4096.0));}
 
@@ -66,11 +68,39 @@ namespace VGears{
         enemy.target_speed = target_speed;
         enemy.node = node;
         enemy.health = health;
+        enemy.waits.fill(recharge_);
         enemies_.push_back(enemy);
+    }
+
+    bool SubmarineEnemies::Shoots(const size_t number, const std::array<int, 3>& ship) const{
+        if (number >= enemies_.size()) return false;
+        const Enemy& enemy = enemies_[number];
+        if (enemy.destroyed || enemy.lock == NONE || enemy.distance >= reach_) return false;
+        if (std::count(enemy.waits.begin(), enemy.waits.end(), 0) == 0) return false;
+        // It has to look at the ship: the dot product of its heading and the direction to the ship (0x783c3f).
+        const double x = (ship[0] - enemy.position[0]) / 4096.0;
+        const double y = (ship[1] - enemy.position[1]) / 4096.0;
+        const double z = (ship[2] - enemy.position[2]) / 4096.0;
+        const double length = std::sqrt(x * x + y * y + z * z);
+        if (length <= 0.0) return false;
+        const int direction[3] = {(Cos(enemy.pitch) * Sin(enemy.yaw)) >> 12, -Sin(enemy.pitch), (Cos(enemy.pitch) * Cos(enemy.yaw)) >> 12};
+        const double dot = (direction[0] * x + direction[1] * y + direction[2] * z) / length;
+        return dot >= AIM_LIMIT;
+    }
+
+    void SubmarineEnemies::Fired(const size_t number){
+        if (number >= enemies_.size()) return;
+        for (int& wait : enemies_[number].waits){
+            if (wait == 0){
+                wait = recharge_;
+                return;
+            }
+        }
     }
 
     void SubmarineEnemies::Step(){
         for (Enemy& enemy : enemies_){
+            for (int& wait : enemy.waits) if (wait > 0) -- wait;
             if (!enemy.moving || enemy.destroyed) continue;
             if (enemy.node >= 0 && static_cast<size_t>(enemy.node) < nodes_.size()){
                 const Node& node = nodes_[static_cast<size_t>(enemy.node)];

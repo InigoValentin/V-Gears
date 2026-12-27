@@ -209,8 +209,10 @@ namespace VGears{
          *   say which one they use), and its data has the time of a mission.
          * - 97: The panels of the submarine minigame also have the pictures of its warning lights.
          * - 98: The data of the submarine minigame has the numbers of the sonar and of the launchers.
+         * - 99: The data of the submarine minigame has the number of mines, the damage of the mines and of the hits, and the
+         *   shake.
          */
-        const int DATA_VERSION = 98;
+        const int DATA_VERSION = 99;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again
