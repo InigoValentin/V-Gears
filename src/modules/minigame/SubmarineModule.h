@@ -23,6 +23,7 @@
 #include "modules/minigame/SubmarineEnemies.h"
 #include "modules/minigame/SubmarineMines.h"
 #include "modules/minigame/SubmarineShip.h"
+#include "modules/minigame/SubmarineTerrain.h"
 #include "modules/minigame/SubmarineTorpedoes.h"
 
 namespace VGears{
@@ -85,6 +86,10 @@ namespace VGears{
                 };
                 enemies_.SetSonar(number("sonar_range"), number("sonar_window"), number("sonar_speed"));
                 enemies_.SetLaunchers(number("launcher_recharge"), 512);
+                terrain_.SetUp({
+                  number("terrain_top"), number("terrain_blue_base"), number("terrain_blue_step"), number("terrain_green_base"),
+                  number("terrain_green_shift"), number("terrain_centre"), number("terrain_window_back"), number("terrain_window")
+                });
                 ship_ready_ = ship_.SetUp(settings);
                 return ship_ready_;
             }
@@ -164,6 +169,9 @@ namespace VGears{
             };
 
             void CreateMap();
+
+            /** Rebuilds the terrain when the window of cells around the ship has moved (see SubmarineTerrain). */
+            void UpdateTerrain();
             Ogre::SceneNode* CreateShip(const Ship& ship, const size_t number);
             void DestroyScene();
             void UpdateCamera();
@@ -178,8 +186,12 @@ namespace VGears{
             /** The enemies shoot and the shots fly; the mines blow up on the ship, and the health goes down. */
             void StepEnemyFire(const SubmarineShip::Floor& floor);
 
-            /** Moves the nodes of a group of torpedoes. */
-            void PlaceTorpedoes(const SubmarineTorpedoes& group, const std::vector<Ogre::SceneNode*>& nodes, const float size);
+            /**
+             * Adds the trail of each torpedo of a group to the ribbons, as the game draws them (0x79365d): a ribbon
+             * through the place of the torpedo and the five places that it remembers, as wide as the vector that
+             * the roll of the torpedo gives, and with the colours of its state fading along it.
+             */
+            void AddRibbons(const SubmarineTorpedoes& group);
 
             /** Puts the mines in the sea at random, and their nodes. */
             void PlaceMines();
@@ -199,6 +211,9 @@ namespace VGears{
             bool finished_ = false;
             Ogre::SceneNode* root_ = nullptr;
             std::vector<Ogre::MovableObject*> objects_;
+            SubmarineTerrain terrain_;
+            Ogre::ManualObject* terrain_object_ = nullptr;
+            SubmarineTerrain::Window terrain_window_{-1, -1};
             Ogre::Vector3 position_;
             float yaw_ = 0;
             float pitch_ = 0;
@@ -209,13 +224,13 @@ namespace VGears{
             SubmarineTorpedoes torpedoes_;
             /** The shots of the enemies are torpedoes too, that follow the ship. */
             SubmarineTorpedoes shots_;
-            std::vector<Ogre::SceneNode*> shot_nodes_;
+            /** The trails of the torpedoes and the shots, drawn again in each frame. */
+            Ogre::ManualObject* ribbon_object_ = nullptr;
+            uint32_t ribbon_vertices_ = 0;
             SubmarineMines mines_;
             std::vector<Ogre::SceneNode*> mine_nodes_;
             int mine_model_ = -1;
             int health_ = 0;
-            /** The nodes of the torpedoes, hidden while the torpedo is free. */
-            std::vector<Ogre::SceneNode*> torpedo_nodes_;
             /** Whether the fire button was down in the last frame. */
             bool fire_held_ = false;
             bool ship_ready_ = false;

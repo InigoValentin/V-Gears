@@ -211,8 +211,11 @@ namespace VGears{
          * - 98: The data of the submarine minigame has the numbers of the sonar and of the launchers.
          * - 99: The data of the submarine minigame has the number of mines, the damage of the mines and of the hits, and the
          *   shake.
+         * - 100: The data of the submarine minigame has the numbers that make the vertices and the colours of the terrain.
+         * - 101: The data of the submarine minigame has the colours and the width of the trails of the torpedoes, and the
+         *   frames between the places of a trail.
          */
-        const int DATA_VERSION = 99;
+        const int DATA_VERSION = 101;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

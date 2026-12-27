@@ -16,6 +16,7 @@ vgears_sources(
     SubmarineEnemies.cpp
     SubmarineTorpedoes.cpp
     SubmarineMines.cpp
+    SubmarineTerrain.cpp
     SubmarineModule.cpp
     SubmarineShip.cpp
 )

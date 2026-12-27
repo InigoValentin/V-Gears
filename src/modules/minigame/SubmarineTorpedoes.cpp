@@ -112,6 +112,8 @@ namespace VGears{
         torpedo.timer = LIFETIME;
         torpedo.target = target;
         torpedo.state = GUIDED;
+        torpedo.history.fill(torpedo.position);
+        torpedo.trail_wait = settings_.trail_interval;
         waits_[launcher] = settings_.recharge;
         return true;
     }
@@ -129,6 +131,8 @@ namespace VGears{
         torpedo.timer = LIFETIME;
         torpedo.target = PLAYER;
         torpedo.state = GUIDED;
+        torpedo.history.fill(torpedo.position);
+        torpedo.trail_wait = settings_.trail_interval;
         return true;
     }
 
@@ -174,6 +178,12 @@ namespace VGears{
               || at[1] < 0 || at[1] > DEPTH_LIMIT){
                 torpedo = Torpedo();
                 continue;
+            }
+            // The trail takes the place every few frames, while the torpedo flies (0x793207 to 0x793247).
+            if (-- torpedo.trail_wait <= 0){
+                for (size_t i = HISTORY - 1; i > 0; -- i) torpedo.history[i] = torpedo.history[i - 1];
+                torpedo.history[0] = torpedo.position;
+                torpedo.trail_wait = settings_.trail_interval;
             }
             // The floor (0x793375): under it, the torpedo explodes.
             if (at[1] > floor(at[0], at[2]) || (extras.mines && extras.mines(at))){

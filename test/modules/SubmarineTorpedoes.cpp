@@ -137,3 +137,24 @@ BOOST_AUTO_TEST_CASE(SubmarineTorpedoFiredWhileStoppedReachesAnEnemySevenCellsAw
     for (int frame = 0; frame < 60; ++ frame) torpedoes.Step(enemies, DeepFloor);
     BOOST_CHECK_EQUAL(enemies.Get()[0].health, 2000 - 0x200);
 }
+
+BOOST_AUTO_TEST_CASE(SubmarineTorpedoTrailRemembersAPlaceEverySixteenFrames){
+    SubmarineEnemies enemies;
+    SubmarineTorpedoes shots;
+    shots.SetUp({0, 0, 0, 0, 512, 16});
+    const std::array<int, 3> start{0, 10 * 64 * 4096, 100 * 4096};
+    BOOST_REQUIRE(shots.FireShot(start, 2048, 0, 0, 8192));
+    SubmarineTorpedoes::Player player;
+    player.position = {0, 10 * 64 * 4096, -4000 * 4096};
+    SubmarineTorpedoes::Extras extras;
+    extras.player = &player;
+    // The trail starts as the place of the launch five times.
+    for (const auto& place : shots.Get()[0].history) BOOST_CHECK((place == start));
+    for (int frame = 0; frame < 15; ++ frame) shots.Step(enemies, [](int, int){return 0x7fffffff;}, extras);
+    BOOST_CHECK((shots.Get()[0].history[0] == start));
+    shots.Step(enemies, [](int, int){return 0x7fffffff;}, extras);
+    // At the sixteenth frame the place of the torpedo is the newest one, and the launch one was pushed back.
+    BOOST_CHECK((shots.Get()[0].history[0] == shots.Get()[0].position));
+    BOOST_CHECK((shots.Get()[0].history[1] == start));
+    BOOST_CHECK(shots.Get()[0].position[2] != start[2]);
+}

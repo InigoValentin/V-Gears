@@ -35,11 +35,6 @@ namespace VGears{
 
         const char* const RESOURCE_GROUP = "MINIGAME_MODELS";
         const char* const COLOUR_MATERIAL = "submarine/colour";
-        /** Rows of the map in each piece. */
-        const size_t PIECE_ROWS = 8;
-        /** Units that a digit of the map is deep (the digit shifted by 6, 0x7957c1) and the bottom of the drawing. */
-        const float DIGIT_DEPTH = 64.0f;
-        const float MAP_BOTTOM = -1200.0f;
         /** Units of a ship for each unit of depth of the points of a stage (a guess). */
         const float DEPTH_UNIT = 64.0f;
         const float NEAR_CLIP = 8.0f;
@@ -62,11 +57,19 @@ namespace VGears{
             pass->setVertexColourTracking(Ogre::TVC_AMBIENT | Ogre::TVC_DIFFUSE);
         }
 
-        /** The colour of the floor of a cell: land is brown, and the sea gets darker with the depth. */
-        Ogre::ColourValue DigitColour(const char digit){
-            if (digit <= '0') return Ogre::ColourValue(0.55f, 0.45f, 0.3f);
-            const float level = static_cast<float>(std::min(digit - '0', 8)) / 8.0f;
-            return Ogre::ColourValue(0.55f - 0.45f * level, 0.8f - 0.5f * level, 0.9f - 0.4f * level);
+        /** The material of the trails of the torpedoes, that are half transparent. */
+        const char* const RIBBON_MATERIAL = "submarine/ribbon";
+
+        void CreateRibbonMaterial(){
+            Ogre::MaterialManager& manager = Ogre::MaterialManager::getSingleton();
+            if (manager.resourceExists(RIBBON_MATERIAL, RESOURCE_GROUP)) return;
+            Ogre::MaterialPtr material = manager.create(RIBBON_MATERIAL, RESOURCE_GROUP);
+            Ogre::Pass* pass = material->getTechnique(0)->getPass(0);
+            pass->setLightingEnabled(false);
+            pass->setCullingMode(Ogre::CULL_NONE);
+            pass->setVertexColourTracking(Ogre::TVC_AMBIENT | Ogre::TVC_DIFFUSE);
+            pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+            pass->setDepthWriteEnabled(false);
         }
     }
 
@@ -103,6 +106,11 @@ namespace VGears{
         running_ = true;
         try{
             CreateMap();
+            CreateRibbonMaterial();
+            ribbon_object_ = scene->createManualObject("SubmarineRibbons");
+            ribbon_object_->setDynamic(true);
+            objects_.push_back(ribbon_object_);
+            root_->createChildSceneNode()->attachObject(ribbon_object_);
             for (size_t i = 0; i < ships_.size(); ++ i) CreateShip(ships_[i], i);
             for (size_t i = 0; i < enemies_.Get().size(); ++ i)
                 enemy_nodes_.push_back(CreateShip(Ship{enemies_.Get()[i].model, {0, 0, 0}}, ships_.size() + 1 + i));
@@ -113,28 +121,11 @@ namespace VGears{
                 driving_ = ship_node_ != nullptr;
                 torpedoes_.Clear();
                 fire_held_ = false;
-                // The shape of the torpedoes is not known yet: small copies of the model of the ship.
-                for (size_t i = 0; i < SubmarineTorpedoes::COUNT; ++ i){
-                    Ogre::SceneNode* node = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size() + 1 + enemy_nodes_.size() + i);
-                    if (node != nullptr){
-                        node->setScale(0.15f, 0.15f, 0.15f);
-                        node->setVisible(false);
-                    }
-                    torpedo_nodes_.push_back(node);
-                }
-                // The shots of the enemies: the same placeholder, smaller, and the mines.
-                shots_.SetUp({0, 0, 0, ship_.Constant("shot_speed"), ship_.Constant("hit_damage")});
+                // The shots of the enemies, and the mines.
+                shots_.SetUp({0, 0, 0, ship_.Constant("shot_speed"), ship_.Constant("hit_damage"), ship_.Constant("trail_interval")});
                 shots_.Clear();
-                torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed"), ship_.Constant("hit_damage")});
+                torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed"), ship_.Constant("hit_damage"), ship_.Constant("trail_interval")});
                 health_ = ship_.Constant("health");
-                for (size_t i = 0; i < SubmarineTorpedoes::COUNT; ++ i){
-                    Ogre::SceneNode* node = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size() + 1 + enemy_nodes_.size() + SubmarineTorpedoes::COUNT + i);
-                    if (node != nullptr){
-                        node->setScale(0.1f, 0.1f, 0.1f);
-                        node->setVisible(false);
-                    }
-                    shot_nodes_.push_back(node);
-                }
                 PlaceMines();
             }
         }
@@ -188,6 +179,7 @@ namespace VGears{
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
         for (Ogre::MovableObject* object : objects_) scene->destroyMovableObject(object);
         objects_.clear();
+        terrain_object_ = nullptr;
         if (root_ != nullptr){
             root_->removeAndDestroyAllChildren();
             scene->destroySceneNode(root_);
@@ -195,52 +187,48 @@ namespace VGears{
         }
         ship_node_ = nullptr;
         enemy_nodes_.clear();
-        torpedo_nodes_.clear();
-        shot_nodes_.clear();
+        ribbon_object_ = nullptr;
         mine_nodes_.clear();
         driving_ = false;
     }
 
     void SubmarineModule::CreateMap(){
         Ogre::SceneManager* scene = Ogre::Root::getSingleton().getSceneManager("Scene");
-        const size_t rows = map_.size();
-        for (size_t first = 0; first < rows; first += PIECE_ROWS){
-            Ogre::ManualObject* piece = scene->createManualObject("SubmarineMap" + std::to_string(first));
-            objects_.push_back(piece);
-            piece->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
-            uint32_t base = 0;
-            for (size_t row = first; row < std::min(first + PIECE_ROWS, rows); ++ row){
-                for (size_t column = 0; column < map_[row].size(); ++ column){
-                    const char digit = map_[row][column];
-                    if (digit < '0' || digit > '8') continue;
-                    // The map is centred; the first row is the north (z up in the maps, 0x78fef2).
-                    const float x0 = (static_cast<float>(column) - map_[row].size() / 2.0f) * SubmarineModule::CELL;
-                    const float z0 = (static_cast<float>(row) - rows / 2.0f) * SubmarineModule::CELL;
-                    // The top of the column is the floor of the sea: the depth is down.
-                    const float height = -static_cast<float>(Floor(static_cast<int>(column), static_cast<int>(row))) * DIGIT_DEPTH;
-                    const Ogre::ColourValue colour = DigitColour(digit);
-                    for (int corner = 0; corner < 8; ++ corner){
-                        piece->position(
-                          x0 + ((corner & 1) != 0 ? SubmarineModule::CELL : 0.0f), (corner & 2) != 0 ? height : MAP_BOTTOM,
-                          z0 + ((corner & 4) != 0 ? SubmarineModule::CELL : 0.0f)
-                        );
-                        piece->colour(colour * ((corner & 2) != 0 ? 1.0f : 0.5f));
-                    }
-                    static const int FACES[12][3] = {
-                        {0, 1, 3}, {0, 3, 2}, {4, 6, 7}, {4, 7, 5}, {0, 2, 6}, {0, 6, 4},
-                        {1, 5, 7}, {1, 7, 3}, {2, 3, 7}, {2, 7, 6}, {0, 4, 5}, {0, 5, 1}
-                    };
-                    for (const auto& face : FACES) piece->triangle(base + face[0], base + face[1], base + face[2]);
-                    base += 8;
-                }
+        terrain_object_ = scene->createManualObject("SubmarineMap");
+        terrain_object_->setDynamic(true);
+        objects_.push_back(terrain_object_);
+        root_->createChildSceneNode()->attachObject(terrain_object_);
+        terrain_window_ = {-1, -1};
+        UpdateTerrain();
+    }
+
+    void SubmarineModule::UpdateTerrain(){
+        if (terrain_object_ == nullptr) return;
+        const std::array<int, 3> position = ship_ready_ ? ship_.GetPosition() : std::array<int, 3>{0, 0, 0};
+        const SubmarineTerrain::Window window = terrain_.GetWindow(position[0], position[2]);
+        if (window.column == terrain_window_.column && window.row == terrain_window_.row) return;
+        terrain_window_ = window;
+        terrain_object_->clear();
+        const int size = terrain_.GetWindowSize();
+        if (size <= 0 || map_.empty()) return;
+        // The vertices of the window, from its first row and column (0x796340).
+        terrain_object_->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+        for (int i = 0; i <= size; ++ i){
+            for (int j = 0; j <= size; ++ j){
+                const int row = window.row + i;
+                const int column = window.column + j;
+                int digit = 0;
+                if (row < static_cast<int>(map_.size()) && column < static_cast<int>(map_[row].size()))
+                    digit = std::max(0, std::min(9, map_[row][column] - '0'));
+                const SubmarineTerrain::Vertex vertex = terrain_.GetVertex(digit, column, row);
+                // ff7.exe has y down and z the other way: x stays, y and z turn around.
+                terrain_object_->position(vertex.x, -vertex.depth, -vertex.z);
+                terrain_object_->colour(vertex.colour[0] / 255.0f, vertex.colour[1] / 255.0f, vertex.colour[2] / 255.0f);
             }
-            if (base == 0){
-                piece->end();
-                continue;
-            }
-            piece->end();
-            root_->createChildSceneNode()->attachObject(piece);
         }
+        for (const std::array<int, 3>& triangle : terrain_.GetTriangles())
+            terrain_object_->triangle(triangle[0], triangle[1], triangle[2]);
+        terrain_object_->end();
     }
 
     Ogre::SceneNode* SubmarineModule::CreateShip(const Ship& ship, const size_t number){
@@ -300,6 +288,7 @@ namespace VGears{
     }
 
     void SubmarineModule::UpdateShip(){
+        UpdateTerrain();
         // ff7.exe has y down and z the other way: x stays, y and z turn around.
         const std::array<int, 3>& position = ship_.GetPosition();
         const std::array<int, 3>& angles = ship_.GetAngles();
@@ -425,26 +414,70 @@ namespace VGears{
             if (mine_nodes_[i] != nullptr) mine_nodes_[i]->setVisible(!mines_.Get()[i].destroyed);
     }
 
-    void SubmarineModule::PlaceTorpedoes(const SubmarineTorpedoes& group, const std::vector<Ogre::SceneNode*>& nodes, const float size){
+    void SubmarineModule::AddRibbons(const SubmarineTorpedoes& group){
         const float turn = static_cast<float>(Ogre::Math::TWO_PI) / 4096.0f;
-        for (size_t i = 0; i < nodes.size() && i < SubmarineTorpedoes::COUNT; ++ i){
-            if (nodes[i] == nullptr) continue;
-            const SubmarineTorpedoes::Torpedo& torpedo = group.Get()[i];
-            const bool exploding = torpedo.state == SubmarineTorpedoes::MINE || torpedo.state == SubmarineTorpedoes::TIMEOUT || torpedo.state == SubmarineTorpedoes::HIT;
-            nodes[i]->setVisible(torpedo.state != SubmarineTorpedoes::FREE);
-            nodes[i]->setScale(Ogre::Vector3(exploding ? size * 4.0f : size));
-            nodes[i]->setPosition(torpedo.position[0] / 4096.0f, -torpedo.position[1] / 4096.0f, -torpedo.position[2] / 4096.0f);
-            nodes[i]->setOrientation(
+        // The colours of the game (0x782a33): ARGB, in sets of four for each state, the first of them is the one of
+        // the head of the trail. The first six of them also are the colours along the trail.
+        const auto colour = [this](const int index){
+            const uint32_t value = static_cast<uint32_t>(ship_.Constant("trail_colour_" + std::to_string(index)));
+            return Ogre::ColourValue(
+              ((value >> 16) & 0xff) / 255.0f, ((value >> 8) & 0xff) / 255.0f, (value & 0xff) / 255.0f, ((value >> 24) & 0xff) / 255.0f
+            );
+        };
+        // The width of the ribbon is the vector 4096 long that the angles give, shifted (0x793971).
+        const float width = 4096.0f / static_cast<float>(1 << ship_.Constant("trail_shift"));
+        for (const SubmarineTorpedoes::Torpedo& torpedo : group.Get()){
+            if (torpedo.state == SubmarineTorpedoes::FREE) continue;
+            int head = 8;
+            if (torpedo.state == SubmarineTorpedoes::GUIDED) head = 0;
+            else if (torpedo.state == SubmarineTorpedoes::STRAIGHT) head = 4;
+            else if (torpedo.state == SubmarineTorpedoes::HIT) head = 12;
+            else if (torpedo.state == SubmarineTorpedoes::MINE) head = 16;
+            std::array<Ogre::ColourValue, SubmarineTorpedoes::HISTORY + 1> colours;
+            for (size_t k = 0; k < colours.size(); ++ k) colours[k] = colour(static_cast<int>(k));
+            colours[0] = colours[1] = colour(head);
+            // The wing of the torpedo, turned by its roll around its heading.
+            const Ogre::Quaternion orientation =
               Ogre::Quaternion(Ogre::Radian(-torpedo.yaw * turn), Ogre::Vector3::UNIT_Y)
               * Ogre::Quaternion(Ogre::Radian(torpedo.pitch * turn), Ogre::Vector3::UNIT_X)
-              * Ogre::Quaternion(Ogre::Radian(torpedo.roll * turn), Ogre::Vector3::UNIT_Z)
-            );
+              * Ogre::Quaternion(Ogre::Radian(torpedo.roll * turn), Ogre::Vector3::UNIT_Z);
+            const Ogre::Vector3 wing = orientation * Ogre::Vector3::UNIT_X * width;
+            std::array<Ogre::Vector3, SubmarineTorpedoes::HISTORY + 1> points;
+            const auto place = [](const std::array<int, 3>& position){
+                return Ogre::Vector3(position[0] / 4096.0f, -position[1] / 4096.0f, -position[2] / 4096.0f);
+            };
+            points[0] = place(torpedo.position);
+            for (size_t k = 0; k < SubmarineTorpedoes::HISTORY; ++ k) points[k + 1] = place(torpedo.history[k]);
+            for (size_t k = 0; k < SubmarineTorpedoes::HISTORY; ++ k){
+                const uint32_t base = ribbon_vertices_;
+                for (size_t end = 0; end < 2; ++ end){
+                    for (const float side : {1.0f, -1.0f}){
+                        ribbon_object_->position(points[k + end] + wing * side);
+                        ribbon_object_->colour(colours[k + end]);
+                    }
+                }
+                ribbon_object_->triangle(base, base + 1, base + 2);
+                ribbon_object_->triangle(base + 1, base + 3, base + 2);
+                ribbon_vertices_ += 4;
+            }
         }
     }
 
     void SubmarineModule::UpdateTorpedoes(){
-        PlaceTorpedoes(torpedoes_, torpedo_nodes_, 0.15f);
-        PlaceTorpedoes(shots_, shot_nodes_, 0.1f);
+        if (ribbon_object_ != nullptr){
+            ribbon_object_->clear();
+            ribbon_vertices_ = 0;
+            const auto flying = [](const SubmarineTorpedoes& group){
+                for (const SubmarineTorpedoes::Torpedo& torpedo : group.Get()) if (torpedo.state != SubmarineTorpedoes::FREE) return true;
+                return false;
+            };
+            if (flying(torpedoes_) || flying(shots_)){
+                ribbon_object_->begin(RIBBON_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+                AddRibbons(torpedoes_);
+                AddRibbons(shots_);
+                ribbon_object_->end();
+            }
+        }
         UpdateMines();
     }
 

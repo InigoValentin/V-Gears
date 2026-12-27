@@ -88,8 +88,23 @@ namespace SubmarineExe{
             {"yaw_wrap", 0x78e959, 2, 4, true}, {"control_limit", 0x78eda7, 3, 1, true},
             {"pitch_recovery", 0x78f4ca, 2, 2, true}, {"world_limit", 0x78f476, 3, 4, true},
             {"floor_shift", 0x7957c1, 2, 1, false}, {"speed_shift", 0x79008e, 2, 1, false},
-            {"mine_damage", 0x78f7b6, 3, 4, true}, {"hit_damage", 0x79343f, 2, 4, true}
+            {"mine_damage", 0x78f7b6, 3, 4, true}, {"hit_damage", 0x79343f, 2, 4, true},
+            // The builder of the vertices of the terrain (0x798d01): the height of a floor of digit 0 (in 12 bit
+            // fixed point), the blue and green of the colour of a floor, and the offset to the centre of a cell,
+            // and the drawer of the terrain (0x796340): how many cells it draws before the ship and in all.
+            {"terrain_top", 0x798da0, 2, 4, false}, {"terrain_blue_step", 0x798df7, 2, 1, false},
+            {"terrain_blue_base", 0x798dfa, 1, 4, false}, {"terrain_green_shift", 0x798e1c, 2, 1, false},
+            {"terrain_green_base", 0x798e1f, 1, 4, false}, {"terrain_centre", 0x798d5f, 2, 1, false},
+            {"terrain_window_back", 0x7963d6, 2, 1, false}, {"terrain_window", 0x796407, 2, 1, false},
+            // The trail of a torpedo (0x79365d): the shift that makes the vector of its roll the width.
+            {"trail_shift", 0x793971, 2, 1, false}
         };
+        /**
+         * The colours of the trails of the torpedoes: twenty values, five sets of four, that the setup of the game
+         * (0x782a33) stores with moves of 10 bytes, with the colour in the last four of them.
+         */
+        const uint32_t TRAIL_COLOURS = 0x782a33;
+        const uint32_t TRAIL_COLOUR_COUNT = 20;
         /**
          * The record that sets the ship up (the function at 0x78fd76 reads it; the setup of the minigame passes it
          * from 0x773bd2): position in cells (x, depth, z), health, pitch, yaw, roll (shorts), the factor that
@@ -130,7 +145,7 @@ namespace SubmarineExe{
         };
         struct Number{const char* name; uint32_t instruction;};
         const Number NUMBERS[] = {{"launcher_recharge", 0x78faae}, {"torpedo_speed", 0x795279}, {"shot_speed", 0x7952a8},
-            {"mine_count", 0x773c18}, {"shake", 0x793427}};
+            {"mine_count", 0x773c18}, {"shake", 0x793427}, {"trail_interval", 0x793241}};
         const uint32_t NUMBER_OPERAND = 2;
 
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
@@ -241,6 +256,8 @@ namespace SubmarineExe{
             }
             for (const Immediate& immediate : IMMEDIATES)
                 ship.constants.emplace_back(immediate.name, ReadSigned(exe, immediate.address + immediate.offset, immediate.size, immediate.sign));
+            for (uint32_t i = 0; i < TRAIL_COLOUR_COUNT; ++ i)
+                ship.constants.emplace_back("trail_colour_" + std::to_string(i), ReadSigned(exe, TRAIL_COLOURS + 10 * i + 6, 4, false));
             const uint32_t start = ReadDword(exe, START_INSTRUCTION + START_OPERAND);
             for (const StartField& field : START_FIELDS)
                 ship.constants.emplace_back(field.name, ReadSigned(exe, start + field.offset, field.size, true));

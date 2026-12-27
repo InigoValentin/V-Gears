@@ -36,7 +36,7 @@ namespace{
 
     /** An executable with the places of the tables, with made up numbers in them. */
     ExeImage MakeExe(){
-        ExeImage::Section code{CODE, std::vector<uint8_t>(0x30000, 0)};
+        ExeImage::Section code{CODE, std::vector<uint8_t>(0x32000, 0)};
         ExeImage::Section data{DATA, std::vector<uint8_t>(0x40000, 0)};
         // The jump tables that lead to the code of each stage, where the operands are.
         uint32_t second_map = DATA + 0x2000;
@@ -135,6 +135,18 @@ namespace{
         Write(data, DATA + 0x3aa90, 512, 4);
         Write(code, 0x78f7b6 + 3, 2048, 4);
         Write(code, 0x79343f + 2, 512, 4);
+        Write(code, 0x798da0 + 2, 0x1ff000, 4);
+        Write(code, 0x798df7 + 2, 21, 1);
+        Write(code, 0x798dfa + 1, 192, 4);
+        Write(code, 0x798e1c + 2, 4, 1);
+        Write(code, 0x798e1f + 1, 128, 4);
+        Write(code, 0x798d5f + 2, 32, 1);
+        Write(code, 0x7963d6 + 2, 12, 1);
+        Write(code, 0x796407 + 2, 24, 1);
+        Write(code, 0x793971 + 2, 10, 1);
+        Write(code, 0x793241 + 2, DATA + 0x3aa94, 4);
+        Write(data, DATA + 0x3aa94, 16, 4);
+        for (uint32_t i = 0; i < 20; ++ i) Write(code, 0x782a33 + 10 * i + 6, 0x7f000000 + i, 4);
         Write(code, 0x78e782 + 3, 17, 1);
         Write(code, 0x78e92d + 3, 1008, 4);
         Write(code, 0x78eda7 + 3, 0xf0, 1);
@@ -233,6 +245,18 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["hit_damage"], 512);
     BOOST_CHECK_EQUAL(constants["torpedo_speed"], 49152);
     BOOST_CHECK_EQUAL(constants["shot_speed"], 16384);
+    BOOST_CHECK_EQUAL(constants["terrain_top"], 0x1ff000);
+    BOOST_CHECK_EQUAL(constants["terrain_blue_step"], 21);
+    BOOST_CHECK_EQUAL(constants["terrain_blue_base"], 192);
+    BOOST_CHECK_EQUAL(constants["terrain_green_shift"], 4);
+    BOOST_CHECK_EQUAL(constants["terrain_green_base"], 128);
+    BOOST_CHECK_EQUAL(constants["terrain_centre"], 32);
+    BOOST_CHECK_EQUAL(constants["terrain_window_back"], 12);
+    BOOST_CHECK_EQUAL(constants["terrain_window"], 24);
+    BOOST_CHECK_EQUAL(constants["trail_shift"], 10);
+    BOOST_CHECK_EQUAL(constants["trail_interval"], 16);
+    BOOST_CHECK_EQUAL(constants["trail_colour_0"], 0x7f000000);
+    BOOST_CHECK_EQUAL(constants["trail_colour_19"], 0x7f000013);
 }
 
 BOOST_AUTO_TEST_CASE(SubmarineExeRefusesATriangleOutsideThePoints){

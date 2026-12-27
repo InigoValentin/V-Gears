@@ -563,6 +563,25 @@ missions of the Gold Saucer, which are also the stage), and the result goes back
 that a win stores (0x97248c, the time that is left) is not used, as the exe only shows it. Not done: the exe only draws an enemy (0x7845ab) when the sonar shows it (status 0xf00) and it is in
 range, or when it is sinking, while the engine draws them all.
 
+The terrain is drawn as the exe does (0x798d01 builds a vertex at the centre of each cell, 0x796340 draws the quads of a
+24 by 24 window around the ship): a smooth surface through the cell centres, and not columns. A vertex is at the depth
+digit * 64 + 511 (the floor of the collision is one unit deeper) and has the colour (0, 128 - 16 * digit, 192 - 21 * digit),
+so the sea goes from light blue to dark blue the deeper it is; there are no textures. The window starts 12 cells before the
+ship and moves to stay inside the map, and the module rebuilds it when the ship changes of cell. The installer reads the
+eight numbers (top, blue base and step, green base and shift, the centre of a cell, the cells before the ship and the cells
+of the window) from the instructions of the exe. Missing: the sonar pulse also lights the cells of the floor that it
+reaches by changing the colour words (0x7907ce and 0x7908a4), which is not done.
+
+The torpedoes and the shots of the enemies are drawn as the exe does (0x79365d), and not as models: a ribbon through the
+place of the torpedo and the five places that it remembers (it takes a new one every 16 frames, 0x79304d, and at the start
+they are all the place of the launch), as wide as the vector of its roll (4096 long, shifted by 10, so 4 units on each side),
+and half transparent. The colours are the twenty of the setup (0x782a33, five sets of four): the head is the first of the
+set of the state of the torpedo (guided grey, lost yellow, hit red, on a mine green, timed out blue), the next one is the same
+one, and the rest of the ribbon takes the first six of the table (grey, dark grey, then olive and dark yellow). An explosion
+is the same ribbon staying where the torpedo stopped for 12 frames, in the colour of its state. The installer reads the
+colours, the shift and the frames between places. Not known: the pictures of the lock marker and the sonar blips are still
+the placeholders, and the explosion of an enemy that dies is only its sinking.
+
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in
 cells, health, angles, the factor 12288 that scales the speeds by factor over 16, the camera preset and the model, all

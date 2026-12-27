@@ -34,6 +34,9 @@ namespace VGears{
             /** The states of a torpedo, with the numbers of the game. */
             enum State{FREE = 1, GUIDED = 2, STRAIGHT = 4, MINE = 8, TIMEOUT = 0x10, HIT = 0x20};
 
+            /** The places that a torpedo remembers for its trail. */
+            static const size_t HISTORY = 5;
+
             struct Torpedo{
                 int state = FREE;
                 std::array<int, 3> position{};
@@ -45,6 +48,13 @@ namespace VGears{
                 int target = -1;
                 /** Where the target was when it was last seen: a torpedo that lost it goes on to that point. */
                 std::array<int, 3> point{};
+                /**
+                 * The places the torpedo was at, the last first: the game keeps five of them, taken every few frames
+                 * (0x79304d), and draws a ribbon through them. At the start they are all the place it was fired from.
+                 */
+                std::array<std::array<int, 3>, HISTORY> history{};
+                /** The frames until the next place is taken. */
+                int trail_wait = 0;
             };
 
             /** What the installer read: the place of the launchers (to the side and up), the recharge and the top speed. */
@@ -55,6 +65,8 @@ namespace VGears{
                 int speed = 0;
                 /** The health that a hit takes (0x79343f). */
                 int damage = 0x200;
+                /** The frames between two places of the trail (0x978ba8). */
+                int trail_interval = 16;
             };
 
             /** The ship of the player, as the target of the shots of the enemies. */

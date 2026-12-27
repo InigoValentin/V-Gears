@@ -11,6 +11,7 @@ vgears_tests(
     SubmarineEnemies.cpp
     SubmarineTorpedoes.cpp
     SubmarineMines.cpp
+    SubmarineTerrain.cpp
     SubmarineShip.cpp
     WorldmapBend.cpp
 )
