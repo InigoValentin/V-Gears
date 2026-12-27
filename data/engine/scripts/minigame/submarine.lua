@@ -88,9 +88,12 @@ Submarine.play = function(story)
     local time_limit = constants.time_limit or 36000
     local health = constants.health or 16384
     local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
+    -- The warning lights (the flags above 0x1000 of the panels): 0x1000 is the one of the upper left corner, that
+    -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor.
+    local warning = 0
     local show = function()
         submarine_module:set_paused(paused)
-        if hud ~= nil then hud:set_flags(paused and (asking and 2 or 5) or end_flags) end
+        if hud ~= nil then hud:set_flags((paused and (asking and 2 or 5) or end_flags) + warning) end
     end
     while not submarine_module:is_finished() do
         local ticks = submarine_module:get_ticks()
@@ -150,6 +153,11 @@ Submarine.play = function(story)
                 end
             end
             confirm_held = down
+        end
+        local lights = submarine_module:is_blocked() and 0x1000 or 0
+        if lights ~= warning then
+            warning = lights
+            show()
         end
         if hud ~= nil then
             hud:update(

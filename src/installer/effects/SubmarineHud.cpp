@@ -58,6 +58,14 @@ namespace SubmarineHud{
         const uint32_t FLAGS = 0xe65d40;
         const uint32_t FLAG_BITS[] = {0x1u, 0x2u, 0x4u, 0x8u, 0x10u, 0x20u, 0x40u, 0x80u, 0x100u};
 
+        /** The code at 0x788b61 draws the warning lights of the flags at 0x978a94 (it also plays the sounds). */
+        const uint32_t DRAW_LIGHTS = 0x788b61;
+        const uint32_t WARNINGS = 0x978a94;
+        const uint32_t SOUND_STUBS[] = {0x73ef29u, 0x73f24du, 0x73f38bu};
+
+        /** The bits of the warnings that light one picture, and the bit of the flags of the panels that the picture gets. */
+        const std::pair<uint32_t, int> LIGHTS[] = {{0x2u, 0x1000}, {0x400u, 0x2000}, {0x800u, 0x4000}};
+
         struct Raw{
             int x, y, u, v, width, height, mode;
             int texture;
@@ -134,6 +142,17 @@ namespace SubmarineHud{
             }
         }
         machine.WriteDword(FLAGS, 0);
+        for (const uint32_t stub : SOUND_STUBS) machine.Replace(stub, [](){return 0u;}, 0);
+        for (const auto& light : LIGHTS){
+            raws.clear();
+            machine.WriteDword(WARNINGS, light.first);
+            machine.Call(DRAW_LIGHTS);
+            for (Raw raw : raws){
+                raw.flag = light.second;
+                extra.push_back(raw);
+            }
+        }
+        machine.WriteDword(WARNINGS, 0);
         raws = always;
         raws.insert(raws.end(), extra.begin(), extra.end());
         std::vector<Piece> pieces;

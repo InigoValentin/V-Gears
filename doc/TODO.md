@@ -512,10 +512,22 @@ time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 secon
 shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
 of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
 when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the numbers of the target
-and the score (0x789679 and 0x789485 write them), the sonar blips (0x788e96 and 0x7890df, from the positions of the
-enemies and the mines), the red flash of the screen for the warning (0x6716a4, colour 0x7f7f0000), the ammunition, the
-pictures that 0x788b61 draws with 0x73ef29, 0x73f24d and 0x73f38b, the damage (a mine takes 0x800 of the health, in
-0x78f7c8) and getting the formulas from the code instead of measuring them.
+and the score (0x789679 and 0x789485 write them), the red flash of the screen for the warning (0x6716a4, colour
+0x7f7f0000), the ammunition, the damage (a mine takes 0x800 of the health, in 0x78f7c8) and getting the formulas from the
+code instead of measuring them.
+
+The sonar is not a drawing of blips: the code of the panels (0x785650) never reads the enemies. What the exe does with
+the enemies is in 0x788e96 and 0x7890df (called every frame, after the ones that move them): they go through the 32
+records of 0xc8 bytes at 0xeb2e20 and the records of 0x97b868 (0x70 bytes), add up the distance (0x140 minus the number
+at +0x58) and the side (+0x5c, +0x60) of the ones that are near, and play two sounds with that (0xa6 with the volume, 0xae
+with the pan, through 0x736f40), so the sonar is a ping that gets louder with the enemies near. The same code raises bits
+of the warnings (0x978a94): 0x200 and 0x800 in 0x788e96, 0x100 and 0x400 in 0x7890df. 0x788b61 draws one picture for
+bits 0x2 (the upper left corner, "CONFLICT", yellow), 0x400 and 0x800 (the ones of the middle, in the red palette; bits
+0x1 and 0x4 are never raised), and plays the alarm (0x73ef29, 0x73f24d and 0x73f38b). The installer records these three
+pictures (flags 0x1000, 0x2000 and 0x4000 of the panels) and the engine lights the first when the ship is stopped by the
+edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). Missing: the other two lights (they need the records
+of the enemies and the mines of 0xeb2e20 and 0x97b868, which the engine doesn't have in that form), the sounds (the
+minigames of the engine have no sound yet) and the alarm.
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in

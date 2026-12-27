@@ -99,6 +99,13 @@ namespace VGears{
             /** The time that the game has run, in sixtieths of a second (not while it is paused). */
             int GetTicks() const{return ticks_;}
 
+            /**
+             * Tells if the last step of the ship was stopped by the edge of the map or by the floor.
+             *
+             * ff7.exe (0x78f3b2) raises the warning light of the upper left corner in both cases.
+             */
+            bool IsBlocked() const{return ship_ready_ && ship_.IsBlocked();}
+
             /** The pitch (the nose up is positive), in 4096 to the turn. */
             int GetPitch() const{return ship_ready_ ? ship_.GetAngles()[0] : 0;}
 
