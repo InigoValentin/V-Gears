@@ -336,11 +336,12 @@ namespace VGears{
         for (size_t i = 0; i < enemy_nodes_.size() && i < enemies_.Get().size(); ++ i){
             if (enemy_nodes_[i] == nullptr) continue;
             const SubmarineEnemies::Enemy& enemy = enemies_.Get()[i];
-            enemy_nodes_[i]->setVisible(!enemy.destroyed);
+            enemy_nodes_[i]->setVisible(!enemy.gone);
             enemy_nodes_[i]->setPosition(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
             enemy_nodes_[i]->setOrientation(
               Ogre::Quaternion(Ogre::Radian(-enemy.yaw * turn), Ogre::Vector3::UNIT_Y)
               * Ogre::Quaternion(Ogre::Radian(enemy.pitch * turn), Ogre::Vector3::UNIT_X)
+              * Ogre::Quaternion(Ogre::Radian(enemy.roll * turn), Ogre::Vector3::UNIT_Z)
             );
         }
     }
@@ -466,7 +467,10 @@ namespace VGears{
             while (time_ >= step){
                 time_ -= step;
                 ship_.Step(held, floor);
-                enemies_.Step();
+                enemies_.Step([this, &floor](int x, int z){
+                    const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
+                    return (floor(cell[0], cell[1]) << ship_.Constant("floor_shift")) * 4096;
+                });
                 enemies_.Sonar(ship_.GetPosition());
                 StepTorpedoes(held, floor);
                 StepEnemyFire(floor);

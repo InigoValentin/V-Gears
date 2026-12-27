@@ -98,9 +98,34 @@ namespace VGears{
         }
     }
 
-    void SubmarineEnemies::Step(){
+    namespace{
+        /** The frames of the sinking: it goes down by half a unit, turns by 4 and drifts by a quarter (0x7836e2). */
+        const int SINK = 0x800;
+        const int TURN_STEP = 4;
+        const int TURN_LIMIT = -0x300;
+        /** A division by 4 that rounds towards zero, as the game does. */
+        int Quarter(const int value){return (value + (value < 0 ? 3 : 0)) >> 2;}
+    }
+
+    void SubmarineEnemies::Step(const std::function<int(int, int)>& floor){
         for (Enemy& enemy : enemies_){
             for (int& wait : enemy.waits) if (wait > 0) -- wait;
+            if (enemy.sinking){
+                if (!floor || enemy.position[1] < floor(enemy.position[0], enemy.position[2])){
+                    enemy.position[1] += SINK;
+                    if (enemy.pitch > TURN_LIMIT) enemy.pitch -= TURN_STEP;
+                    if (enemy.roll > TURN_LIMIT){
+                        enemy.roll -= TURN_STEP;
+                        enemy.position[0] += Quarter(enemy.direction[0]);
+                        enemy.position[2] += Quarter(enemy.direction[2]);
+                    }
+                }
+                else{
+                    enemy.sinking = false;
+                    enemy.gone = true;
+                }
+                continue;
+            }
             if (!enemy.moving || enemy.destroyed) continue;
             if (enemy.node >= 0 && static_cast<size_t>(enemy.node) < nodes_.size()){
                 const Node& node = nodes_[static_cast<size_t>(enemy.node)];
@@ -117,6 +142,7 @@ namespace VGears{
                 if (distance < node.radius) enemy.node = node.next;
             }
             const int direction[3] = {(Cos(enemy.pitch) * Sin(enemy.yaw)) >> 12, -Sin(enemy.pitch), (Cos(enemy.pitch) * Cos(enemy.yaw)) >> 12};
+            for (size_t i = 0; i < 3; ++ i) enemy.direction[i] = direction[i];
             std::array<int, 3> next = enemy.position;
             for (size_t i = 0; i < 3; ++ i) next[i] += static_cast<int>((static_cast<long long>(direction[i]) * enemy.speed) >> 12);
             if (next[0] < -WORLD_LIMIT || next[0] > WORLD_LIMIT || next[1] < 0 || next[1] > DEPTH_LIMIT
@@ -218,10 +244,21 @@ namespace VGears{
         if (hit.health > 0) return;
         hit.health = 0;
         hit.destroyed = true;
+        hit.sinking = true;
         hit.moving = false;
         hit.in_range = false;
         hit.lock = NONE;
         hit.lock_timer = 0;
+    }
+
+    bool SubmarineEnemies::AllDown() const{
+        if (enemies_.empty()) return false;
+        for (const Enemy& enemy : enemies_) if (!enemy.destroyed) return false;
+        return true;
+    }
+
+    bool SubmarineEnemies::FirstDown() const{
+        return !enemies_.empty() && enemies_.front().destroyed;
     }
 
     int SubmarineEnemies::Locked() const{

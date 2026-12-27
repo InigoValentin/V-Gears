@@ -100,10 +100,11 @@ Submarine.play = function(story)
     local paused, asking, yes = false, false, false
     -- The mission, as in ff7.exe (0x774a37 and the code after it): the clock goes down from the time of the mission
     -- (in sixtieths of a second), and the mission ends when it reaches zero (TIMELIMIT, then MISSION INCOMPLETE) or
-    -- when the ship has no health left (MISSION INCOMPLETE). Then a countdown of 15 seconds (20 in the arcade) runs
-    -- before the game leaves; in the arcade the messages are followed by the target (at 10 seconds) and the score
+    -- when the ship has no health left (MISSION INCOMPLETE), or it is won (MISSION COMPLETE). Then a countdown of
+    -- 15 seconds (20 in the arcade) runs before the game leaves; in the arcade the messages are followed by the target (at 10 seconds) and the score
     -- (at 12.5). The flags are the ones of the panels: 8 complete, 0x10 incomplete, 0x20 time limit, 0x40 target
-    -- and 0x80 score. The mines and the shots of the enemies hurt the ship; the mission can't be completed yet.
+    -- and 0x80 score. The mines and the shots of the enemies hurt the ship; the mission is complete when all the
+    -- enemies are down or, in the story, when the first one is (the big ship of the stage).
     local constants = SubmarineData.ship ~= nil and SubmarineData.ship.constants or {}
     local time_limit = constants.time_limit or 36000
     local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
@@ -120,11 +121,13 @@ Submarine.play = function(story)
             local result = 0
             if submarine_module:get_health() <= 0 then result = 2 end
             if ticks > time_limit then result = 3 end
+            -- A mission that is won wins over the others (0x774a82 is the last to set the result).
+            if submarine_module:is_mission_complete(story) then result = 1 end
             if result ~= 0 then
                 ending = true
                 end_start = ticks
                 end_ticks = story and 900 or 1200
-                end_flags = result == 3 and 0x20 or 0x10
+                end_flags = result == 1 and 8 or (result == 3 and 0x20 or 0x10)
                 show()
             end
         else

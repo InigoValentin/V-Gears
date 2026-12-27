@@ -127,3 +127,91 @@ BOOST_AUTO_TEST_CASE(SubmarineSonarDoesNothingWithoutNumbers){
     for (int frame = 0; frame < 200; ++ frame) enemies.Sonar({0, 0, 0});
     BOOST_CHECK_EQUAL(enemies.Get()[0].lock, 0);
 }
+
+namespace{
+    /** A floor that is 20 cells deep everywhere. */
+    int SeaFloor(const int, const int){return 20 * 64 * 4096;}
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineEnemyWithoutHealthSinksTiltingItsNoseAndRolling){
+    SubmarineEnemies enemies = MakeEnemies();
+    // It points to +z (yaw 0) and has one step of movement, so it has a direction.
+    enemies.Add(0, {0, 2, 0}, 0, 0, 0, 0, 0, 0x200);
+    enemies.Step(SeaFloor);
+    const SubmarineEnemies::Enemy before = enemies.Get()[0];
+    enemies.Damage(0, 0x200);
+    BOOST_CHECK(enemies.Get()[0].destroyed);
+    BOOST_CHECK(enemies.Get()[0].sinking);
+    BOOST_CHECK(!enemies.Get()[0].gone);
+    enemies.Step(SeaFloor);
+    const SubmarineEnemies::Enemy& after = enemies.Get()[0];
+    // Half a unit down, 4 of pitch and of roll, and a quarter of the direction forward.
+    BOOST_CHECK_EQUAL(after.position[1], before.position[1] + 0x800);
+    BOOST_CHECK_EQUAL(after.pitch, before.pitch - 4);
+    BOOST_CHECK_EQUAL(after.roll, -4);
+    BOOST_CHECK_EQUAL(after.position[2], before.position[2] + 1024);
+    // The turn stops at 0x300 and then the drift stops too.
+    for (int frame = 0; frame < 300; ++ frame) enemies.Step(SeaFloor);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].pitch, -0x300);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].roll, -0x300);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].position[2], before.position[2] + 192 * 1024);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineEnemyThatSinksIsGoneWhenItReachesTheFloor){
+    SubmarineEnemies enemies;
+    enemies.Add(0, {0, 2, 0}, 0, 0, 0, 0, 0, 0x200);
+    enemies.Damage(0, 0x200);
+    const int depth = enemies.Get()[0].position[1];
+    // The floor is ten steps down: it sinks while it is above it.
+    const auto floor = [depth](int, int){return depth + 10 * 0x800;};
+    for (int frame = 0; frame < 10; ++ frame) enemies.Step(floor);
+    BOOST_CHECK(enemies.Get()[0].sinking);
+    BOOST_CHECK(!enemies.Get()[0].gone);
+    enemies.Step(floor);
+    BOOST_CHECK(!enemies.Get()[0].sinking);
+    BOOST_CHECK(enemies.Get()[0].gone);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].position[1], depth + 10 * 0x800);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineEnemyThatSinksIsNotALockOrAShooter){
+    SubmarineEnemies enemies = MakeEnemies();
+    enemies.SetSonar(512, 512, 16);
+    enemies.SetLaunchers(96, 512);
+    enemies.Add(0, {0, 2, 2}, 0, 0, 0, 0, 0, 0x200);
+    enemies.Damage(0, 0x200);
+    const std::array<int, 3> ship{0, 2 * 64 * 4096, 0};
+    for (int frame = 0; frame < 200; ++ frame){
+        enemies.Step(SeaFloor);
+        enemies.Sonar(ship);
+    }
+    BOOST_CHECK_EQUAL(enemies.Locked(), -1);
+    BOOST_CHECK(!enemies.Shoots(0, ship));
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineMissionIsWonWhenAllEnemiesAreDownOrTheFirstOneIsInTheStory){
+    SubmarineEnemies enemies;
+    // Nothing to win against: not won.
+    BOOST_CHECK(!enemies.AllDown());
+    BOOST_CHECK(!enemies.FirstDown());
+    enemies.Add(0, {0, 2, 0}, 0, 0, 0, 0, 0, 0x200);
+    enemies.Add(0, {0, 2, 2}, 0, 0, 0, 0, 0, 0x200);
+    BOOST_CHECK(!enemies.AllDown());
+    BOOST_CHECK(!enemies.FirstDown());
+    // The second one is down: nothing yet.
+    enemies.Damage(1, 0x200);
+    BOOST_CHECK(!enemies.AllDown());
+    BOOST_CHECK(!enemies.FirstDown());
+    // The first one: the story is won, but not the arcade until the rest are down too.
+    enemies.Damage(0, 0x200);
+    BOOST_CHECK(enemies.FirstDown());
+    BOOST_CHECK(enemies.AllDown());
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineMissionIsWonByTheFirstEnemyAloneInTheStory){
+    SubmarineEnemies enemies;
+    enemies.Add(0, {0, 2, 0}, 0, 0, 0, 0, 0, 0x200);
+    enemies.Add(0, {0, 2, 2}, 0, 0, 0, 0, 0, 0x200);
+    enemies.Damage(0, 0x200);
+    BOOST_CHECK(enemies.FirstDown());
+    BOOST_CHECK(!enemies.AllDown());
+}

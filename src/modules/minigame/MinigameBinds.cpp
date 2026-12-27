@@ -453,6 +453,7 @@ namespace VGears{
           },
           "set_mine_model", &SubmarineModule::SetMineModel,
           "get_health", &SubmarineModule::GetHealth,
+          "is_mission_complete", &SubmarineModule::IsMissionComplete,
           "finish", &SubmarineModule::Finish,
           "set_held", &SubmarineModule::SetHeld,
           "get_gear", &SubmarineModule::GetGear,

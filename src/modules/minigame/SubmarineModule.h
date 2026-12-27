@@ -95,6 +95,11 @@ namespace VGears{
             /** The health of the ship; it starts with the number of the record of the ship. */
             int GetHealth() const{return health_;}
 
+            /**
+             * If the mission is won (0x774a37): all the enemies are down, or, in the story, the first one is.
+             */
+            bool IsMissionComplete(const bool story) const{return enemies_.AllDown() || (story && enemies_.FirstDown());}
+
             /** Leaves the minigame. */
             void Finish(){finished_ = true;}
 

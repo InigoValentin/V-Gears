@@ -16,6 +16,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <vector>
 
 namespace VGears{
@@ -58,8 +59,17 @@ namespace VGears{
                 /** What the sonar made of it (Lock) and the frames that it stays so (0x38 and 0x3c of its record). */
                 int lock = 0;
                 int lock_timer = 0;
-                /** True when its health ran out: it is gone and nothing can lock it. */
+                /** True when its health ran out: nothing can lock it, it doesn't move or shoot any more. */
                 bool destroyed = false;
+                /**
+                 * After its health ran out it sinks to the floor, tilting its nose down and rolling over (0x783666 to
+                 * 0x78379a), and it is gone when it reaches it. The roll is in 1/4096 of a turn, and the direction is
+                 * the last one that it moved in, in 1/4096.
+                 */
+                bool sinking = false;
+                bool gone = false;
+                int roll = 0;
+                std::array<int, 3> direction{};
                 /** The frames that each of its four launchers needs to be charged (0 is charged). */
                 std::array<int, 4> waits{};
             };
@@ -107,14 +117,24 @@ namespace VGears{
 
             void Clear(){enemies_.clear();}
 
-            /** One frame of the movement (the game runs at 30 a second). */
-            void Step();
+            /**
+             * One frame of the movement (the game runs at 30 a second). The floor gives the depth in 1/4096 of a unit
+             * under a point (x, z), where the enemies that are sinking stop; without it they sink for ever.
+             */
+            void Step(const std::function<int(int, int)>& floor = nullptr);
 
             /** One frame of the sonar and the lock, with the position of the ship (1/4096 of a unit). */
             void Sonar(const std::array<int, 3>& ship);
 
             /** Takes health from an enemy (a torpedo takes 0x200); it is destroyed when it has none. */
             void Damage(const size_t enemy, const int amount);
+
+            /**
+             * The conditions of a mission that is won (0x774a82 and 0x774a6f): every enemy is destroyed (sunk or
+             * sinking), or, in the story, the first one is (the big ship of the stage, the first record of it).
+             */
+            bool AllDown() const;
+            bool FirstDown() const;
 
             /** The enemy that is locked, or -1. */
             int Locked() const;
