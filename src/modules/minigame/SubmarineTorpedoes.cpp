@@ -161,6 +161,11 @@ namespace VGears{
                 const std::array<int, 3> heading = Direction(torpedo.yaw, torpedo.pitch);
                 const std::array<int, 3> aim = Direction(want_yaw, want_pitch);
                 dot = (heading[0] * aim[0] + heading[1] * aim[1] + heading[2] * aim[2]) >> 12;
+                // The speed goes to the top one by a quarter of the difference (0x792ac2 to 0x792b19).
+                const int difference = settings_.speed - torpedo.speed;
+                if (difference > 4) torpedo.speed += difference / 4;
+                else if (difference > 0) ++ torpedo.speed;
+                else if (difference < 0) -- torpedo.speed;
             }
             const std::array<int, 3> direction = Direction(torpedo.yaw, torpedo.pitch);
             for (size_t i = 0; i < 3; ++ i) torpedo.position[i] += static_cast<int>((static_cast<long long>(direction[i]) * torpedo.speed) >> 12);

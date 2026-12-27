@@ -539,7 +539,9 @@ yellow square as a mark, which is not the picture of the original (unknown). SQU
 sixteenth of the angle each frame, lose it when it is more than 60 degrees away or has no health, last 48 frames, explode
 when they get within 32 units of the target (512 of its health) or when they touch the floor, as 0x7930f7 and 0x79268f do.
 The angles of the steering use direct geometry, not the matrices of 0x7921e0, and the torpedoes and the explosions are
-small copies of the model of the ship (the shapes of the original are unknown).
+small copies of the model of the ship (the shapes of the original are unknown). A torpedo starts at half of the top speed
+(or at the speed of the ship, if it is more) and goes to the top one by a quarter of the difference each frame while it is
+guided (0x792ac2 to 0x792b19); without this the torpedoes ran out of their 48 frames short of an enemy at 300 units or more.
 The enemies shoot (0x783d40 to 0x783fb6): when the sonar has shown them, they are within 512 units, they look at the ship
 within 45 degrees and one of their four launchers is charged (96 frames); the shot is a torpedo that follows the ship
 (speed half of the top one) and takes 512 health on a hit. The mines (0x7958ff) are put at random when the stage starts:
@@ -548,8 +550,7 @@ blows up (and takes 2048 health) when the ship is above it by less than 64 units
 installer reads the number of mines, the damage of the mines and of the hits, the shake and the mesh of the mines (red and
 dark yellow faces, one more model). The health is in the module, and the health bar, the end of the mission by health and
 the end of the mission use it. Missing: the shake of the camera when something hits, the 0x400 and 0x800 warning lights (they
-need the records of the mines and the enemies, which the engine now has), the speed that a torpedo gains in flight, the
-sounds, and what is drawn for the shots.
+need the records of the mines and the enemies, which the engine now has), the sounds, and what is drawn for the shots.
 An enemy with no health (0x783d40, 0x783666) stops being a target and a shooter and sinks to the floor: each frame it
 goes down by 0x800 (half a unit), its pitch and its roll go down by 4 until -0x300, and while the roll is still turning it
 drifts forward by a quarter of the direction it was moving in; when it reaches the floor of its cell it is gone. No

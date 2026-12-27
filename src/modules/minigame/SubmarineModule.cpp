@@ -123,7 +123,7 @@ namespace VGears{
                     torpedo_nodes_.push_back(node);
                 }
                 // The shots of the enemies: the same placeholder, smaller, and the mines.
-                shots_.SetUp({0, 0, 0, 0, ship_.Constant("hit_damage")});
+                shots_.SetUp({0, 0, 0, ship_.Constant("shot_speed"), ship_.Constant("hit_damage")});
                 shots_.Clear();
                 torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed"), ship_.Constant("hit_damage")});
                 health_ = ship_.Constant("health");

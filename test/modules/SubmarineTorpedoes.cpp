@@ -115,3 +115,25 @@ BOOST_AUTO_TEST_CASE(SubmarineTorpedoExplodesOnTheFloor){
     torpedoes.Step(enemies, [](const int, const int){return -0x100000;});
     BOOST_CHECK_EQUAL(torpedoes.Get()[0].state, SubmarineTorpedoes::MINE);
 }
+
+BOOST_AUTO_TEST_CASE(SubmarineTorpedoSpeedsUpByAQuarterOfTheDifferenceToTheTopSpeed){
+    SubmarineTorpedoes torpedoes = MakeTorpedoes();
+    SubmarineEnemies enemies = MakeEnemies({0, 2, 40}, 2000);
+    // Fired with the ship stopped: half of the top speed.
+    BOOST_REQUIRE(torpedoes.Fire(ORIGIN, RIGHT, UP, 0, 0, 0, 0, 0));
+    BOOST_CHECK_EQUAL(torpedoes.Get()[0].speed, 24576);
+    torpedoes.Step(enemies, DeepFloor);
+    BOOST_CHECK_EQUAL(torpedoes.Get()[0].speed, 24576 + 24576 / 4);
+    for (int frame = 0; frame < 40; ++ frame) torpedoes.Step(enemies, DeepFloor);
+    // It reaches the top one, and doesn't go past it.
+    BOOST_CHECK_EQUAL(torpedoes.Get()[0].speed, 49152);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineTorpedoFiredWhileStoppedReachesAnEnemySevenCellsAway){
+    SubmarineTorpedoes torpedoes = MakeTorpedoes();
+    // 448 units ahead: a torpedo that flew at half speed all the time (288 units in 48 frames) would not get there.
+    SubmarineEnemies enemies = MakeEnemies({0, 2, 7}, 2000);
+    BOOST_REQUIRE(torpedoes.Fire(ORIGIN, RIGHT, UP, 0, 0, 0, 0, 0));
+    for (int frame = 0; frame < 60; ++ frame) torpedoes.Step(enemies, DeepFloor);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].health, 2000 - 0x200);
+}
