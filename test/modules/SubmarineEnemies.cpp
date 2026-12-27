@@ -72,3 +72,58 @@ BOOST_AUTO_TEST_CASE(SubmarineEnemyStopsAtTheEdgeOfTheArea){
     BOOST_CHECK(!enemies.Get()[0].moving);
     BOOST_CHECK_LE(enemies.Get()[0].position[0], 0x800000);
 }
+
+namespace{
+    /** An enemy that doesn't move, at a number of cells along x from a ship at the origin. */
+    void AddStill(SubmarineEnemies& enemies, const int cells){
+        enemies.Add(0, {cells, 0, 0}, 0, 0, 0, 0, 0, 100);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineSonarPulseHitsAnEnemyAndLocksItAfterTwoSweeps){
+    SubmarineEnemies enemies;
+    enemies.SetSonar(512, 512, 16);
+    // Two cells are 128 units.
+    AddStill(enemies, 2);
+    const std::array<int, 3> ship{0, 0, 0};
+    int frame_ping = -1, frame_fading = -1, frame_locked = -1;
+    for (int frame = 1; frame <= 400 && frame_locked < 0; ++ frame){
+        enemies.Sonar(ship);
+        const int lock = enemies.Get()[0].lock;
+        if (lock == SubmarineEnemies::PING && frame_ping < 0) frame_ping = frame;
+        if (lock == SubmarineEnemies::FADING && frame_fading < 0) frame_fading = frame;
+        if (lock == SubmarineEnemies::LOCKED) frame_locked = frame;
+    }
+    // The radius is 16 (frame - 1) when the frame looks at it: 128 is reached in the frame 9.
+    BOOST_CHECK_EQUAL(frame_ping, 9);
+    // It fades when the window (512) has passed it, 32 frames later.
+    BOOST_CHECK_EQUAL(frame_fading, 9 + 33);
+    // The pulse ends past 1024 (65 frames) and starts again from 1: 128 is reached 8 frames into the second one, which
+    // makes it lockable (before the 45 frames of fading are gone) and the nearest, so it is locked at once.
+    BOOST_CHECK_EQUAL(frame_locked, 74);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineSonarIgnoresEnemiesOutOfRangeAndLocksTheNearest){
+    SubmarineEnemies enemies;
+    enemies.SetSonar(512, 512, 16);
+    AddStill(enemies, 10);
+    AddStill(enemies, 5);
+    AddStill(enemies, 3);
+    const std::array<int, 3> ship{0, 0, 0};
+    for (int frame = 0; frame < 300; ++ frame) enemies.Sonar(ship);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].lock, 0);
+    BOOST_CHECK(!enemies.Get()[0].in_range);
+    BOOST_CHECK_EQUAL(enemies.Locked(), 2);
+    // It stays locked while it is in range, and it is lost when the ship goes away.
+    for (int frame = 0; frame < 300; ++ frame) enemies.Sonar(ship);
+    BOOST_CHECK_EQUAL(enemies.Locked(), 2);
+    for (int frame = 0; frame < 5; ++ frame) enemies.Sonar({-1000 * 4096, 0, 0});
+    BOOST_CHECK_EQUAL(enemies.Locked(), -1);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineSonarDoesNothingWithoutNumbers){
+    SubmarineEnemies enemies;
+    AddStill(enemies, 2);
+    for (int frame = 0; frame < 200; ++ frame) enemies.Sonar({0, 0, 0});
+    BOOST_CHECK_EQUAL(enemies.Get()[0].lock, 0);
+}

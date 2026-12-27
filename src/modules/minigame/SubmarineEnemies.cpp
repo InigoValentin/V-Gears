@@ -71,7 +71,7 @@ namespace VGears{
 
     void SubmarineEnemies::Step(){
         for (Enemy& enemy : enemies_){
-            if (!enemy.moving) continue;
+            if (!enemy.moving || enemy.destroyed) continue;
             if (enemy.node >= 0 && static_cast<size_t>(enemy.node) < nodes_.size()){
                 const Node& node = nodes_[static_cast<size_t>(enemy.node)];
                 // The vector to the point, in units.
@@ -102,5 +102,100 @@ namespace VGears{
             else if (difference < 0) difference = -1;
             enemy.speed += difference;
         }
+    }
+
+    namespace{
+        /** The frames that a state of the lock lasts after a pulse (0x2d), and the one of the first (0x3c). */
+        const int LOCK_FRAMES = 45;
+        const int PING_FRAMES = 60;
+    }
+
+    void SubmarineEnemies::Sonar(const std::array<int, 3>& ship){
+        if (range_ <= 0 || speed_ <= 0) return;
+        for (Enemy& enemy : enemies_){
+            if (enemy.destroyed){
+                enemy.in_range = false;
+                continue;
+            }
+            const double x = (enemy.position[0] - ship[0]) / 4096.0;
+            const double y = (enemy.position[1] - ship[1]) / 4096.0;
+            const double z = (enemy.position[2] - ship[2]) / 4096.0;
+            enemy.distance = static_cast<int>(std::sqrt(x * x + y * y + z * z));
+            if (enemy.distance > range_){
+                enemy.in_range = false;
+                enemy.lock = NONE;
+                enemy.lock_timer = 0;
+            }
+            else{
+                enemy.in_range = true;
+                const int behind = radius_ - enemy.distance;
+                if (behind >= 0 && behind <= window_){
+                    switch (enemy.lock){
+                        case NONE: enemy.lock = PING; enemy.lock_timer = PING_FRAMES; break;
+                        case FADING: enemy.lock = LOCKABLE; enemy.lock_timer = LOCK_FRAMES; break;
+                        case LOCKABLE: enemy.lock_timer = LOCK_FRAMES; break;
+                        case LOCKED: enemy.lock_timer = LOCK_FRAMES; break;
+                        default: break;
+                    }
+                }
+                else if (enemy.lock == PING){
+                    enemy.lock = FADING;
+                    enemy.lock_timer = LOCK_FRAMES;
+                }
+            }
+            if (-- enemy.lock_timer < 0){
+                switch (enemy.lock){
+                    case LOCKED: enemy.lock = LOCKABLE; enemy.lock_timer = LOCK_FRAMES; break;
+                    case LOCKABLE: enemy.lock = FADING; enemy.lock_timer = LOCK_FRAMES; break;
+                    case FADING:
+                    case PING: enemy.lock = NONE; enemy.lock_timer = 0; break;
+                    default: enemy.lock_timer = 0; break;
+                }
+            }
+        }
+        // 0x7844a8: a locked enemy that is out of range is lost; if none is locked, the nearest lockable one is.
+        const int locked = Locked();
+        bool keep = false;
+        if (locked >= 0){
+            Enemy& enemy = enemies_[static_cast<size_t>(locked)];
+            if (enemy.in_range) keep = true;
+            else{
+                enemy.lock = NONE;
+                enemy.lock_timer = 0;
+            }
+        }
+        if (!keep){
+            int best = -1;
+            for (size_t i = 0; i < enemies_.size(); ++ i){
+                const Enemy& enemy = enemies_[i];
+                if (enemy.in_range && enemy.lock == LOCKABLE && (best < 0 || enemy.distance < enemies_[static_cast<size_t>(best)].distance))
+                    best = static_cast<int>(i);
+            }
+            if (best >= 0){
+                enemies_[static_cast<size_t>(best)].lock = LOCKED;
+                enemies_[static_cast<size_t>(best)].lock_timer = LOCK_FRAMES;
+            }
+        }
+        // The pulse grows, and starts again from the ship when it is out of the range and the window (0x7908a4).
+        radius_ += speed_;
+        if (radius_ > range_ + window_) radius_ = 1;
+    }
+
+    void SubmarineEnemies::Damage(const size_t enemy, const int amount){
+        if (enemy >= enemies_.size() || enemies_[enemy].destroyed) return;
+        Enemy& hit = enemies_[enemy];
+        hit.health -= amount;
+        if (hit.health > 0) return;
+        hit.health = 0;
+        hit.destroyed = true;
+        hit.moving = false;
+        hit.in_range = false;
+        hit.lock = NONE;
+        hit.lock_timer = 0;
+    }
+
+    int SubmarineEnemies::Locked() const{
+        for (size_t i = 0; i < enemies_.size(); ++ i) if (enemies_[i].lock == LOCKED) return static_cast<int>(i);
+        return -1;
     }
 }

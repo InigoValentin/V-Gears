@@ -1,0 +1,97 @@
+/*
+ * Copyright (C) 2026 The V-Gears Team
+ *
+ * This file is part of V-Gears
+ *
+ * V-Gears is free software: you can redistribute it and/or modify it under
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, version 3.0 (GPLv3) of the License.
+ *
+ * V-Gears is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#pragma once
+
+#include <array>
+#include <functional>
+#include "modules/minigame/SubmarineEnemies.h"
+
+namespace VGears{
+
+    /**
+     * The torpedoes of the ship of the submarine minigame: four launchers that recharge, and sixteen torpedoes that
+     * follow the enemy that is locked, the way ff7.exe does it (0x7952c4 fires, 0x7930f7 moves and 0x79268f steers).
+     *
+     * Positions are in 1/4096 of a unit and angles in 1/4096 of a turn, as for the ship; depth grows downwards.
+     */
+    class SubmarineTorpedoes{
+
+        public:
+
+            /** The states of a torpedo, with the numbers of the game. */
+            enum State{FREE = 1, GUIDED = 2, STRAIGHT = 4, MINE = 8, TIMEOUT = 0x10, HIT = 0x20};
+
+            struct Torpedo{
+                int state = FREE;
+                std::array<int, 3> position{};
+                int yaw = 0;
+                int pitch = 0;
+                int roll = 0;
+                int speed = 0;
+                int timer = 0;
+                int target = -1;
+                /** Where the target was when it was last seen: a torpedo that lost it goes on to that point. */
+                std::array<int, 3> point{};
+            };
+
+            /** What the installer read: the place of the launchers (to the side and up), the recharge and the top speed. */
+            struct Settings{
+                int side = 0;
+                int up = 0;
+                int recharge = 0;
+                int speed = 0;
+            };
+
+            static const size_t COUNT = 16;
+            static const size_t LAUNCHERS = 4;
+
+            void SetUp(const Settings& settings);
+
+            /** Back to the start: all the launchers charged and the torpedoes free. */
+            void Clear();
+
+            /** One frame of the recharge of the launchers (0x78fa7d). */
+            void Recharge();
+
+            /**
+             * Fires from the first charged launcher at an enemy, the way 0x7952c4 does: it needs a locked enemy, a
+             * charged launcher and a free torpedo. The vectors are the right and the up of the ship, 4096 long, and
+             * the speed is the one of the ship. Odd launchers are on the left.
+             *
+             * @return True if a torpedo was fired.
+             */
+            bool Fire(const std::array<int, 3>& position, const std::array<int, 3>& right, const std::array<int, 3>& up,
+              const int yaw, const int pitch, const int roll, const int speed, const int target);
+
+            /**
+             * One frame of flight. The floor tells the depth of the floor, in 1/4096 of a unit, under a place; a
+             * torpedo that hits an enemy takes health from it.
+             */
+            void Step(SubmarineEnemies& enemies, const std::function<int(int, int)>& floor);
+
+            const std::array<Torpedo, COUNT>& Get() const{return torpedoes_;}
+
+            /** The number of launchers that are charged. */
+            int Charged() const;
+
+        private:
+
+            Settings settings_;
+            std::array<Torpedo, COUNT> torpedoes_;
+            /** The frames that each launcher needs to be charged; 0 is charged. */
+            std::array<int, LAUNCHERS> waits_{};
+    };
+}

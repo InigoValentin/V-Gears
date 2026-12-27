@@ -110,6 +110,18 @@ namespace VGears{
                 ship_.StartAtRecord();
                 ship_node_ = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size());
                 driving_ = ship_node_ != nullptr;
+                torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed")});
+                torpedoes_.Clear();
+                fire_held_ = false;
+                // The shape of the torpedoes is not known yet: small copies of the model of the ship.
+                for (size_t i = 0; i < SubmarineTorpedoes::COUNT; ++ i){
+                    Ogre::SceneNode* node = CreateShip(Ship{ship_.Constant("model"), {0, 0, 0}}, ships_.size() + 1 + enemy_nodes_.size() + i);
+                    if (node != nullptr){
+                        node->setScale(0.15f, 0.15f, 0.15f);
+                        node->setVisible(false);
+                    }
+                    torpedo_nodes_.push_back(node);
+                }
             }
         }
         catch (const Ogre::Exception& exception){
@@ -169,6 +181,7 @@ namespace VGears{
         }
         ship_node_ = nullptr;
         enemy_nodes_.clear();
+        torpedo_nodes_.clear();
         driving_ = false;
     }
 
@@ -291,15 +304,73 @@ namespace VGears{
         camera->setOrientation(orientation * Ogre::Quaternion(Ogre::Radian(-0.2f), Ogre::Vector3::UNIT_X));
     }
 
+    std::tuple<bool, float, float> SubmarineModule::GetLockScreen() const{
+        const int locked = enemies_.Locked();
+        if (locked < 0 || static_cast<size_t>(locked) >= enemy_nodes_.size() || enemy_nodes_[static_cast<size_t>(locked)] == nullptr)
+            return {false, 0.0f, 0.0f};
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        const Ogre::Vector3 position = enemy_nodes_[static_cast<size_t>(locked)]->_getDerivedPosition();
+        const Ogre::Vector4 clip = camera->getProjectionMatrix() * camera->getViewMatrix() * Ogre::Vector4(position.x, position.y, position.z, 1.0f);
+        if (clip.w <= 0.0f) return {false, 0.0f, 0.0f};
+        return {true, clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f};
+    }
+
     void SubmarineModule::UpdateEnemies(){
         const float turn = static_cast<float>(Ogre::Math::TWO_PI) / 4096.0f;
         for (size_t i = 0; i < enemy_nodes_.size() && i < enemies_.Get().size(); ++ i){
             if (enemy_nodes_[i] == nullptr) continue;
             const SubmarineEnemies::Enemy& enemy = enemies_.Get()[i];
+            enemy_nodes_[i]->setVisible(!enemy.destroyed);
             enemy_nodes_[i]->setPosition(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
             enemy_nodes_[i]->setOrientation(
               Ogre::Quaternion(Ogre::Radian(-enemy.yaw * turn), Ogre::Vector3::UNIT_Y)
               * Ogre::Quaternion(Ogre::Radian(enemy.pitch * turn), Ogre::Vector3::UNIT_X)
+            );
+        }
+    }
+
+    void SubmarineModule::StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor){
+        torpedoes_.Recharge();
+        // SQUARE fires once for each press (0x7952c4).
+        const bool fire = (held & SubmarineShip::SQUARE) != 0;
+        if (fire && !fire_held_){
+            const std::array<int, 3>& angles = ship_.GetAngles();
+            const int pitch_sin = static_cast<int>(std::lround(std::sin(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
+            const int pitch_cos = static_cast<int>(std::lround(std::cos(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
+            const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+            const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+            // The ship looks along (pitch_cos * yaw_sin, -pitch_sin, pitch_cos * yaw_cos); the right is the turn of the
+            // yaw, and the up is the right crossed with the front (the depth goes down).
+            const std::array<int, 3> front = {(pitch_cos * yaw_sin) >> 12, -pitch_sin, (pitch_cos * yaw_cos) >> 12};
+            const std::array<int, 3> right = {yaw_cos, 0, -yaw_sin};
+            const std::array<int, 3> up = {
+                (right[1] * front[2] - right[2] * front[1]) >> 12, (right[2] * front[0] - right[0] * front[2]) >> 12,
+                (right[0] * front[1] - right[1] * front[0]) >> 12
+            };
+            torpedoes_.Fire(ship_.GetPosition(), right, up, angles[1], angles[0], angles[2], ship_.GetSpeed(), enemies_.Locked());
+        }
+        fire_held_ = fire;
+        const int shift = ship_.Constant("floor_shift");
+        torpedoes_.Step(enemies_, [this, &floor, shift](int x, int z){
+            const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
+            return (floor(cell[0], cell[1]) << shift) * 4096;
+        });
+    }
+
+    void SubmarineModule::UpdateTorpedoes(){
+        const float turn = static_cast<float>(Ogre::Math::TWO_PI) / 4096.0f;
+        for (size_t i = 0; i < torpedo_nodes_.size() && i < SubmarineTorpedoes::COUNT; ++ i){
+            if (torpedo_nodes_[i] == nullptr) continue;
+            const SubmarineTorpedoes::Torpedo& torpedo = torpedoes_.Get()[i];
+            // The explosions are bigger than the torpedoes, until their shape is known.
+            const bool exploding = torpedo.state == SubmarineTorpedoes::MINE || torpedo.state == SubmarineTorpedoes::TIMEOUT || torpedo.state == SubmarineTorpedoes::HIT;
+            torpedo_nodes_[i]->setVisible(torpedo.state != SubmarineTorpedoes::FREE);
+            torpedo_nodes_[i]->setScale(Ogre::Vector3(exploding ? 0.6f : 0.15f));
+            torpedo_nodes_[i]->setPosition(torpedo.position[0] / 4096.0f, -torpedo.position[1] / 4096.0f, -torpedo.position[2] / 4096.0f);
+            torpedo_nodes_[i]->setOrientation(
+              Ogre::Quaternion(Ogre::Radian(-torpedo.yaw * turn), Ogre::Vector3::UNIT_Y)
+              * Ogre::Quaternion(Ogre::Radian(torpedo.pitch * turn), Ogre::Vector3::UNIT_X)
+              * Ogre::Quaternion(Ogre::Radian(torpedo.roll * turn), Ogre::Vector3::UNIT_Z)
             );
         }
     }
@@ -312,6 +383,7 @@ namespace VGears{
             if (paused_){
                 UpdateShip();
                 UpdateEnemies();
+                UpdateTorpedoes();
                 return true;
             }
             // The game runs at 30 frames a second.
@@ -323,10 +395,13 @@ namespace VGears{
                 time_ -= step;
                 ship_.Step(held, floor);
                 enemies_.Step();
+                enemies_.Sonar(ship_.GetPosition());
+                StepTorpedoes(held, floor);
                 ticks_ += 2;
             }
             UpdateShip();
             UpdateEnemies();
+            UpdateTorpedoes();
             return true;
         }
         const InputManager& input = InputManager::getSingleton();

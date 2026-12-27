@@ -17,10 +17,12 @@
 
 #include <array>
 #include <string>
+#include <tuple>
 #include <vector>
 #include <Ogre.h>
 #include "modules/minigame/SubmarineEnemies.h"
 #include "modules/minigame/SubmarineShip.h"
+#include "modules/minigame/SubmarineTorpedoes.h"
 
 namespace VGears{
 
@@ -76,6 +78,11 @@ namespace VGears{
 
             /** Gives the player's ship what the installer read; without it, the scene is only shown. */
             bool SetShip(const SubmarineShip::Settings& settings){
+                const auto number = [&settings](const char* name){
+                    const auto found = settings.constants.find(name);
+                    return found != settings.constants.end() ? found->second : 0;
+                };
+                enemies_.SetSonar(number("sonar_range"), number("sonar_window"), number("sonar_speed"));
                 ship_ready_ = ship_.SetUp(settings);
                 return ship_ready_;
             }
@@ -98,6 +105,12 @@ namespace VGears{
 
             /** The time that the game has run, in sixtieths of a second (not while it is paused). */
             int GetTicks() const{return ticks_;}
+
+            /**
+             * Where the locked enemy is on the screen, from 0 to 1 across and down: visible, x, y. Not visible when
+             * no enemy is locked or it is behind the camera.
+             */
+            std::tuple<bool, float, float> GetLockScreen() const;
 
             /**
              * Tells if the last step of the ship was stopped by the edge of the map or by the floor.
@@ -143,6 +156,11 @@ namespace VGears{
             void UpdateCamera();
             void UpdateShip();
             void UpdateEnemies();
+
+            /** Fires a torpedo at the locked enemy, and moves them all one frame. */
+            void StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor);
+
+            void UpdateTorpedoes();
             int Floor(int column, int row) const;
             static uint16_t ReadButtons();
 
@@ -163,6 +181,11 @@ namespace VGears{
             Ogre::Quaternion camera_orientation_;
             Ogre::Radian camera_fov_;
             SubmarineShip ship_;
+            SubmarineTorpedoes torpedoes_;
+            /** The nodes of the torpedoes, hidden while the torpedo is free. */
+            std::vector<Ogre::SceneNode*> torpedo_nodes_;
+            /** Whether the fire button was down in the last frame. */
+            bool fire_held_ = false;
             bool ship_ready_ = false;
             bool driving_ = false;
             uint16_t forced_ = 0;

@@ -529,6 +529,20 @@ edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). Missing: the 
 of the enemies and the mines of 0xeb2e20 and 0x97b868, which the engine doesn't have in that form), the sounds (the
 minigames of the engine have no sound yet) and the alarm.
 
+The sonar pulse and the lock are in the engine (SubmarineEnemies::Sonar): the pulse grows from the ship by the speed of
+the camera of the game (0x78f19d, in units: 16 each frame, range 512, window 512, which the installer reads) and starts
+again when it is past the range plus the window; an enemy that it reaches goes through the states of the exe (0x7841c6 to
+0x7843b8) and the nearest lockable one is locked (0x7844a8). All the enemies count as targets (the exe has a flag, 4 of
++0x34, that the engine doesn't know), and the distance is the real one (the exe uses a table). The locked enemy has a
+yellow square as a mark, which is not the picture of the original (unknown). SQUARE fires a torpedo at the locked enemy
+(SubmarineTorpedoes, 0x7952c4): four launchers that recharge in 96 frames, sixteen torpedoes that steer to the target by a
+sixteenth of the angle each frame, lose it when it is more than 60 degrees away or has no health, last 48 frames, explode
+when they get within 32 units of the target (512 of its health) or when they touch the floor, as 0x7930f7 and 0x79268f do.
+The angles of the steering use direct geometry, not the matrices of 0x7921e0, and the torpedoes and the explosions are
+small copies of the model of the ship (the shapes of the original are unknown). An enemy without health is hidden. Missing:
+the mines that a torpedo destroys, what the enemies do when they die (the effect of the original), their shots at the
+player and the damage that the player takes, the speed that a torpedo gains in flight, and the sounds.
+
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in
 cells, health, angles, the factor 12288 that scales the speeds by factor over 16, the camera preset and the model, all

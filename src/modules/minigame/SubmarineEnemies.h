@@ -52,7 +52,33 @@ namespace VGears{
                 int health = 0;
                 /** False when it has left the area of the game: it stays where it is. */
                 bool moving = true;
+                /** The distance to the ship in units, and if it is near enough to be locked (0x783b11, 0x7841c9). */
+                int distance = 0;
+                bool in_range = false;
+                /** What the sonar made of it (Lock) and the frames that it stays so (0x38 and 0x3c of its record). */
+                int lock = 0;
+                int lock_timer = 0;
+                /** True when its health ran out: it is gone and nothing can lock it. */
+                bool destroyed = false;
             };
+
+            /**
+             * The states of an enemy for the sonar and the lock, with the numbers of the game (0x7841c6 to 0x7843b8
+             * and 0x7844a8): the pulse reaches it (PING) and passes on (FADING); a second pulse in time makes it
+             * LOCKABLE, and the nearest of those is LOCKED.
+             */
+            enum Lock{NONE = 0, PING = 0x100, FADING = 0x200, LOCKABLE = 0x400, LOCKED = 0x800};
+
+            /**
+             * The sonar: a pulse that grows from the ship by a speed each frame until its radius is the range plus
+             * the window, and starts again (0x7743ef, 0x7908a4). An enemy is hit when the radius is at most the
+             * window beyond its distance. In units; the numbers come from the table of the camera of the game.
+             */
+            void SetSonar(const int range, const int window, const int speed){
+                range_ = range;
+                window_ = window;
+                speed_ = speed;
+            }
 
             /** Sets the points of the stage. */
             void SetNodes(const std::vector<Node>& nodes){nodes_ = nodes;}
@@ -63,8 +89,20 @@ namespace VGears{
 
             void Clear(){enemies_.clear();}
 
-            /** One frame (the game runs at 30 a second). */
+            /** One frame of the movement (the game runs at 30 a second). */
             void Step();
+
+            /** One frame of the sonar and the lock, with the position of the ship (1/4096 of a unit). */
+            void Sonar(const std::array<int, 3>& ship);
+
+            /** Takes health from an enemy (a torpedo takes 0x200); it is destroyed when it has none. */
+            void Damage(const size_t enemy, const int amount);
+
+            /** The enemy that is locked, or -1. */
+            int Locked() const;
+
+            /** The radius of the pulse in units, and if there is one. */
+            int PulseRadius() const{return radius_;}
 
             const std::vector<Enemy>& Get() const{return enemies_;}
 
@@ -72,5 +110,9 @@ namespace VGears{
 
             std::vector<Node> nodes_;
             std::vector<Enemy> enemies_;
+            int range_ = 0;
+            int window_ = 0;
+            int speed_ = 0;
+            int radius_ = 0;
     };
 }

@@ -118,6 +118,17 @@ namespace{
         Write(data, DATA + 0x3a980, 8, 4);
         Write(code, 0x773c60 + 2, DATA + 0x3a9c0, 4);
         Write(data, DATA + 0x3a9c0, 36000, 4);
+        // The cameras: the second one is the one that the record of the start asks for.
+        Write(code, 0x78f19d + 2, DATA + 0x3aa00, 4);
+        const uint32_t cameras[2][5] = {{1, 2, 3, 4, 5}, {16, 4, 512, 384, 12}};
+        for (uint32_t camera = 0; camera < 2; ++ camera)
+            for (uint32_t i = 0; i < 5; ++ i) Write(data, DATA + 0x3aa00 + 0x38 * camera + 4 * i, cameras[camera][i], 4);
+        Write(code, 0x78faae + 2, DATA + 0x3aa80, 4);
+        Write(data, DATA + 0x3aa80, 96, 4);
+        Write(code, 0x795279 + 2, DATA + 0x3aa84, 4);
+        Write(data, DATA + 0x3aa84, 49152, 4);
+        Write(code, 0x7952a8 + 2, DATA + 0x3aa88, 4);
+        Write(data, DATA + 0x3aa88, 16384, 4);
         Write(code, 0x78e782 + 3, 17, 1);
         Write(code, 0x78e92d + 3, 1008, 4);
         Write(code, 0x78eda7 + 3, 0xf0, 1);
@@ -203,6 +214,15 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["speed_shift"], 4);
     BOOST_CHECK_EQUAL(constants["floor_offset"], 8);
     BOOST_CHECK_EQUAL(constants["time_limit"], 36000);
+    // The sonar and the launchers of the camera 1.
+    BOOST_CHECK_EQUAL(constants["launcher_side"], 16);
+    BOOST_CHECK_EQUAL(constants["launcher_up"], 4);
+    BOOST_CHECK_EQUAL(constants["sonar_range"], 512);
+    BOOST_CHECK_EQUAL(constants["sonar_window"], 384);
+    BOOST_CHECK_EQUAL(constants["sonar_speed"], 12);
+    BOOST_CHECK_EQUAL(constants["launcher_recharge"], 96);
+    BOOST_CHECK_EQUAL(constants["torpedo_speed"], 49152);
+    BOOST_CHECK_EQUAL(constants["shot_speed"], 16384);
 }
 
 BOOST_AUTO_TEST_CASE(SubmarineExeRefusesATriangleOutsideThePoints){

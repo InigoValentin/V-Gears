@@ -208,8 +208,9 @@ namespace VGears{
          * - 96: The quarters of the textures of the submarine minigame are saved with all their palettes (the pictures
          *   say which one they use), and its data has the time of a mission.
          * - 97: The panels of the submarine minigame also have the pictures of its warning lights.
+         * - 98: The data of the submarine minigame has the numbers of the sonar and of the launchers.
          */
-        const int DATA_VERSION = 97;
+        const int DATA_VERSION = 98;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

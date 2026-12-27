@@ -112,6 +112,25 @@ namespace SubmarineExe{
         const uint32_t TIME_INSTRUCTION = 0x773c60;
         const uint32_t TIME_OPERAND = 2;
         /** The maps are followed by the parameters of the stage and the table of points, with these distances. */
+        /**
+         * The sonar and the launchers. The code that loads the numbers of a camera (0x78f19d) reads the first number
+         * of an entry of the table of the cameras (0x38 bytes each): the place of the launchers (to the side and up),
+         * the range and the window of the sonar, and what its pulse grows each frame. The recharge of a launcher
+         * (0x78faae) and the top speeds of a torpedo (0x795279) and of a shot of the enemies (0x7952a8) are numbers
+         * that those moves read.
+         */
+        const uint32_t CAMERAS_INSTRUCTION = 0x78f19d;
+        const uint32_t CAMERAS_OPERAND = 2;
+        const uint32_t CAMERA_SIZE = 0x38;
+        struct CameraField{const char* name; uint32_t offset;};
+        const CameraField CAMERA_FIELDS[] = {
+            {"launcher_side", 0x00}, {"launcher_up", 0x04}, {"sonar_range", 0x08}, {"sonar_window", 0x0c},
+            {"sonar_speed", 0x10}
+        };
+        struct Number{const char* name; uint32_t instruction;};
+        const Number NUMBERS[] = {{"launcher_recharge", 0x78faae}, {"torpedo_speed", 0x795279}, {"shot_speed", 0x7952a8}};
+        const uint32_t NUMBER_OPERAND = 2;
+
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;
         const uint32_t POINTS_AFTER_MAP = 0x1808;
         const uint32_t MAX_TRIANGLES = 64;
@@ -228,6 +247,15 @@ namespace SubmarineExe{
             ship.constants.emplace_back("floor_offset", static_cast<int32_t>(ReadDword(exe, offset)));
             ship.constants.emplace_back("surface", static_cast<int32_t>(ReadDword(exe, surface)));
             ship.constants.emplace_back("time_limit", static_cast<int32_t>(ReadDword(exe, ReadDword(exe, TIME_INSTRUCTION + TIME_OPERAND))));
+            // The numbers of the camera that the ship starts with.
+            uint32_t camera = 0;
+            for (const auto& constant : ship.constants) if (constant.first == "camera") camera = static_cast<uint32_t>(constant.second);
+            if (camera > 3) throw std::runtime_error("ff7.exe doesn't have the camera of the submarine minigame");
+            const uint32_t cameras = ReadDword(exe, CAMERAS_INSTRUCTION + CAMERAS_OPERAND);
+            for (const CameraField& field : CAMERA_FIELDS)
+                ship.constants.emplace_back(field.name, static_cast<int32_t>(ReadDword(exe, cameras + CAMERA_SIZE * camera + field.offset)));
+            for (const Number& number : NUMBERS)
+                ship.constants.emplace_back(number.name, static_cast<int32_t>(ReadDword(exe, ReadDword(exe, number.instruction + NUMBER_OPERAND))));
             return ship;
         }
 

@@ -160,6 +160,8 @@ Submarine.play = function(story)
             show()
         end
         if hud ~= nil then
+            local visible, lock_x, lock_y = submarine_module:get_lock_screen()
+            hud:set_lock(visible, lock_x, lock_y)
             hud:update(
               submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw(),
               submarine_module:get_pitch(), health, (time_limit - ticks) / 60

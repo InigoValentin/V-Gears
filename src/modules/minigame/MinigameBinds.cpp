@@ -457,6 +457,7 @@ namespace VGears{
           "get_speed", &SubmarineModule::GetSpeed,
           "get_depth", &SubmarineModule::GetDepth,
           "is_blocked", &SubmarineModule::IsBlocked,
+          "get_lock_screen", &SubmarineModule::GetLockScreen,
           "get_yaw", &SubmarineModule::GetYaw,
           "get_pitch", &SubmarineModule::GetPitch,
           "get_ticks", &SubmarineModule::GetTicks,
