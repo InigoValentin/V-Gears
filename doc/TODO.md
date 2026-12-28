@@ -515,8 +515,10 @@ when the targets are destroyed, 0xe897a8 and 0xe897ac). The cursor on Y or N (0x
 lamps of the launchers (0x7889c9: ready, charging or idle row) and the red flash of the screen at the end by health or by
 time (0x7878a7, colour 0x7f7f0000, flag 0x100) are done. The two circular gauges (the "horizon balls") are not
 updated by any function of the exe (measured by running the update functions with other angles), so they stay as drawn.
-Missing: getting the formulas of the HUD from the code instead of measuring them, and the two warning lamps of the
-middle (the flags 0x400 and 0x800 of 0x978a94, set by 0x788e96 and 0x7890df).
+The two warning lamps of the middle are done (the flags 0x400 and 0x800 of 0x978a94): the first is lit while the sonar
+shows an enemy that is still there (0x7890df, any distance) and the second while a shot of an enemy is in the water
+(0x788e96, any distance); the lamp of the upper left is the one of the ship stopped by the edge or the floor. The enemy
+shot lamp is not seen in the game yet. Missing: getting the formulas of the HUD from the code instead of measuring them.
 
 The sonar is not a drawing of blips: the code of the panels (0x785650) never reads the enemies. What the exe does with
 the enemies is in 0x788e96 and 0x7890df (called every frame, after the ones that move them): they go through the 32

@@ -171,6 +171,30 @@ namespace VGears{
              */
             bool IsBlocked() const{return ship_ready_ && ship_.IsBlocked();}
 
+            /**
+             * The warning lights of the panels, as the flags of the installer's pieces (0x1000, 0x2000 and 0x4000):
+             * the one of the upper left corner when the ship is stopped by the edge of the map or by the floor, the
+             * first of the middle when the sonar has shown an enemy that is still there (0x7890df, bit 0x400), and the
+             * second when a shot of an enemy is in the water (0x788e96, bit 0x800), at any distance.
+             */
+            int GetWarnings() const{
+                if (!ship_ready_) return 0;
+                int warnings = ship_.IsBlocked() ? 0x1000 : 0;
+                for (const auto& enemy : enemies_.Get()){
+                    if (!enemy.gone && enemy.lock != 0){
+                        warnings |= 0x2000;
+                        break;
+                    }
+                }
+                for (const auto& shot : shots_.Get()){
+                    if ((shot.state & (SubmarineTorpedoes::GUIDED | SubmarineTorpedoes::STRAIGHT)) != 0){
+                        warnings |= 0x4000;
+                        break;
+                    }
+                }
+                return warnings;
+            }
+
             /** The pitch (the nose up is positive), in 4096 to the turn. */
             int GetPitch() const{return ship_ready_ ? ship_.GetAngles()[0] : 0;}
 

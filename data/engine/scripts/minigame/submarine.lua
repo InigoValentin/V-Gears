@@ -117,7 +117,8 @@ Submarine.play = function(level)
     local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
     local won = false
     -- The warning lights (the flags above 0x1000 of the panels): 0x1000 is the one of the upper left corner, that
-    -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor.
+    -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor, 0x2000 the first of the middle,
+    -- when the sonar shows an enemy, and 0x4000 the second, when a shot of an enemy is in the water.
     local warning = 0
     local show = function()
         submarine_module:set_paused(paused)
@@ -203,7 +204,7 @@ Submarine.play = function(level)
             end
             confirm_held = down
         end
-        local lights = submarine_module:is_blocked() and 0x1000 or 0
+        local lights = submarine_module:get_warnings()
         if lights ~= warning then
             warning = lights
             show()
