@@ -174,6 +174,9 @@ namespace VGears{
             /** The radius of the pulse in units, and if there is one. */
             int PulseRadius() const{return radius_;}
 
+            /** The pulses that started since the last time that it was asked: the game plays a sound for each (0x774424). */
+            int TakePulses(){const int pulses = pulses_; pulses_ = 0; return pulses;}
+
             /** How far the sonar reaches, and how far behind its pulse things stay shown, in units. */
             int Range() const{return range_;}
             int Window() const{return window_;}
@@ -189,6 +192,7 @@ namespace VGears{
             int speed_ = 0;
             int total_health_ = 0;
             int radius_ = 0;
+            int pulses_ = 0;
             int recharge_ = 0;
             int reach_ = 0;
             int front_cone_ = 0;

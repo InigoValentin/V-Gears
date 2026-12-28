@@ -255,6 +255,30 @@ namespace VGears{
             void StepEnemyFire(const SubmarineShip::Floor& floor);
 
             /**
+             * Starts the two loops of the game (0x7755f1, 0x77560e) and the sound of the first pulse of the sonar, with
+             * the volumes of the channels (0x775548).
+             */
+            void StartSounds();
+
+            /**
+             * The name of the file of a sound that the exe gives by number: the number is the place in its table of
+             * sounds, counted from 1 (0x73b320), so the file is the one before it, as for the sounds of the fields.
+             */
+            std::string SoundName(const char* constant) const;
+
+            /**
+             * The sounds of one frame: the pulse of the sonar, the launch of a torpedo, the hits, and the volume and
+             * pan of the two loops, that follow how near the enemies and the shots are (0x7890df, 0x788e96).
+             */
+            void UpdateSounds();
+
+            /**
+             * The volume and the pan of a loop from the distances and sides of what is near it, as the game computes
+             * them: the nearness is the cutoff minus the distance in units, and the nothing near is a volume of 1.
+             */
+            void SetLoop(const int channel, const int cutoff, const std::vector<std::pair<int, int>>& near);
+
+            /**
              * Adds the trail of each torpedo of a group to the ribbons, as the game draws them (0x79365d): a ribbon
              * through the place of the torpedo and the five places that it remembers, as wide as the vector that
              * the roll of the torpedo gives, and with the colours of its state fading along it.
@@ -307,6 +331,10 @@ namespace VGears{
             int health_ = 0;
             /** Whether the fire button was down in the last frame. */
             bool fire_held_ = false;
+            /** What happened in the frame that the sounds follow: a launch, and the ship that hit a mine. */
+            bool launched_ = false;
+            bool ship_mine_hit_ = false;
+            bool sounds_started_ = false;
             bool ship_ready_ = false;
             SubmarineCamera camera_;
             SubmarineShake shake_;

@@ -22,6 +22,7 @@
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
+#include "engine/audio/AudioManager.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
@@ -140,6 +141,7 @@ namespace VGears{
                 shake_.Reset();
                 if (camera_ready_) camera_.Start(ship_.Constant("camera"), ship_.GetAngles()[0], ship_.GetAngles()[1]);
                 PlaceMines();
+                StartSounds();
             }
         }
         catch (const Ogre::Exception& exception){
@@ -185,6 +187,10 @@ namespace VGears{
         camera->setFOVy(camera_fov_);
         camera->setFarClipDistance(far_clip_);
         camera->setNearClipDistance(near_clip_);
+        if (sounds_started_){
+            AudioManager::getSingleton().ScriptStopSounds();
+            sounds_started_ = false;
+        }
         // The camera of the field, with its scroll.
         CameraManager::getSingleton().EndMovieCamera();
         DestroyScene();
@@ -503,7 +509,8 @@ namespace VGears{
                 (right[1] * front[2] - right[2] * front[1]) >> 12, (right[2] * front[0] - right[0] * front[2]) >> 12,
                 (right[0] * front[1] - right[1] * front[0]) >> 12
             };
-            torpedoes_.Fire(ship_.GetPosition(), right, up, angles[1], angles[0], angles[2], ship_.GetSpeed(), enemies_.Locked());
+            if (torpedoes_.Fire(ship_.GetPosition(), right, up, angles[1], angles[0], angles[2], ship_.GetSpeed(), enemies_.Locked()))
+                launched_ = true;
         }
         fire_held_ = fire;
         const int shift = ship_.Constant("floor_shift");
@@ -533,6 +540,7 @@ namespace VGears{
         if (mines_.Hit(position) >= 0){
             health_ -= ship_.Constant("mine_damage");
             shake_.Hit(shake_.GetMine());
+            ship_mine_hit_ = true;
         }
         // The enemies shoot at the ship (0x783d40 to 0x783fb6), with the speed of half the top one.
         for (size_t i = 0; i < enemies_.Get().size(); ++ i){
@@ -554,6 +562,104 @@ namespace VGears{
         health_ -= player.damage;
         // Each shot that hits shakes the screen (0x793421).
         if (player.damage > 0 && ship_.Constant("hit_damage") > 0) shake_.Hit(player.damage / ship_.Constant("hit_damage"));
+    }
+
+    std::string SubmarineModule::SoundName(const char* constant) const{
+        return std::to_string(ship_.Constant(constant) - 1);
+    }
+
+    void SubmarineModule::StartSounds(){
+        AudioManager& audio = AudioManager::getSingleton();
+        // The volumes of the channels (0x775548): the effects on the first and the fourth, the loops on the others.
+        const int effects = ship_.Constant("sound_volume_effects");
+        const int loops = ship_.Constant("sound_volume_loops");
+        audio.ScriptSetChannelVolume(1, effects, 0);
+        audio.ScriptSetChannelVolume(2, loops, 0);
+        audio.ScriptSetChannelVolume(3, loops, 0);
+        audio.ScriptSetChannelVolume(4, effects, 0);
+        const int centre = ship_.Constant("sound_pan_centre");
+        audio.ScriptPlayChannelSound(SoundName("sound_enemies").c_str(), 2, centre);
+        audio.ScriptPlayChannelSound(SoundName("sound_shots").c_str(), 3, centre);
+        audio.ScriptPlayChannelSound(SoundName("sound_sonar").c_str(), 1, centre);
+        launched_ = false;
+        ship_mine_hit_ = false;
+        sounds_started_ = true;
+    }
+
+    void SubmarineModule::SetLoop(const int channel, const int cutoff, const std::vector<std::pair<int, int>>& near){
+        AudioManager& audio = AudioManager::getSingleton();
+        const int centre = ship_.Constant("sound_pan_centre");
+        // Each thing within the cutoff counts with how near it is; its side moves the pan by the same weight.
+        int count = 0;
+        long long squares = 0;
+        long long pan = 0;
+        for (const std::pair<int, int>& thing : near){
+            const int nearness = cutoff - thing.first;
+            if (nearness < 0) continue;
+            ++ count;
+            squares += static_cast<long long>(nearness) * nearness;
+            const double side = std::max(-1.0, std::min(1.0, thing.second / 4096.0));
+            const int amount = static_cast<int>(2048.0 * std::sin(std::fabs(side) * M_PI / 2.0));
+            pan += static_cast<long long>(side < 0 ? -amount : amount) * nearness;
+        }
+        // The seconds are the frames of the game, at 30 a second.
+        if (count == 0){
+            audio.ScriptSetChannelVolume(channel, 1, 8.0f / 30.0f);
+            audio.ScriptSetChannelPan(channel, centre, 2.0f / 30.0f);
+            return;
+        }
+        const int volume = std::max(1, std::min(127, static_cast<int>(((squares / 256) / count) >> 2)));
+        const int placed = std::max(-64, std::min(63, static_cast<int>(((pan / 256) / count) >> 5))) + centre;
+        audio.ScriptSetChannelVolume(channel, volume, 2.0f / 30.0f);
+        audio.ScriptSetChannelPan(channel, placed, 2.0f / 30.0f);
+    }
+
+    void SubmarineModule::UpdateSounds(){
+        if (!sounds_started_) return;
+        AudioManager& audio = AudioManager::getSingleton();
+        const int centre = ship_.Constant("sound_pan_centre");
+        // The one sounds: the pulse of the sonar on the first channel, the others on the fourth.
+        if (enemies_.TakePulses() > 0)
+            audio.ScriptPlayChannelSound(SoundName("sound_sonar").c_str(), 1, centre);
+        if (launched_)
+            audio.ScriptPlayChannelSound(SoundName("sound_launch").c_str(), 4, centre);
+        launched_ = false;
+        if (torpedoes_.TakeHits() + shots_.TakeHits() > 0)
+            audio.ScriptPlayChannelSound(SoundName("sound_hit").c_str(), 4, centre);
+        if (torpedoes_.TakeMineHits() + shots_.TakeMineHits() > 0 || ship_mine_hit_)
+            audio.ScriptPlayChannelSound(SoundName("sound_mine").c_str(), 4, centre);
+        ship_mine_hit_ = false;
+        // The loops follow what is near: the distance and the side (the component along the right of the ship).
+        const std::array<int, 3>& position = ship_.GetPosition();
+        const std::array<int, 3>& angles = ship_.GetAngles();
+        const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const std::array<int, 3> right = {yaw_cos, 0, -yaw_sin};
+        const auto place = [&position, &right](const std::array<int, 3>& at){
+            const double dx = (at[0] - position[0]) / 4096.0;
+            const double dy = (at[1] - position[1]) / 4096.0;
+            const double dz = (at[2] - position[2]) / 4096.0;
+            const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+            // The right of the ship has a length of 4096, so the side is a number between -1 and 1, given in 1/4096.
+            const double side = distance > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / (distance * 4096.0) : 0;
+            return std::pair<int, int>(static_cast<int>(distance), static_cast<int>(side * 4096.0));
+        };
+        std::vector<std::pair<int, int>> enemies;
+        for (const SubmarineEnemies::Enemy& enemy : enemies_.Get()){
+            if (enemy.gone || enemy.lock == 0) continue;
+            enemies.push_back(place(enemy.position));
+        }
+        SetLoop(2, ship_.Constant("sound_near_enemy"), enemies);
+        std::vector<std::pair<int, int>> shots;
+        const auto add = [&shots, &place](const SubmarineTorpedoes& group){
+            for (const SubmarineTorpedoes::Torpedo& torpedo : group.Get()){
+                if ((torpedo.state & (SubmarineTorpedoes::GUIDED | SubmarineTorpedoes::STRAIGHT)) == 0) continue;
+                shots.push_back(place(torpedo.position));
+            }
+        };
+        add(torpedoes_);
+        add(shots_);
+        SetLoop(3, ship_.Constant("sound_near_shot"), shots);
     }
 
     void SubmarineModule::UpdateMines(){
@@ -735,6 +841,7 @@ namespace VGears{
                 enemies_.Sonar(ship_.GetPosition(), &front);
                 StepTorpedoes(held, floor);
                 StepEnemyFire(floor);
+                UpdateSounds();
                 ticks_ += 2;
             }
             UpdateShip();

@@ -94,6 +94,11 @@ Submarine.play = function(level)
     end
     if SubmarineData.models == nil or not Submarine.set_up(level + 1) then return false end
     if not submarine_module:start() then return false end
+    -- The music of the mission (0x773b97, 0x773bb3): one for the story and another for the arcade. The numbers of the
+    -- exe are one more than the names of the files. The sounds are started by the module.
+    local sound_constants = SubmarineData.ship ~= nil and SubmarineData.ship.constants or {}
+    local music = sound_constants[story and "music_story" or "music_arcade"]
+    if music ~= nil then audio_manager:play_music(tostring(music - 1)) end
     entity_manager:set_field_display(false)
     local pause_was_available = MenuSettings.pause_available
     MenuSettings.pause_available = false
@@ -137,6 +142,8 @@ Submarine.play = function(level)
                 submarine_module:end_view(result == 2)
                 won = result == 1
                 end_start = ticks
+                -- The music fades out in the frames that the exe says (0x774ba9), at 30 frames a second.
+                audio_manager:set_track_volume(0, (sound_constants.music_fade or 300) / 30)
                 end_ticks = story and 900 or 1200
                 end_flags = result == 1 and 8 or (result == 3 and 0x120 or 0x110)
                 show()
@@ -225,6 +232,8 @@ Submarine.play = function(level)
     screen_fade:wait()
     if hud ~= nil then hud:hide() end
     submarine_module:stop()
+    audio_manager:stop_sounds()
+    audio_manager:set_track_volume(127, 0)
     entity_manager:set_field_display(true)
     MenuSettings.pause_available = pause_was_available
     -- The result for the field (0x7740d4): the scripts keep the 8 and the 16 bit variables apart, so all are written.

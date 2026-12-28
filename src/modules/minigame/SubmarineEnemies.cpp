@@ -245,7 +245,10 @@ namespace VGears{
         }
         // The pulse grows, and starts again from the ship when it is out of the range and the window (0x7908a4).
         radius_ += speed_;
-        if (radius_ > range_ + window_) radius_ = 1;
+        if (radius_ > range_ + window_){
+            radius_ = 1;
+            ++ pulses_;
+        }
     }
 
     void SubmarineEnemies::Damage(const size_t enemy, const int amount){

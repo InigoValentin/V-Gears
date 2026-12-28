@@ -529,9 +529,19 @@ of the warnings (0x978a94): 0x200 and 0x800 in 0x788e96, 0x100 and 0x400 in 0x78
 bits 0x2 (the upper left corner, "CONFLICT", yellow), 0x400 and 0x800 (the ones of the middle, in the red palette; bits
 0x1 and 0x4 are never raised), and plays the alarm (0x73ef29, 0x73f24d and 0x73f38b). The installer records these three
 pictures (flags 0x1000, 0x2000 and 0x4000 of the panels) and the engine lights the first when the ship is stopped by the
-edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). Missing: the other two lights (they need the records
-of the enemies and the mines of 0xeb2e20 and 0x97b868, which the engine doesn't have in that form), the sounds (the
-minigames of the engine have no sound yet) and the alarm.
+edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). The two other lights and the sounds are done (see
+below). Missing: the alarm (0x73ef29, 0x73f24d: sound 579 on a loop, whose volume is the low byte of the warnings, so it
+is almost inaudible; 579.ogg is not installed).
+
+The sounds of the minigame are played as ff7.exe does (0x736f40, 0x773b97 and after; the numbers are places in its table, counted from 1 (0x73b320), so the file of each is the number minus one): the sonar pulse (sound 405,
+channel 1), the launch of a torpedo (466, channel 4), a torpedo that hits a target (554) or a mine (553), the ship that
+hits a mine (553), and two loops from the start, the one of the enemies (568, channel 2, 0x7755f1) and the one of the
+shots (560, channel 3, 0x77560e), whose volume and pan follow what is near (distance under 320 units, 0x788e96 and
+0x7890df), with a volume of 1 when nothing is. The exe plays no sound for a torpedo that hits the floor. The music is
+track 70 in the story and 88 in the arcade (the files are one number less), and it fades in 300 frames when the mission
+ends. The installer reads the sound numbers, the volumes (126 and 1) and the music from the exe (data version 109).
+Missing: the music changes of the story at the end of the time (0x774905), and the side of the pan is the component
+along the right of the ship, which is a guess where the exe is ambiguous.
 
 The sonar pulse and the lock are in the engine (SubmarineEnemies::Sonar): the pulse grows from the ship by the speed of
 the camera of the game (0x78f19d, in units: 16 each frame, range 512, window 512, which the installer reads) and starts
@@ -555,8 +565,7 @@ within 45 degrees and one of their four launchers is charged (96 frames); the sh
 blows up (and takes 2048 health) when the ship is above it by less than 64 units, and also when a torpedo or a shot is. The
 installer reads the number of mines, the damage of the mines and of the hits, the shake and the mesh of the mines (red and
 dark yellow faces, one more model). The health is in the module, and the health bar, the end of the mission by health and
-the end of the mission use it. Missing: the shake of the camera when something hits, the 0x400 and 0x800 warning lights (they
-need the records of the mines and the enemies, which the engine now has), the sounds, and what is drawn for the shots.
+the end of the mission use it.
 An enemy with no health (0x783d40, 0x783666) stops being a target and a shooter and sinks to the floor: each frame it
 goes down by 0x800 (half a unit), its pitch and its roll go down by 4 until -0x300, and while the roll is still turning it
 drifts forward by a quarter of the direction it was moving in; when it reaches the floor of its cell it is gone. No

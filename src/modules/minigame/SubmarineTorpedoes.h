@@ -100,6 +100,13 @@ namespace VGears{
              */
             int Misses() const{return misses_;}
 
+            /**
+             * The torpedoes that hit their target (0x79340a) and the ones that blew up a mine (0x79334a) since the last
+             * time that they were asked, the numbers that the game plays a sound for.
+             */
+            int TakeHits(){const int hits = hits_; hits_ = 0; return hits;}
+            int TakeMineHits(){const int hits = mine_hits_; mine_hits_ = 0; return hits;}
+
             /** One frame of the recharge of the launchers (0x78fa7d). */
             void Recharge();
 
@@ -145,5 +152,7 @@ namespace VGears{
             /** The frames that each launcher needs to be charged; 0 is charged. */
             std::array<int, LAUNCHERS> waits_{};
             int misses_ = 0;
+            int hits_ = 0;
+            int mine_hits_ = 0;
     };
 }
