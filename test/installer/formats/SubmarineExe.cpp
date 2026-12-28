@@ -152,6 +152,13 @@ namespace{
         Write(code, 0x78eb14 + 3, 4, 1);
         Write(code, 0x78ebc1 + 2, 8, 2);
         Write(code, 0x78eb4c + 3, 512, 4);
+        Write(code, 0x776f09 + 7, 1651, 2);
+        Write(code, 0x776f1b + 7, 1571, 2);
+        Write(code, 0x776eff + 6, static_cast<uint32_t>(-128), 4);
+        Write(code, 0x774b5d + 6, static_cast<uint32_t>(-16), 4);
+        Write(code, 0x78f7c2 + 2, 6, 1);
+        Write(code, 0x78940e + 2, 8, 1);
+        Write(code, 0x774b56, 0x50, 1);
         Write(code, 0x78faae + 2, DATA + 0x3aa80, 4);
         Write(data, DATA + 0x3aa80, 96, 4);
         Write(code, 0x795279 + 2, DATA + 0x3aa84, 4);
@@ -301,6 +308,14 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["end_distance"], 10240);
     BOOST_CHECK_EQUAL(constants["lag_pitch_limit"], -128);
     BOOST_CHECK_EQUAL(constants["lag_yaw_return"], 8);
+    // The shake of the screen.
+    BOOST_CHECK_EQUAL(constants["shake_step_x"], 1651);
+    BOOST_CHECK_EQUAL(constants["shake_step_y"], 1571);
+    BOOST_CHECK_EQUAL(constants["shake_decay"], -128);
+    BOOST_CHECK_EQUAL(constants["shake_end_decay"], -16);
+    BOOST_CHECK_EQUAL(constants["shake_mine"], 6);
+    BOOST_CHECK_EQUAL(constants["shake_shift"], 8);
+    BOOST_CHECK_EQUAL(constants["shake_end"], 2);
     BOOST_CHECK_EQUAL(constants["sonar_window"], 384);
     BOOST_CHECK_EQUAL(constants["sonar_speed"], 12);
     BOOST_CHECK_EQUAL(constants["launcher_recharge"], 96);

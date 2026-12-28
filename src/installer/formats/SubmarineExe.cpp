@@ -138,8 +138,18 @@ namespace SubmarineExe{
             {"lag_yaw_limit", 0x78eb84, 3, 4, true}, {"lag_target_limit", 0x78ea47, 3, 4, false},
             {"lag_pitch_step", 0x78e9de, 2, 1, false}, {"lag_yaw_step", 0x78ea20, 2, 1, false},
             {"lag_pitch_return", 0x78eb14, 3, 1, false}, {"lag_yaw_return", 0x78ebc1, 2, 2, false},
-            {"lag_yaw_wrap", 0x78eb4c, 3, 4, false}
+            {"lag_yaw_wrap", 0x78eb4c, 3, 4, false},
+            /**
+             * The shake of the screen (0x78935e): what the phases turn each frame (0x776f09 and 0x776f1b), what the
+             * amplitude goes down each frame (0x776eff) and, when the ship is destroyed, in the end (0x774b5d), the
+             * number of steps that a mine adds (0x78f7c2) and the shift that scales the offset down (0x78940e).
+             */
+            {"shake_step_x", 0x776f09, 7, 2, false}, {"shake_step_y", 0x776f1b, 7, 2, false},
+            {"shake_decay", 0x776eff, 6, 4, true}, {"shake_end_decay", 0x774b5d, 6, 4, true},
+            {"shake_mine", 0x78f7c2, 2, 1, false}, {"shake_shift", 0x78940e, 2, 1, false}
         };
+        /** The ship that is destroyed adds twice the step of a shot: the scale of the index of 0x774b54 (a lea). */
+        const uint32_t SHAKE_END_SCALE = 0x774b56;
         /**
          * The colours of the trails of the torpedoes: twenty values, five sets of four, that the setup of the game
          * (0x782a33) stores with moves of 10 bytes, with the colour in the last four of them.
@@ -330,6 +340,7 @@ namespace SubmarineExe{
                 for (const ViewField& field : VIEW_FIELDS)
                     ship.constants.emplace_back("view" + std::to_string(view) + "_" + field.name,
                       static_cast<int32_t>(ReadDword(exe, views + CAMERA_SIZE * view + field.offset)));
+            ship.constants.emplace_back("shake_end", 1 << (ReadByte(exe, SHAKE_END_SCALE) >> 6));
             for (const Number& number : NUMBERS)
                 ship.constants.emplace_back(number.name, static_cast<int32_t>(ReadDword(exe, ReadDword(exe, number.instruction + NUMBER_OPERAND))));
             return ship;

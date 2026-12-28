@@ -10,6 +10,7 @@ vgears_tests(
     SnowboardSky.cpp
     SubmarineCamera.cpp
     SubmarineEnemies.cpp
+    SubmarineShake.cpp
     SubmarineTorpedoes.cpp
     SubmarineMines.cpp
     SubmarineTerrain.cpp

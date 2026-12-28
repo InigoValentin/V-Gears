@@ -23,6 +23,7 @@
 #include <Ogre.h>
 #include "modules/minigame/SubmarineCamera.h"
 #include "modules/minigame/SubmarineEnemies.h"
+#include "modules/minigame/SubmarineShake.h"
 #include "modules/minigame/SubmarineMines.h"
 #include "modules/minigame/SubmarineShip.h"
 #include "modules/minigame/SubmarineTerrain.h"
@@ -94,11 +95,18 @@ namespace VGears{
                 });
                 ship_ready_ = ship_.SetUp(settings);
                 camera_ready_ = camera_.SetUp(settings.constants);
+                shake_.SetUp(settings.constants);
                 return ship_ready_;
             }
 
-            /** The end of the mission: the camera turns away in a swoop (0x775618). */
-            void EndView(){if (camera_ready_) camera_.End();}
+            /**
+             * The end of the mission: the camera turns away in a swoop (0x775618), and a ship that is destroyed shakes
+             * the screen (0x774b49).
+             */
+            void EndView(const bool destroyed){
+                if (camera_ready_) camera_.End();
+                if (destroyed) shake_.Destroyed();
+            }
 
             /** The model of the mines (it has to be one of the models that were added). */
             void SetMineModel(const int model){mine_model_ = model;}
@@ -268,6 +276,7 @@ namespace VGears{
             bool fire_held_ = false;
             bool ship_ready_ = false;
             SubmarineCamera camera_;
+            SubmarineShake shake_;
             bool camera_ready_ = false;
             /** The buttons of the last frame, to find the ones that went down. */
             uint16_t previous_held_ = 0;

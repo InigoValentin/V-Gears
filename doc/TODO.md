@@ -623,8 +623,11 @@ Not done or not known:
   the end of the mission one of 256 (the script calls `end_view`). The angles of the camera are the offsets of the
   view plus what the arrows tilt plus the lag, which follows the ship by 4 (pitch) and 8 (yaw) a frame; the views from
   above, the cockpit and the map look where the arrows ask. The lens (projection distance) gives the field of view as
-  2 atan(120 / lens), as in the battles. Not done: the shake when something hits (the variables 0x978710 to 0x978716,
-  added at 0x793421 and applied at 0x78935e), what the exe draws in the cockpit view (the ship is hidden when the
+  2 atan(120 / lens), as in the battles. The screen shakes when the ship is hit (`SubmarineShake`, 0x78935e): a shot that
+  hits adds 512 to an amplitude that goes down by 128 a frame, a mine adds 6 times that, and a ship that is destroyed
+  twice with a decay of 16; two phases turn at 0x673 and 0x623 a frame and the offset is amplitude times sine scaled
+  by 256, in pixels of a screen of 640 by 480 (the frustum is moved, so the HUD does not shake; whether the original
+  moves the HUD too is not known). Not done: what the exe draws in the cockpit view (the ship is hidden when the
   distance is under 64 units, which is a guess), the flag of 0x978a68 that makes the mines half transparent, and the
   second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
 - The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,

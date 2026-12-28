@@ -137,6 +137,7 @@ namespace VGears{
                 health_ = ship_.Constant("health");
                 // The camera starts in the view of the record, with the swoop.
                 previous_held_ = 0;
+                shake_.Reset();
                 if (camera_ready_) camera_.Start(ship_.Constant("camera"), ship_.GetAngles()[0], ship_.GetAngles()[1]);
                 PlaceMines();
             }
@@ -177,6 +178,8 @@ namespace VGears{
         running_ = false;
         Ogre::Root::getSingleton().removeFrameListener(this);
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        // The shake of the screen moves the frustum.
+        camera->resetFrustumExtents();
         camera->setPosition(camera_position_);
         camera->setOrientation(camera_orientation_);
         camera->setFOVy(camera_fov_);
@@ -330,6 +333,18 @@ namespace VGears{
             camera->setFOVy(Ogre::Radian(2.0f * Ogre::Math::ATan(120.0f / static_cast<float>(std::max(camera_.GetLens(), 1))).valueRadians()));
             // From inside the ship (the view without distance) the model is not seen.
             if (ship_node_ != nullptr) ship_node_->setVisible(camera_.GetDistance() >= 64);
+            // The screen shakes (0x7741e6 moves the centre of the projection by the offset of the shake, in pixels of a
+            // screen of 640 by 480): the frustum moves the other way.
+            camera->resetFrustumExtents();
+            const std::array<int, 2>& shake = shake_.GetOffset();
+            if (shake[0] != 0 || shake[1] != 0){
+                const float near_plane = camera->getNearClipDistance();
+                const float half_height = near_plane * Ogre::Math::Tan(camera->getFOVy() * 0.5f);
+                const float half_width = half_height * camera->getAspectRatio();
+                const float x = -2.0f * shake[0] / 640.0f * half_width;
+                const float y = 2.0f * shake[1] / 480.0f * half_height;
+                camera->setFrustumExtents(-half_width + x, half_width + x, half_height + y, -half_height + y);
+            }
         }
         else{
             const Ogre::Vector3 ahead = orientation * -Ogre::Vector3::UNIT_Z;
@@ -469,7 +484,10 @@ namespace VGears{
     void SubmarineModule::StepEnemyFire(const SubmarineShip::Floor& floor){
         const std::array<int, 3>& position = ship_.GetPosition();
         // The ship hits a mine (0x78f730): it takes health and the mine is gone.
-        if (mines_.Hit(position) >= 0) health_ -= ship_.Constant("mine_damage");
+        if (mines_.Hit(position) >= 0){
+            health_ -= ship_.Constant("mine_damage");
+            shake_.Hit(shake_.GetMine());
+        }
         // The enemies shoot at the ship (0x783d40 to 0x783fb6), with the speed of half the top one.
         for (size_t i = 0; i < enemies_.Get().size(); ++ i){
             if (!enemies_.Shoots(i, position)) continue;
@@ -488,6 +506,8 @@ namespace VGears{
             return (floor(cell[0], cell[1]) << shift) * 4096;
         }, extras);
         health_ -= player.damage;
+        // Each shot that hits shakes the screen (0x793421).
+        if (player.damage > 0 && ship_.Constant("hit_damage") > 0) shake_.Hit(player.damage / ship_.Constant("hit_damage"));
     }
 
     void SubmarineModule::UpdateMines(){
@@ -655,6 +675,7 @@ namespace VGears{
                     camera_.Step(static_cast<uint16_t>(held & ~previous_held_), held, ship_.GetAngles()[0], ship_.GetAngles()[1], ship_.GetTilt());
                 }
                 previous_held_ = held;
+                shake_.Step();
                 enemies_.Step([this, &floor](int x, int z){
                     const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
                     return (floor(cell[0], cell[1]) << ship_.Constant("floor_shift")) * 4096;
