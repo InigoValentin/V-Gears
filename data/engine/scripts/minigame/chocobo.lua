@@ -334,6 +334,8 @@ Chocobo.play = function(story)
     if not chocobo_module:start_race(track, stats, race_class, 0, Chocobo.models()) then
         return false
     end
+    -- The race starts with no sounds (ff7.exe, 0x761c16).
+    audio_manager:stop_sounds()
     chocobo_module:set_frozen(true)
     entity_manager:set_field_display(false)
     local hud = UiContainer ~= nil and UiContainer.ChocoboHud or nil
@@ -343,6 +345,8 @@ Chocobo.play = function(story)
     screen_fade:fade(1, 0, 0, 0, 8)
     if board ~= nil and UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil then
         if spectator then
+            -- The track of the bets (ff7.exe, 0x76c525: 61, whose file is the number minus one).
+            audio_manager:play_music("60")
             local cost = 0
             marked, cost = Chocobo.bet(board, race_class)
             Inventory.remove_money(cost)
@@ -352,11 +356,10 @@ Chocobo.play = function(story)
         end
     end
     if hud ~= nil then hud:show(not spectator) end
-    -- The music of the race (ff7.exe): track 70 at the start (0x773b97; it plays 88 instead if the byte 0xdb2221 of the
-    -- savemap is not 0, which is not known), 59 when the first racer crosses the line, 60 when the player crosses it
-    -- and is not the first (0x76b399), 88 on the results (0x774905). ff7.exe numbers the tracks one more than their
-    -- files (the world map does the same), so the files are those numbers minus one.
-    audio_manager:play_music("69")
+    -- The music of the race (ff7.exe): track 8 as it starts (0x772752), 59 when the first racer crosses the line, 60
+    -- when the player crosses it and is not the first (0x76b364, 0x76b3e0). ff7.exe numbers the tracks one more than
+    -- their files (the world map does the same), so the files are those numbers minus one.
+    audio_manager:play_music("7")
     -- The count to the start: the race waits, the chocobos stand in the row.
     local FRAMES = 30
     local start = chocobo_module:get_clock()
@@ -376,13 +379,16 @@ Chocobo.play = function(story)
         return chocobo_module:is_player_finished()
     end
     local first_in = false
-    local bumps = chocobo_module:get_bumps()
+    local bumps = chocobo_module:get_player_bumps()
     while not over() do
-        -- The bumps between racers make a sound (ff7.exe, 0x769d6c: sound 276 or 277 at random; the engine numbers
-        -- are the ones of the exe minus one).
-        local now_bumps = chocobo_module:get_bumps()
+        -- A bump of the player with another racer makes a sound (ff7.exe, 0x769cb5 to 0x769d6c): sound 276 or 277 at
+        -- random in the fourth channel, as loud as the chocobo is near the camera (127 minus its distance in steps of
+        -- 32 units) and on the side of the track that it is on (the engine numbers are the ones of the exe minus one).
+        local now_bumps = chocobo_module:get_player_bumps()
         if now_bumps > bumps then
-            audio_manager:play_sound(tostring(275 + math.random(0, 1)))
+            local volume = math.max(0, math.min(127, 127 - math.floor(chocobo_module:get_player_depth() / 32)))
+            audio_manager:set_channel_volume(4, volume, 0)
+            audio_manager:play_channel_sound(tostring(275 + math.random(0, 1)), 4, math.min(127, math.floor(chocobo_module:get_player_lateral() / 2)))
             bumps = now_bumps
         end
         if not first_in and #chocobo_module:get_top_two() >= 1 then
@@ -405,8 +411,8 @@ Chocobo.play = function(story)
         while chocobo_module:get_clock() < until_clock do script:wait(0) end
     end
     wait_ticks(3 * FRAMES)
-    audio_manager:play_music("87")
-    -- The sound of the results (ff7.exe 0x76f05a: sound 0x84, 10 frames into the results screen).
+    -- The sound of the results (ff7.exe 0x76f05a: sound 0x84, 10 frames into the results screen). The music of the
+    -- race goes on, as ff7.exe plays no other.
     audio_manager:play_sound("131")
     local top = chocobo_module:get_top_two()
     local give_up = chocobo_module:get_clock() + 60 * FRAMES
@@ -478,6 +484,8 @@ Chocobo.play = function(story)
             repeat
                 script:wait(0)
             until pressed(held, "START")
+            -- The music fades out in a second when the results are left (0x772ab4).
+            audio_manager:set_track_volume(0, 1)
         end
     end
     screen_fade:fade(2, 0, 0, 0, 8)
@@ -485,6 +493,11 @@ Chocobo.play = function(story)
     if hud ~= nil then hud:hide() end
     if UiContainer ~= nil and UiContainer.ChocoboBoard ~= nil then UiContainer.ChocoboBoard:hide() end
     chocobo_module:stop()
+    -- The sounds and the music end with the race (0x76ebec).
+    audio_manager:stop_sounds()
+    audio_manager:stop_music()
+    audio_manager:set_track_volume(127, 0)
+    audio_manager:set_channel_volume(0, 127, 0)
     entity_manager:set_field_display(true)
     return true
 end

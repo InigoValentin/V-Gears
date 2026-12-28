@@ -854,6 +854,23 @@ These passed only tests outside the game:
   checked.
 - The shop seems to play the sound 264 of ff7.exe, and the engine plays another one. Not checked.
 
+### Chocobo race sounds
+
+The race plays the sounds and the music of ff7.exe (module code 0x75e000 to 0x773000, main state function 0x772612),
+with the sound numbers counted from 1, so the file is the number minus 1. The numbers are typed in
+`scripts/minigame/chocobo.lua`, not read from the executable at install time.
+
+- Music: 61 (file 60) on the screen of bets, 8 (file 7) when the race starts, 59 (file 58) when the first racer crosses
+  the line and 59 or 60 when the player does (60 if he is not first). It fades out in 1 second when START is pressed
+  after the player has finished, and all sounds and music stop at the end.
+- Bump of the player (0x769964): sound 276 or 277 (file 275 or 276, at random) on the fourth channel, with the volume
+  127 minus the depth of the racer from the camera in steps of 32 and the side of the racer on the track as the pan.
+  Only the bumps of the player play it, those of the others don't.
+- Results: sound 132 (file 131) at frame 10 of the results.
+- Not done: the music is not dimmed to 30 at the results (0x76f2ff), the data-driven sound command (0x76c0cd, from the
+  table at [0xe62714] + 0x44) and the command 0xe4 (0x772e2a) are not decoded, and some audio calls in the range
+  (0x73beb3 and others) have not been examined. The earlier code had the tracks of the submarine (70 and 88) in the race.
+
 ### Snowboard
 
 Taken from ff7.exe (code at 0x718000 to 0x736fff), `modules/minigame/Snowboard*` and the installer's `SnowboardExe`,

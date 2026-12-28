@@ -176,6 +176,13 @@ namespace VGears{
                 return bumps;
             }
 
+            /** How many bumps of the player with other racers made a sound so far. */
+            int GetPlayerBumps() const{return race_ ? race_->GetRacer(0).bumps : 0;}
+            /** Where the player is across the track, from 0 to 256. */
+            int GetPlayerLateral() const{return race_ ? race_->GetRacer(0).lateral : 128;}
+            /** How far in front of the camera the chocobo of the player is, in units of the track (0x662b3d). */
+            int GetPlayerDepth() const;
+
             /** The race being run, null when there is none. */
             const ChocoboRace* GetRace() const{return race_.get();}
 
