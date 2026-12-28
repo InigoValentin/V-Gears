@@ -509,8 +509,8 @@ green palette; the mission lasts 36000, read by the installer from 0x979bb8), th
 and not by the picture call) and the pitch (the arrow goes up 2 pixels for each 32 of pitch, and the label TRIM is in the
 palette 7 when the ship is not level). The mission ends as in 0x774a37: with no health (MISSION INCOMPLETE) or when the
 time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 seconds after it (20 in the arcade, where TARGET
-shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
-of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
+shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe computes a fade of the 3D scene
+(0 to 80 in that time, in 0x774e12) but nothing reads it, so there is no fade to black in the game. Nothing hurts the ship yet and the mission can't be completed (it ends
 when the targets are destroyed, 0xe897a8 and 0xe897ac). The cursor on Y or N (0x7896d0: the answer that is not chosen uses the palette 6 and the chosen one the 5), the four
 lamps of the launchers (0x7889c9: ready, charging or idle row) and the red flash of the screen at the end by health or by
 time (0x7878a7, colour 0x7f7f0000, flag 0x100) are done. The two circular gauges (the "horizon balls") are not
@@ -573,8 +573,8 @@ digit * 64 + 511 (the floor of the collision is one unit deeper) and has the col
 so the sea goes from light blue to dark blue the deeper it is; there are no textures. The window starts 12 cells before the
 ship and moves to stay inside the map, and the module rebuilds it when the ship changes of cell. The installer reads the
 eight numbers (top, blue base and step, green base and shift, the centre of a cell, the cells before the ship and the cells
-of the window) from the instructions of the exe. Missing: the sonar pulse also lights the cells of the floor that it
-reaches by changing the colour words (0x7907ce and 0x7908a4), which is not done.
+of the window) from the instructions of the exe. The sonar pulse does not light the floor: nothing in the exe writes the colours of the terrain after it is built, and
+the drawer of the terrain (0x796340) never reads the pulse (0xeb2e10), which is only used by the mines and the enemies.
 
 The torpedoes and the shots of the enemies are drawn as the exe does (0x79365d), and not as models: a ribbon through the
 place of the torpedo and the five places that it remembers (it takes a new one every 16 frames, 0x79304d, and at the start
@@ -589,8 +589,9 @@ The marks of the sonar contacts are the ones of the exe (0x784b7e and 0x7851b0),
 sonar has shown (ping green, fading dark yellow, lockable yellow, locked red) gets a hollow square on the screen, whose half
 side in pixels of the 480 high screen is 1 + 8 minus the distance to the ship over 100 (at least 1, and 8 when it is over 5),
 and a line down from it to the depth 1024. The game also only draws an enemy while the sonar shows it and it is in range, or
-while it sinks, and the engine does the same now. The installer reads the colours and the numbers of the size. The lines are
-one pixel wide and the original draws them two pixels wide; the sonar circle of the HUD has no blips, as the exe draws none.
+while it sinks, and the engine does the same now. The installer reads the colours and the numbers of the size. The line down is a bar two
+pixels wide of the screen of 640 by 480 (0x7853f5 adds twice the scale of a point to its x), as in the original; the sides of the
+square are lines of one pixel. The sonar circle of the HUD has no blips, as the exe draws none.
 The mines are drawn only while the sonar shows them (0x7907ce, 0x790b78 to 0x790bb0): a mine is shown when it is nearer than the
 range (512) and the pulse passed it not more than the window (512) ago, so the field of mines lights up in a ring around the ship
 as the pulse grows. Each mine has a translucent column under it (0x790f6d to 0x792146): a square with the width of its cell, from

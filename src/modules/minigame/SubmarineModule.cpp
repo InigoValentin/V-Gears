@@ -401,6 +401,12 @@ namespace VGears{
         const float pixel = 2.0f * Ogre::Math::Tan(camera->getFOVy() * 0.5f) / 480.0f;
         const std::array<int, 3>& ship = ship_.GetPosition();
         bool started = false;
+        struct Pole{
+            Ogre::Vector3 top;
+            Ogre::Vector3 bottom;
+            Ogre::ColourValue colour;
+        };
+        std::vector<Pole> poles;
         for (const SubmarineEnemies::Enemy& enemy : enemies_.Get()){
             if (enemy.gone || enemy.lock == SubmarineEnemies::NONE) continue;
             const Ogre::Vector3 at(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
@@ -428,15 +434,32 @@ namespace VGears{
                 contact_object_->position(corners[(i + 1) % 4]);
                 contact_object_->colour(mark);
             }
-            // The line down from the contact to the depth that the game says (0x7851b0).
+            // The bar down from the contact to the depth that the game says (0x7851b0).
             if (static_cast<float>(ship_.Constant("contact_pole")) > enemy.position[1] / 4096.0f){
-                contact_object_->position(at);
-                contact_object_->colour(mark);
-                contact_object_->position(at.x, -static_cast<float>(ship_.Constant("contact_pole")), at.z);
-                contact_object_->colour(mark);
+                poles.push_back({at, Ogre::Vector3(at.x, -static_cast<float>(ship_.Constant("contact_pole")), at.z), mark});
             }
         }
         if (started) contact_object_->end();
+        if (poles.empty()) return;
+        // The game draws the bar as a quad two pixels wide of its screen of 640 by 480 (0x7853f5 adds twice the scale of
+        // the point to its x), and not as a line of the video card, which is one pixel wide.
+        contact_object_->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+        uint32_t index = 0;
+        for (const Pole& pole : poles){
+            const float top_width = 2.0f * pixel * std::max(1.0f, (pole.top - camera->getDerivedPosition()).dotProduct(forward));
+            const float bottom_width = 2.0f * pixel * std::max(1.0f, (pole.bottom - camera->getDerivedPosition()).dotProduct(forward));
+            const Ogre::Vector3 points[4] = {
+                pole.top, pole.bottom, pole.bottom + right * bottom_width, pole.top + right * top_width
+            };
+            for (const Ogre::Vector3& point : points){
+                contact_object_->position(point);
+                contact_object_->colour(pole.colour);
+            }
+            contact_object_->triangle(index, index + 1, index + 2);
+            contact_object_->triangle(index, index + 2, index + 3);
+            index += 4;
+        }
+        contact_object_->end();
     }
 
     std::array<int, 3> SubmarineModule::ShipFront() const{
