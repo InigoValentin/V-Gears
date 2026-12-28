@@ -271,6 +271,32 @@ namespace HighwayExe{
           {"sound_brake", 0x651066, 4, true},
           {"sound_defeat", 0x6561a0, 4, true},
           {"story_brake_sound", 0x6511e0, 4, true},
+          // The loops that start with the chase (0x65056d, 0x65057e), the farthest that counts for their
+          // volume (0x65a6f7), when the brakes of the endings are silenced (0x6510aa, 0x65123e) and when
+          // the sounds fade out (0x65100a, 0x65117c), and how long that takes (0x651634).
+          {"sound_bike_loop", 0x65056e, 4, true},
+          {"sound_enemy_loop", 0x65057f, 4, true},
+          {"sound_distance_max", 0x65a6f7, 1, true},
+          {"sound_silence_arcade", 0x6510aa, 1, true},
+          {"sound_silence_story", 0x65123e, 4, true},
+          {"sound_fade_arcade", 0x65100a, 4, true},
+          {"sound_fade_story", 0x65117c, 4, true},
+          {"sound_fade_time", 0x651634, 4, true},
+          // The sounds of the sword (0x65482e, 0x654979), of a collision (0x655e79), the pop of the engine of
+          // Cloud (0x654a64), the frames that each one keeps its channel from playing another (0x65482a,
+          // 0x654975, 0x655e75, 0x65619b), how loud a collision is (0x655e88), and how often and how soon
+          // again the pop comes (0x654a49, 0x654a74).
+          {"sound_swing", 0x65482f, 1, true},
+          {"sound_swing_lock", 0x65482b, 1, true},
+          {"sound_hit", 0x65497a, 1, true},
+          {"sound_hit_lock", 0x654976, 1, true},
+          {"sound_collision", 0x655e7a, 4, true},
+          {"sound_collision_lock", 0x655e76, 1, true},
+          {"sound_collision_volume", 0x655e89, 1, true},
+          {"sound_defeat_lock", 0x65619c, 1, true},
+          {"sound_pop", 0x654a65, 4, true},
+          {"sound_pop_chance", 0x654a4a, 4, true},
+          {"sound_pop_wait", 0x654a7a, 4, true},
           // Units of road built before the chase starts, which its clock counts.
           {"road_prebuilt", 0x657142, 1, true},
         };

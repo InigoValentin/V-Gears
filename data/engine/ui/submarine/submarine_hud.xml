@@ -204,4 +204,6 @@
         <sprite name="Dyn35" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Dyn36" x="0" y="0" width="1" height="1" visible="false" />
     </widget>
+    <!-- The red flash of the screen when the mission is lost (0x7878a7: all the screen, 0x7f7f0000, with the flag 0x100). -->
+    <sprite name="Flash" x="0" y="0" width="100%" height="100%" colour="0.5 0 0" alpha="0.5" visible="false" />
 </screen>

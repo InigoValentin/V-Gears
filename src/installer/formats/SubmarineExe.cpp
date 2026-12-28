@@ -121,6 +121,51 @@ namespace SubmarineExe{
             {"mine_colour", 0x7917f3, 2, 4, false},
             {"mine_fade_shift", 0x7917e6, 2, 1, false},
             {"mine_fade_start", 0x7917e9, 1, 4, false},
+            /** The alpha of the mines in the view of the map (0x7908ff), where they have no column (0x791854). */
+            {"mine_map_alpha", 0x7908ff, 3, 1, false},
+            /**
+             * The sounds. The game plays one-shot sounds in the channels 1 (the sonar, 0x77441b) and 4 (a torpedo that
+             * leaves, 0x7956ee, one that hits, 0x793401, and a mine that blows up, 0x793341), and two sounds that loop in
+             * the channels 2 and 3 (the enemies that the sonar shows, 0x7755e8, and the shots, 0x775605), whose volume and
+             * side follow how near they are (0x7890df and 0x788e96, that do not count what is further than 0x140, the
+             * constant of 0x788ef0 and 0x789137). The channels start with a volume (0x775576 and 0x775593), and the
+             * sounds are in the middle (0x774420). The music is the track 70 in the story (0x773b97) and 88 in the
+             * arcade (0x773bb3), and the music fades in 300 frames (0x774ba9) when the mission ends.
+             */
+            {"sound_sonar", 0x77441b, 1, 4, false},
+            {"sound_launch", 0x7956ee, 1, 4, false},
+            {"sound_hit", 0x793401, 1, 4, false},
+            {"sound_mine", 0x793341, 1, 4, false},
+            {"sound_enemies", 0x7755e8, 1, 4, false},
+            {"sound_shots", 0x775605, 1, 4, false},
+            {"sound_near_shot", 0x788ef0, 1, 4, false},
+            {"sound_near_enemy", 0x789137, 1, 4, false},
+            {"sound_volume_effects", 0x775576, 1, 1, false},
+            {"sound_volume_loops", 0x775593, 1, 1, false},
+            {"sound_pan_centre", 0x774420, 1, 1, false},
+            {"music_story", 0x773b97, 1, 1, false},
+            {"music_arcade", 0x773bb3, 1, 1, false},
+            {"music_fade", 0x774ba9, 1, 4, false},
+            /**
+             * The alarm (0x788b61 to 0x788e83): a sound that loops (the number of 0x788e37, with the side of 0x788e35)
+             * whose volume is the sum of what each warning light adds (0x788c1f, 0x788cbe, 0x788d60 and 0x788e02, for
+             * the lights of the corner, the unused one, and the two of the middle), up to 0x788e22. In the story, the
+             * music changes with the time (0x7748c4 to 0x774935): at a second it fades to a volume in some time, and
+             * at the next it is another track, whose volume follows the one of the alarm after that.
+             */
+            {"alarm_sound", 0x788e37, 1, 4, false},
+            {"alarm_pan", 0x788e35, 1, 1, false},
+            {"alarm_add_corner", 0x788c1f, 1, 1, false},
+            {"alarm_add_unused", 0x788cbe, 2, 1, false},
+            {"alarm_add_first", 0x788d60, 2, 1, false},
+            {"alarm_add_second", 0x788e02, 1, 1, false},
+            {"alarm_max", 0x788e22, 3, 1, false},
+            {"story_fade_second", 0x7748c4, 6, 1, false},
+            {"story_fade_volume", 0x7748d9, 1, 1, false},
+            {"story_fade_time", 0x7748db, 1, 1, false},
+            {"story_music_second", 0x7748ea, 6, 1, false},
+            {"story_music", 0x774901, 1, 1, false},
+            {"story_follow_time", 0x774935, 1, 1, false},
             /**
              * The camera. A change of view takes this much of 0x1000 each frame (0x78f16a); the start of a stage comes
              * from a pitch lower by this much (0x78ff41), a distance (0x78ffd7) and a projection distance (0x790009),
@@ -198,7 +243,8 @@ namespace SubmarineExe{
         };
         struct Number{const char* name; uint32_t instruction;};
         const Number NUMBERS[] = {{"launcher_recharge", 0x78faae}, {"torpedo_speed", 0x795279}, {"shot_speed", 0x7952a8},
-            {"mine_count", 0x773c18}, {"shake", 0x793427}, {"trail_interval", 0x793241}};
+            {"mine_count", 0x773c18}, {"shake", 0x793427}, {"trail_interval", 0x793241},
+            {"cone_front", 0x783c8e}, {"cone_aim", 0x783d06}};
         const uint32_t NUMBER_OPERAND = 2;
 
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;

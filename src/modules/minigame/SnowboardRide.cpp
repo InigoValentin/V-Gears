@@ -246,6 +246,7 @@ namespace VGears{
     void SnowboardRide::Start(const unsigned int seed){
         if (!ready_) return;
         random_.seed(seed);
+        sounds_.clear();
         finished_ = false;
         track_end_ = false;
         end_started_ = false;
@@ -717,13 +718,27 @@ namespace VGears{
         int state = tables_.bounces[index];
         if (state == BOUNCE_NOTHING) return;
         if (state == BOUNCE_SLOW){
+            sounds_.push_back(static_cast<int>(constants_.sound_bounce_slow));
             velocity_.x -= velocity_.x / constants_.bounce_slow;
             velocity_.z -= velocity_.z / constants_.bounce_slow;
             return;
         }
         if (state == SIDE_HIT && cell_ % static_cast<int>(constants_.bounce_side_cells) > constants_.bounce_side_cell)
             state = SIDE_HIT_OTHER;
+        sounds_.push_back(static_cast<int>(constants_.sound_bounce));
         SetState(state);
+    }
+
+    int SnowboardRide::GetLoopSound() const{
+        // 0x722a64: no sound while the rider is in the air.
+        if (air_ > constants_.sound_loop_air) return 0;
+        if (state_ < 0 || static_cast<size_t>(state_) >= tables_.sounds.size()) return 0;
+        return tables_.sounds[state_];
+    }
+
+    int SnowboardRide::GetLoopVolume() const{
+        const int volume = speed_ >> static_cast<int>(constants_.sound_loop_shift);
+        return std::max(0, std::min(volume, static_cast<int>(constants_.sound_loop_cap)));
     }
 
     void SnowboardRide::UpdateCurve(){

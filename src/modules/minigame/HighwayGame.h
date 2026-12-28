@@ -57,6 +57,11 @@
     X(cloud_pose_length) X(truck_pose_length) X(cloud_pose_animation) \
     X(truck_pose_animation) X(drift_x) X(drift_z) X(steer_min) X(steer_max) \
     X(sound_motor_ball) X(sound_brake) X(sound_defeat) X(story_brake_sound) \
+    X(sound_bike_loop) X(sound_enemy_loop) X(sound_distance_max) X(sound_silence_arcade) \
+    X(sound_silence_story) X(sound_fade_arcade) X(sound_fade_story) X(sound_fade_time) \
+    X(sound_swing) X(sound_swing_lock) X(sound_hit) X(sound_hit_lock) X(sound_collision) \
+    X(sound_collision_lock) X(sound_collision_volume) X(sound_defeat_lock) X(sound_pop) \
+    X(sound_pop_chance) X(sound_pop_wait) \
     X(road_prebuilt)
 
 namespace VGears{
@@ -143,6 +148,16 @@ namespace VGears{
                 /** An enemy was defeated while others were left, which the camera shows. */
                 bool enemy_defeated_among_others = false;
                 bool braked = false;
+                /** The brakes of the ending stop sounding. */
+                bool silenced = false;
+                /** The sounds of the ending start to fade out. */
+                bool faded = false;
+                /** The sword is in the part of the swing that hits. */
+                bool swing_window = false;
+                /** The sword reached an enemy. */
+                bool sword_hit = false;
+                /** Cloud or the truck ran into an enemy or the Motor Ball. */
+                bool collided = false;
             };
 
             /** Buttons held during a frame. */

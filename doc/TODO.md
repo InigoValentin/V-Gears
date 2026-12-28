@@ -509,11 +509,16 @@ green palette; the mission lasts 36000, read by the installer from 0x979bb8), th
 and not by the picture call) and the pitch (the arrow goes up 2 pixels for each 32 of pitch, and the label TRIM is in the
 palette 7 when the ship is not level). The mission ends as in 0x774a37: with no health (MISSION INCOMPLETE) or when the
 time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 seconds after it (20 in the arcade, where TARGET
-shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
-of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
-when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the red flash of the screen for the warning (0x6716a4, colour
-0x7f7f0000), the ammunition, the damage (a mine takes 0x800 of the health, in 0x78f7c8) and getting the formulas from the
-code instead of measuring them.
+shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe computes a fade of the 3D scene
+(0 to 80 in that time, in 0x774e12) but nothing reads it, so there is no fade to black in the game. Nothing hurts the ship yet and the mission can't be completed (it ends
+when the targets are destroyed, 0xe897a8 and 0xe897ac). The cursor on Y or N (0x7896d0: the answer that is not chosen uses the palette 6 and the chosen one the 5), the four
+lamps of the launchers (0x7889c9: ready, charging or idle row) and the red flash of the screen at the end by health or by
+time (0x7878a7, colour 0x7f7f0000, flag 0x100) are done. The two circular gauges (the "horizon balls") are not
+updated by any function of the exe (measured by running the update functions with other angles), so they stay as drawn.
+The two warning lamps of the middle are done (the flags 0x400 and 0x800 of 0x978a94): the first is lit while the sonar
+shows an enemy that is still there (0x7890df, any distance) and the second while a shot of an enemy is in the water
+(0x788e96, any distance); the lamp of the upper left is the one of the ship stopped by the edge or the floor. The enemy
+shot lamp is not seen in the game yet. Missing: getting the formulas of the HUD from the code instead of measuring them.
 
 The sonar is not a drawing of blips: the code of the panels (0x785650) never reads the enemies. What the exe does with
 the enemies is in 0x788e96 and 0x7890df (called every frame, after the ones that move them): they go through the 32
@@ -524,15 +529,33 @@ of the warnings (0x978a94): 0x200 and 0x800 in 0x788e96, 0x100 and 0x400 in 0x78
 bits 0x2 (the upper left corner, "CONFLICT", yellow), 0x400 and 0x800 (the ones of the middle, in the red palette; bits
 0x1 and 0x4 are never raised), and plays the alarm (0x73ef29, 0x73f24d and 0x73f38b). The installer records these three
 pictures (flags 0x1000, 0x2000 and 0x4000 of the panels) and the engine lights the first when the ship is stopped by the
-edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). Missing: the other two lights (they need the records
-of the enemies and the mines of 0xeb2e20 and 0x97b868, which the engine doesn't have in that form), the sounds (the
-minigames of the engine have no sound yet) and the alarm.
+edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). The two other lights and the sounds are done (see
+below), and so are the alarm and the changes of the music of the story.
+
+The sounds of the minigame are played as ff7.exe does (0x736f40, 0x773b97 and after; the numbers are places in its table, counted from 1 (0x73b320), so the file of each is the number minus one): the sonar pulse (sound 405,
+channel 1), the launch of a torpedo (466, channel 4), a torpedo that hits a target (554) or a mine (553), the ship that
+hits a mine (553), and two loops from the start, the one of the enemies (568, channel 2, 0x7755f1) and the one of the
+shots (560, channel 3, 0x77560e), whose volume and pan follow what is near (distance under 320 units, 0x788e96 and
+0x7890df), with a volume of 1 when nothing is. The exe plays no sound for a torpedo that hits the floor. The music is
+track 70 in the story and 88 in the arcade (the files are one number less); when the mission ends (0x774b9b) the music and all the channels fade to
+nothing in 300 sixtieths of a second (5 seconds), and the loops and the alarm are not updated any more. The alarm
+(0x788b61, 0x73ef29, 0x73f38b, 0x73f24d) is sound 579 on a loop (the file 578, on the fifth channel here), centred, and
+its volume is what the lit warning lights add: 32 for the corner, 48 for the first of the middle and 58 for the
+second (42 for the one that is never raised), up to 127; with no light it stops. In the story the music changes with
+the time (0x7748c4 to 0x774935, 0x77491a): the first track (70) plays until second 16 of the mission, when it fades
+to volume 1 in 30 sixtieths; at second 17 the track 88 starts, and from the next second its volume follows the one of
+the alarm every frame (so it is heard only while a warning light is on). The arcade has no such changes. The installer
+reads all these numbers from the exe (data version 110), and the times of the sound commands are taken as sixtieths of
+a second, as in the fields. Missing: the side of the pan is the component along the right of the ship, which is a
+guess where the exe is ambiguous.
 
 The sonar pulse and the lock are in the engine (SubmarineEnemies::Sonar): the pulse grows from the ship by the speed of
 the camera of the game (0x78f19d, in units: 16 each frame, range 512, window 512, which the installer reads) and starts
 again when it is past the range plus the window; an enemy that it reaches goes through the states of the exe (0x7841c6 to
-0x7843b8) and the nearest lockable one is locked (0x7844a8). All the enemies count as targets (the exe has a flag, 4 of
-+0x34, that the engine doesn't know), and the distance is the real one (the exe uses a table). The locked enemy has a
+0x7843b8) and the nearest lockable one is locked (0x7844a8). A target also has to be in front of the ship (the flag 4 of
++0x34, 0x783c1e): the direction to it has to be within the cone of the ship's heading (the dot product over 2560 of 4096,
+51 degrees, read by the installer from 0x9786d8), and a locked enemy that leaves the cone fades and the nearest lockable one
+in front is locked instead (0x7844f8, 0x78453d). The distance is the real one (the exe uses a table). The locked enemy has a
 yellow square as a mark, which is not the picture of the original (unknown). SQUARE fires a torpedo at the locked enemy
 (SubmarineTorpedoes, 0x7952c4): four launchers that recharge in 96 frames, sixteen torpedoes that steer to the target by a
 sixteenth of the angle each frame, lose it when it is more than 60 degrees away or has no health, last 48 frames, explode
@@ -548,8 +571,7 @@ within 45 degrees and one of their four launchers is charged (96 frames); the sh
 blows up (and takes 2048 health) when the ship is above it by less than 64 units, and also when a torpedo or a shot is. The
 installer reads the number of mines, the damage of the mines and of the hits, the shake and the mesh of the mines (red and
 dark yellow faces, one more model). The health is in the module, and the health bar, the end of the mission by health and
-the end of the mission use it. Missing: the shake of the camera when something hits, the 0x400 and 0x800 warning lights (they
-need the records of the mines and the enemies, which the engine now has), the sounds, and what is drawn for the shots.
+the end of the mission use it.
 An enemy with no health (0x783d40, 0x783666) stops being a target and a shooter and sinks to the floor: each frame it
 goes down by 0x800 (half a unit), its pitch and its roll go down by 4 until -0x300, and while the roll is still turning it
 drifts forward by a quarter of the direction it was moving in; when it reaches the floor of its cell it is gone. No
@@ -566,8 +588,8 @@ digit * 64 + 511 (the floor of the collision is one unit deeper) and has the col
 so the sea goes from light blue to dark blue the deeper it is; there are no textures. The window starts 12 cells before the
 ship and moves to stay inside the map, and the module rebuilds it when the ship changes of cell. The installer reads the
 eight numbers (top, blue base and step, green base and shift, the centre of a cell, the cells before the ship and the cells
-of the window) from the instructions of the exe. Missing: the sonar pulse also lights the cells of the floor that it
-reaches by changing the colour words (0x7907ce and 0x7908a4), which is not done.
+of the window) from the instructions of the exe. The sonar pulse does not light the floor: nothing in the exe writes the colours of the terrain after it is built, and
+the drawer of the terrain (0x796340) never reads the pulse (0xeb2e10), which is only used by the mines and the enemies.
 
 The torpedoes and the shots of the enemies are drawn as the exe does (0x79365d), and not as models: a ribbon through the
 place of the torpedo and the five places that it remembers (it takes a new one every 16 frames, 0x79304d, and at the start
@@ -582,15 +604,18 @@ The marks of the sonar contacts are the ones of the exe (0x784b7e and 0x7851b0),
 sonar has shown (ping green, fading dark yellow, lockable yellow, locked red) gets a hollow square on the screen, whose half
 side in pixels of the 480 high screen is 1 + 8 minus the distance to the ship over 100 (at least 1, and 8 when it is over 5),
 and a line down from it to the depth 1024. The game also only draws an enemy while the sonar shows it and it is in range, or
-while it sinks, and the engine does the same now. The installer reads the colours and the numbers of the size. The lines are
-one pixel wide and the original draws them two pixels wide; the sonar circle of the HUD has no blips, as the exe draws none.
+while it sinks, and the engine does the same now. The installer reads the colours and the numbers of the size. The line down is a bar two
+pixels wide of the screen of 640 by 480 (0x7853f5 adds twice the scale of a point to its x), as in the original; the sides of the
+square are lines of one pixel. The sonar circle of the HUD has no blips, as the exe draws none.
 The mines are drawn only while the sonar shows them (0x7907ce, 0x790b78 to 0x790bb0): a mine is shown when it is nearer than the
 range (512) and the pulse passed it not more than the window (512) ago, so the field of mines lights up in a ring around the ship
 as the pulse grows. Each mine has a translucent column under it (0x790f6d to 0x792146): a square with the width of its cell, from
 the depth of the mine rounded up to a cell down to 1023, in a light red that is transparent at the bottom. The alpha of the mines
 and of the tops of the columns goes down by 4 for each frame, from 255, and comes back up when it wraps (a sawtooth of 64 frames,
-0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. The exe also has a key
-(0x978a68) that makes the alpha a fixed 0x7f, which is not implemented.
+0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. In the view of the map (R1,
+the flag 0x978a68) the mines have a fixed alpha of 0x7f and no column (0x7908f6, 0x791854); the installer reads the alpha.
+The game also draws a white bar two pixels wide from the ship down to the floor of its cell (0x79032e) while the ship is
+above the floor, in every view.
 The numbers of the panels: TARGET shows the enemies that are destroyed (sunk or sinking) and the enemies of the stage (0x789679 and
 0x789201, 0xe897ac plus 0xe897b0 and 0xe897a8) and SCORE (0x789485, computed once when it comes on, 450 ticks before the end) is
 the health that the enemies lost (their health at the start minus the one of those that have not sunk to the floor, without
@@ -612,9 +637,15 @@ Not done or not known:
 - The enemies are the active records (flag 1) of the 12 that follow the first 21 numbers of the parameters of a stage
   (position in cells, health, pitch and yaw, speed, speed to reach, flags, model, first point); they go through the
   points of the stage (0x782d80 aims, 0x783242 turns by 4 in pitch and 8 in yaw, moves, goes on to the next point when
-  it is nearer than the radius of the point), and the engine does that (`SubmarineEnemies`). Not done: the rest of the
-  enemy logic (from 0x783970: it looks for the player, shoots, flags 0x20, 0x200...), the inactive records (what makes
-  them appear), the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
+  it is nearer than the radius of the point), and the engine does that (`SubmarineEnemies`). The rest of the enemy update
+  (0x783242 to 0x78448e) is mapped: the cones (0x783970: the one in front of the ship for the lock and the one of its own
+  heading for the shots, 45 degrees from 0x9786dc, which the installer reads now), the shots, the sonar states and the four
+  launchers that recharge (0x7843c9); the enemies do not chase the ship, they only follow their points. The flag 0x20 of an
+  enemy makes the game draw it at once (it is the sinking). The inactive records (flag 0) are unused
+  slots: the exe copies them (0x784a6e) but skips every record whose flags have neither bit 0 nor bit 1 (0x783259,
+  0x783d31, 0x784497...), nothing ever turns those bits on (the only writes to the flags are bits 4, 8 and 0x10 of the
+  cones and the sonar, 2 when it stops at the edge at 0x7835a9, 0x20 and 0), and they are not counted in the target,
+  so nothing makes them appear and the engine already ignores them. Not done: the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
   parameters are (the ones at 0x979bb8 are used as they are in the exe, and the stage ones are not copied there by the
   setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the effects) and the rest of the HUD.
 - The camera is the one of ff7.exe (`SubmarineCamera`, 0x78e310, 0x78e997, 0x78ef0a, 0x78f1f3 and 0x775618): five views
@@ -627,9 +658,9 @@ Not done or not known:
   hits adds 512 to an amplitude that goes down by 128 a frame, a mine adds 6 times that, and a ship that is destroyed
   twice with a decay of 16; two phases turn at 0x673 and 0x623 a frame and the offset is amplitude times sine scaled
   by 256, in pixels of a screen of 640 by 480 (the frustum is moved, so the HUD does not shake; whether the original
-  moves the HUD too is not known). Not done: what the exe draws in the cockpit view (the ship is hidden when the
-  distance is under 64 units, which is a guess), the flag of 0x978a68 that makes the mines half transparent, and the
-  second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
+  moves the HUD too is not known). Not done: the cockpit view draws the ship as in the others (0x795cd0 has no
+  view test, the camera is at the ship), and the engine hides the model when the distance is under 64 units, which is a
+  guess that looks the same as the culled inside of the hull; and the second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
 - The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
   0x6612a9, 0x67c95f); the terrain is drawn by 0x796340.
 
@@ -680,9 +711,23 @@ Approximated or missing:
   the lean of Cloud (and any turning of the vehicles) while they follow their paths, the fade that starts before
   the end, the music fading out in the story (0x65119a), and whatever 0x65161e and the counter at 0xd7d36c change.
   Whether Cloud's bike should stay with him while he gets off it has not been checked.
-- Only three sounds are played (the Motor Ball coming, an enemy being defeated and the brakes of the endings), once
-  each and by their number; ff7.exe loops some of them and has others. There are no sparks, and the music is the one
-  the field was playing. None of the sounds has been heard in game yet.
+- The sounds follow ff7.exe (0x736f40, through the helpers at 0x65161e to 0x651a45; the numbers are places in its table
+  counted from 1, so the file is the number minus one). Two loops start with the chase, the engine of the bike of Cloud
+  on the fourth channel (179) and the ones of the others on the third (299); every frame (0x65a3ec to 0x65ab6e) their
+  volume is 127 minus how far the camera is from what they follow in steps of 32 units (at most 90), and their side
+  comes from where it is on the screen (a sixteenth of the circle is all the way to a side): the first and the fourth
+  channel follow Cloud, the third the nearest of the enemies and the Motor Ball, and is silent with none. The Motor
+  Ball takes over the third channel with its own loop (294), the defeat of an enemy plays 312 on the first, and in the
+  endings the brakes (577) play on the third and the fourth, stop at the frame the exe says (25 in the arcade, 203 in
+  the story) and all the channels fade out in 4 seconds a little later (265, 315).
+  The sword whooshes (5, on the second channel) in the part of the swing that hits and sounds again (18) when it
+  reaches an enemy (0x654805, 0x654964), a collision of Cloud or the truck with an enemy or the Motor Ball plays 145 (0x655e31),
+  and Cloud's engine pops now and then (301, one in 30 frames when he is not swinging, 0x654a25 to 0x654a71). The first
+  two channels keep from playing another effect for some frames after one (the lock of 0x6516cc), unless the lock is
+  negative. Missing: the random pop that the exe also gives the objects in its state 10 (0x65399d), which is not
+  understood, and the side of the effects (the exe has none there: the pan is that of Cloud, which the second channel
+  takes every frame). The music is the one of the field, as the exe plays none in the chase. None of the sounds has been
+  heard in game yet.
 - The animation Cloud leans with (the fifth one) was picked from its frames.
 - The HUD is drawn with the debug draw.
 - The arcade has no screen to retry or show the best score.
@@ -809,15 +854,38 @@ These passed only tests outside the game:
   checked.
 - The shop seems to play the sound 264 of ff7.exe, and the engine plays another one. Not checked.
 
+### Chocobo race sounds
+
+The race plays the sounds and the music of ff7.exe (module code 0x75e000 to 0x773000, main state function 0x772612),
+with the sound numbers counted from 1, so the file is the number minus 1. The numbers are typed in
+`scripts/minigame/chocobo.lua`, not read from the executable at install time.
+
+- Music: 61 (file 60) on the screen of bets, 8 (file 7) when the race starts, 59 (file 58) when the first racer crosses
+  the line and 59 or 60 when the player does (60 if he is not first). It fades out in 1 second when START is pressed
+  after the player has finished, and all sounds and music stop at the end.
+- Bump of the player (0x769964): sound 276 or 277 (file 275 or 276, at random) on the fourth channel, with the volume
+  127 minus the depth of the racer from the camera in steps of 32 and the side of the racer on the track as the pan.
+  Only the bumps of the player play it, those of the others don't.
+- Results: sound 132 (file 131) at frame 10 of the results.
+- Not done: the music is not dimmed to 30 at the results (0x76f2ff), the data-driven sound command (0x76c0cd, from the
+  table at [0xe62714] + 0x44) and the command 0xe4 (0x772e2a) are not decoded, and some audio calls in the range
+  (0x73beb3 and others) have not been examined. The earlier code had the tracks of the submarine (70 and 88) in the race.
+
 ### Snowboard
 
 Taken from ff7.exe (code at 0x718000 to 0x736fff), `modules/minigame/Snowboard*` and the installer's `SnowboardExe`,
 `SnowboardObjects` and `SnowboardModels`. Started by the MINIGAME opcode (2 story, 6 Gold Saucer). Not tried in game
 yet: the tipping, flying and breaking objects, the objects that start when the rider comes near, the ranking times
 and the pause menus (the autopilot only checks that they run). Missing:
-- The sounds of the rider (the surface loop of 0x722a64 by the table 0x947cb8, the landing and steps of 0x722930)
-  and the music (commands 0xba, 0xb8, 0xbc and 0xc0 at the start 0x7192af, 0xa7 and 0xa0 at the goal, 0x98 and 0x99 of
-  the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
+- Sounds (the numbers of ff7.exe count from 1, so the file is the number minus 1; the installer reads them): done are
+  the loop of the surface (0x722a64: the sound of the state of the rider from the table 0x947cb8, on the first
+  channel, with the volume of the speed over 8, and none while the rider is in the air), the sound of the bounces
+  (0x722935: 239, or 309 for the slow one, on the third channel), the music of the ride (65 in the story, 44 in the
+  Gold Saucer, at full volume) and the sounds of the objects (now with the right file). Missing: the loop 0x105 that
+  replaces 0xed on some surfaces (the byte at 0x13a of the rider, from the block record), the fade of the fourth channel
+  at the goal (0xa7, 5 seconds), the new record sound 441 of the results, the fade of all the channels when the ride is
+  left (0xb9, 0.5 s), the volume of the music at the end (0xc0), the pause (0x98 and 0x99), and the sound of the
+  ranking window.
 - The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
   chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
 - The end of the story is done (0x71a855, 0x71a924, 0x71aa0b: the rider jumps in the last rows of the last block, goes

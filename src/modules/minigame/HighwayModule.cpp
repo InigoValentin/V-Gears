@@ -191,12 +191,19 @@ namespace VGears{
 
         Ogre::Root::getSingleton().addFrameListener(this);
         UpdateScene(0);
+        StartSounds();
         return true;
     }
 
     void HighwayModule::Stop(){
         if (!running_) return;
         running_ = false;
+        if (sounds_started_){
+            AudioManager& audio = AudioManager::getSingleton();
+            audio.ScriptStopSounds();
+            audio.ScriptSetChannelVolume(0, 127, 0);
+            sounds_started_ = false;
+        }
         Ogre::Root::getSingleton().removeFrameListener(this);
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
         camera->setPosition(camera_position_);
@@ -264,11 +271,120 @@ namespace VGears{
         if (events.enemy_defeated_among_others && camera_.GetMode() == HighwayCamera::CHASE)
             camera_.PlayPath(rules.hit_path + std::rand() % 2, rules.hit_speed);
 
+        // The sounds of ff7.exe: on the third channel the engines of the others (0x650df1, a loop that the
+        // Motor Ball takes over), on the fourth the one of the bike of Cloud, and the effects on the first.
         AudioManager& audio = AudioManager::getSingleton();
-        auto play = [&audio](const int sound){audio.ScriptPlaySound(std::to_string(sound).c_str());};
-        if (events.ball_appeared) play(rules.sound_motor_ball);
-        if (events.enemy_defeated) play(rules.sound_defeat);
-        if (events.braked) play(rules.sound_brake);
+        const int centre = 64;
+        if (events.ball_appeared){
+            audio.ScriptStopChannel(3);
+            audio.ScriptPlayChannelSound(SoundFile(rules.sound_motor_ball).c_str(), 3, centre);
+        }
+        // The locks count down every frame (0x650c24).
+        for (int& lock : channel_lock_) if (lock > 0) -- lock;
+        if (pop_wait_ > 0) -- pop_wait_;
+        // The sword whooshes in the part of the swing that hits, and sounds again if it reaches something.
+        if (events.swing_window){
+            audio.ScriptSetChannelVolume(2, cloud_volume_, 0);
+            PlayEffect(rules.sound_swing, 2, rules.sound_swing_lock);
+        }
+        if (events.sword_hit){
+            audio.ScriptSetChannelVolume(2, cloud_volume_, 0);
+            PlayEffect(rules.sound_hit, 2, rules.sound_hit_lock);
+        }
+        if (events.enemy_defeated) PlayEffect(rules.sound_defeat, 1, rules.sound_defeat_lock);
+        if (events.collided){
+            audio.ScriptSetChannelVolume(2, rules.sound_collision_volume, 0);
+            PlayEffect(rules.sound_collision, 2, rules.sound_collision_lock);
+        }
+        // Now and then the engine of Cloud pops, if he is not swinging (0x654a25 to 0x654a71).
+        if (!game_.IsEnding() && game_.GetSwingSide() == 0 && pop_wait_ == 0
+          && std::rand() % std::max(1, rules.sound_pop_chance) == 0
+        ){
+            PlayEffect(rules.sound_pop, 2, 0);
+            pop_wait_ = rules.sound_pop_wait;
+        }
+        if (events.braked){
+            // The engines stop and the brakes squeal on both channels (0x65102f).
+            for (const int channel : {3, 4}){
+                audio.ScriptSetChannelVolume(channel, 127, 0);
+                audio.ScriptStopChannel(channel);
+                audio.ScriptPlayChannelSound(SoundFile(rules.sound_brake).c_str(), channel, centre);
+            }
+        }
+        if (events.silenced){
+            for (const int channel : {3, 4}){
+                audio.ScriptStopChannel(channel);
+                audio.ScriptSetChannelVolume(channel, 0, 0);
+            }
+        }
+        if (events.faded) audio.ScriptSetChannelVolume(0, 0, rules.sound_fade_time / 60.0f);
+    }
+
+    std::string HighwayModule::SoundFile(const int sound){return std::to_string(sound - 1);}
+
+    void HighwayModule::PlayEffect(const int sound, const int channel, const int lock){
+        int* counter = channel == 1 ? &channel_lock_[0] : (channel == 2 ? &channel_lock_[1] : nullptr);
+        if (counter != nullptr && *counter > 0 && lock >= 0) return;
+        AudioManager::getSingleton().ScriptPlayChannelSound(SoundFile(sound).c_str(), channel, 64);
+        if (counter != nullptr) *counter = std::abs(lock);
+    }
+
+    void HighwayModule::StartSounds(){
+        AudioManager& audio = AudioManager::getSingleton();
+        for (int channel = 1; channel <= 4; ++ channel) audio.ScriptSetChannelVolume(channel, 127, 0);
+        audio.ScriptPlayChannelSound(SoundFile(rules_.sound_bike_loop).c_str(), 4, 64);
+        audio.ScriptPlayChannelSound(SoundFile(rules_.sound_enemy_loop).c_str(), 3, 64);
+        channel_lock_ = {0, 0};
+        pop_wait_ = 0;
+        cloud_volume_ = 127;
+        sounds_started_ = true;
+    }
+
+    void HighwayModule::UpdateSounds(){
+        if (!sounds_started_) return;
+        AudioManager& audio = AudioManager::getSingleton();
+        const Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        const Ogre::Vector3 eye = camera->getPosition();
+        const Ogre::Vector3 right = camera->getRealRight();
+        const Ogre::Vector3 forward = camera->getRealDirection();
+        // How loud (the farther, the lower, down to the farthest that counts) and on which side (a
+        // sixteenth of the circle to a side is all the way to it) something that is seen is heard.
+        auto hear = [&](const Ogre::Vector3& position, int& volume, int& pan){
+            const Ogre::Vector3 offset = position - eye;
+            const int distance = static_cast<int>(offset.length() / HighwayScenery::SCALE);
+            volume = 127 - std::min(distance >> 5, rules_.sound_distance_max);
+            const float side = std::atan2(offset.dotProduct(right), offset.dotProduct(forward));
+            pan = std::max(0, std::min(127, 64 + static_cast<int>(Ogre::Radian(side).valueDegrees() * 64.0f / 22.5f)));
+            return distance;
+        };
+        int volume = 0;
+        int pan = 64;
+        hear(cloud_.node->getPosition(), volume, pan);
+        audio.ScriptSetChannelPan(4, pan, 0);
+        audio.ScriptSetChannelVolume(4, volume, 0);
+        audio.ScriptSetChannelVolume(1, volume, 0);
+        audio.ScriptSetChannelPan(2, pan, 0);
+        cloud_volume_ = volume;
+        // The third channel follows the nearest of the enemies and the Motor Ball, and is silent with none.
+        int nearest = -1;
+        int nearest_volume = 0;
+        int nearest_pan = 64;
+        auto consider = [&](const Ogre::Vector3& position){
+            int other_volume = 0;
+            int other_pan = 64;
+            const int distance = hear(position, other_volume, other_pan);
+            if (nearest >= 0 && distance >= nearest) return;
+            nearest = distance;
+            nearest_volume = other_volume;
+            nearest_pan = other_pan;
+        };
+        for (const auto& enemy : enemies_) consider(enemy.second.node->getPosition());
+        if (game_.GetMotorBall() != nullptr) consider(ball_.node->getPosition());
+        if (nearest >= 0){
+            audio.ScriptSetChannelPan(3, nearest_pan, 0);
+            audio.ScriptSetChannelVolume(3, nearest_volume, 0);
+        }
+        else audio.ScriptSetChannelVolume(3, 0, 0);
     }
 
     HighwayGame::Controls HighwayModule::ReadControls() const{
@@ -402,6 +518,7 @@ namespace VGears{
         for (auto& rider : riders_)
             if (rider.second.animation != nullptr) rider.second.animation->addTime(delta_time);
         UpdateCamera(travelled);
+        UpdateSounds();
     }
 
     void HighwayModule::Pose(

@@ -89,6 +89,7 @@ namespace VGears{
                 };
                 enemies_.SetSonar(number("sonar_range"), number("sonar_window"), number("sonar_speed"));
                 enemies_.SetLaunchers(number("launcher_recharge"), 512);
+                if (number("cone_front") > 0 && number("cone_aim") > 0) enemies_.SetCones(number("cone_front"), number("cone_aim"));
                 terrain_.SetUp({
                   number("terrain_top"), number("terrain_blue_base"), number("terrain_blue_step"), number("terrain_green_base"),
                   number("terrain_green_shift"), number("terrain_centre"), number("terrain_window_back"), number("terrain_window")
@@ -106,13 +107,26 @@ namespace VGears{
             void EndView(const bool destroyed){
                 if (camera_ready_) camera_.End();
                 if (destroyed) shake_.Destroyed();
+                EndSounds();
             }
+
+            /**
+             * The volume of the alarm (0x788b61): what each warning light adds (the corner 0x788c1f, the first of the
+             * middle 0x788d60 and the second 0x788e02), up to a limit. In the story the music follows it from the
+             * second after the change of track (0x77491a), so the script asks for it.
+             */
+            int GetAlarmVolume() const;
 
             /** The model of the mines (it has to be one of the models that were added). */
             void SetMineModel(const int model){mine_model_ = model;}
 
             /** The health of the ship; it starts with the number of the record of the ship. */
             int GetHealth() const{return health_;}
+
+            /** The state of a launcher of the player for the lamps of the panel: 2 charged, 1 charging (0x788a04 to 0x788a65). */
+            int GetLauncher(const int launcher) const{
+                return launcher >= 0 && torpedoes_.Wait(static_cast<size_t>(launcher)) > 0 ? 1 : 2;
+            }
 
             /**
              * If the mission is won (0x774a37): all the enemies are down, or, in the story, the first one is.
@@ -165,6 +179,30 @@ namespace VGears{
              */
             bool IsBlocked() const{return ship_ready_ && ship_.IsBlocked();}
 
+            /**
+             * The warning lights of the panels, as the flags of the installer's pieces (0x1000, 0x2000 and 0x4000):
+             * the one of the upper left corner when the ship is stopped by the edge of the map or by the floor, the
+             * first of the middle when the sonar has shown an enemy that is still there (0x7890df, bit 0x400), and the
+             * second when a shot of an enemy is in the water (0x788e96, bit 0x800), at any distance.
+             */
+            int GetWarnings() const{
+                if (!ship_ready_) return 0;
+                int warnings = ship_.IsBlocked() ? 0x1000 : 0;
+                for (const auto& enemy : enemies_.Get()){
+                    if (!enemy.gone && enemy.lock != 0){
+                        warnings |= 0x2000;
+                        break;
+                    }
+                }
+                for (const auto& shot : shots_.Get()){
+                    if ((shot.state & (SubmarineTorpedoes::GUIDED | SubmarineTorpedoes::STRAIGHT)) != 0){
+                        warnings |= 0x4000;
+                        break;
+                    }
+                }
+                return warnings;
+            }
+
             /** The pitch (the nose up is positive), in 4096 to the turn. */
             int GetPitch() const{return ship_ready_ ? ship_.GetAngles()[0] : 0;}
 
@@ -214,12 +252,45 @@ namespace VGears{
             void UpdateContacts();
 
             /** Fires a torpedo at the locked enemy, and moves them all one frame. */
+            /** The direction that the ship looks in, in 1/4096 (the length is 4096). */
+            std::array<int, 3> ShipFront() const;
+
             void StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor);
 
             void UpdateTorpedoes();
 
             /** The enemies shoot and the shots fly; the mines blow up on the ship, and the health goes down. */
             void StepEnemyFire(const SubmarineShip::Floor& floor);
+
+            /**
+             * Starts the two loops of the game (0x7755f1, 0x77560e) and the sound of the first pulse of the sonar, with
+             * the volumes of the channels (0x775548).
+             */
+            void StartSounds();
+
+            /**
+             * The end of the mission (0x774b9b, 0x774bc9): all the channels fade to nothing in the time that the exe
+             * says, and the loops and the alarm are not updated any more (0x77487b to 0x774899, 0x7748b3).
+             */
+            void EndSounds();
+
+            /**
+             * The name of the file of a sound that the exe gives by number: the number is the place in its table of
+             * sounds, counted from 1 (0x73b320), so the file is the one before it, as for the sounds of the fields.
+             */
+            std::string SoundName(const char* constant) const;
+
+            /**
+             * The sounds of one frame: the pulse of the sonar, the launch of a torpedo, the hits, and the volume and
+             * pan of the two loops, that follow how near the enemies and the shots are (0x7890df, 0x788e96).
+             */
+            void UpdateSounds();
+
+            /**
+             * The volume and the pan of a loop from the distances and sides of what is near it, as the game computes
+             * them: the nearness is the cutoff minus the distance in units, and the nothing near is a volume of 1.
+             */
+            void SetLoop(const int channel, const int cutoff, const std::vector<std::pair<int, int>>& near);
 
             /**
              * Adds the trail of each torpedo of a group to the ribbons, as the game draws them (0x79365d): a ribbon
@@ -274,6 +345,13 @@ namespace VGears{
             int health_ = 0;
             /** Whether the fire button was down in the last frame. */
             bool fire_held_ = false;
+            /** What happened in the frame that the sounds follow: a launch, and the ship that hit a mine. */
+            bool launched_ = false;
+            bool ship_mine_hit_ = false;
+            bool sounds_started_ = false;
+            /** True when the mission ended, and what the alarm is doing: it plays on the fifth channel. */
+            bool ended_ = false;
+            bool alarm_playing_ = false;
             bool ship_ready_ = false;
             SubmarineCamera camera_;
             SubmarineShake shake_;

@@ -54,6 +54,7 @@ namespace VGears{
             tables.regions = Numbers(ride["regions"]);
             tables.bounces = Numbers(ride["bounces"]);
             tables.camera_modes = Numbers(ride["camera_modes"]);
+            tables.sounds = Numbers(ride["sounds"]);
             tables.script_buttons = Numbers(ride["script_buttons"]);
             // Data installed by an older version has no goal states.
             if (ride["goal_states"].valid()) tables.goal_states = Numbers(ride["goal_states"]);
@@ -454,6 +455,7 @@ namespace VGears{
           "set_mine_model", &SubmarineModule::SetMineModel,
           "end_view", &SubmarineModule::EndView,
           "get_health", &SubmarineModule::GetHealth,
+          "get_launcher", &SubmarineModule::GetLauncher,
           "is_mission_complete", &SubmarineModule::IsMissionComplete,
           "get_targets", &SubmarineModule::GetTargets,
           "get_targets_down", &SubmarineModule::GetTargetsDown,
@@ -464,6 +466,8 @@ namespace VGears{
           "get_speed", &SubmarineModule::GetSpeed,
           "get_depth", &SubmarineModule::GetDepth,
           "is_blocked", &SubmarineModule::IsBlocked,
+          "get_warnings", &SubmarineModule::GetWarnings,
+          "get_alarm_volume", &SubmarineModule::GetAlarmVolume,
           "get_lock_screen", &SubmarineModule::GetLockScreen,
           "get_yaw", &SubmarineModule::GetYaw,
           "get_pitch", &SubmarineModule::GetPitch,
@@ -588,6 +592,9 @@ namespace VGears{
           "get_place", &ChocoboModule::GetPlayerPlace,
           "get_rank", &ChocoboModule::GetPlayerRank,
           "get_bumps", &ChocoboModule::GetBumps,
+          "get_player_bumps", &ChocoboModule::GetPlayerBumps,
+          "get_player_lateral", &ChocoboModule::GetPlayerLateral,
+          "get_player_depth", &ChocoboModule::GetPlayerDepth,
           "is_player_finished", &ChocoboModule::IsPlayerFinished,
           "get_time", &ChocoboModule::GetRaceTime,
           "get_stamina", &ChocoboModule::GetPlayerStamina,

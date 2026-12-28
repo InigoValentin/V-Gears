@@ -22,6 +22,7 @@
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include "common/Logger.h"
+#include "engine/audio/AudioManager.h"
 #include "engine/entity/EntityManager.h"
 #include "engine/graphics/CameraManager.h"
 #include "engine/input/InputManager.h"
@@ -140,6 +141,7 @@ namespace VGears{
                 shake_.Reset();
                 if (camera_ready_) camera_.Start(ship_.Constant("camera"), ship_.GetAngles()[0], ship_.GetAngles()[1]);
                 PlaceMines();
+                StartSounds();
             }
         }
         catch (const Ogre::Exception& exception){
@@ -185,6 +187,10 @@ namespace VGears{
         camera->setFOVy(camera_fov_);
         camera->setFarClipDistance(far_clip_);
         camera->setNearClipDistance(near_clip_);
+        if (sounds_started_){
+            AudioManager::getSingleton().ScriptStopSounds();
+            sounds_started_ = false;
+        }
         // The camera of the field, with its scroll.
         CameraManager::getSingleton().EndMovieCamera();
         DestroyScene();
@@ -401,6 +407,12 @@ namespace VGears{
         const float pixel = 2.0f * Ogre::Math::Tan(camera->getFOVy() * 0.5f) / 480.0f;
         const std::array<int, 3>& ship = ship_.GetPosition();
         bool started = false;
+        struct Pole{
+            Ogre::Vector3 top;
+            Ogre::Vector3 bottom;
+            Ogre::ColourValue colour;
+        };
+        std::vector<Pole> poles;
         for (const SubmarineEnemies::Enemy& enemy : enemies_.Get()){
             if (enemy.gone || enemy.lock == SubmarineEnemies::NONE) continue;
             const Ogre::Vector3 at(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
@@ -428,15 +440,57 @@ namespace VGears{
                 contact_object_->position(corners[(i + 1) % 4]);
                 contact_object_->colour(mark);
             }
-            // The line down from the contact to the depth that the game says (0x7851b0).
+            // The bar down from the contact to the depth that the game says (0x7851b0).
             if (static_cast<float>(ship_.Constant("contact_pole")) > enemy.position[1] / 4096.0f){
-                contact_object_->position(at);
-                contact_object_->colour(mark);
-                contact_object_->position(at.x, -static_cast<float>(ship_.Constant("contact_pole")), at.z);
-                contact_object_->colour(mark);
+                poles.push_back({at, Ogre::Vector3(at.x, -static_cast<float>(ship_.Constant("contact_pole")), at.z), mark});
             }
         }
         if (started) contact_object_->end();
+        // The white bar from the ship down to the floor of its cell (0x79032e): when the ship is above the floor, a bar
+        // two pixels wide goes from the floor up to the depth of the ship, in the views where the ship is not at the
+        // camera.
+        {
+            const std::array<int, 2> cell = SubmarineShip::Cell(ship[0], ship[2]);
+            const double floor_depth = static_cast<double>(Floor(cell[0], cell[1]) << ship_.Constant("floor_shift"));
+            if (ship[1] / 4096.0 < floor_depth){
+                const float x = ship[0] / 4096.0f;
+                const float z = -ship[2] / 4096.0f;
+                poles.push_back({
+                  Ogre::Vector3(x, -ship[1] / 4096.0f, z), Ogre::Vector3(x, -static_cast<float>(floor_depth), z),
+                  Ogre::ColourValue::White
+                });
+            }
+        }
+        if (poles.empty()) return;
+        // The game draws the bar as a quad two pixels wide of its screen of 640 by 480 (0x7853f5 adds twice the scale of
+        // the point to its x), and not as a line of the video card, which is one pixel wide.
+        contact_object_->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+        uint32_t index = 0;
+        for (const Pole& pole : poles){
+            const float top_width = 2.0f * pixel * std::max(1.0f, (pole.top - camera->getDerivedPosition()).dotProduct(forward));
+            const float bottom_width = 2.0f * pixel * std::max(1.0f, (pole.bottom - camera->getDerivedPosition()).dotProduct(forward));
+            const Ogre::Vector3 points[4] = {
+                pole.top, pole.bottom, pole.bottom + right * bottom_width, pole.top + right * top_width
+            };
+            for (const Ogre::Vector3& point : points){
+                contact_object_->position(point);
+                contact_object_->colour(pole.colour);
+            }
+            contact_object_->triangle(index, index + 1, index + 2);
+            contact_object_->triangle(index, index + 2, index + 3);
+            index += 4;
+        }
+        contact_object_->end();
+    }
+
+    std::array<int, 3> SubmarineModule::ShipFront() const{
+        const std::array<int, 3>& angles = ship_.GetAngles();
+        const int pitch_sin = static_cast<int>(std::lround(std::sin(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int pitch_cos = static_cast<int>(std::lround(std::cos(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        // The ship looks along (pitch_cos * yaw_sin, -pitch_sin, pitch_cos * yaw_cos), as 0x78f37c puts in 0x978a24.
+        return {(pitch_cos * yaw_sin) >> 12, -pitch_sin, (pitch_cos * yaw_cos) >> 12};
     }
 
     void SubmarineModule::StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor){
@@ -445,19 +499,18 @@ namespace VGears{
         const bool fire = (held & SubmarineShip::SQUARE) != 0;
         if (fire && !fire_held_){
             const std::array<int, 3>& angles = ship_.GetAngles();
-            const int pitch_sin = static_cast<int>(std::lround(std::sin(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
-            const int pitch_cos = static_cast<int>(std::lround(std::cos(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
             const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
             const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
-            // The ship looks along (pitch_cos * yaw_sin, -pitch_sin, pitch_cos * yaw_cos); the right is the turn of the
-            // yaw, and the up is the right crossed with the front (the depth goes down).
-            const std::array<int, 3> front = {(pitch_cos * yaw_sin) >> 12, -pitch_sin, (pitch_cos * yaw_cos) >> 12};
+            // The ship looks along the front; the right is the turn of the yaw, and the up is the right crossed with the
+            // front (the depth goes down).
+            const std::array<int, 3> front = ShipFront();
             const std::array<int, 3> right = {yaw_cos, 0, -yaw_sin};
             const std::array<int, 3> up = {
                 (right[1] * front[2] - right[2] * front[1]) >> 12, (right[2] * front[0] - right[0] * front[2]) >> 12,
                 (right[0] * front[1] - right[1] * front[0]) >> 12
             };
-            torpedoes_.Fire(ship_.GetPosition(), right, up, angles[1], angles[0], angles[2], ship_.GetSpeed(), enemies_.Locked());
+            if (torpedoes_.Fire(ship_.GetPosition(), right, up, angles[1], angles[0], angles[2], ship_.GetSpeed(), enemies_.Locked()))
+                launched_ = true;
         }
         fire_held_ = fire;
         const int shift = ship_.Constant("floor_shift");
@@ -487,6 +540,7 @@ namespace VGears{
         if (mines_.Hit(position) >= 0){
             health_ -= ship_.Constant("mine_damage");
             shake_.Hit(shake_.GetMine());
+            ship_mine_hit_ = true;
         }
         // The enemies shoot at the ship (0x783d40 to 0x783fb6), with the speed of half the top one.
         for (size_t i = 0; i < enemies_.Get().size(); ++ i){
@@ -510,6 +564,139 @@ namespace VGears{
         if (player.damage > 0 && ship_.Constant("hit_damage") > 0) shake_.Hit(player.damage / ship_.Constant("hit_damage"));
     }
 
+    std::string SubmarineModule::SoundName(const char* constant) const{
+        return std::to_string(ship_.Constant(constant) - 1);
+    }
+
+    void SubmarineModule::StartSounds(){
+        AudioManager& audio = AudioManager::getSingleton();
+        // The volumes of the channels (0x775548): the effects on the first and the fourth, the loops on the others.
+        const int effects = ship_.Constant("sound_volume_effects");
+        const int loops = ship_.Constant("sound_volume_loops");
+        audio.ScriptSetChannelVolume(1, effects, 0);
+        audio.ScriptSetChannelVolume(2, loops, 0);
+        audio.ScriptSetChannelVolume(3, loops, 0);
+        audio.ScriptSetChannelVolume(4, effects, 0);
+        const int centre = ship_.Constant("sound_pan_centre");
+        audio.ScriptPlayChannelSound(SoundName("sound_enemies").c_str(), 2, centre);
+        audio.ScriptPlayChannelSound(SoundName("sound_shots").c_str(), 3, centre);
+        audio.ScriptPlayChannelSound(SoundName("sound_sonar").c_str(), 1, centre);
+        launched_ = false;
+        ship_mine_hit_ = false;
+        ended_ = false;
+        alarm_playing_ = false;
+        sounds_started_ = true;
+    }
+
+    int SubmarineModule::GetAlarmVolume() const{
+        if (!ship_ready_) return 0;
+        // The lights of the corner, and of the middle (the unused one is never raised).
+        const int warnings = GetWarnings();
+        int volume = 0;
+        if ((warnings & 0x1000) != 0) volume += ship_.Constant("alarm_add_corner");
+        if ((warnings & 0x2000) != 0) volume += ship_.Constant("alarm_add_first");
+        if ((warnings & 0x4000) != 0) volume += ship_.Constant("alarm_add_second");
+        return std::min(volume, ship_.Constant("alarm_max"));
+    }
+
+    void SubmarineModule::EndSounds(){
+        if (!sounds_started_ || ended_) return;
+        ended_ = true;
+        // All the channels fade to nothing (0xb9, in sixtieths of a second).
+        AudioManager::getSingleton().ScriptSetChannelVolume(0, 0, ship_.Constant("music_fade") / 60.0f);
+    }
+
+    void SubmarineModule::SetLoop(const int channel, const int cutoff, const std::vector<std::pair<int, int>>& near){
+        AudioManager& audio = AudioManager::getSingleton();
+        const int centre = ship_.Constant("sound_pan_centre");
+        // Each thing within the cutoff counts with how near it is; its side moves the pan by the same weight.
+        int count = 0;
+        long long squares = 0;
+        long long pan = 0;
+        for (const std::pair<int, int>& thing : near){
+            const int nearness = cutoff - thing.first;
+            if (nearness < 0) continue;
+            ++ count;
+            squares += static_cast<long long>(nearness) * nearness;
+            const double side = std::max(-1.0, std::min(1.0, thing.second / 4096.0));
+            const int amount = static_cast<int>(2048.0 * std::sin(std::fabs(side) * M_PI / 2.0));
+            pan += static_cast<long long>(side < 0 ? -amount : amount) * nearness;
+        }
+        // The times of the sound commands are in sixtieths of a second.
+        if (count == 0){
+            audio.ScriptSetChannelVolume(channel, 1, 8.0f / 60.0f);
+            audio.ScriptSetChannelPan(channel, centre, 2.0f / 60.0f);
+            return;
+        }
+        const int volume = std::max(1, std::min(127, static_cast<int>(((squares / 256) / count) >> 2)));
+        const int placed = std::max(-64, std::min(63, static_cast<int>(((pan / 256) / count) >> 5))) + centre;
+        audio.ScriptSetChannelVolume(channel, volume, 2.0f / 60.0f);
+        audio.ScriptSetChannelPan(channel, placed, 2.0f / 60.0f);
+    }
+
+    void SubmarineModule::UpdateSounds(){
+        if (!sounds_started_) return;
+        AudioManager& audio = AudioManager::getSingleton();
+        const int centre = ship_.Constant("sound_pan_centre");
+        // The one sounds: the pulse of the sonar on the first channel, the others on the fourth.
+        if (enemies_.TakePulses() > 0)
+            audio.ScriptPlayChannelSound(SoundName("sound_sonar").c_str(), 1, centre);
+        if (launched_)
+            audio.ScriptPlayChannelSound(SoundName("sound_launch").c_str(), 4, centre);
+        launched_ = false;
+        if (torpedoes_.TakeHits() + shots_.TakeHits() > 0)
+            audio.ScriptPlayChannelSound(SoundName("sound_hit").c_str(), 4, centre);
+        if (torpedoes_.TakeMineHits() + shots_.TakeMineHits() > 0 || ship_mine_hit_)
+            audio.ScriptPlayChannelSound(SoundName("sound_mine").c_str(), 4, centre);
+        ship_mine_hit_ = false;
+        // After the end of the mission the loops and the alarm are left alone while the channels fade.
+        if (ended_) return;
+        // The alarm (0x788e22 to 0x788e83): it plays while there is a light on, with the volume that they add.
+        const int alarm = GetAlarmVolume();
+        if (alarm > 0){
+            audio.ScriptSetChannelVolume(5, alarm, 0);
+            if (!alarm_playing_){
+                audio.ScriptPlayChannelSound(SoundName("alarm_sound").c_str(), 5, ship_.Constant("alarm_pan"));
+                alarm_playing_ = true;
+            }
+        }
+        else if (alarm_playing_){
+            audio.ScriptStopChannel(5);
+            alarm_playing_ = false;
+        }
+        // The loops follow what is near: the distance and the side (the component along the right of the ship).
+        const std::array<int, 3>& position = ship_.GetPosition();
+        const std::array<int, 3>& angles = ship_.GetAngles();
+        const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const std::array<int, 3> right = {yaw_cos, 0, -yaw_sin};
+        const auto place = [&position, &right](const std::array<int, 3>& at){
+            const double dx = (at[0] - position[0]) / 4096.0;
+            const double dy = (at[1] - position[1]) / 4096.0;
+            const double dz = (at[2] - position[2]) / 4096.0;
+            const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+            // The right of the ship has a length of 4096, so the side is a number between -1 and 1, given in 1/4096.
+            const double side = distance > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / (distance * 4096.0) : 0;
+            return std::pair<int, int>(static_cast<int>(distance), static_cast<int>(side * 4096.0));
+        };
+        std::vector<std::pair<int, int>> enemies;
+        for (const SubmarineEnemies::Enemy& enemy : enemies_.Get()){
+            if (enemy.gone || enemy.lock == 0) continue;
+            enemies.push_back(place(enemy.position));
+        }
+        SetLoop(2, ship_.Constant("sound_near_enemy"), enemies);
+        std::vector<std::pair<int, int>> shots;
+        const auto add = [&shots, &place](const SubmarineTorpedoes& group){
+            for (const SubmarineTorpedoes::Torpedo& torpedo : group.Get()){
+                if ((torpedo.state & (SubmarineTorpedoes::GUIDED | SubmarineTorpedoes::STRAIGHT)) == 0) continue;
+                shots.push_back(place(torpedo.position));
+            }
+        };
+        add(torpedoes_);
+        add(shots_);
+        SetLoop(3, ship_.Constant("sound_near_shot"), shots);
+    }
+
     void SubmarineModule::UpdateMines(){
         if (mine_object_ == nullptr) return;
         mine_object_->clear();
@@ -518,7 +705,10 @@ namespace VGears{
         // The alpha of the colours of the mines goes down from the start value by a number of bits of the counter of
         // the frames and comes back up when it passes zero (0x7917e6 to 0x7917f0, 0x790905).
         const uint32_t fade = static_cast<uint32_t>(ship_.Constant("mine_fade_start")) - (mine_frames_ << ship_.Constant("mine_fade_shift"));
-        const float alpha = static_cast<float>(fade & 0xff) / 255.0f;
+        // In the view of the map (0x978a68) the mines have a fixed alpha and no column (0x7908f6, 0x791854): the game
+        // draws the column only in the other views.
+        const bool map = camera_ready_ && camera_.IsMap();
+        const float alpha = map ? static_cast<float>(ship_.Constant("mine_map_alpha")) / 255.0f : static_cast<float>(fade & 0xff) / 255.0f;
         ++ mine_frames_;
         // The column goes from the depth of the mine rounded up to a cell to a depth that is a float of the exe.
         const uint32_t bottom_bits = static_cast<uint32_t>(ship_.Constant("mine_column_bottom"));
@@ -559,6 +749,7 @@ namespace VGears{
                     mine_object_->index(vertices ++);
                 }
             }
+            if (map) continue;
             const float top = -static_cast<float>(((mine.depth >> 6) << 6) + ship_.Constant("mine_column_top"));
             const float x0 = (static_cast<float>(mine.column) - mine_columns_ / 2.0f) * SubmarineModule::CELL;
             const float z0 = (static_cast<float>(mine.row) - mine_rows_ / 2.0f) * SubmarineModule::CELL;
@@ -681,9 +872,11 @@ namespace VGears{
                     const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
                     return (floor(cell[0], cell[1]) << ship_.Constant("floor_shift")) * 4096;
                 });
-                enemies_.Sonar(ship_.GetPosition());
+                const std::array<int, 3> front = ShipFront();
+                enemies_.Sonar(ship_.GetPosition(), &front);
                 StepTorpedoes(held, floor);
                 StepEnemyFire(floor);
+                UpdateSounds();
                 ticks_ += 2;
             }
             UpdateShip();

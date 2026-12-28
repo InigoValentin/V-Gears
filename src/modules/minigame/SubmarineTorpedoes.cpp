@@ -83,6 +83,8 @@ namespace VGears{
         for (Torpedo& torpedo : torpedoes_) torpedo = Torpedo();
         waits_.fill(0);
         misses_ = 0;
+        hits_ = 0;
+        mine_hits_ = 0;
     }
 
     void SubmarineTorpedoes::Recharge(){
@@ -187,7 +189,10 @@ namespace VGears{
                 torpedo.trail_wait = settings_.trail_interval;
             }
             // The floor (0x793375): under it, the torpedo explodes.
-            if (at[1] > floor(at[0], at[2]) || (extras.mines && extras.mines(at))){
+            const bool under_floor = at[1] > floor(at[0], at[2]);
+            const bool on_mine = !under_floor && extras.mines && extras.mines(at);
+            if (under_floor || on_mine){
+                if (on_mine) ++ mine_hits_;
                 torpedo.state = MINE;
                 torpedo.timer = EXPLOSION;
                 torpedo.target = -1;
@@ -202,6 +207,7 @@ namespace VGears{
             }
             else if (torpedo.state == GUIDED){
                 if (near){
+                    ++ hits_;
                     if (alive && at_player) extras.player->damage += settings_.damage;
                     else if (alive) enemies.Damage(static_cast<size_t>(torpedo.target), settings_.damage);
                     torpedo.state = HIT;

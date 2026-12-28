@@ -56,6 +56,8 @@ UiContainer.SubmarineHud = {
     -- the depth (a box and its four digits), the speed (a box, the sign and three digits) and the compass (two
     -- pieces of a strip). They are drawn by `update`. The way they move was measured by running the code of ff7.exe
     -- with different states (see doc/TODO.md); the exe has it in the functions 0x788e96 and the ones around.
+    --- The first of the four lamps of the launchers (their pieces are the next four).
+    LAMP_FIRST = 51,
     DYNAMIC_FIRST = 20,
     DYNAMIC_LAST = 31,
     --- The four digits of the clock.
@@ -247,6 +249,8 @@ UiContainer.SubmarineHud = {
     -- @param hud The data, SubmarineData.hud.
     show = function(self, hud)
         self.flagged = {}
+        self.answers = {}
+        self.numbers = {}
         self.pieces = {}
         self.mask = 0
         self.result = nil
@@ -275,6 +279,8 @@ UiContainer.SubmarineHud = {
                     )
                     sprite:set_visible((piece.flag or 0) == 0)
                     if (piece.flag or 0) ~= 0 then self.flagged[number] = piece.flag end
+                    if piece.mode_no ~= nil then self.answers[number] = piece end
+                    if piece.flag == 0 then self.numbers[piece.index] = number end
                 end
             end
         end
@@ -286,14 +292,48 @@ UiContainer.SubmarineHud = {
     -- @param mask The flags that are on.
     set_flags = function(self, mask)
         self.mask = mask
+        local flash = ui_manager:get_widget("SubmarineHud.Flash")
+        if flash ~= nil then flash:set_visible(math.floor(mask / 0x100) % 2 == 1) end
         for number, flag in pairs(self.flagged) do
             local sprite = self:widget("Piece" .. number)
             if sprite ~= nil then sprite:set_visible(math.floor(mask / flag) % 2 == 1) end
         end
     end,
 
+    --- Lights the lamps of the four launchers: a launcher that is charged shows the lit lamp and one that is charging
+    -- the half one (0x788a57 gives the row of the lamp: 16 charged, 24 charging and 32 neither, of the table).
+    --
+    -- @param states The state of each launcher: 2 charged, 1 charging.
+    set_launchers = function(self, states)
+        for launcher = 1, 4 do
+            local number = self.numbers[self.LAMP_FIRST + launcher - 1]
+            local piece = self.pieces[self.LAMP_FIRST + launcher - 1]
+            local sprite = number ~= nil and self:widget("Piece" .. number) or nil
+            if sprite ~= nil and piece ~= nil then
+                -- The pieces have the rows doubled, and the first row of the lamps is the charged one.
+                local row = piece.v + (states[launcher] == 2 and 0 or 16)
+                sprite:set_image_region(piece.u / 256, row / 256, (piece.u + piece.width) / 256, (row + piece.height) / 256)
+            end
+        end
+    end,
+
+    --- Chooses the answer of the question to quit that is highlighted: the other one is drawn with the dark palette
+    -- (0x7896d0 and the code that draws the question).
+    --
+    -- @param yes True for yes, false for no.
+    set_choice = function(self, yes)
+        for number, piece in pairs(self.answers) do
+            local sprite = self:widget("Piece" .. number)
+            if sprite ~= nil then
+                sprite:set_image(self:image(piece.texture, piece.page, yes and piece.mode or piece.mode_no))
+            end
+        end
+    end,
+
     --- Hides the pieces.
     hide = function(self)
+        local flash = ui_manager:get_widget("SubmarineHud.Flash")
+        if flash ~= nil then flash:set_visible(false) end
         ui_manager:get_widget("SubmarineHud"):set_visible(false)
     end,
 }

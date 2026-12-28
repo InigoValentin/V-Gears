@@ -172,6 +172,8 @@ namespace SnowboardExe{
         std::vector<uint8_t> regions;
         /** For each state of the riders, what hitting an edge makes of them, 9 entries per state. */
         std::vector<uint8_t> bounces;
+        /** For each state, the sound that the loop of the surface plays while the rider is in it (0 for none). */
+        std::vector<int> sounds;
         /** For each state, how the camera turns. */
         std::vector<uint8_t> camera_modes;
         /** The buttons that the scripts wait for. */

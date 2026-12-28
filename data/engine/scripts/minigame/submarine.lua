@@ -94,6 +94,11 @@ Submarine.play = function(level)
     end
     if SubmarineData.models == nil or not Submarine.set_up(level + 1) then return false end
     if not submarine_module:start() then return false end
+    -- The music of the mission (0x773b97, 0x773bb3): one for the story and another for the arcade. The numbers of the
+    -- exe are one more than the names of the files. The sounds are started by the module.
+    local sound_constants = SubmarineData.ship ~= nil and SubmarineData.ship.constants or {}
+    local music = sound_constants[story and "music_story" or "music_arcade"]
+    if music ~= nil then audio_manager:play_music(tostring(music - 1)) end
     entity_manager:set_field_display(false)
     local pause_was_available = MenuSettings.pause_available
     MenuSettings.pause_available = false
@@ -117,14 +122,38 @@ Submarine.play = function(level)
     local ending, end_flags, end_ticks, end_start = false, 0, 0, 0
     local won = false
     -- The warning lights (the flags above 0x1000 of the panels): 0x1000 is the one of the upper left corner, that
-    -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor.
+    -- ff7.exe lights when the ship is stopped by the edge of the map or by the floor, 0x2000 the first of the middle,
+    -- when the sonar shows an enemy, and 0x4000 the second, when a shot of an enemy is in the water.
     local warning = 0
     local show = function()
         submarine_module:set_paused(paused)
         if hud ~= nil then hud:set_flags((paused and (asking and 2 or 5) or end_flags) + warning) end
     end
+    -- The music of the story (0x7748b8 to 0x774944): the first track plays for a time, at the second 16 it fades to
+    -- almost nothing, at the second 17 another track starts, and after that its volume follows the one of the alarm,
+    -- so it is heard when the warnings are on. It is done each frame until the mission ends (0x77491a).
+    local story_faded, story_changed, story_volume = false, false, -1
     while not submarine_module:is_finished() do
         local ticks = submarine_module:get_ticks()
+        if story and not ending and sound_constants.story_music ~= nil then
+            local second = math.floor(ticks / 60)
+            if second == sound_constants.story_fade_second and not story_faded then
+                story_faded = true
+                audio_manager:set_track_volume(sound_constants.story_fade_volume, sound_constants.story_fade_time / 60)
+            end
+            if second == sound_constants.story_music_second and not story_changed then
+                story_changed = true
+                audio_manager:play_music(tostring(sound_constants.story_music - 1))
+            end
+            if second > sound_constants.story_music_second then
+                -- (The exe sets it every frame; it is the same to set it when it changes.)
+                local volume = submarine_module:get_alarm_volume()
+                if volume ~= story_volume then
+                    story_volume = volume
+                    audio_manager:set_track_volume(volume, sound_constants.story_follow_time / 60)
+                end
+            end
+        end
         if not ending then
             local result = 0
             if submarine_module:get_health() <= 0 then result = 2 end
@@ -136,17 +165,20 @@ Submarine.play = function(level)
                 submarine_module:end_view(result == 2)
                 won = result == 1
                 end_start = ticks
+                -- The music fades out in the time that the exe says (0x774ba9), in sixtieths of a second.
+                audio_manager:set_track_volume(0, (sound_constants.music_fade or 300) / 60)
                 end_ticks = story and 900 or 1200
-                end_flags = result == 1 and 8 or (result == 3 and 0x20 or 0x10)
+                end_flags = result == 1 and 8 or (result == 3 and 0x120 or 0x110)
                 show()
             end
         else
             local left = end_ticks - (ticks - end_start)
             local flags = end_flags
             if story then
-                if end_flags == 0x20 and left <= 450 then flags = 0x10 end
+                if end_flags == 0x120 and left <= 450 then flags = 0x10 end
             elseif left <= 600 then
-                flags = left <= 450 and 0x40 + 0x80 or 0x40
+                -- The red flash (0x100) stays on after a lost mission: the code only clears the other messages.
+                flags = (left <= 450 and 0x40 + 0x80 or 0x40) + (end_flags >= 0x100 and 0x100 or 0)
             end
             if flags ~= end_flags then
                 -- The numbers of the target (while it is on) and of the score (0x789485, once, as the score comes on):
@@ -175,14 +207,21 @@ Submarine.play = function(level)
             asking = not asking
             yes = false
             show()
+            if hud ~= nil then hud:set_choice(yes) end
         end
         select_held = down
         if paused and asking then
             down = input_manager:is_game_event_pressed("walk_left")
-            if down and not left_held then yes = true end
+            if down and not left_held then
+                yes = true
+                if hud ~= nil then hud:set_choice(yes) end
+            end
             left_held = down
             down = input_manager:is_game_event_pressed("walk_right")
-            if down and not right_held then yes = false end
+            if down and not right_held then
+                yes = false
+                if hud ~= nil then hud:set_choice(yes) end
+            end
             right_held = down
             down = input_manager:is_game_event_pressed(Config.ACTIONS.CONFIRM)
             if down and not confirm_held then
@@ -195,12 +234,16 @@ Submarine.play = function(level)
             end
             confirm_held = down
         end
-        local lights = submarine_module:is_blocked() and 0x1000 or 0
+        local lights = submarine_module:get_warnings()
         if lights ~= warning then
             warning = lights
             show()
         end
         if hud ~= nil then
+            hud:set_launchers({
+              submarine_module:get_launcher(0), submarine_module:get_launcher(1), submarine_module:get_launcher(2),
+              submarine_module:get_launcher(3)
+            })
             hud:update(
               submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw(),
               submarine_module:get_pitch(), math.max(submarine_module:get_health(), 0), (time_limit - ticks) / 60
@@ -212,6 +255,8 @@ Submarine.play = function(level)
     screen_fade:wait()
     if hud ~= nil then hud:hide() end
     submarine_module:stop()
+    audio_manager:stop_sounds()
+    audio_manager:set_track_volume(127, 0)
     entity_manager:set_field_display(true)
     MenuSettings.pause_available = pause_was_available
     -- The result for the field (0x7740d4): the scripts keep the 8 and the 16 bit variables apart, so all are written.
