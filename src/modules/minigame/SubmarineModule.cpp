@@ -440,6 +440,21 @@ namespace VGears{
             }
         }
         if (started) contact_object_->end();
+        // The white bar from the ship down to the floor of its cell (0x79032e): when the ship is above the floor, a bar
+        // two pixels wide goes from the floor up to the depth of the ship, in the views where the ship is not at the
+        // camera.
+        {
+            const std::array<int, 2> cell = SubmarineShip::Cell(ship[0], ship[2]);
+            const double floor_depth = static_cast<double>(Floor(cell[0], cell[1]) << ship_.Constant("floor_shift"));
+            if (ship[1] / 4096.0 < floor_depth){
+                const float x = ship[0] / 4096.0f;
+                const float z = -ship[2] / 4096.0f;
+                poles.push_back({
+                  Ogre::Vector3(x, -ship[1] / 4096.0f, z), Ogre::Vector3(x, -static_cast<float>(floor_depth), z),
+                  Ogre::ColourValue::White
+                });
+            }
+        }
         if (poles.empty()) return;
         // The game draws the bar as a quad two pixels wide of its screen of 640 by 480 (0x7853f5 adds twice the scale of
         // the point to its x), and not as a line of the video card, which is one pixel wide.
@@ -549,7 +564,10 @@ namespace VGears{
         // The alpha of the colours of the mines goes down from the start value by a number of bits of the counter of
         // the frames and comes back up when it passes zero (0x7917e6 to 0x7917f0, 0x790905).
         const uint32_t fade = static_cast<uint32_t>(ship_.Constant("mine_fade_start")) - (mine_frames_ << ship_.Constant("mine_fade_shift"));
-        const float alpha = static_cast<float>(fade & 0xff) / 255.0f;
+        // In the view of the map (0x978a68) the mines have a fixed alpha and no column (0x7908f6, 0x791854): the game
+        // draws the column only in the other views.
+        const bool map = camera_ready_ && camera_.IsMap();
+        const float alpha = map ? static_cast<float>(ship_.Constant("mine_map_alpha")) / 255.0f : static_cast<float>(fade & 0xff) / 255.0f;
         ++ mine_frames_;
         // The column goes from the depth of the mine rounded up to a cell to a depth that is a float of the exe.
         const uint32_t bottom_bits = static_cast<uint32_t>(ship_.Constant("mine_column_bottom"));
@@ -590,6 +608,7 @@ namespace VGears{
                     mine_object_->index(vertices ++);
                 }
             }
+            if (map) continue;
             const float top = -static_cast<float>(((mine.depth >> 6) << 6) + ship_.Constant("mine_column_top"));
             const float x0 = (static_cast<float>(mine.column) - mine_columns_ / 2.0f) * SubmarineModule::CELL;
             const float z0 = (static_cast<float>(mine.row) - mine_rows_ / 2.0f) * SubmarineModule::CELL;

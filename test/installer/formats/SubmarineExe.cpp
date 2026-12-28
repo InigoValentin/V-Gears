@@ -196,6 +196,7 @@ namespace{
         Write(code, 0x7917f3 + 2, 0xff7f7f, 4);
         Write(code, 0x7917e6 + 2, 2, 1);
         Write(code, 0x7917e9 + 1, 255, 4);
+        Write(code, 0x7908ff + 3, 0x7f, 1);
         Write(code, 0x784d9d + 2, DATA + 0x3aa98, 4);
         const float hundred = 100.0f;
         uint32_t hundred_bits;
@@ -352,6 +353,7 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["mine_colour"], 0xff7f7f);
     BOOST_CHECK_EQUAL(constants["mine_fade_shift"], 2);
     BOOST_CHECK_EQUAL(constants["mine_fade_start"], 255);
+    BOOST_CHECK_EQUAL(constants["mine_map_alpha"], 0x7f);
     BOOST_CHECK_EQUAL(constants["trail_interval"], 16);
     BOOST_CHECK_EQUAL(constants["cone_front"], 2560);
     BOOST_CHECK_EQUAL(constants["cone_aim"], 2896);

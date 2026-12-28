@@ -597,8 +597,10 @@ range (512) and the pulse passed it not more than the window (512) ago, so the f
 as the pulse grows. Each mine has a translucent column under it (0x790f6d to 0x792146): a square with the width of its cell, from
 the depth of the mine rounded up to a cell down to 1023, in a light red that is transparent at the bottom. The alpha of the mines
 and of the tops of the columns goes down by 4 for each frame, from 255, and comes back up when it wraps (a sawtooth of 64 frames,
-0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. The exe also has a key
-(0x978a68) that makes the alpha a fixed 0x7f, which is not implemented.
+0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. In the view of the map (R1,
+the flag 0x978a68) the mines have a fixed alpha of 0x7f and no column (0x7908f6, 0x791854); the installer reads the alpha.
+The game also draws a white bar two pixels wide from the ship down to the floor of its cell (0x79032e) while the ship is
+above the floor, in every view.
 The numbers of the panels: TARGET shows the enemies that are destroyed (sunk or sinking) and the enemies of the stage (0x789679 and
 0x789201, 0xe897ac plus 0xe897b0 and 0xe897a8) and SCORE (0x789485, computed once when it comes on, 450 ticks before the end) is
 the health that the enemies lost (their health at the start minus the one of those that have not sunk to the floor, without
@@ -638,9 +640,9 @@ Not done or not known:
   hits adds 512 to an amplitude that goes down by 128 a frame, a mine adds 6 times that, and a ship that is destroyed
   twice with a decay of 16; two phases turn at 0x673 and 0x623 a frame and the offset is amplitude times sine scaled
   by 256, in pixels of a screen of 640 by 480 (the frustum is moved, so the HUD does not shake; whether the original
-  moves the HUD too is not known). Not done: what the exe draws in the cockpit view (the ship is hidden when the
-  distance is under 64 units, which is a guess), the flag of 0x978a68 that makes the mines half transparent, and the
-  second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
+  moves the HUD too is not known). Not done: the cockpit view draws the ship as in the others (0x795cd0 has no
+  view test, the camera is at the ship), and the engine hides the model when the distance is under 64 units, which is a
+  guess that looks the same as the culled inside of the hull; and the second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
 - The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
   0x6612a9, 0x67c95f); the terrain is drawn by 0x796340.
 

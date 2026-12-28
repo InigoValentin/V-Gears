@@ -121,6 +121,8 @@ namespace SubmarineExe{
             {"mine_colour", 0x7917f3, 2, 4, false},
             {"mine_fade_shift", 0x7917e6, 2, 1, false},
             {"mine_fade_start", 0x7917e9, 1, 4, false},
+            /** The alpha of the mines in the view of the map (0x7908ff), where they have no column (0x791854). */
+            {"mine_map_alpha", 0x7908ff, 3, 1, false},
             /**
              * The camera. A change of view takes this much of 0x1000 each frame (0x78f16a); the start of a stage comes
              * from a pitch lower by this much (0x78ff41), a distance (0x78ffd7) and a projection distance (0x790009),
