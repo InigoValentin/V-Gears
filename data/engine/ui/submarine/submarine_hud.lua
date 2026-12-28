@@ -119,28 +119,6 @@ UiContainer.SubmarineHud = {
     -- @param pitch The pitch, in 4096 to the turn (the nose up is positive).
     -- @param health The health of the ship (16384 is full).
     -- @param seconds The time that is left, in seconds.
-    --- Shows the mark of the locked enemy, a square. It is not the picture of the original, that is not known yet.
-    -- @param visible If there is a locked enemy in the view.
-    -- @param x Where it is, from 0 to 1 across the screen.
-    -- @param y Where it is, from 0 to 1 down the screen.
-    set_lock = function(self, visible, x, y)
-        local size = 48
-        local left = math.floor((x or 0) * 640 - size / 2)
-        local top = math.floor((y or 0) * 480 - size / 2)
-        local sides = {
-            LockTop = {left, top}, LockBottom = {left, top + size - 3}, LockLeft = {left, top}, LockRight = {left + size - 3, top}
-        }
-        for name, place in pairs(sides) do
-            local sprite = self:widget(name)
-            if sprite ~= nil then
-                sprite:set_colours(1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0)
-                sprite:set_x(0, place[1])
-                sprite:set_y(0, place[2])
-                sprite:set_visible(visible)
-            end
-        end
-    end,
-
     update = function(self, depth, speed, yaw, pitch, health, seconds)
         for number = self.DYNAMIC_LAST + 1, 24 do
             local sprite = self:widget("Dyn" .. number)

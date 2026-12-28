@@ -560,9 +560,7 @@ in the story, when the first enemy of the stage is (the big ship); it is lost wh
 and a win wins over a loss in the same frame. The level is the byte 0xdb2221 (Banks[13][93]: 0 is the story, 1 to 5 the
 missions of the Gold Saucer, which are also the stage), and the result goes back in the word 0xdb2222 (Banks[14][94]: 1 won,
 0 not) for the fields to read, as the exe does; the field scripts of the story and of the Gold Saucer read it. The score
-that a win stores (0x97248c, the time that is left) is not used, as the exe only shows it. Not done: the exe only draws an enemy (0x7845ab) when the sonar shows it (status 0xf00) and it is in
-range, or when it is sinking, while the engine draws them all.
-
+that a win stores (0x97248c, the time that is left) is not used, as the exe only shows it. 
 The terrain is drawn as the exe does (0x798d01 builds a vertex at the centre of each cell, 0x796340 draws the quads of a
 24 by 24 window around the ship): a smooth surface through the cell centres, and not columns. A vertex is at the depth
 digit * 64 + 511 (the floor of the collision is one unit deeper) and has the colour (0, 128 - 16 * digit, 192 - 21 * digit),
@@ -579,8 +577,21 @@ and half transparent. The colours are the twenty of the setup (0x782a33, five se
 set of the state of the torpedo (guided grey, lost yellow, hit red, on a mine green, timed out blue), the next one is the same
 one, and the rest of the ribbon takes the first six of the table (grey, dark grey, then olive and dark yellow). An explosion
 is the same ribbon staying where the torpedo stopped for 12 frames, in the colour of its state. The installer reads the
-colours, the shift and the frames between places. Not known: the pictures of the lock marker and the sonar blips are still
-the placeholders, and the explosion of an enemy that dies is only its sinking.
+colours, the shift and the frames between places. The explosion of an enemy that dies is only its sinking.
+
+The marks of the sonar contacts are the ones of the exe (0x784b7e and 0x7851b0), and not a placeholder: each enemy that the
+sonar has shown (ping green, fading dark yellow, lockable yellow, locked red) gets a hollow square on the screen, whose half
+side in pixels of the 480 high screen is 1 + 8 minus the distance to the ship over 100 (at least 1, and 8 when it is over 5),
+and a line down from it to the depth 1024. The game also only draws an enemy while the sonar shows it and it is in range, or
+while it sinks, and the engine does the same now. The installer reads the colours and the numbers of the size. The lines are
+one pixel wide and the original draws them two pixels wide; the sonar circle of the HUD has no blips, as the exe draws none.
+The mines are drawn only while the sonar shows them (0x7907ce, 0x790b78 to 0x790bb0): a mine is shown when it is nearer than the
+range (512) and the pulse passed it not more than the window (512) ago, so the field of mines lights up in a ring around the ship
+as the pulse grows. Each mine has a translucent column under it (0x790f6d to 0x792146): a square with the width of its cell, from
+the depth of the mine rounded up to a cell down to 1023, in a light red that is transparent at the bottom. The alpha of the mines
+and of the tops of the columns goes down by 4 for each frame, from 255, and comes back up when it wraps (a sawtooth of 64 frames,
+0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. The exe also has a key
+(0x978a68) that makes the alpha a fixed 0x7f, which is not implemented.
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in

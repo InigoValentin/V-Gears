@@ -178,6 +178,13 @@ namespace VGears{
             void UpdateShip();
             void UpdateEnemies();
 
+            /**
+             * Draws the marks of the contacts of the sonar as the game does (0x784b7e and 0x7851b0): for each enemy that
+             * the sonar has shown, a hollow square in the colour of its state, whose size on the screen gets smaller
+             * with the distance to the ship, and a line down from it.
+             */
+            void UpdateContacts();
+
             /** Fires a torpedo at the locked enemy, and moves them all one frame. */
             void StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor);
 
@@ -227,8 +234,14 @@ namespace VGears{
             /** The trails of the torpedoes and the shots, drawn again in each frame. */
             Ogre::ManualObject* ribbon_object_ = nullptr;
             uint32_t ribbon_vertices_ = 0;
+            Ogre::ManualObject* contact_object_ = nullptr;
             SubmarineMines mines_;
-            std::vector<Ogre::SceneNode*> mine_nodes_;
+            /** The mines, all in one object that is built again each frame with the ones that the sonar shows. */
+            Ogre::ManualObject* mine_object_ = nullptr;
+            int mine_columns_ = 0;
+            int mine_rows_ = 0;
+            /** The frames that the mines have been drawn (0xeb2e08), that give the fade of their colour. */
+            uint32_t mine_frames_ = 0;
             int mine_model_ = -1;
             int health_ = 0;
             /** Whether the fire button was down in the last frame. */

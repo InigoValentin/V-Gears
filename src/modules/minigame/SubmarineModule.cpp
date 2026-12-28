@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <random>
 #include <OgreManualObject.h>
 #include <OgreMaterialManager.h>
@@ -107,10 +108,18 @@ namespace VGears{
         try{
             CreateMap();
             CreateRibbonMaterial();
+            contact_object_ = scene->createManualObject("SubmarineContacts");
+            contact_object_->setDynamic(true);
+            objects_.push_back(contact_object_);
+            root_->createChildSceneNode()->attachObject(contact_object_);
             ribbon_object_ = scene->createManualObject("SubmarineRibbons");
             ribbon_object_->setDynamic(true);
             objects_.push_back(ribbon_object_);
             root_->createChildSceneNode()->attachObject(ribbon_object_);
+            mine_object_ = scene->createManualObject("SubmarineMines");
+            mine_object_->setDynamic(true);
+            objects_.push_back(mine_object_);
+            root_->createChildSceneNode()->attachObject(mine_object_);
             for (size_t i = 0; i < ships_.size(); ++ i) CreateShip(ships_[i], i);
             for (size_t i = 0; i < enemies_.Get().size(); ++ i)
                 enemy_nodes_.push_back(CreateShip(Ship{enemies_.Get()[i].model, {0, 0, 0}}, ships_.size() + 1 + i));
@@ -188,7 +197,8 @@ namespace VGears{
         ship_node_ = nullptr;
         enemy_nodes_.clear();
         ribbon_object_ = nullptr;
-        mine_nodes_.clear();
+        contact_object_ = nullptr;
+        mine_object_ = nullptr;
         driving_ = false;
     }
 
@@ -325,7 +335,8 @@ namespace VGears{
         for (size_t i = 0; i < enemy_nodes_.size() && i < enemies_.Get().size(); ++ i){
             if (enemy_nodes_[i] == nullptr) continue;
             const SubmarineEnemies::Enemy& enemy = enemies_.Get()[i];
-            enemy_nodes_[i]->setVisible(!enemy.gone);
+            // The game only draws an enemy that the sonar shows and that is in range, or one that is sinking (0x7845ab).
+            enemy_nodes_[i]->setVisible(!enemy.gone && (enemy.sinking || (enemy.in_range && enemy.lock != SubmarineEnemies::NONE)));
             enemy_nodes_[i]->setPosition(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
             enemy_nodes_[i]->setOrientation(
               Ogre::Quaternion(Ogre::Radian(-enemy.yaw * turn), Ogre::Vector3::UNIT_Y)
@@ -333,6 +344,65 @@ namespace VGears{
               * Ogre::Quaternion(Ogre::Radian(enemy.roll * turn), Ogre::Vector3::UNIT_Z)
             );
         }
+    }
+
+    void SubmarineModule::UpdateContacts(){
+        if (contact_object_ == nullptr) return;
+        contact_object_->clear();
+        if (!ship_ready_) return;
+        const auto colour = [this](const int lock){
+            const char* name = "contact_white";
+            if (lock == SubmarineEnemies::LOCKED) name = "contact_red";
+            else if (lock == SubmarineEnemies::LOCKABLE) name = "contact_yellow";
+            else if (lock == SubmarineEnemies::FADING) name = "contact_dark";
+            else if (lock == SubmarineEnemies::PING) name = "contact_green";
+            const uint32_t value = static_cast<uint32_t>(ship_.Constant(name));
+            return Ogre::ColourValue(((value >> 16) & 0xff) / 255.0f, ((value >> 8) & 0xff) / 255.0f, (value & 0xff) / 255.0f);
+        };
+        Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        const Ogre::Vector3 right = camera->getDerivedRight();
+        const Ogre::Vector3 up = camera->getDerivedUp();
+        const Ogre::Vector3 forward = camera->getDerivedDirection();
+        // A pixel of the screen of the game (480 pixels high) in units at a distance from the camera.
+        const float pixel = 2.0f * Ogre::Math::Tan(Ogre::Degree(CAMERA_FOV) * 0.5f) / 480.0f;
+        const std::array<int, 3>& ship = ship_.GetPosition();
+        bool started = false;
+        for (const SubmarineEnemies::Enemy& enemy : enemies_.Get()){
+            if (enemy.gone || enemy.lock == SubmarineEnemies::NONE) continue;
+            const Ogre::Vector3 at(enemy.position[0] / 4096.0f, -enemy.position[1] / 4096.0f, -enemy.position[2] / 4096.0f);
+            const float depth = (at - camera->getDerivedPosition()).dotProduct(forward);
+            if (depth <= 1.0f) continue;
+            if (!started){
+                contact_object_->begin(COLOUR_MATERIAL, Ogre::RenderOperation::OT_LINE_LIST, RESOURCE_GROUP);
+                started = true;
+            }
+            const Ogre::ColourValue mark = colour(enemy.lock);
+            // The size of the square (0x784d9a to 0x784dd4): its half side in pixels gets smaller with the distance.
+            const double dx = (enemy.position[0] - ship[0]) / 4096.0;
+            const double dy = (enemy.position[1] - ship[1]) / 4096.0;
+            const double dz = (enemy.position[2] - ship[2]) / 4096.0;
+            int steps = static_cast<int>(std::sqrt(dx * dx + dy * dy + dz * dz) / std::max(1, ship_.Constant("contact_divisor")));
+            if (steps < ship_.Constant("contact_least")) steps = ship_.Constant("contact_least");
+            if (steps > ship_.Constant("contact_greatest")) steps = ship_.Constant("contact_far");
+            const float half = static_cast<float>(ship_.Constant("contact_base") - steps + ship_.Constant("contact_add")) * pixel * depth;
+            const Ogre::Vector3 corners[4] = {
+                at - right * half - up * half, at - right * half + up * half, at + right * half + up * half, at + right * half - up * half
+            };
+            for (int i = 0; i < 4; ++ i){
+                contact_object_->position(corners[i]);
+                contact_object_->colour(mark);
+                contact_object_->position(corners[(i + 1) % 4]);
+                contact_object_->colour(mark);
+            }
+            // The line down from the contact to the depth that the game says (0x7851b0).
+            if (static_cast<float>(ship_.Constant("contact_pole")) > enemy.position[1] / 4096.0f){
+                contact_object_->position(at);
+                contact_object_->colour(mark);
+                contact_object_->position(at.x, -static_cast<float>(ship_.Constant("contact_pole")), at.z);
+                contact_object_->colour(mark);
+            }
+        }
+        if (started) contact_object_->end();
     }
 
     void SubmarineModule::StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor){
@@ -372,17 +442,9 @@ namespace VGears{
         const std::array<int, 2> start = SubmarineShip::Cell(ship_.GetPosition()[0], ship_.GetPosition()[2]);
         mines_.Place(columns, rows, [this, shift](int column, int row){return Floor(column, row) << shift;},
           ship_.Constant("surface") >> 12, start, ship_.Constant("mine_count"), static_cast<uint32_t>(std::random_device()()));
-        for (const SubmarineMines::Mine& mine : mines_.Get()){
-            Ogre::SceneNode* node = CreateShip(Ship{mine_model_, {0, 0, 0}}, 5000 + mine_nodes_.size());
-            if (node != nullptr){
-                // The middle of the cell: the map is centred and its first row is the north.
-                node->setPosition(
-                  (static_cast<float>(mine.column) + 0.5f - columns / 2.0f) * SubmarineModule::CELL, -static_cast<float>(mine.depth),
-                  (static_cast<float>(mine.row) + 0.5f - rows / 2.0f) * SubmarineModule::CELL
-                );
-            }
-            mine_nodes_.push_back(node);
-        }
+        mine_columns_ = columns;
+        mine_rows_ = rows;
+        mine_frames_ = 0;
     }
 
     void SubmarineModule::StepEnemyFire(const SubmarineShip::Floor& floor){
@@ -410,8 +472,73 @@ namespace VGears{
     }
 
     void SubmarineModule::UpdateMines(){
-        for (size_t i = 0; i < mine_nodes_.size() && i < mines_.Get().size(); ++ i)
-            if (mine_nodes_[i] != nullptr) mine_nodes_[i]->setVisible(!mines_.Get()[i].destroyed);
+        if (mine_object_ == nullptr) return;
+        mine_object_->clear();
+        if (mine_model_ < 0 || mine_model_ >= static_cast<int>(models_.size())) return;
+        const Model& model = models_[mine_model_];
+        // The alpha of the colours of the mines goes down from the start value by a number of bits of the counter of
+        // the frames and comes back up when it passes zero (0x7917e6 to 0x7917f0, 0x790905).
+        const uint32_t fade = static_cast<uint32_t>(ship_.Constant("mine_fade_start")) - (mine_frames_ << ship_.Constant("mine_fade_shift"));
+        const float alpha = static_cast<float>(fade & 0xff) / 255.0f;
+        ++ mine_frames_;
+        // The column goes from the depth of the mine rounded up to a cell to a depth that is a float of the exe.
+        const uint32_t bottom_bits = static_cast<uint32_t>(ship_.Constant("mine_column_bottom"));
+        float bottom;
+        std::memcpy(&bottom, &bottom_bits, 4);
+        const uint32_t colour_bits = static_cast<uint32_t>(ship_.Constant("mine_colour"));
+        const Ogre::ColourValue column_top(((colour_bits >> 16) & 0xff) / 255.0f, ((colour_bits >> 8) & 0xff) / 255.0f, (colour_bits & 0xff) / 255.0f, alpha);
+        Ogre::ColourValue column_bottom = column_top;
+        column_bottom.a = 0.0f;
+        // A mine is drawn only while the sonar shows it (0x7907ce, 0x790b78 to 0x790bb0): it is nearer than the range
+        // and the pulse passed it not more than the window ago.
+        const std::array<int, 3>& ship = ship_.GetPosition();
+        bool begun = false;
+        uint32_t vertices = 0;
+        for (const SubmarineMines::Mine& mine : mines_.Get()){
+            if (mine.destroyed) continue;
+            const float x = (static_cast<float>(mine.column) + 0.5f - mine_columns_ / 2.0f) * SubmarineModule::CELL;
+            const float z = (static_cast<float>(mine.row) + 0.5f - mine_rows_ / 2.0f) * SubmarineModule::CELL;
+            const double dx = x - ship[0] / 4096.0;
+            const double dy = mine.depth - ship[1] / 4096.0;
+            const double dz = z - ship[2] / 4096.0;
+            const int distance = static_cast<int>(std::sqrt(dx * dx + dy * dy + dz * dz));
+            const int behind = enemies_.PulseRadius() - distance;
+            if (distance >= enemies_.Range() || behind < 0 || behind > enemies_.Window()) continue;
+            if (!begun){
+                mine_object_->begin(RIBBON_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, RESOURCE_GROUP);
+                begun = true;
+            }
+            const Ogre::Vector3 centre(x, -static_cast<float>(mine.depth), z);
+            for (size_t t = 0; t + 2 < model.triangles.size(); t += 3){
+                for (size_t corner = 0; corner < 3; ++ corner){
+                    const size_t point = static_cast<size_t>(model.triangles[t + corner]);
+                    mine_object_->position(centre + (point < model.points.size() ? model.points[point] : Ogre::Vector3::ZERO));
+                    Ogre::ColourValue colour = t + corner < model.colours.size() ? model.colours[t + corner] : Ogre::ColourValue::White;
+                    colour.a = alpha;
+                    mine_object_->colour(colour);
+                    mine_object_->index(vertices ++);
+                }
+            }
+            const float top = -static_cast<float>(((mine.depth >> 6) << 6) + ship_.Constant("mine_column_top"));
+            const float x0 = (static_cast<float>(mine.column) - mine_columns_ / 2.0f) * SubmarineModule::CELL;
+            const float z0 = (static_cast<float>(mine.row) - mine_rows_ / 2.0f) * SubmarineModule::CELL;
+            const float xs[5] = {x0, x0, x0 + SubmarineModule::CELL, x0 + SubmarineModule::CELL, x0};
+            const float zs[5] = {z0, z0 + SubmarineModule::CELL, z0 + SubmarineModule::CELL, z0, z0};
+            for (int side = 0; side < 4; ++ side){
+                mine_object_->position(xs[side], top, zs[side]);
+                mine_object_->colour(column_top);
+                mine_object_->position(xs[side + 1], top, zs[side + 1]);
+                mine_object_->colour(column_top);
+                mine_object_->position(xs[side], -bottom, zs[side]);
+                mine_object_->colour(column_bottom);
+                mine_object_->position(xs[side + 1], -bottom, zs[side + 1]);
+                mine_object_->colour(column_bottom);
+                mine_object_->triangle(vertices, vertices + 1, vertices + 2);
+                mine_object_->triangle(vertices + 1, vertices + 3, vertices + 2);
+                vertices += 4;
+            }
+        }
+        if (begun) mine_object_->end();
     }
 
     void SubmarineModule::AddRibbons(const SubmarineTorpedoes& group){
@@ -489,6 +616,7 @@ namespace VGears{
             if (paused_){
                 UpdateShip();
                 UpdateEnemies();
+                UpdateContacts();
                 UpdateTorpedoes();
                 return true;
             }
@@ -511,6 +639,7 @@ namespace VGears{
             }
             UpdateShip();
             UpdateEnemies();
+            UpdateContacts();
             UpdateTorpedoes();
             return true;
         }

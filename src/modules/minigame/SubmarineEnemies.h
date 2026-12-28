@@ -142,6 +142,10 @@ namespace VGears{
             /** The radius of the pulse in units, and if there is one. */
             int PulseRadius() const{return radius_;}
 
+            /** How far the sonar reaches, and how far behind its pulse things stay shown, in units. */
+            int Range() const{return range_;}
+            int Window() const{return window_;}
+
             const std::vector<Enemy>& Get() const{return enemies_;}
 
         private:

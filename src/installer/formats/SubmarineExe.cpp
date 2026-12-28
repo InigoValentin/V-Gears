@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 
+#include <cstring>
 #include <sstream>
 #include <stdexcept>
 #include "installer/formats/SubmarineExe.h"
@@ -97,7 +98,29 @@ namespace SubmarineExe{
             {"terrain_green_base", 0x798e1f, 1, 4, false}, {"terrain_centre", 0x798d5f, 2, 1, false},
             {"terrain_window_back", 0x7963d6, 2, 1, false}, {"terrain_window", 0x796407, 2, 1, false},
             // The trail of a torpedo (0x79365d): the shift that makes the vector of its roll the width.
-            {"trail_shift", 0x793971, 2, 1, false}
+            {"trail_shift", 0x793971, 2, 1, false},
+            // The marks of the contacts of the sonar (0x784b7e): the colour of each state of the sonar, and the size of
+            // the square, that is its base plus an add minus the distance over a divisor, taken between a least and a
+            // greatest number (and a number for the ones that are further away).
+            {"contact_red", 0x784bef, 3, 4, false}, {"contact_yellow", 0x784bf8, 3, 4, false},
+            {"contact_dark", 0x784c01, 3, 4, false}, {"contact_green", 0x784c0a, 3, 4, false},
+            {"contact_white", 0x784c11, 3, 4, false}, {"contact_least", 0x784dae, 6, 1, false},
+            {"contact_greatest", 0x784dc1, 6, 1, false}, {"contact_far", 0x784dca, 6, 4, false},
+            {"contact_base", 0x784dd4, 1, 4, false}, {"contact_add", 0x784ddf, 2, 1, false},
+            // The line under a contact (0x7851b0): the depth that it goes down to.
+            {"contact_pole", 0x785225, 3, 4, false},
+            /**
+             * The column under a mine (0x790f6d to 0x792146): a square with the width of the cell, from the depth of the
+             * mine rounded up to a cell (plus this many units, 0x790f90) down to the bottom (a float, 0x79108b), with
+             * the colour of the mine (0x7917f3) that is transparent at the bottom. The alpha of the mines goes down by
+             * this many bits of a counter a frame from the start value (0x7917e6 and 0x7917e9), and comes back up when
+             * it passes zero.
+             */
+            {"mine_column_top", 0x790f90, 2, 1, false},
+            {"mine_column_bottom", 0x79108b, 6, 4, false},
+            {"mine_colour", 0x7917f3, 2, 4, false},
+            {"mine_fade_shift", 0x7917e6, 2, 1, false},
+            {"mine_fade_start", 0x7917e9, 1, 4, false}
         };
         /**
          * The colours of the trails of the torpedoes: twenty values, five sets of four, that the setup of the game
@@ -256,6 +279,11 @@ namespace SubmarineExe{
             }
             for (const Immediate& immediate : IMMEDIATES)
                 ship.constants.emplace_back(immediate.name, ReadSigned(exe, immediate.address + immediate.offset, immediate.size, immediate.sign));
+            // The distance that makes a step of the size of the square is a float in the constants of the code.
+            const uint32_t divisor_bits = ReadDword(exe, ReadDword(exe, 0x784d9d + 2));
+            float divisor = 0;
+            std::memcpy(&divisor, &divisor_bits, 4);
+            ship.constants.emplace_back("contact_divisor", static_cast<int>(divisor));
             for (uint32_t i = 0; i < TRAIL_COLOUR_COUNT; ++ i)
                 ship.constants.emplace_back("trail_colour_" + std::to_string(i), ReadSigned(exe, TRAIL_COLOURS + 10 * i + 6, 4, false));
             const uint32_t start = ReadDword(exe, START_INSTRUCTION + START_OPERAND);

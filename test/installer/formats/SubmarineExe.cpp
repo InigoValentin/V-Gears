@@ -15,6 +15,7 @@
 
 #include <map>
 #include <stdexcept>
+#include <cstring>
 #include <boost/test/unit_test.hpp>
 #include "installer/formats/SubmarineExe.h"
 
@@ -144,6 +145,27 @@ namespace{
         Write(code, 0x7963d6 + 2, 12, 1);
         Write(code, 0x796407 + 2, 24, 1);
         Write(code, 0x793971 + 2, 10, 1);
+        Write(code, 0x784bef + 3, 0xffff0000, 4);
+        Write(code, 0x784bf8 + 3, 0xffc0c000, 4);
+        Write(code, 0x784c01 + 3, 0xff404000, 4);
+        Write(code, 0x784c0a + 3, 0xff00ff00, 4);
+        Write(code, 0x784c11 + 3, 0xffffffff, 4);
+        Write(code, 0x784dae + 6, 1, 1);
+        Write(code, 0x784dc1 + 6, 5, 1);
+        Write(code, 0x784dca + 6, 8, 4);
+        Write(code, 0x784dd4 + 1, 1, 4);
+        Write(code, 0x784ddf + 2, 8, 1);
+        Write(code, 0x785225 + 3, 1024, 4);
+        Write(code, 0x790f90 + 2, 64, 1);
+        Write(code, 0x79108b + 6, 0x447fc000, 4);
+        Write(code, 0x7917f3 + 2, 0xff7f7f, 4);
+        Write(code, 0x7917e6 + 2, 2, 1);
+        Write(code, 0x7917e9 + 1, 255, 4);
+        Write(code, 0x784d9d + 2, DATA + 0x3aa98, 4);
+        const float hundred = 100.0f;
+        uint32_t hundred_bits;
+        std::memcpy(&hundred_bits, &hundred, 4);
+        Write(data, DATA + 0x3aa98, hundred_bits, 4);
         Write(code, 0x793241 + 2, DATA + 0x3aa94, 4);
         Write(data, DATA + 0x3aa94, 16, 4);
         for (uint32_t i = 0; i < 20; ++ i) Write(code, 0x782a33 + 10 * i + 6, 0x7f000000 + i, 4);
@@ -254,6 +276,20 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["terrain_window_back"], 12);
     BOOST_CHECK_EQUAL(constants["terrain_window"], 24);
     BOOST_CHECK_EQUAL(constants["trail_shift"], 10);
+    BOOST_CHECK_EQUAL(constants["contact_red"], static_cast<int>(0xffff0000));
+    BOOST_CHECK_EQUAL(constants["contact_white"], static_cast<int>(0xffffffff));
+    BOOST_CHECK_EQUAL(constants["contact_least"], 1);
+    BOOST_CHECK_EQUAL(constants["contact_greatest"], 5);
+    BOOST_CHECK_EQUAL(constants["contact_far"], 8);
+    BOOST_CHECK_EQUAL(constants["contact_base"], 1);
+    BOOST_CHECK_EQUAL(constants["contact_add"], 8);
+    BOOST_CHECK_EQUAL(constants["contact_pole"], 1024);
+    BOOST_CHECK_EQUAL(constants["contact_divisor"], 100);
+    BOOST_CHECK_EQUAL(constants["mine_column_top"], 64);
+    BOOST_CHECK_EQUAL(static_cast<uint32_t>(constants["mine_column_bottom"]), 0x447fc000u);
+    BOOST_CHECK_EQUAL(constants["mine_colour"], 0xff7f7f);
+    BOOST_CHECK_EQUAL(constants["mine_fade_shift"], 2);
+    BOOST_CHECK_EQUAL(constants["mine_fade_start"], 255);
     BOOST_CHECK_EQUAL(constants["trail_interval"], 16);
     BOOST_CHECK_EQUAL(constants["trail_colour_0"], 0x7f000000);
     BOOST_CHECK_EQUAL(constants["trail_colour_19"], 0x7f000013);
