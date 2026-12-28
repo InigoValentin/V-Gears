@@ -454,6 +454,7 @@ namespace VGears{
           "set_mine_model", &SubmarineModule::SetMineModel,
           "end_view", &SubmarineModule::EndView,
           "get_health", &SubmarineModule::GetHealth,
+          "get_launcher", &SubmarineModule::GetLauncher,
           "is_mission_complete", &SubmarineModule::IsMissionComplete,
           "get_targets", &SubmarineModule::GetTargets,
           "get_targets_down", &SubmarineModule::GetTargetsDown,

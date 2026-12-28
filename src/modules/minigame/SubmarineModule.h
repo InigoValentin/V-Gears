@@ -115,6 +115,11 @@ namespace VGears{
             /** The health of the ship; it starts with the number of the record of the ship. */
             int GetHealth() const{return health_;}
 
+            /** The state of a launcher of the player for the lamps of the panel: 2 charged, 1 charging (0x788a04 to 0x788a65). */
+            int GetLauncher(const int launcher) const{
+                return launcher >= 0 && torpedoes_.Wait(static_cast<size_t>(launcher)) > 0 ? 1 : 2;
+            }
+
             /**
              * If the mission is won (0x774a37): all the enemies are down, or, in the story, the first one is.
              */

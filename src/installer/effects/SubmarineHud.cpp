@@ -57,6 +57,9 @@ namespace SubmarineHud{
         /** The bits of the flags of the panels (0xe65d40) that the code of ff7.exe tests to draw more pictures. */
         const uint32_t FLAGS = 0xe65d40;
         const uint32_t FLAG_BITS[] = {0x1u, 0x2u, 0x4u, 0x8u, 0x10u, 0x20u, 0x40u, 0x80u, 0x100u};
+        /** The chosen answer of the question to quit: 0 is yes and 1 is no (0x7896d0), and the bit that asks the question. */
+        const uint32_t CHOICE = 0xe89918;
+        const uint32_t ASKING = 0x2;
 
         /** The code at 0x788b61 draws the warning lights of the flags at 0x978a94 (it also plays the sounds). */
         const uint32_t DRAW_LIGHTS = 0x788b61;
@@ -68,6 +71,7 @@ namespace SubmarineHud{
 
         struct Raw{
             int x, y, u, v, width, height, mode;
+            int mode_no = -1;
             int texture;
             int flag;
             std::array<uint32_t, 4> colours;
@@ -134,9 +138,20 @@ namespace SubmarineHud{
         for (const uint32_t bit : FLAG_BITS){
             raws.clear();
             machine.WriteDword(FLAGS, bit);
+            machine.WriteDword(CHOICE, 0);
             machine.Call(DRAW_HUD);
-            for (size_t number = always.size(); number < raws.size(); ++ number){
-                Raw raw = raws[number];
+            std::vector<Raw> drawn(raws.begin() + static_cast<std::ptrdiff_t>(always.size()), raws.end());
+            if (bit == ASKING){
+                // With "no" chosen the pictures of the answers change their palettes.
+                raws.clear();
+                machine.WriteDword(CHOICE, 1);
+                machine.Call(DRAW_HUD);
+                const size_t first = always.size();
+                for (size_t number = 0; number < drawn.size() && first + number < raws.size(); ++ number)
+                    if (raws[first + number].mode != drawn[number].mode) drawn[number].mode_no = raws[first + number].mode;
+                machine.WriteDword(CHOICE, 0);
+            }
+            for (Raw& raw : drawn){
                 raw.flag = static_cast<int>(bit);
                 extra.push_back(raw);
             }
@@ -177,6 +192,7 @@ namespace SubmarineHud{
                     piece.u = across.first % PAGE;
                     piece.v = down.first % PAGE;
                     piece.mode = raw.mode;
+                    piece.mode_no = raw.mode_no;
                     piece.colours = raw.colours;
                     pieces.push_back(piece);
                 }
@@ -192,7 +208,8 @@ namespace SubmarineHud{
             out << "        {index = " << piece.index << ", page = " << piece.page + 1 << ", texture = " << piece.texture + 1
               << ", flag = " << piece.flag << ", x = " << piece.x << ", y = " << piece.y << ", width = "
               << piece.width << ", height = " << piece.height << ", u = " << piece.u << ", v = " << piece.v
-              << ", mode = " << piece.mode << ", colour = {";
+              << ", mode = " << piece.mode << (piece.mode_no >= 0 ? ", mode_no = " + std::to_string(piece.mode_no) : "")
+              << ", colour = {";
             for (size_t i = 0; i < piece.colours.size(); ++ i) out << (i > 0 ? ", " : "") << piece.colours[i];
             out << "}},\n";
         }

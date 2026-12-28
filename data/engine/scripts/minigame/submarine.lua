@@ -137,16 +137,17 @@ Submarine.play = function(level)
                 won = result == 1
                 end_start = ticks
                 end_ticks = story and 900 or 1200
-                end_flags = result == 1 and 8 or (result == 3 and 0x20 or 0x10)
+                end_flags = result == 1 and 8 or (result == 3 and 0x120 or 0x110)
                 show()
             end
         else
             local left = end_ticks - (ticks - end_start)
             local flags = end_flags
             if story then
-                if end_flags == 0x20 and left <= 450 then flags = 0x10 end
+                if end_flags == 0x120 and left <= 450 then flags = 0x10 end
             elseif left <= 600 then
-                flags = left <= 450 and 0x40 + 0x80 or 0x40
+                -- The red flash (0x100) stays on after a lost mission: the code only clears the other messages.
+                flags = (left <= 450 and 0x40 + 0x80 or 0x40) + (end_flags >= 0x100 and 0x100 or 0)
             end
             if flags ~= end_flags then
                 -- The numbers of the target (while it is on) and of the score (0x789485, once, as the score comes on):
@@ -175,14 +176,21 @@ Submarine.play = function(level)
             asking = not asking
             yes = false
             show()
+            if hud ~= nil then hud:set_choice(yes) end
         end
         select_held = down
         if paused and asking then
             down = input_manager:is_game_event_pressed("walk_left")
-            if down and not left_held then yes = true end
+            if down and not left_held then
+                yes = true
+                if hud ~= nil then hud:set_choice(yes) end
+            end
             left_held = down
             down = input_manager:is_game_event_pressed("walk_right")
-            if down and not right_held then yes = false end
+            if down and not right_held then
+                yes = false
+                if hud ~= nil then hud:set_choice(yes) end
+            end
             right_held = down
             down = input_manager:is_game_event_pressed(Config.ACTIONS.CONFIRM)
             if down and not confirm_held then
@@ -201,6 +209,10 @@ Submarine.play = function(level)
             show()
         end
         if hud ~= nil then
+            hud:set_launchers({
+              submarine_module:get_launcher(0), submarine_module:get_launcher(1), submarine_module:get_launcher(2),
+              submarine_module:get_launcher(3)
+            })
             hud:update(
               submarine_module:get_depth(), submarine_module:get_speed(), submarine_module:get_yaw(),
               submarine_module:get_pitch(), math.max(submarine_module:get_health(), 0), (time_limit - ticks) / 60

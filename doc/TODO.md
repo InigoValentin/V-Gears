@@ -511,9 +511,12 @@ palette 7 when the ship is not level). The mission ends as in 0x774a37: with no 
 time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 seconds after it (20 in the arcade, where TARGET
 shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
 of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
-when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the red flash of the screen for the warning (0x6716a4, colour
-0x7f7f0000), the ammunition, the damage (a mine takes 0x800 of the health, in 0x78f7c8) and getting the formulas from the
-code instead of measuring them.
+when the targets are destroyed, 0xe897a8 and 0xe897ac). The cursor on Y or N (0x7896d0: the answer that is not chosen uses the palette 6 and the chosen one the 5), the four
+lamps of the launchers (0x7889c9: ready, charging or idle row) and the red flash of the screen at the end by health or by
+time (0x7878a7, colour 0x7f7f0000, flag 0x100) are done. The two circular gauges (the "horizon balls") are not
+updated by any function of the exe (measured by running the update functions with other angles), so they stay as drawn.
+Missing: getting the formulas of the HUD from the code instead of measuring them, and the two warning lamps of the
+middle (the flags 0x400 and 0x800 of 0x978a94, set by 0x788e96 and 0x7890df).
 
 The sonar is not a drawing of blips: the code of the panels (0x785650) never reads the enemies. What the exe does with
 the enemies is in 0x788e96 and 0x7890df (called every frame, after the ones that move them): they go through the 32

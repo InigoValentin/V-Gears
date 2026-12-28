@@ -135,6 +135,9 @@ namespace VGears{
             /** The number of launchers that are charged. */
             int Charged() const;
 
+            /** The frames that a launcher needs to be charged (0 is charged), or 0 if the number is not one of a launcher. */
+            int Wait(const size_t launcher) const{return launcher < LAUNCHERS ? waits_[launcher] : 0;}
+
         private:
 
             Settings settings_;

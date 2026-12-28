@@ -219,8 +219,9 @@ namespace VGears{
          * - 104: The data of the submarine minigame has the five views of the camera and the numbers of its moves.
          * - 105: The data of the submarine minigame has the numbers of the shake of the screen when the ship is hit.
          * - 106: The data of the submarine minigame has the cones of the lock and of the aim of the enemies.
+         * - 107: The data of the submarine minigame has the palettes of the answers of the question to quit.
          */
-        const int DATA_VERSION = 106;
+        const int DATA_VERSION = 107;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

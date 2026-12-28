@@ -50,6 +50,11 @@ namespace SubmarineHud{
         int v = 0;
         /** What ff7.exe passes as the mode of the picture. */
         int mode = 0;
+        /**
+         * The mode when the answer "no" is the chosen one in the question to quit (the one above is for "yes"), or -1
+         * when it doesn't change. The code of 0x7878xx draws the one that is not chosen with the dark palette.
+         */
+        int mode_no = -1;
         /** ARGB of the four corners; 0x80 in a channel is the colour of the texture. */
         std::array<uint32_t, 4> colours{};
     };
