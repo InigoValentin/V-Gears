@@ -539,7 +539,8 @@ namespace VGears{
             const float z = (static_cast<float>(mine.row) + 0.5f - mine_rows_ / 2.0f) * SubmarineModule::CELL;
             const double dx = x - ship[0] / 4096.0;
             const double dy = mine.depth - ship[1] / 4096.0;
-            const double dz = z - ship[2] / 4096.0;
+            // The position of the mine is in the axes of the scene, where z goes the other way than in the game.
+            const double dz = -z - ship[2] / 4096.0;
             const int distance = static_cast<int>(std::sqrt(dx * dx + dy * dy + dz * dz));
             const int behind = enemies_.PulseRadius() - distance;
             if (distance >= enemies_.Range() || behind < 0 || behind > enemies_.Window()) continue;
