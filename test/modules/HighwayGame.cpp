@@ -139,7 +139,12 @@ namespace{
             {"story_cloud_pose", 30}, {"story_truck_pose", 20}, {"cloud_pose_length", 30},
             {"truck_pose_length", 20}, {"cloud_pose_animation", 6}, {"truck_pose_animation", 1},
             {"drift_x", 512}, {"drift_z", 768}, {"steer_min", 25600}, {"steer_max", 30720},
-            {"sound_motor_ball", 1}, {"sound_brake", 2}, {"sound_defeat", 3}, {"story_brake_sound", 22}, {"road_prebuilt", 80},
+            {"sound_motor_ball", 1}, {"sound_brake", 2}, {"sound_defeat", 3}, {"story_brake_sound", 22}, {"sound_bike_loop", 4}, {"sound_enemy_loop", 5},
+            {"sound_distance_max", 90}, {"sound_silence_arcade", 25}, {"sound_silence_story", 203},
+            {"sound_fade_arcade", 265}, {"sound_fade_story", 315}, {"sound_fade_time", 240}, {"sound_swing", 6}, {"sound_swing_lock", 14}, {"sound_hit", 7},
+            {"sound_hit_lock", -30}, {"sound_collision", 8}, {"sound_collision_lock", 5},
+            {"sound_collision_volume", 111}, {"sound_defeat_lock", 10}, {"sound_pop", 9},
+            {"sound_pop_chance", 30}, {"sound_pop_wait", 3}, {"road_prebuilt", 80},
         };
         HighwayGame::Rules rules;
         for (const auto& value : values) rules.Set(value.first, value.second);
@@ -233,7 +238,19 @@ BOOST_AUTO_TEST_CASE(HighwaySwordKnocksDownAnEnemyBesideCloudAndScores){
         // The sword hits from the 11th frame of the swing. The enemy comes up beside Cloud just then.
         Run(game, 10, controls);
         BOOST_REQUIRE(game.AddEnemy(0, 1, left ? -120.0f : 120.0f, START_Z));
-        Run(game, 8);
+        // The swing is in its part that hits, and it reaches the enemy, which is not a collision.
+        bool in_window = false;
+        bool reached = false;
+        bool collided = false;
+        for (int i = 0; i < 8; ++ i){
+            game.Step({});
+            in_window = in_window || game.GetEvents().swing_window;
+            reached = reached || game.GetEvents().sword_hit;
+            collided = collided || game.GetEvents().collided;
+        }
+        BOOST_CHECK(in_window);
+        BOOST_CHECK(reached);
+        BOOST_CHECK(!collided);
         BOOST_CHECK_EQUAL(game.GetScore(), TestRules().score_enemy);
         Run(game, TestRules().dying_frames);
         BOOST_CHECK(game.GetEnemies().empty());
@@ -257,6 +274,8 @@ BOOST_AUTO_TEST_CASE(HighwayRidingIntoAnEnemyHurtsCloud){
     StartEmpty(game);
     BOOST_REQUIRE(game.AddEnemy(1, 1, 0, START_Z));
     game.Step({});
+    BOOST_CHECK(game.GetEvents().collided);
+    BOOST_CHECK(!game.GetEvents().sword_hit);
     BOOST_CHECK_EQUAL(HealthLost(game, 0), TestRules().damage_cloud);
     BOOST_CHECK_EQUAL(game.GetEnemies().front().health, 49);
 }
@@ -328,7 +347,7 @@ BOOST_AUTO_TEST_CASE(HighwayCloudLeansTheWayHeSteers){
 namespace{
 
     /** A chase that goes into its ending after 10 units of road, with paths of four frames. */
-    void StartEnding(HighwayGame& game, const bool arcade){
+    void StartEnding(HighwayGame& game, const bool arcade, const HighwayGame::Rules& rules = TestRules()){
         HighwayGame::Course course;
         course.duration = 10;
         course.enemies_leave = 5;
@@ -342,7 +361,7 @@ namespace{
           {0, 0, 0, -20, 0, 0, -40, 0, 0, -60, 0, 0},
           {0, 0, 0, 0, 0, 10, 0, 0, 20, 0, 0, 30}
         };
-        game.Start(TestRules(), course);
+        game.Start(rules, course);
         game.SetRandomSpawns(false);
     }
 }
@@ -403,6 +422,39 @@ BOOST_AUTO_TEST_CASE(HighwayArcadeEndsWithCloudAtASide){
     // Cloud has gone to the right of the road, and the truck forward.
     BOOST_CHECK_GT(game.GetPlayer().x, 0);
     BOOST_CHECK_GT(game.GetTruck().z, truck);
+}
+
+BOOST_AUTO_TEST_CASE(HighwayEndingSilencesTheBrakesAtItsFrame){
+    for (const bool arcade : {true, false}){
+        HighwayGame game;
+        HighwayGame::Rules rules = TestRules();
+        // Long enough for the sounds to end before it does.
+        rules.Set("story_frames", 400);
+        rules.Set("arcade_frames", 400);
+        StartEnding(game, arcade, rules);
+        int started = -1;
+        int silenced = -1;
+        int faded = -1;
+        int silences = 0;
+        int fades = 0;
+        for (int step = 0; step < 500 && !game.IsFinished(); ++ step){
+            game.Step({});
+            if (game.GetEvents().ending_started) started = step;
+            if (game.GetEvents().silenced){
+                silenced = step;
+                ++ silences;
+            }
+            if (game.GetEvents().faded){
+                faded = step;
+                ++ fades;
+            }
+        }
+        // Each once, and a fixed number of frames after the ending starts (arcade and story).
+        BOOST_CHECK_EQUAL(silences, 1);
+        BOOST_CHECK_EQUAL(silenced - started, arcade ? 25 : 203);
+        BOOST_CHECK_EQUAL(fades, 1);
+        BOOST_CHECK_EQUAL(faded - started, arcade ? 265 : 315);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(HighwayEndingGoesSomeWayFurther){

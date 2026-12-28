@@ -252,6 +252,10 @@ namespace VGears{
             events_.braked = true;
         }
         if (!course_.arcade && ending_frame_ == rules_.story_brake_sound) events_.braked = true;
+        events_.silenced = ending_frame_ == (
+          course_.arcade ? rules_.sound_silence_arcade : rules_.sound_silence_story
+        );
+        events_.faded = ending_frame_ == (course_.arcade ? rules_.sound_fade_arcade : rules_.sound_fade_story);
     }
 
     bool HighwayGame::Follow(Scripted& script, Body& body){
@@ -454,6 +458,7 @@ namespace VGears{
           ? (swing_ > rules_.left_hit_after && swing_ < rules_.left_hit_before)
           : (swing_ > rules_.right_hit_after && swing_ < rules_.right_hit_before);
         if (!hits) return;
+        events_.swing_window = true;
         for (Enemy& enemy : enemies_){
             if (enemy.state == DYING) continue;
             if (std::hypot(enemy.x - player_.x, enemy.z - player_.z) >= rules_.sword_reach) continue;
@@ -461,7 +466,9 @@ namespace VGears{
             const bool reached = left
               ? (angle > rules_.left_angle_above && angle < rules_.left_angle_below)
               : (angle < rules_.right_angle_below || angle > rules_.right_angle_above);
-            if (reached) HitEnemy(enemy, rules_.sword_damage);
+            if (!reached) continue;
+            events_.sword_hit = true;
+            HitEnemy(enemy, rules_.sword_damage);
         }
     }
 
@@ -512,21 +519,25 @@ namespace VGears{
             Bump(player_, truck_, angle, 0.5f, bump);
         for (Enemy& enemy : enemies_){
             if (!Touch(player_, player_shape, widening, enemy, enemy_shape, angle)) continue;
+            events_.collided = true;
             Bump(player_, enemy, angle, 0.5f, bump);
             Damage(0, rules_.damage_cloud);
             if (enemy.state != DYING) HitEnemy(enemy, rules_.bump_damage);
         }
         for (Enemy& enemy : enemies_){
             if (!Touch(truck_, truck_shape, 0, enemy, enemy_shape, angle)) continue;
+            events_.collided = true;
             Bump(truck_, enemy, angle, 1, bump);
             HitTruck(angle + PI);
         }
         if (ball_active_){
             if (Touch(player_, player_shape, widening, ball_, ball_shape, angle)){
+                events_.collided = true;
                 Bump(player_, ball_, angle, 0.5f, bump);
                 Damage(0, rules_.damage_cloud);
             }
             if (Touch(truck_, truck_shape, 0, ball_, ball_shape, angle)){
+                events_.collided = true;
                 Bump(truck_, ball_, angle, 1, bump);
                 HitTruck(angle + PI);
             }

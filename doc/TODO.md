@@ -711,9 +711,23 @@ Approximated or missing:
   the lean of Cloud (and any turning of the vehicles) while they follow their paths, the fade that starts before
   the end, the music fading out in the story (0x65119a), and whatever 0x65161e and the counter at 0xd7d36c change.
   Whether Cloud's bike should stay with him while he gets off it has not been checked.
-- Only three sounds are played (the Motor Ball coming, an enemy being defeated and the brakes of the endings), once
-  each and by their number; ff7.exe loops some of them and has others. There are no sparks, and the music is the one
-  the field was playing. None of the sounds has been heard in game yet.
+- The sounds follow ff7.exe (0x736f40, through the helpers at 0x65161e to 0x651a45; the numbers are places in its table
+  counted from 1, so the file is the number minus one). Two loops start with the chase, the engine of the bike of Cloud
+  on the fourth channel (179) and the ones of the others on the third (299); every frame (0x65a3ec to 0x65ab6e) their
+  volume is 127 minus how far the camera is from what they follow in steps of 32 units (at most 90), and their side
+  comes from where it is on the screen (a sixteenth of the circle is all the way to a side): the first and the fourth
+  channel follow Cloud, the third the nearest of the enemies and the Motor Ball, and is silent with none. The Motor
+  Ball takes over the third channel with its own loop (294), the defeat of an enemy plays 312 on the first, and in the
+  endings the brakes (577) play on the third and the fourth, stop at the frame the exe says (25 in the arcade, 203 in
+  the story) and all the channels fade out in 4 seconds a little later (265, 315).
+  The sword whooshes (5, on the second channel) in the part of the swing that hits and sounds again (18) when it
+  reaches an enemy (0x654805, 0x654964), a collision of Cloud or the truck with an enemy or the Motor Ball plays 145 (0x655e31),
+  and Cloud's engine pops now and then (301, one in 30 frames when he is not swinging, 0x654a25 to 0x654a71). The first
+  two channels keep from playing another effect for some frames after one (the lock of 0x6516cc), unless the lock is
+  negative. Missing: the random pop that the exe also gives the objects in its state 10 (0x65399d), which is not
+  understood, and the side of the effects (the exe has none there: the pan is that of Cloud, which the second channel
+  takes every frame). The music is the one of the field, as the exe plays none in the chase. None of the sounds has been
+  heard in game yet.
 - The animation Cloud leans with (the fifth one) was picked from its frames.
 - The HUD is drawn with the debug draw.
 - The arcade has no screen to retry or show the best score.
