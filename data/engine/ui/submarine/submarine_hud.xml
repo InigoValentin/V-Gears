@@ -191,5 +191,17 @@
         <sprite name="Dyn22" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Dyn23" x="0" y="0" width="1" height="1" visible="false" />
         <sprite name="Dyn24" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn25" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn26" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn27" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn28" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn29" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn30" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn31" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn32" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn33" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn34" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn35" x="0" y="0" width="1" height="1" visible="false" />
+        <sprite name="Dyn36" x="0" y="0" width="1" height="1" visible="false" />
     </widget>
 </screen>

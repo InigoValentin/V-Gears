@@ -511,8 +511,7 @@ palette 7 when the ship is not level). The mission ends as in 0x774a37: with no 
 time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 seconds after it (20 in the arcade, where TARGET
 shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
 of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
-when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the numbers of the target
-and the score (0x789679 and 0x789485 write them), the red flash of the screen for the warning (0x6716a4, colour
+when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the red flash of the screen for the warning (0x6716a4, colour
 0x7f7f0000), the ammunition, the damage (a mine takes 0x800 of the health, in 0x78f7c8) and getting the formulas from the
 code instead of measuring them.
 
@@ -592,6 +591,15 @@ the depth of the mine rounded up to a cell down to 1023, in a light red that is 
 and of the tops of the columns goes down by 4 for each frame, from 255, and comes back up when it wraps (a sawtooth of 64 frames,
 0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. The exe also has a key
 (0x978a68) that makes the alpha a fixed 0x7f, which is not implemented.
+The numbers of the panels: TARGET shows the enemies that are destroyed (sunk or sinking) and the enemies of the stage (0x789679 and
+0x789201, 0xe897ac plus 0xe897b0 and 0xe897a8) and SCORE (0x789485, computed once when it comes on, 450 ticks before the end) is
+the health that the enemies lost (their health at the start minus the one of those that have not sunk to the floor, without
+the stop at zero), plus the health of the ship, plus the time that is left (the clock, in ticks, only if the mission was won),
+minus 100 for each torpedo of the player that lost its target or ran out of time (each of the two counts), from 0 to 99999, with
+the zeros before the first digit blank (the font digit 14). The digits are the font of the texts, 32 pixels to the right of the
+one before, and the engine draws them in the places of the zeros of the panels. The misses are counted where the torpedo goes to
+the lost or the time out state; the exe counts them in 0x7934d1 and 0x793550, and which exact cases the second one covers (it is
+also where a torpedo ends in the state 0x10 after hitting nothing) was not checked.
 
 Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
 never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in

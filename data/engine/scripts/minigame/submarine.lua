@@ -148,6 +148,15 @@ Submarine.play = function(level)
                 flags = left <= 450 and 0x40 + 0x80 or 0x40
             end
             if flags ~= end_flags then
+                -- The numbers of the target (while it is on) and of the score (0x789485, once, as the score comes on):
+                -- the time that is left only counts if the mission was won.
+                if hud ~= nil and flags >= 0x40 then
+                    local time_left = won and math.max(time_limit - end_start, 0) or 0
+                    hud:set_result(
+                      submarine_module:get_targets_down(), submarine_module:get_targets(),
+                      submarine_module:get_score(time_left)
+                    )
+                end
                 end_flags = flags
                 show()
             end

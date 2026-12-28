@@ -62,6 +62,23 @@ UiContainer.SubmarineHud = {
     CLOCK_FIRST = 57,
     CLOCK_LAST = 60,
 
+    --- The zeros of the panels of the target and of the score (the numbers of the pieces of the table of ff7.exe),
+    -- that `update` draws with the digits of the font of the texts (0x789201 and 0x789485: a digit is 16 pixels of the
+    -- table to the right of the one before, and 14 is a blank).
+    TARGET_DIGITS = {122, 123, 125, 126},
+    SCORE_DIGITS = {132, 133, 134, 135, 136},
+
+    --- The flags that are on (see `set_flags`), and the numbers that the panels show (see `set_result`).
+    mask = 0,
+    result = nil,
+
+    --- Tells if a piece of the table is a zero that the numbers replace.
+    is_digit = function(self, index)
+        for _, number in ipairs(self.TARGET_DIGITS) do if number == index then return true end end
+        for _, number in ipairs(self.SCORE_DIGITS) do if number == index then return true end end
+        return false
+    end,
+
     --- The sprites of the changing pictures that are in use.
     dynamic_used = 0,
 
@@ -74,7 +91,8 @@ UiContainer.SubmarineHud = {
     -- @param width Width of the part, in the same pixels.
     -- @param height Height.
     -- @param mode The palette, 0 if it is not said.
-    dynamic = function(self, x, y, u, v, width, height, mode)
+    -- @param texture 1 for the panels (the default) or 2 for the texts.
+    dynamic = function(self, x, y, u, v, width, height, mode, texture)
         -- The screen shows them at twice the size, and the texture has four quarters of 256 pixels.
         local u2, v2, w2, h2 = u * 2, v * 2, width * 2, height * 2
         local pieces_u = {{u2, w2}}
@@ -89,7 +107,7 @@ UiContainer.SubmarineHud = {
                     local page = (across[1] >= 256 and 1 or 0) + (down[1] >= 256 and 2 or 0) + 1
                     local left = across[1] % 256
                     local top = down[1] % 256
-                    sprite:set_image(self:image(1, page, mode))
+                    sprite:set_image(self:image(texture or 1, page, mode))
                     sprite:set_x(0, x + across[1] - u2)
                     sprite:set_y(0, y + down[1] - v2)
                     sprite:set_width(across[2])
@@ -100,6 +118,26 @@ UiContainer.SubmarineHud = {
                 end
             end
         end
+    end,
+
+    --- A digit of the font of the texts, in the place of the piece of the table that has its zero.
+    --
+    -- @param index The number of the piece in the table of ff7.exe.
+    -- @param digit From 0 to 9, or 14 for a blank.
+    glyph = function(self, index, digit)
+        local piece = self.pieces[index]
+        if piece == nil then return end
+        -- The pieces are in the pixels of the screen, the digits are 32 of them to the right of the one before.
+        self:dynamic(piece.x, piece.y, piece.u / 2 + 16 * digit, piece.v / 2, piece.width / 2, piece.height / 2, piece.mode, piece.texture)
+    end,
+
+    --- Sets the numbers that the panels of the target and of the score show.
+    --
+    -- @param down The targets that are destroyed.
+    -- @param total The targets of the stage.
+    -- @param score The score, from 0 to 99999.
+    set_result = function(self, down, total, score)
+        self.result = {down = down, total = total, score = score}
     end,
 
     --- A number of digits (4 by 5 pixels, in the font of the gauges) from the left.
@@ -180,7 +218,25 @@ UiContainer.SubmarineHud = {
                 bar:set_visible(width > 0)
             end
         end
-        for number = self.dynamic_used + 1, 24 do
+        -- The numbers of the panels of the target and of the score, in the places of their zeros.
+        if self.result ~= nil then
+            if math.floor(self.mask / 0x40) % 2 == 1 then
+                local down, total = self.result.down, self.result.total
+                local values = {math.floor(down / 10) % 10, down % 10, math.floor(total / 10) % 10, total % 10}
+                for place, index in ipairs(self.TARGET_DIGITS) do self:glyph(index, values[place]) end
+            end
+            if math.floor(self.mask / 0x80) % 2 == 1 then
+                -- The zeros before the first digit are blank, but not the last digit.
+                local value = self.result.score
+                local leading = true
+                for place, index in ipairs(self.SCORE_DIGITS) do
+                    local digit = math.floor(value / 10 ^ (5 - place)) % 10
+                    if digit ~= 0 or place == 5 then leading = false end
+                    self:glyph(index, leading and 14 or digit)
+                end
+            end
+        end
+        for number = self.dynamic_used + 1, 36 do
             local sprite = self:widget("Dyn" .. number)
             if sprite ~= nil then sprite:set_visible(false) end
         end
@@ -192,13 +248,15 @@ UiContainer.SubmarineHud = {
     show = function(self, hud)
         self.flagged = {}
         self.pieces = {}
+        self.mask = 0
+        self.result = nil
         for _, piece in ipairs(hud) do self.pieces[piece.index] = piece end
         for number = 1, self.PIECES do
             local sprite = self:widget("Piece" .. number)
             local piece = hud[number]
             if sprite ~= nil then
                 if piece == nil or (piece.index >= self.DYNAMIC_FIRST and piece.index <= self.DYNAMIC_LAST)
-                  or (piece.index >= self.CLOCK_FIRST and piece.index <= self.CLOCK_LAST) then
+                  or (piece.index >= self.CLOCK_FIRST and piece.index <= self.CLOCK_LAST) or self:is_digit(piece.index) then
                     sprite:set_visible(false)
                 else
                     sprite:set_image(self:image(piece.texture, piece.page, piece.mode))
@@ -227,6 +285,7 @@ UiContainer.SubmarineHud = {
     --
     -- @param mask The flags that are on.
     set_flags = function(self, mask)
+        self.mask = mask
         for number, flag in pairs(self.flagged) do
             local sprite = self:widget("Piece" .. number)
             if sprite ~= nil then sprite:set_visible(math.floor(mask / flag) % 2 == 1) end

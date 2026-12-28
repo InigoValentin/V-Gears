@@ -158,3 +158,17 @@ BOOST_AUTO_TEST_CASE(SubmarineTorpedoTrailRemembersAPlaceEverySixteenFrames){
     BOOST_CHECK((shots.Get()[0].history[1] == start));
     BOOST_CHECK(shots.Get()[0].position[2] != start[2]);
 }
+
+BOOST_AUTO_TEST_CASE(SubmarineTorpedoesThatLoseTheirTargetOrRunOutOfTimeAreMisses){
+    SubmarineTorpedoes torpedoes = MakeTorpedoes();
+    // A target behind the torpedo: it loses it at once (one miss), and later runs out of time (another).
+    SubmarineEnemies enemies = MakeEnemies({0, 2, -6}, 2000);
+    BOOST_CHECK_EQUAL(torpedoes.Misses(), 0);
+    BOOST_REQUIRE(torpedoes.Fire(ORIGIN, RIGHT, UP, 0, 0, 0, 49152, 0));
+    torpedoes.Step(enemies, DeepFloor);
+    BOOST_CHECK_EQUAL(torpedoes.Misses(), 1);
+    for (int frame = 0; frame < 100; ++ frame) torpedoes.Step(enemies, DeepFloor);
+    BOOST_CHECK_EQUAL(torpedoes.Misses(), 2);
+    torpedoes.Clear();
+    BOOST_CHECK_EQUAL(torpedoes.Misses(), 0);
+}

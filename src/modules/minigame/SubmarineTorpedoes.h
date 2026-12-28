@@ -94,6 +94,12 @@ namespace VGears{
             /** Back to the start: all the launchers charged and the torpedoes free. */
             void Clear();
 
+            /**
+             * The torpedoes that lost their target or ran out of time (0x7934d1 and 0x793550): each one takes 100 points
+             * from the score.
+             */
+            int Misses() const{return misses_;}
+
             /** One frame of the recharge of the launchers (0x78fa7d). */
             void Recharge();
 
@@ -135,5 +141,6 @@ namespace VGears{
             std::array<Torpedo, COUNT> torpedoes_;
             /** The frames that each launcher needs to be charged; 0 is charged. */
             std::array<int, LAUNCHERS> waits_{};
+            int misses_ = 0;
     };
 }

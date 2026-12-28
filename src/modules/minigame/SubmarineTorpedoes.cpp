@@ -82,6 +82,7 @@ namespace VGears{
     void SubmarineTorpedoes::Clear(){
         for (Torpedo& torpedo : torpedoes_) torpedo = Torpedo();
         waits_.fill(0);
+        misses_ = 0;
     }
 
     void SubmarineTorpedoes::Recharge(){
@@ -194,6 +195,7 @@ namespace VGears{
             }
             const bool near = Distance(at, torpedo.point) < HIT_RADIUS;
             if (torpedo.timer <= 0){
+                ++ misses_;
                 torpedo.state = TIMEOUT;
                 torpedo.timer = EXPLOSION;
                 torpedo.target = -1;
@@ -208,6 +210,7 @@ namespace VGears{
                 }
                 else{
                     if (dot < GUIDANCE_LIMIT || !alive){
+                        ++ misses_;
                         torpedo.state = STRAIGHT;
                         torpedo.target = -1;
                         torpedo.timer = std::min(torpedo.timer, LOST_LIFETIME);
@@ -217,6 +220,7 @@ namespace VGears{
             }
             else{
                 if (near){
+                    ++ misses_;
                     torpedo.state = TIMEOUT;
                     torpedo.timer = EXPLOSION;
                 }

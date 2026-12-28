@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <tuple>
@@ -104,6 +105,20 @@ namespace VGears{
              * If the mission is won (0x774a37): all the enemies are down, or, in the story, the first one is.
              */
             bool IsMissionComplete(const bool story) const{return enemies_.AllDown() || (story && enemies_.FirstDown());}
+
+            /** The enemies of the stage and how many of them are down: the numbers of TARGET (0xe897a8 and 0xe897ac). */
+            int GetTargets() const{return enemies_.Count();}
+            int GetTargetsDown() const{return enemies_.CountDown();}
+
+            /**
+             * The score (0x789485): the health that the enemies have lost, plus the health of the ship, plus the time
+             * that is left if the mission was won (in the units of the clock of the game), minus 100 for each torpedo
+             * that missed; never under 0 or over 99999.
+             */
+            int GetScore(const int time_left) const{
+                const int score = enemies_.TotalHealth() - enemies_.RemainingHealth() + health_ + time_left - 100 * torpedoes_.Misses();
+                return std::max(0, std::min(99999, score));
+            }
 
             /** Leaves the minigame. */
             void Finish(){finished_ = true;}

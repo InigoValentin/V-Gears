@@ -51,6 +51,8 @@ namespace VGears{
                 int target_speed = 0;
                 int node = 0;
                 int health = 0;
+                /** The health without the stop at zero: the game lets it go under (0x79343f), and the score uses it. */
+                int raw_health = 0;
                 /** False when it has left the area of the game: it stays where it is. */
                 bool moving = true;
                 /** The distance to the ship in units, and if it is near enough to be locked (0x783b11, 0x7841c9). */
@@ -115,7 +117,10 @@ namespace VGears{
             void Add(const int model, const std::array<int, 3>& cell, const int pitch, const int yaw, const int speed,
               const int target_speed, const int node, const int health);
 
-            void Clear(){enemies_.clear();}
+            void Clear(){
+                enemies_.clear();
+                total_health_ = 0;
+            }
 
             /**
              * One frame of the movement (the game runs at 30 a second). The floor gives the depth in 1/4096 of a unit
@@ -136,6 +141,17 @@ namespace VGears{
             bool AllDown() const;
             bool FirstDown() const;
 
+            /** The enemies of the stage, and how many of them are destroyed (sunk or sinking): the numbers of TARGET. */
+            int Count() const{return static_cast<int>(enemies_.size());}
+            int CountDown() const;
+
+            /**
+             * The parts of the score (0x789485): the health that all the enemies had at the start, and the health that
+             * the ones that have not sunk to the floor have now (a sunk one has none).
+             */
+            int TotalHealth() const{return total_health_;}
+            int RemainingHealth() const;
+
             /** The enemy that is locked, or -1. */
             int Locked() const;
 
@@ -155,6 +171,7 @@ namespace VGears{
             int range_ = 0;
             int window_ = 0;
             int speed_ = 0;
+            int total_health_ = 0;
             int radius_ = 0;
             int recharge_ = 0;
             int reach_ = 0;

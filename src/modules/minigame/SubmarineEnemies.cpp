@@ -68,6 +68,8 @@ namespace VGears{
         enemy.target_speed = target_speed;
         enemy.node = node;
         enemy.health = health;
+        enemy.raw_health = health;
+        total_health_ += health;
         enemy.waits.fill(recharge_);
         enemies_.push_back(enemy);
     }
@@ -241,6 +243,7 @@ namespace VGears{
         if (enemy >= enemies_.size() || enemies_[enemy].destroyed) return;
         Enemy& hit = enemies_[enemy];
         hit.health -= amount;
+        hit.raw_health -= amount;
         if (hit.health > 0) return;
         hit.health = 0;
         hit.destroyed = true;
@@ -255,6 +258,18 @@ namespace VGears{
         if (enemies_.empty()) return false;
         for (const Enemy& enemy : enemies_) if (!enemy.destroyed) return false;
         return true;
+    }
+
+    int SubmarineEnemies::CountDown() const{
+        int down = 0;
+        for (const Enemy& enemy : enemies_) if (enemy.destroyed) ++ down;
+        return down;
+    }
+
+    int SubmarineEnemies::RemainingHealth() const{
+        int sum = 0;
+        for (const Enemy& enemy : enemies_) if (!enemy.gone) sum += enemy.raw_health;
+        return sum;
     }
 
     bool SubmarineEnemies::FirstDown() const{

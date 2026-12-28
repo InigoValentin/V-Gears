@@ -215,3 +215,25 @@ BOOST_AUTO_TEST_CASE(SubmarineMissionIsWonByTheFirstEnemyAloneInTheStory){
     BOOST_CHECK(enemies.FirstDown());
     BOOST_CHECK(!enemies.AllDown());
 }
+
+BOOST_AUTO_TEST_CASE(SubmarineEnemiesGiveTheHealthAndTheCountsThatTheScoreAndTheTargetUse){
+    SubmarineEnemies enemies;
+    enemies.Add(0, {0, 2, 0}, 0, 0, 0, 0, 0, 1000);
+    enemies.Add(0, {0, 2, 2}, 0, 0, 0, 0, 0, 2000);
+    BOOST_CHECK_EQUAL(enemies.Count(), 2);
+    BOOST_CHECK_EQUAL(enemies.CountDown(), 0);
+    BOOST_CHECK_EQUAL(enemies.TotalHealth(), 3000);
+    BOOST_CHECK_EQUAL(enemies.RemainingHealth(), 3000);
+    // The health goes under zero for the score (0x79343f), but not in the record.
+    enemies.Damage(0, 0x200);
+    enemies.Damage(0, 0x200);
+    BOOST_CHECK_EQUAL(enemies.Get()[0].health, 0);
+    BOOST_CHECK_EQUAL(enemies.CountDown(), 1);
+    BOOST_CHECK_EQUAL(enemies.RemainingHealth(), 1000 - 0x400 + 2000);
+    // One that has sunk to the floor has no health at all to the score.
+    const int depth = enemies.Get()[0].position[1];
+    for (int frame = 0; frame < 40; ++ frame) enemies.Step([depth](int, int){return depth + 4 * 0x800;});
+    BOOST_REQUIRE(enemies.Get()[0].gone);
+    BOOST_CHECK_EQUAL(enemies.RemainingHealth(), 2000);
+    BOOST_CHECK_EQUAL(enemies.TotalHealth(), 3000);
+}
