@@ -198,7 +198,8 @@ namespace SubmarineExe{
         };
         struct Number{const char* name; uint32_t instruction;};
         const Number NUMBERS[] = {{"launcher_recharge", 0x78faae}, {"torpedo_speed", 0x795279}, {"shot_speed", 0x7952a8},
-            {"mine_count", 0x773c18}, {"shake", 0x793427}, {"trail_interval", 0x793241}};
+            {"mine_count", 0x773c18}, {"shake", 0x793427}, {"trail_interval", 0x793241},
+            {"cone_front", 0x783c8e}, {"cone_aim", 0x783d06}};
         const uint32_t NUMBER_OPERAND = 2;
 
         const uint32_t PARAMETERS_AFTER_MAP = 0x1008;

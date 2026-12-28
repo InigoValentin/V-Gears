@@ -531,8 +531,10 @@ minigames of the engine have no sound yet) and the alarm.
 The sonar pulse and the lock are in the engine (SubmarineEnemies::Sonar): the pulse grows from the ship by the speed of
 the camera of the game (0x78f19d, in units: 16 each frame, range 512, window 512, which the installer reads) and starts
 again when it is past the range plus the window; an enemy that it reaches goes through the states of the exe (0x7841c6 to
-0x7843b8) and the nearest lockable one is locked (0x7844a8). All the enemies count as targets (the exe has a flag, 4 of
-+0x34, that the engine doesn't know), and the distance is the real one (the exe uses a table). The locked enemy has a
+0x7843b8) and the nearest lockable one is locked (0x7844a8). A target also has to be in front of the ship (the flag 4 of
++0x34, 0x783c1e): the direction to it has to be within the cone of the ship's heading (the dot product over 2560 of 4096,
+51 degrees, read by the installer from 0x9786d8), and a locked enemy that leaves the cone fades and the nearest lockable one
+in front is locked instead (0x7844f8, 0x78453d). The distance is the real one (the exe uses a table). The locked enemy has a
 yellow square as a mark, which is not the picture of the original (unknown). SQUARE fires a torpedo at the locked enemy
 (SubmarineTorpedoes, 0x7952c4): four launchers that recharge in 96 frames, sixteen torpedoes that steer to the target by a
 sixteenth of the angle each frame, lose it when it is more than 60 degrees away or has no health, last 48 frames, explode
@@ -612,8 +614,11 @@ Not done or not known:
 - The enemies are the active records (flag 1) of the 12 that follow the first 21 numbers of the parameters of a stage
   (position in cells, health, pitch and yaw, speed, speed to reach, flags, model, first point); they go through the
   points of the stage (0x782d80 aims, 0x783242 turns by 4 in pitch and 8 in yaw, moves, goes on to the next point when
-  it is nearer than the radius of the point), and the engine does that (`SubmarineEnemies`). Not done: the rest of the
-  enemy logic (from 0x783970: it looks for the player, shoots, flags 0x20, 0x200...), the inactive records (what makes
+  it is nearer than the radius of the point), and the engine does that (`SubmarineEnemies`). The rest of the enemy update
+  (0x783242 to 0x78448e) is mapped: the cones (0x783970: the one in front of the ship for the lock and the one of its own
+  heading for the shots, 45 degrees from 0x9786dc, which the installer reads now), the shots, the sonar states and the four
+  launchers that recharge (0x7843c9); the enemies do not chase the ship, they only follow their points. The flag 0x20 of an
+  enemy makes the game draw it at once (it is the sinking). Not done: the inactive records (what makes
   them appear), the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
   parameters are (the ones at 0x979bb8 are used as they are in the exe, and the stage ones are not copied there by the
   setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the effects) and the rest of the HUD.

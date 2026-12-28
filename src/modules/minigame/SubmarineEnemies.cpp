@@ -29,9 +29,6 @@ namespace VGears{
         /** The limits of the area, as for the ship of the player (0x7835a6). */
         const int WORLD_LIMIT = 0x800000;
         const int DEPTH_LIMIT = 0x400000;
-        /** The enemy shoots when the ship is within 45 degrees of its heading: 2896 of 4096 (0x783d00). */
-        const double AIM_LIMIT = 2896.0 / 4096.0;
-
         int Sin(const int angle){return static_cast<int>(std::lround(std::sin(angle * TWO_PI / TURN) * 4096.0));}
 
         int Cos(const int angle){return static_cast<int>(std::lround(std::cos(angle * TWO_PI / TURN) * 4096.0));}
@@ -87,7 +84,7 @@ namespace VGears{
         if (length <= 0.0) return false;
         const int direction[3] = {(Cos(enemy.pitch) * Sin(enemy.yaw)) >> 12, -Sin(enemy.pitch), (Cos(enemy.pitch) * Cos(enemy.yaw)) >> 12};
         const double dot = (direction[0] * x + direction[1] * y + direction[2] * z) / length;
-        return dot >= AIM_LIMIT;
+        return dot >= aim_cone_ / 4096.0;
     }
 
     void SubmarineEnemies::Fired(const size_t number){
@@ -168,7 +165,7 @@ namespace VGears{
         const int PING_FRAMES = 60;
     }
 
-    void SubmarineEnemies::Sonar(const std::array<int, 3>& ship){
+    void SubmarineEnemies::Sonar(const std::array<int, 3>& ship, const std::array<int, 3>* front){
         if (range_ <= 0 || speed_ <= 0) return;
         for (Enemy& enemy : enemies_){
             if (enemy.destroyed){
@@ -178,7 +175,14 @@ namespace VGears{
             const double x = (enemy.position[0] - ship[0]) / 4096.0;
             const double y = (enemy.position[1] - ship[1]) / 4096.0;
             const double z = (enemy.position[2] - ship[2]) / 4096.0;
-            enemy.distance = static_cast<int>(std::sqrt(x * x + y * y + z * z));
+            const double length = std::sqrt(x * x + y * y + z * z);
+            enemy.distance = static_cast<int>(length);
+            // The enemy is in front of the ship when the direction to it is within the cone of the ship's heading (0x783c1e).
+            enemy.in_front = true;
+            if (front != nullptr && length > 0.0){
+                const double dot = ((*front)[0] * x + (*front)[1] * y + (*front)[2] * z) / length;
+                enemy.in_front = dot >= front_cone_;
+            }
             if (enemy.distance > range_){
                 enemy.in_range = false;
                 enemy.lock = NONE;
@@ -216,7 +220,12 @@ namespace VGears{
         bool keep = false;
         if (locked >= 0){
             Enemy& enemy = enemies_[static_cast<size_t>(locked)];
-            if (enemy.in_range) keep = true;
+            if (enemy.in_range && enemy.in_front) keep = true;
+            else if (enemy.in_range){
+                // It went out of the cone: the lock is lost and it fades (0x7844f8).
+                enemy.lock = FADING;
+                enemy.lock_timer = LOCK_FRAMES;
+            }
             else{
                 enemy.lock = NONE;
                 enemy.lock_timer = 0;
@@ -226,7 +235,7 @@ namespace VGears{
             int best = -1;
             for (size_t i = 0; i < enemies_.size(); ++ i){
                 const Enemy& enemy = enemies_[i];
-                if (enemy.in_range && enemy.lock == LOCKABLE && (best < 0 || enemy.distance < enemies_[static_cast<size_t>(best)].distance))
+                if (enemy.in_range && enemy.in_front && enemy.lock == LOCKABLE && (best < 0 || enemy.distance < enemies_[static_cast<size_t>(best)].distance))
                     best = static_cast<int>(i);
             }
             if (best >= 0){

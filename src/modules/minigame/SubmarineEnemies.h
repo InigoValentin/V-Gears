@@ -58,6 +58,8 @@ namespace VGears{
                 /** The distance to the ship in units, and if it is near enough to be locked (0x783b11, 0x7841c9). */
                 int distance = 0;
                 bool in_range = false;
+                /** True when it is in front of the ship, within the cone of the lock (the flag 4 of 0x34, 0x783c8e). */
+                bool in_front = true;
                 /** What the sonar made of it (Lock) and the frames that it stays so (0x38 and 0x3c of its record). */
                 int lock = 0;
                 int lock_timer = 0;
@@ -101,6 +103,16 @@ namespace VGears{
             }
 
             /**
+             * The cones, as the cosines of the angles in 1/4096: the one in front of the ship in which an enemy can be
+             * locked (0x9786d8, 2560 which is 51 degrees) and the one of the heading of an enemy in which it shoots at the
+             * ship (0x9786dc, 2896 which is 45 degrees). Without the first, every enemy is in front.
+             */
+            void SetCones(const int front, const int aim){
+                front_cone_ = front;
+                aim_cone_ = aim;
+            }
+
+            /**
              * Tells if an enemy wants to shoot (0x783d40 to 0x783e1d): the sonar has shown it, it is within the
              * reach, it looks at the ship within 45 degrees and one of its launchers is charged. Doesn't charge or
              * spend anything.
@@ -128,8 +140,12 @@ namespace VGears{
              */
             void Step(const std::function<int(int, int)>& floor = nullptr);
 
-            /** One frame of the sonar and the lock, with the position of the ship (1/4096 of a unit). */
-            void Sonar(const std::array<int, 3>& ship);
+            /**
+             * One frame of the sonar and the lock, with the position of the ship (1/4096 of a unit) and the direction
+             * that it looks in (1/4096, the length is 4096), which says which enemies are in front of it. Without the
+             * direction, all of them are.
+             */
+            void Sonar(const std::array<int, 3>& ship, const std::array<int, 3>* front = nullptr);
 
             /** Takes health from an enemy (a torpedo takes 0x200); it is destroyed when it has none. */
             void Damage(const size_t enemy, const int amount);
@@ -175,5 +191,7 @@ namespace VGears{
             int radius_ = 0;
             int recharge_ = 0;
             int reach_ = 0;
+            int front_cone_ = 0;
+            int aim_cone_ = 2896;
     };
 }

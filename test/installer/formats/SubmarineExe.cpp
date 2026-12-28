@@ -203,6 +203,10 @@ namespace{
         Write(data, DATA + 0x3aa98, hundred_bits, 4);
         Write(code, 0x793241 + 2, DATA + 0x3aa94, 4);
         Write(data, DATA + 0x3aa94, 16, 4);
+        Write(code, 0x783c8e + 2, DATA + 0x3aa9c, 4);
+        Write(data, DATA + 0x3aa9c, 2560, 4);
+        Write(code, 0x783d06 + 2, DATA + 0x3aaa0, 4);
+        Write(data, DATA + 0x3aaa0, 2896, 4);
         for (uint32_t i = 0; i < 20; ++ i) Write(code, 0x782a33 + 10 * i + 6, 0x7f000000 + i, 4);
         Write(code, 0x78e782 + 3, 17, 1);
         Write(code, 0x78e92d + 3, 1008, 4);
@@ -349,6 +353,8 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["mine_fade_shift"], 2);
     BOOST_CHECK_EQUAL(constants["mine_fade_start"], 255);
     BOOST_CHECK_EQUAL(constants["trail_interval"], 16);
+    BOOST_CHECK_EQUAL(constants["cone_front"], 2560);
+    BOOST_CHECK_EQUAL(constants["cone_aim"], 2896);
     BOOST_CHECK_EQUAL(constants["trail_colour_0"], 0x7f000000);
     BOOST_CHECK_EQUAL(constants["trail_colour_19"], 0x7f000013);
 }

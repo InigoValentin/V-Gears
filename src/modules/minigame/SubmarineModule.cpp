@@ -439,19 +439,27 @@ namespace VGears{
         if (started) contact_object_->end();
     }
 
+    std::array<int, 3> SubmarineModule::ShipFront() const{
+        const std::array<int, 3>& angles = ship_.GetAngles();
+        const int pitch_sin = static_cast<int>(std::lround(std::sin(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int pitch_cos = static_cast<int>(std::lround(std::cos(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
+        // The ship looks along (pitch_cos * yaw_sin, -pitch_sin, pitch_cos * yaw_cos), as 0x78f37c puts in 0x978a24.
+        return {(pitch_cos * yaw_sin) >> 12, -pitch_sin, (pitch_cos * yaw_cos) >> 12};
+    }
+
     void SubmarineModule::StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor){
         torpedoes_.Recharge();
         // SQUARE fires once for each press (0x7952c4).
         const bool fire = (held & SubmarineShip::SQUARE) != 0;
         if (fire && !fire_held_){
             const std::array<int, 3>& angles = ship_.GetAngles();
-            const int pitch_sin = static_cast<int>(std::lround(std::sin(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
-            const int pitch_cos = static_cast<int>(std::lround(std::cos(angles[0] * 2.0 * M_PI / 4096.0) * 4096.0));
             const int yaw_sin = static_cast<int>(std::lround(std::sin(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
             const int yaw_cos = static_cast<int>(std::lround(std::cos(angles[1] * 2.0 * M_PI / 4096.0) * 4096.0));
-            // The ship looks along (pitch_cos * yaw_sin, -pitch_sin, pitch_cos * yaw_cos); the right is the turn of the
-            // yaw, and the up is the right crossed with the front (the depth goes down).
-            const std::array<int, 3> front = {(pitch_cos * yaw_sin) >> 12, -pitch_sin, (pitch_cos * yaw_cos) >> 12};
+            // The ship looks along the front; the right is the turn of the yaw, and the up is the right crossed with the
+            // front (the depth goes down).
+            const std::array<int, 3> front = ShipFront();
             const std::array<int, 3> right = {yaw_cos, 0, -yaw_sin};
             const std::array<int, 3> up = {
                 (right[1] * front[2] - right[2] * front[1]) >> 12, (right[2] * front[0] - right[0] * front[2]) >> 12,
@@ -681,7 +689,8 @@ namespace VGears{
                     const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
                     return (floor(cell[0], cell[1]) << ship_.Constant("floor_shift")) * 4096;
                 });
-                enemies_.Sonar(ship_.GetPosition());
+                const std::array<int, 3> front = ShipFront();
+                enemies_.Sonar(ship_.GetPosition(), &front);
                 StepTorpedoes(held, floor);
                 StepEnemyFire(floor);
                 ticks_ += 2;

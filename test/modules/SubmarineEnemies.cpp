@@ -237,3 +237,32 @@ BOOST_AUTO_TEST_CASE(SubmarineEnemiesGiveTheHealthAndTheCountsThatTheScoreAndThe
     BOOST_CHECK_EQUAL(enemies.RemainingHealth(), 2000);
     BOOST_CHECK_EQUAL(enemies.TotalHealth(), 3000);
 }
+
+BOOST_AUTO_TEST_CASE(SubmarineLockNeedsTheEnemyInFrontOfTheShip){
+    SubmarineEnemies enemies;
+    enemies.SetSonar(512, 512, 16);
+    // The cone of the lock is 2560 of 4096 (51 degrees).
+    enemies.SetCones(2560, 2896);
+    // One enemy ahead of the ship (along z) and one behind it, at the same distance (two cells, 128 units).
+    enemies.Add(0, {0, 0, 2}, 0, 0, 0, 0, 0, 100);
+    enemies.Add(0, {0, 0, -2}, 0, 0, 0, 0, 0, 100);
+    const std::array<int, 3> ship{0, 0, 0};
+    const std::array<int, 3> front{0, 0, 4096};
+    for (int frame = 0; frame < 300; ++ frame) enemies.Sonar(ship, &front);
+    BOOST_CHECK(enemies.Get()[0].in_front);
+    BOOST_CHECK(!enemies.Get()[1].in_front);
+    BOOST_CHECK_EQUAL(enemies.Locked(), 0);
+    // The ship turns round: the lock is lost and goes to the other one.
+    const std::array<int, 3> back{0, 0, -4096};
+    for (int frame = 0; frame < 300; ++ frame) enemies.Sonar(ship, &back);
+    BOOST_CHECK_EQUAL(enemies.Locked(), 1);
+}
+
+BOOST_AUTO_TEST_CASE(SubmarineEveryEnemyIsInFrontWithoutTheDirection){
+    SubmarineEnemies enemies;
+    enemies.SetSonar(512, 512, 16);
+    enemies.Add(0, {0, 0, -2}, 0, 0, 0, 0, 0, 100);
+    for (int frame = 0; frame < 300; ++ frame) enemies.Sonar({0, 0, 0});
+    BOOST_CHECK(enemies.Get()[0].in_front);
+    BOOST_CHECK_EQUAL(enemies.Locked(), 0);
+}

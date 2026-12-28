@@ -89,6 +89,7 @@ namespace VGears{
                 };
                 enemies_.SetSonar(number("sonar_range"), number("sonar_window"), number("sonar_speed"));
                 enemies_.SetLaunchers(number("launcher_recharge"), 512);
+                if (number("cone_front") > 0 && number("cone_aim") > 0) enemies_.SetCones(number("cone_front"), number("cone_aim"));
                 terrain_.SetUp({
                   number("terrain_top"), number("terrain_blue_base"), number("terrain_blue_step"), number("terrain_green_base"),
                   number("terrain_green_shift"), number("terrain_centre"), number("terrain_window_back"), number("terrain_window")
@@ -214,6 +215,9 @@ namespace VGears{
             void UpdateContacts();
 
             /** Fires a torpedo at the locked enemy, and moves them all one frame. */
+            /** The direction that the ship looks in, in 1/4096 (the length is 4096). */
+            std::array<int, 3> ShipFront() const;
+
             void StepTorpedoes(const uint16_t held, const SubmarineShip::Floor& floor);
 
             void UpdateTorpedoes();
