@@ -129,8 +129,31 @@ Submarine.play = function(level)
         submarine_module:set_paused(paused)
         if hud ~= nil then hud:set_flags((paused and (asking and 2 or 5) or end_flags) + warning) end
     end
+    -- The music of the story (0x7748b8 to 0x774944): the first track plays for a time, at the second 16 it fades to
+    -- almost nothing, at the second 17 another track starts, and after that its volume follows the one of the alarm,
+    -- so it is heard when the warnings are on. It is done each frame until the mission ends (0x77491a).
+    local story_faded, story_changed, story_volume = false, false, -1
     while not submarine_module:is_finished() do
         local ticks = submarine_module:get_ticks()
+        if story and not ending and sound_constants.story_music ~= nil then
+            local second = math.floor(ticks / 60)
+            if second == sound_constants.story_fade_second and not story_faded then
+                story_faded = true
+                audio_manager:set_track_volume(sound_constants.story_fade_volume, sound_constants.story_fade_time / 60)
+            end
+            if second == sound_constants.story_music_second and not story_changed then
+                story_changed = true
+                audio_manager:play_music(tostring(sound_constants.story_music - 1))
+            end
+            if second > sound_constants.story_music_second then
+                -- (The exe sets it every frame; it is the same to set it when it changes.)
+                local volume = submarine_module:get_alarm_volume()
+                if volume ~= story_volume then
+                    story_volume = volume
+                    audio_manager:set_track_volume(volume, sound_constants.story_follow_time / 60)
+                end
+            end
+        end
         if not ending then
             local result = 0
             if submarine_module:get_health() <= 0 then result = 2 end
@@ -142,8 +165,8 @@ Submarine.play = function(level)
                 submarine_module:end_view(result == 2)
                 won = result == 1
                 end_start = ticks
-                -- The music fades out in the frames that the exe says (0x774ba9), at 30 frames a second.
-                audio_manager:set_track_volume(0, (sound_constants.music_fade or 300) / 30)
+                -- The music fades out in the time that the exe says (0x774ba9), in sixtieths of a second.
+                audio_manager:set_track_volume(0, (sound_constants.music_fade or 300) / 60)
                 end_ticks = story and 900 or 1200
                 end_flags = result == 1 and 8 or (result == 3 and 0x120 or 0x110)
                 show()

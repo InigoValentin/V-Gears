@@ -147,6 +147,26 @@ namespace SubmarineExe{
             {"music_arcade", 0x773bb3, 1, 1, false},
             {"music_fade", 0x774ba9, 1, 4, false},
             /**
+             * The alarm (0x788b61 to 0x788e83): a sound that loops (the number of 0x788e37, with the side of 0x788e35)
+             * whose volume is the sum of what each warning light adds (0x788c1f, 0x788cbe, 0x788d60 and 0x788e02, for
+             * the lights of the corner, the unused one, and the two of the middle), up to 0x788e22. In the story, the
+             * music changes with the time (0x7748c4 to 0x774935): at a second it fades to a volume in some time, and
+             * at the next it is another track, whose volume follows the one of the alarm after that.
+             */
+            {"alarm_sound", 0x788e37, 1, 4, false},
+            {"alarm_pan", 0x788e35, 1, 1, false},
+            {"alarm_add_corner", 0x788c1f, 1, 1, false},
+            {"alarm_add_unused", 0x788cbe, 2, 1, false},
+            {"alarm_add_first", 0x788d60, 2, 1, false},
+            {"alarm_add_second", 0x788e02, 1, 1, false},
+            {"alarm_max", 0x788e22, 3, 1, false},
+            {"story_fade_second", 0x7748c4, 6, 1, false},
+            {"story_fade_volume", 0x7748d9, 1, 1, false},
+            {"story_fade_time", 0x7748db, 1, 1, false},
+            {"story_music_second", 0x7748ea, 6, 1, false},
+            {"story_music", 0x774901, 1, 1, false},
+            {"story_follow_time", 0x774935, 1, 1, false},
+            /**
              * The camera. A change of view takes this much of 0x1000 each frame (0x78f16a); the start of a stage comes
              * from a pitch lower by this much (0x78ff41), a distance (0x78ffd7) and a projection distance (0x790009),
              * in this much each frame (0x790045), and the end of the mission goes to a pitch (0x775633), a distance

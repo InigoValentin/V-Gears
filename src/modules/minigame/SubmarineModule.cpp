@@ -583,7 +583,27 @@ namespace VGears{
         audio.ScriptPlayChannelSound(SoundName("sound_sonar").c_str(), 1, centre);
         launched_ = false;
         ship_mine_hit_ = false;
+        ended_ = false;
+        alarm_playing_ = false;
         sounds_started_ = true;
+    }
+
+    int SubmarineModule::GetAlarmVolume() const{
+        if (!ship_ready_) return 0;
+        // The lights of the corner, and of the middle (the unused one is never raised).
+        const int warnings = GetWarnings();
+        int volume = 0;
+        if ((warnings & 0x1000) != 0) volume += ship_.Constant("alarm_add_corner");
+        if ((warnings & 0x2000) != 0) volume += ship_.Constant("alarm_add_first");
+        if ((warnings & 0x4000) != 0) volume += ship_.Constant("alarm_add_second");
+        return std::min(volume, ship_.Constant("alarm_max"));
+    }
+
+    void SubmarineModule::EndSounds(){
+        if (!sounds_started_ || ended_) return;
+        ended_ = true;
+        // All the channels fade to nothing (0xb9, in sixtieths of a second).
+        AudioManager::getSingleton().ScriptSetChannelVolume(0, 0, ship_.Constant("music_fade") / 60.0f);
     }
 
     void SubmarineModule::SetLoop(const int channel, const int cutoff, const std::vector<std::pair<int, int>>& near){
@@ -602,16 +622,16 @@ namespace VGears{
             const int amount = static_cast<int>(2048.0 * std::sin(std::fabs(side) * M_PI / 2.0));
             pan += static_cast<long long>(side < 0 ? -amount : amount) * nearness;
         }
-        // The seconds are the frames of the game, at 30 a second.
+        // The times of the sound commands are in sixtieths of a second.
         if (count == 0){
-            audio.ScriptSetChannelVolume(channel, 1, 8.0f / 30.0f);
-            audio.ScriptSetChannelPan(channel, centre, 2.0f / 30.0f);
+            audio.ScriptSetChannelVolume(channel, 1, 8.0f / 60.0f);
+            audio.ScriptSetChannelPan(channel, centre, 2.0f / 60.0f);
             return;
         }
         const int volume = std::max(1, std::min(127, static_cast<int>(((squares / 256) / count) >> 2)));
         const int placed = std::max(-64, std::min(63, static_cast<int>(((pan / 256) / count) >> 5))) + centre;
-        audio.ScriptSetChannelVolume(channel, volume, 2.0f / 30.0f);
-        audio.ScriptSetChannelPan(channel, placed, 2.0f / 30.0f);
+        audio.ScriptSetChannelVolume(channel, volume, 2.0f / 60.0f);
+        audio.ScriptSetChannelPan(channel, placed, 2.0f / 60.0f);
     }
 
     void SubmarineModule::UpdateSounds(){
@@ -629,6 +649,21 @@ namespace VGears{
         if (torpedoes_.TakeMineHits() + shots_.TakeMineHits() > 0 || ship_mine_hit_)
             audio.ScriptPlayChannelSound(SoundName("sound_mine").c_str(), 4, centre);
         ship_mine_hit_ = false;
+        // After the end of the mission the loops and the alarm are left alone while the channels fade.
+        if (ended_) return;
+        // The alarm (0x788e22 to 0x788e83): it plays while there is a light on, with the volume that they add.
+        const int alarm = GetAlarmVolume();
+        if (alarm > 0){
+            audio.ScriptSetChannelVolume(5, alarm, 0);
+            if (!alarm_playing_){
+                audio.ScriptPlayChannelSound(SoundName("alarm_sound").c_str(), 5, ship_.Constant("alarm_pan"));
+                alarm_playing_ = true;
+            }
+        }
+        else if (alarm_playing_){
+            audio.ScriptStopChannel(5);
+            alarm_playing_ = false;
+        }
         // The loops follow what is near: the distance and the side (the component along the right of the ship).
         const std::array<int, 3>& position = ship_.GetPosition();
         const std::array<int, 3>& angles = ship_.GetAngles();

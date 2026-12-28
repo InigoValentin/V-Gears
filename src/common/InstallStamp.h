@@ -222,8 +222,9 @@ namespace VGears{
          * - 107: The data of the submarine minigame has the palettes of the answers of the question to quit.
          * - 108: The data of the submarine minigame has the alpha of the mines in the view of the map.
          * - 109: The data of the submarine minigame has the sounds and the music.
+         * - 110: The data of the submarine minigame has the alarm and the changes of the music in the story.
          */
-        const int DATA_VERSION = 109;
+        const int DATA_VERSION = 110;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

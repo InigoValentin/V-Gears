@@ -107,7 +107,15 @@ namespace VGears{
             void EndView(const bool destroyed){
                 if (camera_ready_) camera_.End();
                 if (destroyed) shake_.Destroyed();
+                EndSounds();
             }
+
+            /**
+             * The volume of the alarm (0x788b61): what each warning light adds (the corner 0x788c1f, the first of the
+             * middle 0x788d60 and the second 0x788e02), up to a limit. In the story the music follows it from the
+             * second after the change of track (0x77491a), so the script asks for it.
+             */
+            int GetAlarmVolume() const;
 
             /** The model of the mines (it has to be one of the models that were added). */
             void SetMineModel(const int model){mine_model_ = model;}
@@ -261,6 +269,12 @@ namespace VGears{
             void StartSounds();
 
             /**
+             * The end of the mission (0x774b9b, 0x774bc9): all the channels fade to nothing in the time that the exe
+             * says, and the loops and the alarm are not updated any more (0x77487b to 0x774899, 0x7748b3).
+             */
+            void EndSounds();
+
+            /**
              * The name of the file of a sound that the exe gives by number: the number is the place in its table of
              * sounds, counted from 1 (0x73b320), so the file is the one before it, as for the sounds of the fields.
              */
@@ -335,6 +349,9 @@ namespace VGears{
             bool launched_ = false;
             bool ship_mine_hit_ = false;
             bool sounds_started_ = false;
+            /** True when the mission ended, and what the alarm is doing: it plays on the fifth channel. */
+            bool ended_ = false;
+            bool alarm_playing_ = false;
             bool ship_ready_ = false;
             SubmarineCamera camera_;
             SubmarineShake shake_;

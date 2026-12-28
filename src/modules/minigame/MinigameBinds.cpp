@@ -466,6 +466,7 @@ namespace VGears{
           "get_depth", &SubmarineModule::GetDepth,
           "is_blocked", &SubmarineModule::IsBlocked,
           "get_warnings", &SubmarineModule::GetWarnings,
+          "get_alarm_volume", &SubmarineModule::GetAlarmVolume,
           "get_lock_screen", &SubmarineModule::GetLockScreen,
           "get_yaw", &SubmarineModule::GetYaw,
           "get_pitch", &SubmarineModule::GetPitch,
