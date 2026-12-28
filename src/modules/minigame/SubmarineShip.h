@@ -85,6 +85,22 @@ namespace VGears{
             /** The speed of the gear. */
             int GetSpeed() const{return speed_;}
 
+            /** What the arrows tilt: pitch, yaw and roll that the camera adds to its angles (0x978a34 to 0x978a38). */
+            std::array<int, 3> GetTilt() const;
+
+            /**
+             * If the arrows move the controls of the tilt: the view of the camera says (0x978a8c); the ship at the
+             * gear 9 (stopped) does not tilt either (0x78ecc1).
+             */
+            void SetTilting(const bool on){tilting_ = on;}
+
+            /**
+             * The change that the ship made to its pitch the last frame when it lifted its nose from the floor or from
+             * the surface, which the camera follows: the amount, and if the pitch went to 0 (the camera goes to 0 too).
+             */
+            int GetPitchNudge() const{return nudge_;}
+            bool IsPitchSnapped() const{return snapped_;}
+
             /** Whether the last frame the ship hit the floor or the end of the map. */
             bool IsBlocked() const{return blocked_;}
 
@@ -108,6 +124,9 @@ namespace VGears{
             int gear_ = 9;
             int speed_ = 0;
             bool blocked_ = false;
+            bool tilting_ = true;
+            int nudge_ = 0;
+            bool snapped_ = false;
             int cell_floor_ = 0;
     };
 }

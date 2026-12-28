@@ -21,6 +21,7 @@
 #include <tuple>
 #include <vector>
 #include <Ogre.h>
+#include "modules/minigame/SubmarineCamera.h"
 #include "modules/minigame/SubmarineEnemies.h"
 #include "modules/minigame/SubmarineMines.h"
 #include "modules/minigame/SubmarineShip.h"
@@ -92,8 +93,12 @@ namespace VGears{
                   number("terrain_green_shift"), number("terrain_centre"), number("terrain_window_back"), number("terrain_window")
                 });
                 ship_ready_ = ship_.SetUp(settings);
+                camera_ready_ = camera_.SetUp(settings.constants);
                 return ship_ready_;
             }
+
+            /** The end of the mission: the camera turns away in a swoop (0x775618). */
+            void EndView(){if (camera_ready_) camera_.End();}
 
             /** The model of the mines (it has to be one of the models that were added). */
             void SetMineModel(const int model){mine_model_ = model;}
@@ -262,6 +267,10 @@ namespace VGears{
             /** Whether the fire button was down in the last frame. */
             bool fire_held_ = false;
             bool ship_ready_ = false;
+            SubmarineCamera camera_;
+            bool camera_ready_ = false;
+            /** The buttons of the last frame, to find the ones that went down. */
+            uint16_t previous_held_ = 0;
             bool driving_ = false;
             uint16_t forced_ = 0;
             double time_ = 0;

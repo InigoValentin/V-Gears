@@ -135,6 +135,9 @@ namespace VGears{
                 shots_.Clear();
                 torpedoes_.SetUp({ship_.Constant("launcher_side"), ship_.Constant("launcher_up"), ship_.Constant("launcher_recharge"), ship_.Constant("torpedo_speed"), ship_.Constant("hit_damage"), ship_.Constant("trail_interval")});
                 health_ = ship_.Constant("health");
+                // The camera starts in the view of the record, with the swoop.
+                previous_held_ = 0;
+                if (camera_ready_) camera_.Start(ship_.Constant("camera"), ship_.GetAngles()[0], ship_.GetAngles()[1]);
                 PlaceMines();
             }
         }
@@ -312,11 +315,27 @@ namespace VGears{
             ship_node_->setPosition(eye);
             ship_node_->setOrientation(orientation);
         }
-        // A camera behind and over the ship (the camera of the game is not known yet).
-        const Ogre::Vector3 ahead = orientation * -Ogre::Vector3::UNIT_Z;
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
-        camera->setPosition(eye - ahead * 130.0f + Ogre::Vector3(0, 45.0f, 0));
-        camera->setOrientation(orientation * Ogre::Quaternion(Ogre::Radian(-0.2f), Ogre::Vector3::UNIT_X));
+        if (camera_ready_){
+            // 0x78e310: the camera looks along its angles, from the distance of the view behind the ship.
+            const std::array<int, 3>& view = camera_.GetAngles();
+            const Ogre::Quaternion look =
+              Ogre::Quaternion(Ogre::Radian(-view[1] * turn), Ogre::Vector3::UNIT_Y)
+              * Ogre::Quaternion(Ogre::Radian(view[0] * turn), Ogre::Vector3::UNIT_X)
+              * Ogre::Quaternion(Ogre::Radian(view[2] * turn), Ogre::Vector3::UNIT_Z);
+            const float distance = static_cast<float>(camera_.GetDistance());
+            camera->setPosition(eye - look * -Ogre::Vector3::UNIT_Z * distance);
+            camera->setOrientation(look);
+            // The projection distance is for a screen of 240 lines, as in the battles.
+            camera->setFOVy(Ogre::Radian(2.0f * Ogre::Math::ATan(120.0f / static_cast<float>(std::max(camera_.GetLens(), 1))).valueRadians()));
+            // From inside the ship (the view without distance) the model is not seen.
+            if (ship_node_ != nullptr) ship_node_->setVisible(camera_.GetDistance() >= 64);
+        }
+        else{
+            const Ogre::Vector3 ahead = orientation * -Ogre::Vector3::UNIT_Z;
+            camera->setPosition(eye - ahead * 130.0f + Ogre::Vector3(0, 45.0f, 0));
+            camera->setOrientation(orientation * Ogre::Quaternion(Ogre::Radian(-0.2f), Ogre::Vector3::UNIT_X));
+        }
     }
 
     std::tuple<bool, float, float> SubmarineModule::GetLockScreen() const{
@@ -364,7 +383,7 @@ namespace VGears{
         const Ogre::Vector3 up = camera->getDerivedUp();
         const Ogre::Vector3 forward = camera->getDerivedDirection();
         // A pixel of the screen of the game (480 pixels high) in units at a distance from the camera.
-        const float pixel = 2.0f * Ogre::Math::Tan(Ogre::Degree(CAMERA_FOV) * 0.5f) / 480.0f;
+        const float pixel = 2.0f * Ogre::Math::Tan(camera->getFOVy() * 0.5f) / 480.0f;
         const std::array<int, 3>& ship = ship_.GetPosition();
         bool started = false;
         for (const SubmarineEnemies::Enemy& enemy : enemies_.Get()){
@@ -627,7 +646,15 @@ namespace VGears{
             const SubmarineShip::Floor floor = [this](int column, int row){return Floor(column, row);};
             while (time_ >= step){
                 time_ -= step;
+                ship_.SetTilting(!camera_ready_ || camera_.Tilts());
                 ship_.Step(held, floor);
+                if (camera_ready_){
+                    // The ship that lifts its nose takes the camera with it, then the camera moves (0x78ee5b).
+                    if (ship_.GetPitchNudge() != 0 || ship_.IsPitchSnapped())
+                        camera_.Nudge(ship_.GetPitchNudge(), ship_.IsPitchSnapped(), ship_.GetAngles()[0]);
+                    camera_.Step(static_cast<uint16_t>(held & ~previous_held_), held, ship_.GetAngles()[0], ship_.GetAngles()[1], ship_.GetTilt());
+                }
+                previous_held_ = held;
                 enemies_.Step([this, &floor](int x, int z){
                     const std::array<int, 2> cell = SubmarineShip::Cell(x, z);
                     return (floor(cell[0], cell[1]) << ship_.Constant("floor_shift")) * 4096;

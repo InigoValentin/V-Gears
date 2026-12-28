@@ -133,6 +133,7 @@ Submarine.play = function(level)
             if submarine_module:is_mission_complete(story) then result = 1 end
             if result ~= 0 then
                 ending = true
+                submarine_module:end_view()
                 won = result == 1
                 end_start = ticks
                 end_ticks = story and 900 or 1200

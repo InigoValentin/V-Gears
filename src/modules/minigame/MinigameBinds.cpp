@@ -452,6 +452,7 @@ namespace VGears{
               return module.SetShip(settings);
           },
           "set_mine_model", &SubmarineModule::SetMineModel,
+          "end_view", &SubmarineModule::EndView,
           "get_health", &SubmarineModule::GetHealth,
           "is_mission_complete", &SubmarineModule::IsMissionComplete,
           "get_targets", &SubmarineModule::GetTargets,

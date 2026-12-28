@@ -120,10 +120,38 @@ namespace{
         Write(code, 0x773c60 + 2, DATA + 0x3a9c0, 4);
         Write(data, DATA + 0x3a9c0, 36000, 4);
         // The cameras: the second one is the one that the record of the start asks for.
-        Write(code, 0x78f19d + 2, DATA + 0x3aa00, 4);
+        Write(code, 0x78f19d + 2, DATA + 0x3ab00, 4);
         const uint32_t cameras[2][5] = {{1, 2, 3, 4, 5}, {16, 4, 512, 384, 12}};
         for (uint32_t camera = 0; camera < 2; ++ camera)
-            for (uint32_t i = 0; i < 5; ++ i) Write(data, DATA + 0x3aa00 + 0x38 * camera + 4 * i, cameras[camera][i], 4);
+            for (uint32_t i = 0; i < 5; ++ i) Write(data, DATA + 0x3ab00 + 0x38 * camera + 4 * i, cameras[camera][i], 4);
+        // The views: five records, 0x20 bytes before the numbers of the sonar of the first one.
+        for (uint32_t view = 0; view < 5; ++ view){
+            const uint32_t record = DATA + 0x3ab00 - 0x20 + 0x38 * view;
+            Write(data, record, static_cast<uint32_t>(-100 * static_cast<int>(view + 1)), 4);
+            Write(data, record + 4, 10 + view, 4);
+            Write(data, record + 8, view, 4);
+            Write(data, record + 0x10, 128 * (view + 1), 4);
+            Write(data, record + 0x14, 100 + view, 4);
+            Write(data, record + 0x18, view % 2, 4);
+            Write(data, record + 0x1c, view == 2 ? 1 : 0, 4);
+        }
+        Write(code, 0x78f16a + 6, 256, 4);
+        Write(code, 0x78ff41 + 2, 512, 4);
+        Write(code, 0x78ffd7 + 3, 2048, 4);
+        Write(code, 0x790009 + 3, 2049, 4);
+        Write(code, 0x790045 + 6, 32, 4);
+        Write(code, 0x775633 + 3, static_cast<uint32_t>(-512), 4);
+        Write(code, 0x7756b3 + 3, 10240, 4);
+        Write(code, 0x7756df + 3, 512, 4);
+        Write(code, 0x775705 + 6, 16, 4);
+        Write(code, 0x78ead7 + 3, static_cast<uint32_t>(-128), 4);
+        Write(code, 0x78eb84 + 3, static_cast<uint32_t>(-256), 4);
+        Write(code, 0x78ea47 + 3, 1008, 4);
+        Write(code, 0x78e9de + 2, 4, 1);
+        Write(code, 0x78ea20 + 2, 8, 1);
+        Write(code, 0x78eb14 + 3, 4, 1);
+        Write(code, 0x78ebc1 + 2, 8, 2);
+        Write(code, 0x78eb4c + 3, 512, 4);
         Write(code, 0x78faae + 2, DATA + 0x3aa80, 4);
         Write(data, DATA + 0x3aa80, 96, 4);
         Write(code, 0x795279 + 2, DATA + 0x3aa84, 4);
@@ -258,6 +286,21 @@ BOOST_AUTO_TEST_CASE(SubmarineExeReadsTheShip){
     BOOST_CHECK_EQUAL(constants["launcher_side"], 16);
     BOOST_CHECK_EQUAL(constants["launcher_up"], 4);
     BOOST_CHECK_EQUAL(constants["sonar_range"], 512);
+    // The five views of the camera, and the numbers of its moves.
+    BOOST_CHECK_EQUAL(constants["view0_pitch"], -100);
+    BOOST_CHECK_EQUAL(constants["view4_pitch"], -500);
+    BOOST_CHECK_EQUAL(constants["view3_yaw"], 13);
+    BOOST_CHECK_EQUAL(constants["view2_distance"], 384);
+    BOOST_CHECK_EQUAL(constants["view1_lens"], 101);
+    BOOST_CHECK_EQUAL(constants["view1_tilts"], 1);
+    BOOST_CHECK_EQUAL(constants["view2_lags"], 1);
+    BOOST_CHECK_EQUAL(constants["view3_lags"], 0);
+    BOOST_CHECK_EQUAL(constants["view_step"], 256);
+    BOOST_CHECK_EQUAL(constants["intro_step"], 32);
+    BOOST_CHECK_EQUAL(constants["end_pitch"], -512);
+    BOOST_CHECK_EQUAL(constants["end_distance"], 10240);
+    BOOST_CHECK_EQUAL(constants["lag_pitch_limit"], -128);
+    BOOST_CHECK_EQUAL(constants["lag_yaw_return"], 8);
     BOOST_CHECK_EQUAL(constants["sonar_window"], 384);
     BOOST_CHECK_EQUAL(constants["sonar_speed"], 12);
     BOOST_CHECK_EQUAL(constants["launcher_recharge"], 96);

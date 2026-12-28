@@ -13,6 +13,7 @@ vgears_sources(
     SnowboardCourseObjects.cpp
     SnowboardRide.cpp
     SnowboardSky.cpp
+    SubmarineCamera.cpp
     SubmarineEnemies.cpp
     SubmarineTorpedoes.cpp
     SubmarineMines.cpp

@@ -127,12 +127,14 @@ namespace VGears{
         angles_[1] = yaw;
         // What the arrows ask, from which the roll goes (0x78ecaa).
         const int limit = -Constant("control_limit");
-        Ramp(controls_[0], (held & UP) != 0, (held & DOWN) != 0, limit);
-        if ((held & RIGHT) != 0){
+        // Without the tilt of the view, or at the gear 9, the arrows are cleared (0x78ecc1).
+        const uint16_t arrows = tilting_ && gear_ != 9 ? held : static_cast<uint16_t>(held & 0x0fff);
+        Ramp(controls_[0], (arrows & UP) != 0, (arrows & DOWN) != 0, limit);
+        if ((arrows & RIGHT) != 0){
             -- controls_[1];
             ++ controls_[2];
         }
-        else if ((held & LEFT) != 0){
+        else if ((arrows & LEFT) != 0){
             ++ controls_[1];
             -- controls_[2];
         }
@@ -146,7 +148,16 @@ namespace VGears{
         angles_[2] = settings_.responses[3][static_cast<size_t>(controls_[2] + 16)];
     }
 
+    std::array<int, 3> SubmarineShip::GetTilt() const{
+        if (!ready_) return {0, 0, 0};
+        std::array<int, 3> tilt{};
+        for (size_t i = 0; i < 3; ++ i) tilt[i] = settings_.responses[i][static_cast<size_t>(controls_[i] + 16)];
+        return tilt;
+    }
+
     void SubmarineShip::Move(const Floor& floor){
+        nudge_ = 0;
+        snapped_ = false;
         const int shift = Constant("floor_shift");
         // The direction from the angles (0x78fb19).
         const int pitch_sin = Sin(angles_[0]);
@@ -171,13 +182,21 @@ namespace VGears{
         if (next[1] >= cell_floor_){
             // The floor: a ship that dives lifts its nose, and does not move.
             const int recovery = Constant("pitch_recovery");
-            if (angles_[0] < 0) angles_[0] = angles_[0] > -recovery ? 0 : angles_[0] + recovery;
+            if (angles_[0] < 0){
+                snapped_ = angles_[0] > -recovery;
+                nudge_ = snapped_ ? 0 : recovery;
+                angles_[0] = snapped_ ? 0 : angles_[0] + recovery;
+            }
             blocked_ = true;
         }
         else if (next[1] < surface){
             // The surface: the ship goes on along it, with its nose down.
             const int recovery = Constant("pitch_recovery");
-            if (angles_[0] > 0) angles_[0] = angles_[0] < recovery ? 0 : angles_[0] - recovery;
+            if (angles_[0] > 0){
+                snapped_ = angles_[0] < recovery;
+                nudge_ = snapped_ ? 0 : -recovery;
+                angles_[0] = snapped_ ? 0 : angles_[0] - recovery;
+            }
             position_ = {next[0], surface, next[2]};
         }
         else position_ = next;

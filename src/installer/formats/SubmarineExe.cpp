@@ -120,7 +120,25 @@ namespace SubmarineExe{
             {"mine_column_bottom", 0x79108b, 6, 4, false},
             {"mine_colour", 0x7917f3, 2, 4, false},
             {"mine_fade_shift", 0x7917e6, 2, 1, false},
-            {"mine_fade_start", 0x7917e9, 1, 4, false}
+            {"mine_fade_start", 0x7917e9, 1, 4, false},
+            /**
+             * The camera. A change of view takes this much of 0x1000 each frame (0x78f16a); the start of a stage comes
+             * from a pitch lower by this much (0x78ff41), a distance (0x78ffd7) and a projection distance (0x790009),
+             * in this much each frame (0x790045), and the end of the mission goes to a pitch (0x775633), a distance
+             * (0x7756b3) and a projection distance (0x7756df), in this much each frame (0x775705). The lag of the
+             * camera (0x78e997 to 0x78ebf6): how far it can be from the ship before the arrows move it (pitch,
+             * 0x78ead7, and yaw, 0x78eb84), the limit of what the arrows ask (0x78ea47) and the steps of that, and the
+             * steps to go back (0x78eb14, 0x78ebc1) and where the difference of the yaw wraps (0x78eb4c).
+             */
+            {"view_step", 0x78f16a, 6, 4, false}, {"intro_pitch", 0x78ff41, 2, 4, false},
+            {"intro_start", 0x78ffd7, 3, 4, false}, {"intro_lens_start", 0x790009, 3, 4, false},
+            {"intro_step", 0x790045, 6, 4, false}, {"end_pitch", 0x775633, 3, 4, true},
+            {"end_distance", 0x7756b3, 3, 4, false}, {"end_lens", 0x7756df, 3, 4, false},
+            {"end_step", 0x775705, 6, 4, false}, {"lag_pitch_limit", 0x78ead7, 3, 4, true},
+            {"lag_yaw_limit", 0x78eb84, 3, 4, true}, {"lag_target_limit", 0x78ea47, 3, 4, false},
+            {"lag_pitch_step", 0x78e9de, 2, 1, false}, {"lag_yaw_step", 0x78ea20, 2, 1, false},
+            {"lag_pitch_return", 0x78eb14, 3, 1, false}, {"lag_yaw_return", 0x78ebc1, 2, 2, false},
+            {"lag_yaw_wrap", 0x78eb4c, 3, 4, false}
         };
         /**
          * The colours of the trails of the torpedoes: twenty values, five sets of four, that the setup of the game
@@ -161,6 +179,8 @@ namespace SubmarineExe{
         const uint32_t CAMERAS_INSTRUCTION = 0x78f19d;
         const uint32_t CAMERAS_OPERAND = 2;
         const uint32_t CAMERA_SIZE = 0x38;
+        /** The numbers of the sonar start this far into the record of a view. */
+        const uint32_t CAMERA_FIELDS_START = 0x20;
         struct CameraField{const char* name; uint32_t offset;};
         const CameraField CAMERA_FIELDS[] = {
             {"launcher_side", 0x00}, {"launcher_up", 0x04}, {"sonar_range", 0x08}, {"sonar_window", 0x0c},
@@ -301,6 +321,15 @@ namespace SubmarineExe{
             const uint32_t cameras = ReadDword(exe, CAMERAS_INSTRUCTION + CAMERAS_OPERAND);
             for (const CameraField& field : CAMERA_FIELDS)
                 ship.constants.emplace_back(field.name, static_cast<int32_t>(ReadDword(exe, cameras + CAMERA_SIZE * camera + field.offset)));
+            // The five views of the camera: the angles, the distance, the projection distance and two flags.
+            struct ViewField{const char* name; uint32_t offset;};
+            const ViewField VIEW_FIELDS[] = {{"pitch", 0x00}, {"yaw", 0x04}, {"roll", 0x08}, {"distance", 0x10}, {"lens", 0x14},
+              {"tilts", 0x18}, {"lags", 0x1c}};
+            const uint32_t views = cameras - CAMERA_FIELDS_START;
+            for (uint32_t view = 0; view < 5; ++ view)
+                for (const ViewField& field : VIEW_FIELDS)
+                    ship.constants.emplace_back("view" + std::to_string(view) + "_" + field.name,
+                      static_cast<int32_t>(ReadDword(exe, views + CAMERA_SIZE * view + field.offset)));
             for (const Number& number : NUMBERS)
                 ship.constants.emplace_back(number.name, static_cast<int32_t>(ReadDword(exe, ReadDword(exe, number.instruction + NUMBER_OPERAND))));
             return ship;

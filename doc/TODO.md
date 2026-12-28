@@ -616,9 +616,17 @@ Not done or not known:
   enemy logic (from 0x783970: it looks for the player, shoots, flags 0x20, 0x200...), the inactive records (what makes
   them appear), the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
   parameters are (the ones at 0x979bb8 are used as they are in the exe, and the stage ones are not copied there by the
-  setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the camera of the game, the effects) and the rest of the HUD.
-- The camera is a plain chase camera, not the one of 0x78e310 (the presets are at 0x9788e0, 0x38 bytes each, the record
-  picks one).
+  setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the effects) and the rest of the HUD.
+- The camera is the one of ff7.exe (`SubmarineCamera`, 0x78e310, 0x78e997, 0x78ef0a, 0x78f1f3 and 0x775618): five views
+  (the table at 0x9788e0, 0x38 bytes each; the record of the ship picks the first), R2 goes through the first four and
+  R1 to the map and back, a change takes 16 frames, the start of a stage is a swoop of 128 frames that turns once and
+  the end of the mission one of 256 (the script calls `end_view`). The angles of the camera are the offsets of the
+  view plus what the arrows tilt plus the lag, which follows the ship by 4 (pitch) and 8 (yaw) a frame; the views from
+  above, the cockpit and the map look where the arrows ask. The lens (projection distance) gives the field of view as
+  2 atan(120 / lens), as in the battles. Not done: the shake when something hits (the variables 0x978710 to 0x978716,
+  added at 0x793421 and applied at 0x78935e), what the exe draws in the cockpit view (the ship is hidden when the
+  distance is under 64 units, which is a guess), the flag of 0x978a68 that makes the mines half transparent, and the
+  second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
 - The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
   0x6612a9, 0x67c95f); the terrain is drawn by 0x796340.
 
