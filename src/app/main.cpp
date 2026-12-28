@@ -51,6 +51,7 @@
 #include "modules/minigame/HighwayModule.h"
 #include "modules/minigame/ChocoboModule.h"
 #include "modules/minigame/SnowboardModule.h"
+#include "modules/minigame/SubmarineModule.h"
 #include "modules/minigame/MinigameBinds.h"
 #ifdef __ANDROID__
 #include "app/AndroidApp.h"
@@ -193,6 +194,7 @@ int main(int argc, char *argv[]){
         auto worldMapModule = std::make_unique<VGears::WorldmapModule>();
         auto highway_module = std::make_unique<VGears::HighwayModule>();
         auto snowboard_module = std::make_unique<VGears::SnowboardModule>();
+        auto submarine_module = std::make_unique<VGears::SubmarineModule>();
         auto chocobo_module = std::make_unique<VGears::ChocoboModule>();
 
         // Initialize after game managers because it attaches them to script.

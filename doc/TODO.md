@@ -467,6 +467,172 @@ frames and its way to turn were swapped). None of this has been tried in the gam
 Only the motorbike chase (0) has a first version (`src/modules/minigame`), the others are skipped: chocobo race (1),
 snowboard (2 and 6, in progress), Fort Condor (3), submarine (4) and speed square (5). Their data is in `data/minigame/*.lgp`.
 
+### Submarine
+
+Started (MINIGAME 4, called by `subin_1b` and `games_2`; `modules/minigame/SubmarineModule`, `SubmarineShip`,
+`scripts/minigame/submarine.lua`): the first stage is shown as in the game and the player drives a ship, with the
+controls and movement of ff7.exe (0x78e730 and 0x78f376: gears with TRIANGLE and CROSS, the arrows turn it, L1 and L2 go
+up and down, the floor and the end of the map stop it), with the pause and the question to quit of the game (START). The data comes from the installer
+(`installer/formats/SubmarineExe`, `installer/extractors/SubmarineInstaller`, to `game/minigame/submarine/`): the
+textures of `sub.lgp` (the panels, gauges and font of the HUD, as PNG), and from ff7.exe the six stages (two maps of 64
+by 64 digits, the table of 128 points that the enemies go through, linked by the number of the next one, and 512 numbers
+of parameters), the table of types, the mesh of the mines, the four models of the ships (a hull in three colours, the
+player's among them, and a bigger one) and what the ship needs to be driven (speeds, tables of the controls and the
+numbers of the code). The code is at 0x768000 to 0x798000 (init 0x7731e0, exit 0x773c9d, frame 0x774122); only that
+version is known.
+
+The panels (`SubmarineHud`, `ui/submarine/submarine_hud.*`): the installer runs 0x789705 (fills the table of pictures) and
+0x785650 (draws them) in the emulator, with the sprite function 0x7992c0 replaced, and records every picture (place on
+a screen of 640 by 480, part of the 512 by 512 texture that is kept as the four quarters hud a to d, mode, colours);
+the pictures that cross a quarter are cut into pieces. The textures are in `ui/images/submarine`. The depth, the speed
+and the compass are updated by the script (`update`) with formulas that were measured by running 0x78935e, 0x788e96,
+0x7890df, 0x7883c6 and 0x788b61 (they fill the table from the state) with other states: the depth box goes down 7 rows
+in 32 units and shows the depth, the speed box shows 100 times the speed over 12288 (the marker is only approximate,
+one or two rows off) and the compass is a window of 125 pixels of a strip that moves 1/16 of a pixel for each unit of
+the heading.
+
+The texts (the `text` textures, from the same table): 0x785650 ends with a test of the bits of the flags 0xe65d40, and
+each bit draws more pictures, which the installer records one bit at a time (the `flag` of a piece; the `texture` says
+if it is from hud or from text). They are: 1 the help window (KEY Control), 2 "QUIT? Y/N", 4 "PAUSE", 8 "MISSION
+COMPLETE", 0x10 "MISSION INCOMPLETE", 0x20 "TIMELIMIT", 0x40 "TARGET 00/00", 0x80 "SCORE 00000" (the digits are zeros: the
+code that fills the numbers is not run, and 0x100 draws nothing). The frame code sets them (0x774451 to 0x7746ce): START
+toggles the pause (bit 0 of 0xe65d54), which shows the help with PAUSE (5) and skips the controls (0x78e730); while
+paused, SELECT asks to quit (2; again goes back to the pause), left chooses yes (bit 8), right no and CONFIRM does it.
+`submarine.lua` does that, and the pause freezes the ship and the enemies (the exe only skips the controls, and it is not
+known what else it stops). The seventh argument of the call that draws a picture (the `mode` of a piece) is the palette
+of the texture, which has 8 of 16 colours (white, yellow, blue, red, magenta, white, dark and green): the installer saves
+the quarters of the textures with all of them (`submarine_huda_p3.png` is the palette 3, without `_p` is the 0) and the
+screen takes the image of each piece by its mode. The parts that change are drawn by `update` with what was measured in
+the exe: the clock (the digits at 0x97248c, the time that is left in sixtieths of a second, as minutes and seconds in the
+green palette; the mission lasts 36000, read by the installer from 0x979bb8), the health (a bar of 2 pixels for each
+1/128 of 16384 that goes from red at its left to a colour that goes from red to green with the health, drawn by 0x67184f
+and not by the picture call) and the pitch (the arrow goes up 2 pixels for each 32 of pitch, and the label TRIM is in the
+palette 7 when the ship is not level). The mission ends as in 0x774a37: with no health (MISSION INCOMPLETE) or when the
+time is over (TIMELIMIT, and after 7.5 seconds MISSION INCOMPLETE), and 15 seconds after it (20 in the arcade, where TARGET
+shows 10 seconds after the end and SCORE 2.5 later) the game leaves; the exe also fades the 3D scene to black (0 to 80
+of the colour in that time), which is not done. Nothing hurts the ship yet and the mission can't be completed (it ends
+when the targets are destroyed, 0xe897a8 and 0xe897ac). Missing: the cursor on Y or N (0x7896d0), the red flash of the screen for the warning (0x6716a4, colour
+0x7f7f0000), the ammunition, the damage (a mine takes 0x800 of the health, in 0x78f7c8) and getting the formulas from the
+code instead of measuring them.
+
+The sonar is not a drawing of blips: the code of the panels (0x785650) never reads the enemies. What the exe does with
+the enemies is in 0x788e96 and 0x7890df (called every frame, after the ones that move them): they go through the 32
+records of 0xc8 bytes at 0xeb2e20 and the records of 0x97b868 (0x70 bytes), add up the distance (0x140 minus the number
+at +0x58) and the side (+0x5c, +0x60) of the ones that are near, and play two sounds with that (0xa6 with the volume, 0xae
+with the pan, through 0x736f40), so the sonar is a ping that gets louder with the enemies near. The same code raises bits
+of the warnings (0x978a94): 0x200 and 0x800 in 0x788e96, 0x100 and 0x400 in 0x7890df. 0x788b61 draws one picture for
+bits 0x2 (the upper left corner, "CONFLICT", yellow), 0x400 and 0x800 (the ones of the middle, in the red palette; bits
+0x1 and 0x4 are never raised), and plays the alarm (0x73ef29, 0x73f24d and 0x73f38b). The installer records these three
+pictures (flags 0x1000, 0x2000 and 0x4000 of the panels) and the engine lights the first when the ship is stopped by the
+edge of the map or by the floor (what raises bit 0x2 in 0x78f3b2). Missing: the other two lights (they need the records
+of the enemies and the mines of 0xeb2e20 and 0x97b868, which the engine doesn't have in that form), the sounds (the
+minigames of the engine have no sound yet) and the alarm.
+
+The sonar pulse and the lock are in the engine (SubmarineEnemies::Sonar): the pulse grows from the ship by the speed of
+the camera of the game (0x78f19d, in units: 16 each frame, range 512, window 512, which the installer reads) and starts
+again when it is past the range plus the window; an enemy that it reaches goes through the states of the exe (0x7841c6 to
+0x7843b8) and the nearest lockable one is locked (0x7844a8). All the enemies count as targets (the exe has a flag, 4 of
++0x34, that the engine doesn't know), and the distance is the real one (the exe uses a table). The locked enemy has a
+yellow square as a mark, which is not the picture of the original (unknown). SQUARE fires a torpedo at the locked enemy
+(SubmarineTorpedoes, 0x7952c4): four launchers that recharge in 96 frames, sixteen torpedoes that steer to the target by a
+sixteenth of the angle each frame, lose it when it is more than 60 degrees away or has no health, last 48 frames, explode
+when they get within 32 units of the target (512 of its health) or when they touch the floor, as 0x7930f7 and 0x79268f do.
+The angles of the steering use direct geometry, not the matrices of 0x7921e0, and the torpedoes and the explosions are
+small copies of the model of the ship (the shapes of the original are unknown). A torpedo starts at half of the top speed
+(or at the speed of the ship, if it is more) and goes to the top one by a quarter of the difference each frame while it is
+guided (0x792ac2 to 0x792b19); without this the torpedoes ran out of their 48 frames short of an enemy at 300 units or more.
+The enemies shoot (0x783d40 to 0x783fb6): when the sonar has shown them, they are within 512 units, they look at the ship
+within 45 degrees and one of their four launchers is charged (96 frames); the shot is a torpedo that follows the ship
+(speed half of the top one) and takes 512 health on a hit. The mines (0x7958ff) are put at random when the stage starts:
+350, in cells of the sea that are not within two cells of the start, 512 to 1024 units deep but never under the floor; a mine
+blows up (and takes 2048 health) when the ship is above it by less than 64 units, and also when a torpedo or a shot is. The
+installer reads the number of mines, the damage of the mines and of the hits, the shake and the mesh of the mines (red and
+dark yellow faces, one more model). The health is in the module, and the health bar, the end of the mission by health and
+the end of the mission use it. Missing: the shake of the camera when something hits, the 0x400 and 0x800 warning lights (they
+need the records of the mines and the enemies, which the engine now has), the sounds, and what is drawn for the shots.
+An enemy with no health (0x783d40, 0x783666) stops being a target and a shooter and sinks to the floor: each frame it
+goes down by 0x800 (half a unit), its pitch and its roll go down by 4 until -0x300, and while the roll is still turning it
+drifts forward by a quarter of the direction it was moving in; when it reaches the floor of its cell it is gone. No
+explosion or effect of its own is drawn (the one of the torpedo that killed it is). The engine does it the same way, but
+it was seen sinking on the screen. The mission is won (0x774a37 to 0x774aec) when every enemy is down (sunk or sinking) or,
+in the story, when the first enemy of the stage is (the big ship); it is lost when the health runs out or the time does,
+and a win wins over a loss in the same frame. The level is the byte 0xdb2221 (Banks[13][93]: 0 is the story, 1 to 5 the
+missions of the Gold Saucer, which are also the stage), and the result goes back in the word 0xdb2222 (Banks[14][94]: 1 won,
+0 not) for the fields to read, as the exe does; the field scripts of the story and of the Gold Saucer read it. The score
+that a win stores (0x97248c, the time that is left) is not used, as the exe only shows it. 
+The terrain is drawn as the exe does (0x798d01 builds a vertex at the centre of each cell, 0x796340 draws the quads of a
+24 by 24 window around the ship): a smooth surface through the cell centres, and not columns. A vertex is at the depth
+digit * 64 + 511 (the floor of the collision is one unit deeper) and has the colour (0, 128 - 16 * digit, 192 - 21 * digit),
+so the sea goes from light blue to dark blue the deeper it is; there are no textures. The window starts 12 cells before the
+ship and moves to stay inside the map, and the module rebuilds it when the ship changes of cell. The installer reads the
+eight numbers (top, blue base and step, green base and shift, the centre of a cell, the cells before the ship and the cells
+of the window) from the instructions of the exe. Missing: the sonar pulse also lights the cells of the floor that it
+reaches by changing the colour words (0x7907ce and 0x7908a4), which is not done.
+
+The torpedoes and the shots of the enemies are drawn as the exe does (0x79365d), and not as models: a ribbon through the
+place of the torpedo and the five places that it remembers (it takes a new one every 16 frames, 0x79304d, and at the start
+they are all the place of the launch), as wide as the vector of its roll (4096 long, shifted by 10, so 4 units on each side),
+and half transparent. The colours are the twenty of the setup (0x782a33, five sets of four): the head is the first of the
+set of the state of the torpedo (guided grey, lost yellow, hit red, on a mine green, timed out blue), the next one is the same
+one, and the rest of the ribbon takes the first six of the table (grey, dark grey, then olive and dark yellow). An explosion
+is the same ribbon staying where the torpedo stopped for 12 frames, in the colour of its state. The installer reads the
+colours, the shift and the frames between places. The explosion of an enemy that dies is only its sinking.
+
+The marks of the sonar contacts are the ones of the exe (0x784b7e and 0x7851b0), and not a placeholder: each enemy that the
+sonar has shown (ping green, fading dark yellow, lockable yellow, locked red) gets a hollow square on the screen, whose half
+side in pixels of the 480 high screen is 1 + 8 minus the distance to the ship over 100 (at least 1, and 8 when it is over 5),
+and a line down from it to the depth 1024. The game also only draws an enemy while the sonar shows it and it is in range, or
+while it sinks, and the engine does the same now. The installer reads the colours and the numbers of the size. The lines are
+one pixel wide and the original draws them two pixels wide; the sonar circle of the HUD has no blips, as the exe draws none.
+The mines are drawn only while the sonar shows them (0x7907ce, 0x790b78 to 0x790bb0): a mine is shown when it is nearer than the
+range (512) and the pulse passed it not more than the window (512) ago, so the field of mines lights up in a ring around the ship
+as the pulse grows. Each mine has a translucent column under it (0x790f6d to 0x792146): a square with the width of its cell, from
+the depth of the mine rounded up to a cell down to 1023, in a light red that is transparent at the bottom. The alpha of the mines
+and of the tops of the columns goes down by 4 for each frame, from 255, and comes back up when it wraps (a sawtooth of 64 frames,
+0xeb2e08 counts the frames), so they pulse. The installer reads the numbers of the column and of the fade. The exe also has a key
+(0x978a68) that makes the alpha a fixed 0x7f, which is not implemented.
+The numbers of the panels: TARGET shows the enemies that are destroyed (sunk or sinking) and the enemies of the stage (0x789679 and
+0x789201, 0xe897ac plus 0xe897b0 and 0xe897a8) and SCORE (0x789485, computed once when it comes on, 450 ticks before the end) is
+the health that the enemies lost (their health at the start minus the one of those that have not sunk to the floor, without
+the stop at zero), plus the health of the ship, plus the time that is left (the clock, in ticks, only if the mission was won),
+minus 100 for each torpedo of the player that lost its target or ran out of time (each of the two counts), from 0 to 99999, with
+the zeros before the first digit blank (the font digit 14). The digits are the font of the texts, 32 pixels to the right of the
+one before, and the engine draws them in the places of the zeros of the panels. The misses are counted where the torpedo goes to
+the lost or the time out state; the exe counts them in 0x7934d1 and 0x793550, and which exact cases the second one covers (it is
+also where a torpedo ends in the state 0x10 after hitting nothing) was not checked.
+
+Known: the depth of the floor of a cell is its digit plus 8 (read from the exe, 0x979bbc), in units of 64 (so the sea is
+never shallower than 8 cells and nothing is land), the player's ship is set up from a static record at 0x979be4 (start in
+cells, health, angles, the factor 12288 that scales the speeds by factor over 16, the camera preset and the model, all
+read by the installer), the cell of a position (0x78f41b) and the
+cells in 16 byte records at 0xeb9090 (+0xa flags, +0xc depth, +0xe floor); the position is in 1/4096 of a unit (a cell is
+64 units), x and z in 0x800000 either way, the depth down.
+
+Not done or not known:
+- The enemies are the active records (flag 1) of the 12 that follow the first 21 numbers of the parameters of a stage
+  (position in cells, health, pitch and yaw, speed, speed to reach, flags, model, first point); they go through the
+  points of the stage (0x782d80 aims, 0x783242 turns by 4 in pitch and 8 in yaw, moves, goes on to the next point when
+  it is nearer than the radius of the point), and the engine does that (`SubmarineEnemies`). Not done: the rest of the
+  enemy logic (from 0x783970: it looks for the player, shoots, flags 0x20, 0x200...), the inactive records (what makes
+  them appear), the 'types' table (it is the copy of the points of the stage), what the first 21 numbers of the
+  parameters are (the ones at 0x979bb8 are used as they are in the exe, and the stage ones are not copied there by the
+  setup), the second map of a stage (it looks like a copy of the first), the rules (mines, torpedoes with SQUARE, damage, sonar, the effects) and the rest of the HUD.
+- The camera is the one of ff7.exe (`SubmarineCamera`, 0x78e310, 0x78e997, 0x78ef0a, 0x78f1f3 and 0x775618): five views
+  (the table at 0x9788e0, 0x38 bytes each; the record of the ship picks the first), R2 goes through the first four and
+  R1 to the map and back, a change takes 16 frames, the start of a stage is a swoop of 128 frames that turns once and
+  the end of the mission one of 256 (the script calls `end_view`). The angles of the camera are the offsets of the
+  view plus what the arrows tilt plus the lag, which follows the ship by 4 (pitch) and 8 (yaw) a frame; the views from
+  above, the cockpit and the map look where the arrows ask. The lens (projection distance) gives the field of view as
+  2 atan(120 / lens), as in the battles. The screen shakes when the ship is hit (`SubmarineShake`, 0x78935e): a shot that
+  hits adds 512 to an amplitude that goes down by 128 a frame, a mine adds 6 times that, and a ship that is destroyed
+  twice with a decay of 16; two phases turn at 0x673 and 0x623 a frame and the offset is amplitude times sine scaled
+  by 256, in pixels of a screen of 640 by 480 (the frustum is moved, so the HUD does not shake; whether the original
+  moves the HUD too is not known). Not done: what the exe draws in the cockpit view (the ship is hidden when the
+  distance is under 64 units, which is a guess), the flag of 0x978a68 that makes the mines half transparent, and the
+  second use of the flag 0x978a8c (the arrows tilt the ship only where it is set, and not at the gear 9).
+- The mines, the enemies and the sea are drawn in the game with the helpers of the PlayStation library (0x660acd,
+  0x6612a9, 0x67c95f); the terrain is drawn by 0x796340.
+
 ### Motorbike chase
 
 Taken from ff7.exe (highway code at 0x64ff90 to 0x660000) and the data of the game: the story or arcade mode

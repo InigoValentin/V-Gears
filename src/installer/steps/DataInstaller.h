@@ -579,6 +579,11 @@ class DataInstaller{
         void ConvertSnowboard();
 
         /**
+         * Converts the textures of the submarine minigame, with the stages and the other tables it takes from ff7.exe.
+         */
+        void ConvertSubmarine();
+
+        /**
          * Converts the tracks of the chocobo race.
          */
         void ConvertChocoboRace();

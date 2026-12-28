@@ -192,8 +192,34 @@ namespace VGears{
          * - 89: The status immunities of the enemies are the clear bits of their status mask, not the set ones, so the
          *   common enemies are no longer immune to nearly everything and the bosses are immune to the harmful statuses
          *   (Zemzelett could not be manipulated).
+         * - 90: The submarine minigame has its data: the textures of the panels, the maps, the points and the types of its
+         *   stages and the mesh of the mines, in game/minigame/submarine.
+         * - 91: The data of the submarine minigame also has the models of its ships (points, triangles and colours).
+         * - 92: The data of the submarine minigame also has what the player's ship needs to be driven: the speeds, the
+         *   tables of the controls and the numbers of its control and movement.
+         * - 93: The data of the submarine minigame also has the record that sets the player's ship up (where it starts, its
+         *   health, angles, the factor that scales its speeds, the camera and the model) and the number that is added to
+         *   the digit of a cell to get the depth of its floor.
+         * - 94: The data of the submarine minigame also has the panels that ff7.exe draws over it (the pieces of the
+         *   textures of the HUD, with their places), and its textures are in ui/images/submarine.
+         * - 95: The panels of the submarine minigame also have the pictures that the game draws with the flags of the
+         *   panels (the help, the pause, the question to quit and the messages of the end), from the texture of the
+         *   texts, and each picture says which texture it is from.
+         * - 96: The quarters of the textures of the submarine minigame are saved with all their palettes (the pictures
+         *   say which one they use), and its data has the time of a mission.
+         * - 97: The panels of the submarine minigame also have the pictures of its warning lights.
+         * - 98: The data of the submarine minigame has the numbers of the sonar and of the launchers.
+         * - 99: The data of the submarine minigame has the number of mines, the damage of the mines and of the hits, and the
+         *   shake.
+         * - 100: The data of the submarine minigame has the numbers that make the vertices and the colours of the terrain.
+         * - 101: The data of the submarine minigame has the colours and the width of the trails of the torpedoes, and the
+         *   frames between the places of a trail.
+         * - 102: The data of the submarine minigame has the colours and the size of the marks of the contacts of the sonar.
+         * - 103: The data of the submarine minigame has the numbers of the column under a mine and of the fade of the mines.
+         * - 104: The data of the submarine minigame has the five views of the camera and the numbers of its moves.
+         * - 105: The data of the submarine minigame has the numbers of the shake of the screen when the ship is hit.
          */
-        const int DATA_VERSION = 89;
+        const int DATA_VERSION = 105;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

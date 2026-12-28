@@ -16,6 +16,7 @@ vgears_sources(
     ChocoboModelInstaller.cpp
     ChocoboRaceInstaller.cpp
     SnowboardInstaller.cpp
+    SubmarineInstaller.cpp
     KernelAttacks.cpp
     KernelCharacters.cpp
     KernelDataInstaller.cpp

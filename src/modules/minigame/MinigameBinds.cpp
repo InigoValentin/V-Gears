@@ -18,6 +18,7 @@
 #include "modules/minigame/HighwayModule.h"
 #include "modules/minigame/ChocoboModule.h"
 #include "modules/minigame/SnowboardModule.h"
+#include "modules/minigame/SubmarineModule.h"
 
 namespace VGears{
 
@@ -411,6 +412,68 @@ namespace VGears{
           "skip_intro", &SnowboardModule::SkipIntro
         );
         lua["snowboard_module"] = SnowboardModule::getSingletonPtr();
+        lua.new_usertype<SubmarineModule>(
+          "submarine_module_type",
+          "clear", &SubmarineModule::Clear,
+          "add_model", [](SubmarineModule& module, const sol::table& points, const sol::table& triangles, const sol::table& colours){
+              module.AddModel(Numbers(points), Numbers(triangles), Numbers(colours));
+          },
+          "set_map", [](SubmarineModule& module, const sol::table& rows){
+              std::vector<std::string> map;
+              for (size_t i = 1; i <= rows.size(); ++ i) map.push_back(rows[i].get<std::string>());
+              module.SetMap(map);
+          },
+          "add_ship", [](SubmarineModule& module, const int model, const int x, const int y, const int z){
+              module.AddShip(model, {x, y, z});
+          },
+          "set_nodes", [](SubmarineModule& module, const sol::table& points){
+              std::vector<SubmarineEnemies::Node> nodes;
+              for (size_t i = 1; points[i].valid(); ++ i){
+                  const sol::table point = points[i];
+                  SubmarineEnemies::Node node;
+                  node.cell = {point[1].get<int>(), point[2].get<int>(), point[3].get<int>()};
+                  node.radius = point[5].get<int>();
+                  node.next = point[7].get<int>();
+                  nodes.push_back(node);
+              }
+              module.SetNodes(nodes);
+          },
+          "add_enemy", [](SubmarineModule& module, const int model, const int x, const int y, const int z, const int pitch,
+            const int yaw, const int speed, const int target_speed, const int node, const int health){
+              module.AddEnemy(model, {x, y, z}, pitch, yaw, speed, target_speed, node, health);
+          },
+          "set_ship", [](SubmarineModule& module, const sol::table& ship){
+              SubmarineShip::Settings settings;
+              settings.speeds = Numbers(ship["speeds"]);
+              const sol::table responses = ship["responses"];
+              for (size_t i = 0; i < settings.responses.size(); ++ i) settings.responses[i] = Numbers(responses[i + 1]);
+              const sol::table constants = ship["constants"];
+              for (const auto& constant : constants) settings.constants[constant.first.as<std::string>()] = constant.second.as<int>();
+              return module.SetShip(settings);
+          },
+          "set_mine_model", &SubmarineModule::SetMineModel,
+          "end_view", &SubmarineModule::EndView,
+          "get_health", &SubmarineModule::GetHealth,
+          "is_mission_complete", &SubmarineModule::IsMissionComplete,
+          "get_targets", &SubmarineModule::GetTargets,
+          "get_targets_down", &SubmarineModule::GetTargetsDown,
+          "get_score", &SubmarineModule::GetScore,
+          "finish", &SubmarineModule::Finish,
+          "set_held", &SubmarineModule::SetHeld,
+          "get_gear", &SubmarineModule::GetGear,
+          "get_speed", &SubmarineModule::GetSpeed,
+          "get_depth", &SubmarineModule::GetDepth,
+          "is_blocked", &SubmarineModule::IsBlocked,
+          "get_lock_screen", &SubmarineModule::GetLockScreen,
+          "get_yaw", &SubmarineModule::GetYaw,
+          "get_pitch", &SubmarineModule::GetPitch,
+          "get_ticks", &SubmarineModule::GetTicks,
+          "set_paused", &SubmarineModule::SetPaused,
+          "start", &SubmarineModule::Start,
+          "stop", &SubmarineModule::Stop,
+          "is_finished", &SubmarineModule::IsFinished
+        );
+        lua["submarine_module"] = SubmarineModule::getSingletonPtr();
         lua.new_usertype<ChocoboModule>(
           "chocobo_module_type",
           "clear", &ChocoboModule::Clear,
