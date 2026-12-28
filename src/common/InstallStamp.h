@@ -225,8 +225,9 @@ namespace VGears{
          * - 110: The data of the submarine minigame has the alarm and the changes of the music in the story.
          * - 111: The data of the motorbike chase has the sounds of its engines, and when they stop and fade.
          * - 112: The data of the motorbike chase has the sounds of the sword, of the collisions and of the engine of Cloud.
+         * - 113: The data of the snowboard minigame has the sounds of the surface and of the bounces, and its music.
          */
-        const int DATA_VERSION = 112;
+        const int DATA_VERSION = 113;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

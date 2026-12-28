@@ -54,6 +54,7 @@ namespace VGears{
             tables.regions = Numbers(ride["regions"]);
             tables.bounces = Numbers(ride["bounces"]);
             tables.camera_modes = Numbers(ride["camera_modes"]);
+            tables.sounds = Numbers(ride["sounds"]);
             tables.script_buttons = Numbers(ride["script_buttons"]);
             // Data installed by an older version has no goal states.
             if (ride["goal_states"].valid()) tables.goal_states = Numbers(ride["goal_states"]);

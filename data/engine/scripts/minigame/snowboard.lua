@@ -447,6 +447,14 @@ Snowboard.play = function(story)
     end
     if not Snowboard.set_up_ride(rider) then Snowboard.set_up_ride(1) end
     if not snowboard_module:start(story and "ev" or "gs") then return false end
+    -- 0x71967e (the story) and 0x72014b (the Gold Saucer): the music of the ride, from the numbers of ff7.exe, which
+    -- count from 1.
+    local constants = SnowboardData.ride.constants
+    local music = story and constants.music_story or constants.music_gold_saucer
+    if music ~= nil then
+        audio_manager:play_music(tostring(music - 1))
+        audio_manager:set_track_volume(constants.music_story_volume or 127, 0)
+    end
     entity_manager:set_field_display(false)
     -- The race has its own pause on START: the pause menu of the game would pause it a second time.
     local pause_was_available = MenuSettings.pause_available
@@ -487,6 +495,8 @@ Snowboard.play = function(story)
     end
     if hud ~= nil then hud:hide() end
     snowboard_module:stop()
+    audio_manager:stop_music()
+    audio_manager:set_track_volume(127, 0)
     entity_manager:set_field_display(true)
     MenuSettings.pause_available = pause_was_available
     return true

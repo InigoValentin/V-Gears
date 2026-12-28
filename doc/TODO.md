@@ -877,9 +877,15 @@ Taken from ff7.exe (code at 0x718000 to 0x736fff), `modules/minigame/Snowboard*`
 `SnowboardObjects` and `SnowboardModels`. Started by the MINIGAME opcode (2 story, 6 Gold Saucer). Not tried in game
 yet: the tipping, flying and breaking objects, the objects that start when the rider comes near, the ranking times
 and the pause menus (the autopilot only checks that they run). Missing:
-- The sounds of the rider (the surface loop of 0x722a64 by the table 0x947cb8, the landing and steps of 0x722930)
-  and the music (commands 0xba, 0xb8, 0xbc and 0xc0 at the start 0x7192af, 0xa7 and 0xa0 at the goal, 0x98 and 0x99 of
-  the pause), all calls of 0x736f40. The sound of the ranking window and of the pause are not played either.
+- Sounds (the numbers of ff7.exe count from 1, so the file is the number minus 1; the installer reads them): done are
+  the loop of the surface (0x722a64: the sound of the state of the rider from the table 0x947cb8, on the first
+  channel, with the volume of the speed over 8, and none while the rider is in the air), the sound of the bounces
+  (0x722935: 239, or 309 for the slow one, on the third channel), the music of the ride (65 in the story, 44 in the
+  Gold Saucer, at full volume) and the sounds of the objects (now with the right file). Missing: the loop 0x105 that
+  replaces 0xed on some surfaces (the byte at 0x13a of the rider, from the block record), the fade of the fourth channel
+  at the goal (0xa7, 5 seconds), the new record sound 441 of the results, the fade of all the channels when the ride is
+  left (0xb9, 0.5 s), the volume of the music at the end (0xc0), the pause (0x98 and 0x99), and the sound of the
+  ranking window.
 - The ghost (0x71bc21, 0x71be0c, 0x71c049) and the snow trail (0x7290cb) that the OPTION menu of the time attack
   chooses (kept in `Snowboard.ghost` and `Snowboard.surface`, but with no effect).
 - The end of the story is done (0x71a855, 0x71a924, 0x71aa0b: the rider jumps in the last rows of the last block, goes

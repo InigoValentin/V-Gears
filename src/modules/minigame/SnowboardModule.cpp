@@ -138,6 +138,11 @@ namespace VGears{
           && rider_objects_.size() == rider_.poses[0].size();
         if (riding_){
             ride_.Start(static_cast<unsigned int>(std::rand()));
+            // 0x71ff38: the sounds stop and the channels go back to their full volume.
+            AudioManager::getSingleton().ScriptStopSounds();
+            AudioManager::getSingleton().ScriptSetChannelVolume(0, 127, 0);
+            loop_sound_ = 0;
+            loop_volume_ = -1;
             course_objects_.Start(models_ == "ev");
             try{
                 CreateObjects();
@@ -177,6 +182,8 @@ namespace VGears{
     void SnowboardModule::Stop(){
         if (!running_) return;
         running_ = false;
+        AudioManager::getSingleton().ScriptStopSounds();
+        loop_sound_ = 0;
         Ogre::Root::getSingleton().removeFrameListener(this);
         Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
         camera->setPosition(camera_position_);
@@ -505,6 +512,35 @@ namespace VGears{
         );
     }
 
+    void SnowboardModule::UpdateSounds(){
+        AudioManager& audio = AudioManager::getSingleton();
+        const SnowboardRide::Constants& constants = ride_constants_;
+        const int centre = 64;
+        // 0x722935: a bounce makes its sound on a channel, at the full volume of the channel.
+        const int bounce_channel = static_cast<int>(constants.sound_bounce_channel);
+        for (const int sound : ride_.TakeSounds()){
+            audio.ScriptSetChannelVolume(bounce_channel, 127, 0);
+            audio.ScriptPlayChannelSound(std::to_string(sound - 1).c_str(), bounce_channel, centre);
+        }
+        // 0x722a64: the loop of the surface on the channel of its command (0x28 is the first), with the volume of the
+        // speed. When the sound goes away the channel fades out at once.
+        const int loop_channel = static_cast<int>(constants.sound_loop_command) - 0x27;
+        const int sound = ride_.GetLoopSound();
+        if (sound != loop_sound_){
+            loop_sound_ = sound;
+            loop_volume_ = -1;
+            if (sound == 0) audio.ScriptSetChannelVolume(loop_channel, 0, 0);
+            else audio.ScriptPlayChannelSound(std::to_string(sound - 1).c_str(), loop_channel, centre);
+        }
+        if (sound != 0){
+            const int volume = ride_.GetLoopVolume();
+            if (volume != loop_volume_){
+                loop_volume_ = volume;
+                audio.ScriptSetChannelVolume(loop_channel, volume, 0);
+            }
+        }
+    }
+
     bool SnowboardModule::frameStarted(const Ogre::FrameEvent& event){
         if (!running_ || finished_) return true;
         if (riding_){
@@ -523,8 +559,10 @@ namespace VGears{
                     time_ -= step;
                     ride_.Step(buttons);
                     course_objects_.Step(ride_, LastMadeBlock());
+                    // The numbers of the sounds of ff7.exe count from 1: the file is one less.
                     for (const int sound : course_objects_.TakeSounds())
-                        AudioManager::getSingleton().ScriptPlaySound(std::to_string(sound).c_str());
+                        AudioManager::getSingleton().ScriptPlaySound(std::to_string(sound - 1).c_str());
+                    UpdateSounds();
                     ++ frame_;
                     // In the story, the time starts when the rider leaves the start (0x719c95), and it stops at the
                     // goal (0x71a426).
