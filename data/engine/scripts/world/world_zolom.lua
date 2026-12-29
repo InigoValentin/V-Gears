@@ -48,9 +48,38 @@ local function is_swamp(x, z)
     return world_map_module:get_terrain_type_at(to_world(x), to_world(z)) == "SWAMP"
 end
 
---- Adds where the Zolom is to its wake, or removes the wake.
+--- Adds where the Zolom is to its wake, or removes the wake. ff7.exe adds a place in each frame, when the Zolom
+-- moves 100 units; here it moves faster, so there is a place for each 100 units, as the wake looks in the original.
 local function show(state, visible)
-    world_map_module:set_wake(to_world(state.x), to_world(state.z), state.angle * 2 * math.pi / 4096, visible)
+    local radians = state.angle * 2 * math.pi / 4096
+    if not visible then
+        state.wake = nil
+        world_map_module:set_wake(to_world(state.x), to_world(state.z), radians, false)
+        return
+    end
+    local last = state.wake
+    -- When it goes back to the middle of the swamp the wake starts again.
+    if last ~= nil and math.abs(state.x - last.x) + math.abs(state.z - last.z) > 20 * ORIGINAL_STEP then
+        last = nil
+        world_map_module:set_wake(to_world(state.x), to_world(state.z), radians, false)
+    end
+    if last == nil then
+        world_map_module:set_wake(to_world(state.x), to_world(state.z), radians, true)
+    else
+        local dx, dz = state.x - last.x, state.z - last.z
+        local distance = math.sqrt(dx * dx + dz * dz)
+        local places = math.floor(distance / ORIGINAL_STEP)
+        if places == 0 then return end
+        local x, z
+        for place = 1, places do
+            local t = place * ORIGINAL_STEP / distance
+            x, z = last.x + dx * t, last.z + dz * t
+            world_map_module:set_wake(to_world(x), to_world(z), radians, true)
+        end
+        state.wake = {x = x, z = z}
+        return
+    end
+    state.wake = {x = state.x, z = state.z}
 end
 
 local function spawn(player_z)

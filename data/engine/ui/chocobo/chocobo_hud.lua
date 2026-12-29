@@ -196,7 +196,14 @@ UiContainer.ChocoboHud = {
                 if entry.index == 1 and self.manual and racer.body >= 0 then
                     palette = self.hud.player_palettes[racer.body + 1] or palette
                 end
-                self:place(self:widget("Bubble" .. slot), bubble)
+                -- The bubble has the number of the racer, the one of its pair on the board of bets, not the one of
+                -- the place: the pictures of the recording are in the order of the racers, the position is the one of
+                -- the place.
+                local digit = scene.bubbles[entry.index] or bubble
+                local shown_bubble = {slot = digit.slot, x = bubble.x, y = bubble.y, width = digit.width,
+                    height = digit.height, u = digit.u, v = digit.v, u_size = digit.u_size, v_size = digit.v_size,
+                    palette = digit.palette, tint = digit.tint}
+                self:place(self:widget("Bubble" .. slot), shown_bubble)
                 local shown = {slot = kind.slot, x = head.x, y = head.y, width = head.width, height = head.height,
                     u = kind.u, v = kind.v, u_size = kind.u_size, v_size = kind.v_size, palette = palette}
                 self:place(self:widget("Head" .. slot), shown)

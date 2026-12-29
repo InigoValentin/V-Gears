@@ -175,6 +175,20 @@ namespace VGears{
             void Follow(Model& model, const HighwayGame::Body& body, const Ogre::Quaternion& lean);
             /** Moves the camera and plays the sounds after a step of the rules. */
             void AfterStep();
+            /** Starts the loops of the engines, as the chase starts. */
+            void StartSounds();
+            /**
+             * Sets how loud and on which side the loops are, from where the camera and what it sees are
+             * (0x65a3ec to 0x65ab6e): the bike of Cloud and the nearest of the others.
+             */
+            void UpdateSounds();
+            /**
+             * Plays an effect on a channel as ff7.exe does (0x6516cc to 0x6518bd): the first two keep from playing
+             * another one for as many frames as the lock says, unless it is negative, which plays it anyway.
+             */
+            void PlayEffect(const int sound, const int channel, const int lock);
+            /** The file of a sound of the table of ff7.exe, whose numbers are counted from one. */
+            static std::string SoundFile(const int sound);
             /** Sets a model at a frame of an animation of its own. */
             void Pose(Model& model, const int data, const int animation, const int frame, const int length);
             /** Points the camera. @param[in] travelled Game units of road gone by. */
@@ -188,6 +202,13 @@ namespace VGears{
             std::vector<ModelData> models_;
             std::array<std::string, HighwayGame::CHARACTER_COUNT> names_;
             bool running_ = false;
+            bool sounds_started_ = false;
+            /** Frames left until the first and the second channel play an effect again. */
+            std::array<int, 2> channel_lock_ = {0, 0};
+            /** Frames left until the engine of Cloud may pop again. */
+            int pop_wait_ = 0;
+            /** How loud the bike of Cloud is for the camera, which the effects of the sword have. */
+            int cloud_volume_ = 127;
             bool arcade_ = false;
             float time_ = 0;
             HighwayScenery scenery_;

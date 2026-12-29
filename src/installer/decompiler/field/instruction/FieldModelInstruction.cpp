@@ -760,7 +760,10 @@ void FieldModelInstruction::ProcessTURA(
 
 void FieldModelInstruction::ProcessMSPED(CodeGenerator* code_gen, const std::string& entity){
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
-    const float scale = 128.0f * cg->GetScaleFactor();
+    // The handler of the exe (0x6182d9) stores the speed as value * scale / 512, with the scale of the header of the
+    // field, and the positions are divided by 128 * scale / 512. So the scale of the field cancels out: a speed of 768
+    // is 0.703125 units per second (the normal walk) in every field.
+    const float scale = 128.0f;
     const auto& speed = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[1]->GetUnsigned(), params_[2]->GetUnsigned(),
       FieldCodeGenerator::ValueType::Float, 256.0f * scale / 30.0f
@@ -1045,15 +1048,15 @@ void FieldModelInstruction::ProcessOFST(CodeGenerator* code_gen, const std::stri
     const float scale = 128.0f * cg->GetScaleFactor();
     const std::string x_value = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[0]->GetUnsigned(), params_[5]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, scale, true
     );
     const std::string y_value = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[1]->GetUnsigned(),params_[6]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, scale, true
     );
     const std::string z_value = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[2]->GetUnsigned(), params_[7]->GetSigned(),
-      FieldCodeGenerator::ValueType::Float, scale
+      FieldCodeGenerator::ValueType::Float, scale, true
     );
     const std::string speed_value = FieldCodeGenerator::FormatValueOrVariable(
       cg->GetFormatter(), params_[3]->GetUnsigned(), params_[8]->GetUnsigned()

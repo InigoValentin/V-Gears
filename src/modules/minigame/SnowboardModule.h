@@ -230,6 +230,8 @@ namespace VGears{
 
             /** Places the parts of the rider and the camera where the ride has them. */
             void UpdateRide();
+            /** Plays the sounds of the ride: the loop of the surface (0x722a64) and the bounces (0x722935). */
+            void UpdateSounds();
 
             /** The buttons of the PlayStation the player holds. */
             static uint16_t ReadButtons();
@@ -267,6 +269,9 @@ namespace VGears{
             std::vector<std::vector<std::pair<int, Ogre::Entity*>>> object_models_;
             /** Whether the rider rides, or the course is only shown. */
             bool riding_ = false;
+            /** The sound of the loop of the surface that plays (0 for none), and its volume (-1 before it is set). */
+            int loop_sound_ = 0;
+            int loop_volume_ = -1;
             /** Time not stepped yet. */
             float time_ = 0;
             /** The time of the race, in thousandths of a second, and whether it goes on. */

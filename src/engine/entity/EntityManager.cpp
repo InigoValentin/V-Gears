@@ -81,6 +81,8 @@ EntityManager::~EntityManager(){
 }
 
 void EntityManager::UpdateBattle(){
+    // The help of the field is in a screen that stays over the whole game.
+    DrawFieldHelp(false);
     ScriptManager::getSingleton().Update(ScriptManager::BATTLE);
     if (background_3d_ != nullptr){
         background_3d_->Update();
@@ -98,6 +100,8 @@ void EntityManager::UpdateBattle(){
 }
 
 void EntityManager::UpdateWorld(){
+    // The help of the field is in a screen that stays over the whole game.
+    DrawFieldHelp(false);
     ScriptManager::getSingleton().Update(ScriptManager::ENTITY);
     for (Entity* entity : entity_){
         entity->Update();
@@ -446,6 +450,8 @@ void EntityManager::ClearField(){
         delete entity_triggers_[i];
     }
     entity_triggers_.clear();
+    field_arrows_.clear();
+    field_pointer_hidden_ = false;
     for (unsigned int i = 0; i < entity_points_.size(); ++ i) delete entity_points_[i];
     entity_points_.clear();
     for (unsigned int i = 0; i < entity_scripts_.size(); ++ i)

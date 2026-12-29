@@ -14,7 +14,7 @@ Press **F2** in the game to see this list, built from the same table the keys us
 |--|--|
 |F1|Open / close the console|
 |F2|Show / hide the list of debug keys|
-|F3 / F4|Increase / decrease the game speed by 0.5 (from 0 to 4)|
+|F3 / F4|Increase / decrease the game speed through 0, 0.5, 1, 2, 3, 4, 5 and 6|
 |F5|Pause / normal speed|
 |F6|Random encounters on / off, in fields and in the world map|
 |F7|Screenshot (saved in `user/screenshots/`)|
@@ -60,7 +60,7 @@ The current FPS, in the top right corner.
 
 The queues of the script entities, which are the scripts that are running or waiting. The levels pick the type of entity: 1 system, 2 entity, 3 ui, 4 all of them.
 
-Each type has a header with the number of entities with something to do (`ENTITY (5 active of 41)`), followed by those entities and their queued scripts as `(priority)function`. Entities with an empty queue are only counted. A script is shown in white if it is running (it started and yielded), orange if it is waiting for a time (`:wait(seconds)`) and grey if it is queued and has not started. The same request many times in a row is shown once with a count (`(100)on_button x12`), because the key events queue the same request in all the UI entities. A legend is at the bottom, and the list is cut at 34 lines or about 2400 letters (`... n more lines`).
+Each type has a header with the number of entities with something to do (`ENTITY (5 active of 41)`), followed by those entities and their queued scripts as `(priority)function`. Entities with an empty queue are only counted. A script is shown in white if it is running (it started and yielded), orange if it is waiting for a time (`:wait(seconds)`) and grey if it is queued and has not started. The same request many times in a row is shown once with a count (`(100)on_button x12`), because the key events queue the same request in all the UI entities. In battles, a list at the top (`BATTLE ACTIONS (3)`) shows the queue of actions that are going to be executed, in order, as `entity:command:target`. The action that is running is the first one, in white and marked with `>`, and the queued ones are in grey. The command is the name of the attack, spell or item (or the command, if it has none), the target is a name, several names joined by `+`, or `all party` / `all enemies`, and the texts of the enemy scripts show as `entity:text:the text`. A legend is at the bottom, and the list is cut at 34 lines or about 2400 letters (`... n more lines`).
 
 ### UI (Shift + F3)
 

@@ -225,7 +225,7 @@ The window and the command line don't share settings: the command line doesn't u
 |---|---|---|---|
 | Extract game data | `kernel` | The kernel data: items, materia, characters, the initial savemap. | |
 | Extract field maps | `fields` | The field maps, their scripts, backgrounds and texts. | |
-| Extract field 3D models | `field-models` | The models of the characters in the fields. | `fields` |
+| Extract field 3D models | `field-models` | The models of the characters in the fields, and the data of the minigames (the motorbike chase, the snowboard, the submarine and the chocobo race) and of the reels of the arena, read from `ff7.exe` and the game data. | `fields` |
 | Extract world map data | `world-map` | The world map. | the field maps, installed now or before |
 | Extract world map 3D models | `world-map-models` | The models of the world map. | `world-map` |
 | Extract battle data | `battle-data` | The battle scenes, enemies, formations, attacks and encounters. | |

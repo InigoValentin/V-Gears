@@ -22,7 +22,7 @@ It's a work in progress: there is plenty to see and play, but expect bugs and mi
 | [Menus](#menus) | 🟢 Mostly complete | Items, materia, equipment, party, shops, saving and more |
 | [World map](#world-map) | 🟡 Playable, with bugs | Walk, drive, sail and fly around |
 | [Android](#android) | 🟡 Playable on a phone | The same game on arm64 phones, with touch controls |
-| Minigames | 🔴 Barely started | A first version of the motorbike chase; the others are skipped, and the story goes on |
+| Minigames | 🟡 A few playable | The motorbike chase, the chocobo race, the snowboard and the submarine, with their sounds; the others are skipped, and the story goes on |
 
 This page describes the current development code, which can be ahead of the latest release. The [changelog](doc/CHANGELOG.md "Changelog") tells what each release brought.
 
@@ -44,9 +44,10 @@ Battles are pretty much playable, with the original enemies, formations, models,
 - **Commands:** the battle menu follows the equipped materia, with attacks and magic, Steal, Sense, Throw, Coin, Morph, Manipulate, Mime, Enemy Skill, the W commands and more.
 - **Materia:** linked support materia such as All, Quadra Magic, Counter or Final Attack.
 - **Limit breaks:** the limit bar, learning new techniques and multi-hit attacks.
-- **Spectacle:** the original battle cameras, caster auras, effects for the Fire, Ice, Bolt and Cure spells and some status magic, and the Shiva, Ifrit and Ramuh summons.
+- **Spectacle:** the original battle cameras, caster auras, and the effects of the spells, the summons, the enemy skills and most limit breaks, recorded from the original executable when the data is installed.
+- **Arena:** the battles of the Gold Saucer arena chain up to eight in a row, with the reels that give a handicap or a bonus between them.
 
-Still on the way: effects for the other spells and summons, Cait Sith's and Vincent's special limits, and plenty of fine tuning.
+Still on the way: the effects of some limit breaks, the Battle Points window and prizes of the arena, and plenty of fine tuning.
 
 
 ## Menus

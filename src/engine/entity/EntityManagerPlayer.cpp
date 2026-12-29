@@ -47,6 +47,9 @@ void EntityManager::Input(const VGears::Event& event){
                 player_move_.y = 1;
             if (event.type == VGears::ET_KEY_REPEAT && event.event == "run") player_run_ = true;
         }
+        // Select turns on and off the arrows of the exits and the ladders and the pointer over the player.
+        if (event.type == VGears::ET_KEY_PRESS && event.event == "SELECT" && IsFieldModule())
+            field_help_visible_ = !field_help_visible_;
         if (event.type == VGears::ET_KEY_PRESS && event.event == "CONFIRM"){
             CheckEntityInteract();
             triggers_.InteractWithLines(entity_triggers_);
@@ -120,6 +123,12 @@ void EntityManager::ScriptPlacePlayerAtFieldEntry(
     player_run_ = false;
     ignore_held_walk_ = true;
     player_entity_->PlayAnimationContinue(player_entity_->GetDefaultAnimationName());
+}
+
+void EntityManager::ScriptSetFieldPointer(const bool shown){field_pointer_hidden_ = !shown;}
+
+void EntityManager::AddFieldArrow(const Ogre::Vector3& position, const int type){
+    field_arrows_.push_back({position, type});
 }
 
 Entity* EntityManager::ScriptGetPlayerEntity() const{

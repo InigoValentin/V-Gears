@@ -1148,9 +1148,14 @@ UiContainer.BattleFx = {
     end,
 
     --- Plays the sound of a physical attack that misses, if it has one.
-    miss = function(self, attack)
+    miss = function(self, attack, side, index)
         local data = attack ~= nil and attack.animation or nil
         if data ~= nil then self:play_attack_sound(data.sound_miss) end
+        -- The recorded effects of the spells and the enemy attacks are played even when they miss, only the damage
+        -- is not done. The physical attacks only show their impact when they hit.
+        if side ~= nil and index ~= nil and attack ~= nil and EffectPlayer:find(attack) ~= nil then
+            self:play_model_effect(attack, side, index, false)
+        end
     end,
 
     --- Shows a floating text over a combatant.

@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.3.0
+
+Changes since 1.2.0. Most of the work went into the battles (timing, messages, effects, the flashback and the arena), the speed and the camera of the world map, the help of the fields, the new submarine game, the sounds of the minigames and the debug tools.
+
+### Battle
+- The ATBs of the combatants start between 37.5% and 87.5% of the gauge, as in the original, and the ATBs and the timed statuses stop while the menus stop the time, as the ATB setting of the config menu says: with Recommended while a list is open, with Wait also while a target is chosen.
+- The changes of state that the script of an enemy asks for after its texts and attacks (hidden, not targetable) wait for them, so a Chocobo that runs away is not gone before it has been fed or has said anything.
+- A Chocobo that is given a green keeps its head down, in the idle animation and the reaction to hits that its script asks for, until the script says otherwise. A green that reaches an enemy that had already decided its turn cancels that turn.
+- The results of Steal and Mug, and the messages of counterattacks, sneak attacks, final attacks and the lack of MP, are shown in the message bar at the top. The texts of misses, covers, reflects and status effects are not shown over the combatants.
+- The weapons of the party are held rolled 45 degrees around their length, as in the original.
+- A spell or an enemy attack with a recorded effect (Fire, Fire2, Ice, Bolt and a few more) plays its effect when it misses and shows Miss, and not only when it hits.
+- The spells that the script of a character chooses hit all the targets they aim at without All materia and cost no MP, and the combatants that their scripts make immune to physical or magical damage take none, so the character that fights by itself in the flashbacks casts its spells and can't be hurt.
+- The text of the messages of the materia that gains a level, in the screen of the results, can't be left over the icon and the stars.
+- A party member with Frog is shown with the frog model until the status ends or they are revived, and a combatant with Small is shown at half size.
+- The status immunities of the enemies are read from the clear bits of their status mask (a set bit is a status that can hit them), as the data shows: Zemzelett and the other enemies can be manipulated, the bosses are immune to the harmful statuses, and the enemies with no immunities have none. The battle data has to be installed again.
+- The attacks of a manipulated enemy are no longer kept from the covered enemies by the short range rule, so Manipulate doesn't answer "Can't reach".
+- The battles of the arena of the Gold Saucer chain up to eight in a row. After each win a window asks if the party keeps going, and the next battle is one of the four that the formation lists, chosen at random; saying no ends the arena with a win. They all happen in the arena, and the party is restored at the end.
+- Between the arena battles there is a window with one reel for each battle won. The player stops the one that spins, and the symbol in the middle gives its Battle Points and a handicap or a bonus for the next battles: materia, accessory, weapon or armor broken, the Item command sealed, half speed or accuracy, Mini, Poison or Toad, damage for the hours played, levels down, half HP and MP, zero MP, no handicap, or half of the HP back. The text of the handicap shows in the message bar, the points go to the field script when the arena ends, and the lists of commands, magic and summons and the HP and MP numbers are drawn again when the reels change them.
+- The arena battles keep the music of the field, with no battle music, and the fanfare plays when the last enemy of each battle goes down.
+- The effect and the damage of a spell, and of an attack of an enemy that has no hit mark, start where the effect step of the animation script says, while the end of the cast and the way back go on, and not when the whole script has ended. Summons, thrown things and limits keep their timing.
+- The animation of the run to a target plays once and keeps its last frame until the combatant arrives, and the combatant runs facing where it goes (so diagonally to a target that is not in front) and turns back to its place after returning.
+- The eyes and the mouth of the characters are drawn over their skin on every device, and are no longer hidden by the face on Android.
+
+### World map
+- Walking, the land vehicles, the flying machines and the Midgar Zolom move at the speeds of the original, which are lower than the ones used before.
+- The model of the player, on foot and in the land vehicles, goes under the ground in the forest and the jungle, and a bit less in the swamp and the river crossings, as in the original, so its lower part is hidden. The depths are in the world settings.
+- In the angled view, left and right turn the camera, so the player walks in a curve, and it swings round to his back; L1 and R1 turn it the same way.
+- The wake of the Midgar Zolom is drawn with its own texture, half as bright and half transparent, so it is a shadow over the swamp and not white pieces.
+- The Chocobo that the player gets off, and that the scripts take out of the world, keeps running by itself in a random direction, turning when something is in its way, instead of vanishing at once.
+
+### Fields
+- The help of the original is shown over the picture: animated red arrows over the exits, green ones over the ladders, and a hand over the character that can be controlled. It is hidden when the game starts, and Select shows it. It is also hidden in the battles, in the world map, in the minigames and while a movie plays.
+- The hidden pixels in the middle of a uniform area of the first color, like the dithered lines of a sky or a wall, are painted instead of hidden, so the skies and walls have less black noise and the pixels of the animated lights don't blink. The field data has to be installed again.
+- The script that jumps to another field does not go on while the screen fades out, as the field is left at once in the original, so the desert of the first visit doesn't ask to ride after the first exit.
+- After a jump the scripts read the destination triangle as the one of the entity, so the character that comes jumping into the gates of the amusement park doesn't go on to the next area by himself.
+- A character that joins a full party takes the third place and is enabled, and Cait Sith and Vincent get their own data and level when they join or are enabled with the slot of a flashback guest, so they show in the PHS and the exchange menu.
+- The models that go over a movie with its own camera keep the last pose of their animation while it plays, and the offsets of the models that the scripts read from the variables are signed, so the character is seen over the movie of the mine cart.
+- The frames of an animation with values that are not numbers or are far too big are replaced by the previous valid frame, so the Cait Sith model is not drawn only some of the time. The field models have to be installed again.
+- The view offset set by field scripts moves the followed point, so the view can't leave the picture and show a black bar.
+- The speed of the walks that the scripts order doesn't depend on the scale of the field, as in the original, so the party no longer takes eight times longer to walk in the scenes of some fields. The field data has to be installed again.
+- The name of a party member in a text is read from the position that the texts write, from 0 to 2, so it is no longer shown as UNKNOWN_PARTY_POS_0 and the second and third names of the texts are the right ones.
+- When a game is loaded, the saved entries of the flashback characters are no longer read over the data of the characters that share their slots, so Cait Sith and Vincent stay in the PHS after loading.
+
+### Menus
+- The equipped counter of the shops only counts the characters of the PHS, and not the ones that have not joined or the guests of the flashbacks.
+
+### Minigames
+- The cloud over each chocobo in the chocobo race shows the number of that chocobo, the one of the board of bets, and goes with it as the order changes.
+- The submarine game of the Gold Saucer and the story is playable: the ship with the controls of the original (gears, turns, depth, the floor and the end of the map stop it), the six stages with their sea floor, mines and enemies, the sonar that locks the nearest enemy in front of the ship and the torpedoes that are fired at it, the enemies that shoot back, the five cameras (R2 goes through them and R1 turns to the map), the panels (depth, speed, compass, sonar, attitude, clock, target and score, the warning lamps and the launchers), the pause and the question to quit, the shake of the screen when the ship is hit, and the end of the mission by winning, by the health or by the time limit. The story and the five levels of the arcade can be started from the begin menu, and the level and the result go through the variables that the fields use. The installer reads its data, models, textures and palettes from the executable.
+- The submarine game plays the sounds and the music of the original: the sonar pulse, the launch and the hits of the torpedoes, the engines that get louder and move to the side of what is near, the alarm that the warning lights make louder, and the music that changes with the time in the story.
+- The motorbike chase plays the sounds of the original: the two engine loops, the bike of Cloud and the others, the whoosh and the hit of the sword, the collisions, the pop of the engine of Cloud, the defeat of an enemy, the Motor Ball and the brakes at the endings.
+- The chocobo race plays the sounds and the music of the original: the music of the bets, of the start and of the finishes, the bump of the player, and the sound of the results.
+- The snowboard plays the sounds and the music of the original: the loop of the surface, the landings, the objects, and the music of the story and of the other course.
+
+### Debug tools
+- The game speed buttons go through 0, 0.5, 1, 2, 3, 4, 5 and 6, always to the next or the previous value, and the gaps between the buttons of the panel on Android belong to the closest button.
+- The script overlay shows in battles the queue of actions as entity:command:target, with the running action first.
+
 ## 1.2.0
 
 Changes since 1.1.0. Most of the work went into the fields (scripts, ladders, the Gold Saucer and the Junon minigames), the chocobo race, the snowboard, the battles (rules, materia and damage) and the menus, plus the fixes found playing the game on a phone.

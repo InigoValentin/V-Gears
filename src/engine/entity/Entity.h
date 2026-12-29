@@ -910,6 +910,14 @@ class Entity{
         void ClearScriptTriangle();
 
         /**
+         * Makes the scripts see a triangle as the one of the entity until it moves again, as the
+         * destination of a jump (the walkmesh can have another triangle over the same point).
+         *
+         * @param[in] triangle The triangle, -1 for the real one.
+         */
+        void SetScriptTriangle(const int triangle);
+
+        /**
          * Enables or disables autorotation while the entity is moving.
          *
          * @param[in] rotate If true, the entity will rotate automatically

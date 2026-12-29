@@ -83,10 +83,10 @@ void FieldModuleInstruction::ProcessSPECIAL(
     FieldCodeGenerator* cg = static_cast<FieldCodeGenerator*>(code_gen);
     switch (opcode_ & 0xFF){
         case OPCODES_SPECIAL::ARROW:
-            // It hides (1) or shows (0) the pointer over the player, which the engine doesn't have.
+            // It hides (1) or shows (0) the pointer over the player.
             code_gen->AddOutputLine((
-              boost::format("-- ARROW %1%: there is no pointer over the player")
-              % params_[0]->GetUnsigned()
+              boost::format("entity_manager:set_field_pointer(%1%)")
+              % (params_[0]->GetUnsigned() == 0 ? "true" : "false")
             ).str());
             break;
         case OPCODES_SPECIAL::PNAME:
@@ -252,4 +252,8 @@ void FieldModuleInstruction::ProcessMAPJUMP(CodeGenerator* code_gen, Function& f
     code_gen->AddOutputLine(
       "load_field_map_request(\"" + target_map_name + "\", \"" + source_spawn_point_name + "\")"
     );
+    // The field is left at once in the original game, so the script that jumps does not go on. Here the scripts keep
+    // running while the screen fades out, and a script that loops (the one that counts the exits of the desert of
+    // Corel) would do its steps again in every frame.
+    code_gen->AddOutputLine("while true do script:wait(1) end");
 }

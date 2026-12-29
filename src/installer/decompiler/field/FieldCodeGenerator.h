@@ -265,13 +265,16 @@ class FieldCodeGenerator : public CodeGenerator{
          */
         template<typename TValue>static const std::string FormatValueOrVariable(
           FieldScriptFormatter& formatter, uint32 bank, TValue value_or_address,
-          ValueType type = ValueType::Integer, float scale = 1.0f
+          ValueType type = ValueType::Integer, float scale = 1.0f, bool signed_word = false
         ){
             // The variables hold the values in the units of the original game, like the values
             // written in the opcodes, so a float one has to be scaled the same way.
             if (bank != 0 && type == ValueType::Float && scale != 1.0f){
+                // A variable of a position or an offset is a word that the original reads as a
+                // signed number, so a negative one (stored as 65504 for -32) is not a number far
+                // out of the range of the field.
                 return (
-                  boost::format("(%1% / %2%)")
+                  boost::format(signed_word ? "(signed_word(%1%) / %2%)" : "(%1% / %2%)")
                   % FormatValueOrVariable(formatter, bank, value_or_address, ValueType::Integer)
                   % scale
                 ).str();

@@ -75,8 +75,9 @@ namespace VGears {
     }
 
 
-    std::string LoadPaletteWorldMapTexture(const std::string& name, const int palette){
-        const std::string texture_name = "WorldMapPalette_" + name + "_" + std::to_string(palette);
+    std::string LoadPaletteWorldMapTexture(const std::string& name, const int palette, const float fade){
+        const std::string texture_name = "WorldMapPalette_" + name + "_" + std::to_string(palette)
+          + (fade < 1.0f ? "_" + std::to_string(static_cast<int>(fade * 255)) : "");
         if (Ogre::TextureManager::getSingleton().resourceExists(texture_name)) return texture_name;
         Ogre::DataStreamPtr stream = ResourceGroupManager::getSingleton().openResource(
           name + ".tex", WORLD_MAP_RESOURCE_GROUP, nullptr, true
@@ -108,7 +109,16 @@ namespace VGears {
             if (entry >= entries) continue;
             const uint32_t colour = value(colours + entry * 4);
             // The entries without alpha are the transparent ones.
-            image[i] = (colour >> 24) == 0 ? 0 : (colour | 0xff000000u);
+            if ((colour >> 24) == 0) continue;
+            if (fade >= 1.0f){
+                image[i] = colour | 0xff000000u;
+                continue;
+            }
+            // Darker and more transparent, without depending on the vertex colours of the renderer.
+            const auto part = [colour, fade](const int shift) -> uint32_t{
+                return static_cast<uint32_t>(((colour >> shift) & 0xff) * fade);
+            };
+            image[i] = (static_cast<uint32_t>(255 * fade) << 24) | (part(16) << 16) | (part(8) << 8) | part(0);
         }
         TexturePtr texture = Ogre::TextureManager::getSingleton().createManual(
           texture_name, ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, TEX_TYPE_2D, width, height, 0,

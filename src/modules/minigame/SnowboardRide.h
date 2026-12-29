@@ -46,7 +46,9 @@
     X(fall_slow) X(fall_spin_shift) X(recover_rate) X(slope_speed) X(gold_saucer_slope_boost) \
     X(ramp_cell) X(ramp_shift) X(air_drag_shift) X(air_drag_base) X(air_drag_min) X(speed_scale) \
     X(gravity) X(snap_block) X(bounce_stop_speed) X(bounce_slow) X(bounce_speed_1) X(bounce_speed_2) \
-    X(bounce_angle_1) X(bounce_angle_2) X(bounce_stride) X(bounce_side_cells) X(bounce_side_cell) \
+    X(bounce_angle_1) X(bounce_angle_2) X(bounce_stride) X(bounce_side_cells) X(bounce_side_cell) X(sound_bounce) X(sound_bounce_slow) X(sound_bounce_channel) \
+    X(sound_loop_command) X(sound_loop_air) X(sound_loop_shift) X(sound_loop_cap) X(music_story) \
+    X(music_gold_saucer) X(music_story_volume) \
     X(tilt_x_shift) X(tilt_z_shift) X(tilt_air) X(camera_follow_speed) X(camera_clamp) \
     X(camera_rate_shift) X(camera_rate_min) X(camera_jump_pitch) X(camera_air) X(camera_air_pitch) \
     X(camera_slope_pitch) X(camera_pitch_offset) X(camera_pitch_step) X(camera_height) \
@@ -105,6 +107,8 @@ namespace VGears{
                 std::vector<int> regions;
                 /** The state a bounce leads to, per state (bounce_stride per state). */
                 std::vector<int> bounces;
+                /** The sound of the loop of the surface per state, 0 for none. */
+                std::vector<int> sounds;
                 /** How the camera turns, per state. */
                 std::vector<int> camera_modes;
                 /** The buttons the scripts wait for. */
@@ -207,6 +211,19 @@ namespace VGears{
             int GetBlock() const{return block_;}
             int GetCell() const{return cell_;}
             int GetSpeed() const{return speed_;}
+            /**
+             * The sound that the loop of the surface plays (0x722a64): the one of the state of the rider, and none while
+             * it is in the air. It is the number of the sound of ff7.exe, counted from 1, and 0 for none.
+             */
+            int GetLoopSound() const;
+            /** The volume of the loop of the surface: the speed over a power of 2, up to a limit. */
+            int GetLoopVolume() const;
+            /** @return The sounds that the bounces have made since the last call (0x722935), which are cleared. */
+            std::vector<int> TakeSounds(){
+                std::vector<int> sounds;
+                sounds.swap(sounds_);
+                return sounds;
+            }
             /** The velocity, in 4096ths of a unit for each frame, as ff7.exe keeps it (y down). */
             Ogre::Vector3 GetVelocity() const{return velocity_;}
             int GetHits() const{return hits_;}
@@ -372,6 +389,8 @@ namespace VGears{
             int step_start_block_ = 0;
             int step_start_cell_ = -1;
             bool boost_ = false;
+            /** The sounds that the bounces have made, until they are taken. */
+            std::vector<int> sounds_;
             Ogre::Vector3 velocity_ = Ogre::Vector3::ZERO;
             Ogre::Vector3 normal_ = Ogre::Vector3::ZERO;
             float ground_ = 0;

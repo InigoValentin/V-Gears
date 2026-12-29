@@ -2,6 +2,9 @@
     <!-- Main prototypes -->
     <prototype file_name="ui/prototypes.xml" />
 
+    <!-- The help of the fields (arrows and pointer), under everything else -->
+    <screen file_name="ui/field_help/field_help.xml" />
+
     <!-- Dialogs, under the menus: a message that stays open while a menu is used must not hide it. -->
     <prototype file_name="ui/dialog/prototypes.xml" />
     <screen file_name="ui/dialog/dialog.xml" />
@@ -35,6 +38,7 @@
     <!-- Motorbike chase -->
     <screen file_name="ui/highway/highway_hud.xml" />
     <screen file_name="ui/snowboard/snowboard_hud.xml" />
+    <screen file_name="ui/submarine/submarine_hud.xml" />
     <screen file_name="ui/chocobo/chocobo_hud.xml" />
     <screen file_name="ui/chocobo/chocobo_board.xml" />
 

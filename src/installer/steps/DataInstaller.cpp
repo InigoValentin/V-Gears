@@ -23,6 +23,8 @@
 #include "installer/extractors/ChocoboModelInstaller.h"
 #include "installer/extractors/ChocoboRaceInstaller.h"
 #include "installer/extractors/SnowboardInstaller.h"
+#include "installer/extractors/ArenaInstaller.h"
+#include "installer/extractors/SubmarineInstaller.h"
 #include "installer/extractors/WorldArchive.h"
 #include "installer/formats/DiskImage.h"
 #include "formats/model/AFileManager.h"
@@ -515,6 +517,8 @@ void DataInstaller::FieldModelStep(){
     if (NextSubstep()){
         ConvertMinigameModels();
         ConvertSnowboard();
+        ConvertSubmarine();
+        ConvertArena();
         ConvertChocoboRace();
         cur_substep_ = 0;
         installation_state_ = WM_INIT;
@@ -597,6 +601,52 @@ void DataInstaller::ConvertSnowboard(){
     Say("Converting the snowboard minigame...");
     WorldArchive archive(*archive_path);
     SnowboardInstaller(data_dir_).Install(archive, exe, riders, objects.get());
+}
+
+void DataInstaller::ConvertSubmarine(){
+    const auto archive_path = disk_image_.filePath("data/minigame/sub.lgp");
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (!archive_path || !exe_path){
+        Say("data/minigame/sub.lgp or ff7.exe not found: the submarine minigame will be skipped in the game.");
+        return;
+    }
+    SubmarineExe::Tables exe;
+    std::vector<SubmarineHud::Piece> hud;
+    try{
+        const ExeImage image(*exe_path);
+        exe = SubmarineExe::Read(image);
+        try{
+            hud = SubmarineHud::Read(image);
+        }
+        catch (const std::exception& ex){
+            Say(std::string("WARNING: ") + ex.what() + ": the panels of the submarine minigame won't be drawn.");
+        }
+    }
+    catch (const std::exception& ex){
+        Say(std::string("WARNING: ") + ex.what() + ": the submarine minigame will be skipped in the game.");
+        return;
+    }
+    Say("Converting the submarine minigame...");
+    WorldArchive archive(*archive_path);
+    SubmarineInstaller(data_dir_).Install(archive, exe, hud);
+}
+
+void DataInstaller::ConvertArena(){
+    const auto co_path = disk_image_.filePath("data/battle/co.bin");
+    const auto exe_path = disk_image_.filePath("ff7.exe");
+    if (!co_path || !exe_path){
+        Say("data/battle/co.bin or ff7.exe not found: the reels of the arena will be skipped in the game.");
+        return;
+    }
+    try{
+        ArenaData::Data data = ArenaData::ReadExe(ExeImage(*exe_path));
+        ArenaData::ReadCoBin(*co_path, data);
+        Say("Converting the reels of the arena...");
+        ArenaInstaller(data_dir_).Install(data);
+    }
+    catch (const std::exception& ex){
+        Say(std::string("WARNING: ") + ex.what() + ": the reels of the arena will be skipped in the game.");
+    }
 }
 
 void DataInstaller::ConvertChocoboRace(){

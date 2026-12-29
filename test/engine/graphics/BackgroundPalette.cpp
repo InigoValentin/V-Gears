@@ -167,6 +167,11 @@ BOOST_AUTO_TEST_CASE(TestBackgroundPaletteToRgbaHiddenFirstColor){
     BOOST_CHECK_EQUAL(rgba[3], 255);
     BackgroundPalette::ToRgba(0, Color(28, 0, 0), 3, false, rgba);
     BOOST_CHECK_EQUAL(rgba[3], 255);
+    // The scripts that animate the page can make its first color dark: what the file said decides what is hidden.
+    BackgroundPalette::ToRgba(0, Color(5, 5, 5), 3, true, rgba, 1);
+    BOOST_CHECK_EQUAL(rgba[3], 0);
+    BackgroundPalette::ToRgba(0, Color(28, 0, 0), 3, true, rgba, 0);
+    BOOST_CHECK_EQUAL(rgba[3], 255);
 }
 
 BOOST_AUTO_TEST_CASE(TestBackgroundPaletteLoadsAFile){

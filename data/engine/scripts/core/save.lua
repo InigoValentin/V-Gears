@@ -76,7 +76,9 @@ save_game = function(slot, force)
         local x, y, z = player:get_position()
         savemap_manager:set_location(x, y, z, player:get_move_triangle_id(), player:get_rotation(), System["MapChanger"].current_map_name, System["MapChanger"].location_name) -- TODO Actual data
     end
-    for i = 0, 11 do
+    -- Only the characters 0 to 8: young Cloud (9) and Sephiroth (10) of the flashbacks are the slots of Cait Sith (6)
+    -- and Vincent (7), and Characters[9] and Characters[10] are the same tables.
+    for i = 0, 8 do
         if Characters[i] ~= nil and Characters[i].char_id ~= nil then
             local c = Characters[i]
             savemap_manager:set_character_info(i, c.char_id, c.name, c.enabled, c.locked, c.level, c.kills, c.back_row, c.exp, c.exp_to_next, c.limit.current, c.limit.bar, c.weapon.id, c.armor.id, c.accessory or -1)
@@ -128,8 +130,10 @@ end
 --
 -- @param slot The slot to load (0-15).
 local function load_characters(slot)
-    -- The savemap has room for 11 characters.
-    for c = 0, 10 do
+    -- The savemap has room for 11 characters, but the entries 9 and 10 are not read: the guests of the flashbacks are in the
+    -- slots of Cait Sith (6) and Vincent (7), and Characters[9] and Characters[10] are the same tables, so the entries that
+    -- the games saved before kept for them (young Cloud and Sephiroth) overwrote the data of Cait Sith and Vincent.
+    for c = 0, 8 do
         if savemap_manager:get_slot_character_char_id(slot, c) ~= -1 then
             local character = Characters[c] or {}
             Characters[c] = character

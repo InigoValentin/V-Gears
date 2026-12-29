@@ -82,6 +82,15 @@ void BindBattleModule(lua_State* state){
           return result;
       },
       "get_next_formation_id", &BattleManager::GetNextFormationId,
+      "set_next_formation_id", &BattleManager::SetNextFormationId,
+      "is_arena", &BattleManager::IsArenaBattle,
+      "get_arena_candidates", [](BattleManager& manager, sol::this_state state){
+          sol::state_view view(state);
+          sol::table result = view.create_table();
+          int n = 1;
+          for (int id : manager.GetArenaCandidates()) result[n ++] = id;
+          return result;
+      },
       "continue_battle", &BattleManager::ContinueBattle,
       "set_mode", &BattleManager::ScriptSetMode,
       "get_mode", &BattleManager::GetMode,

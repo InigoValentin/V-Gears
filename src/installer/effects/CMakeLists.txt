@@ -4,6 +4,7 @@ vgears_sources(
     ChocoboHud.cpp
     HighwayHud.cpp
     SnowboardObjects.cpp
+    SubmarineHud.cpp
     SnowboardRider.cpp
     ExeImage.cpp
     MeshFile.cpp

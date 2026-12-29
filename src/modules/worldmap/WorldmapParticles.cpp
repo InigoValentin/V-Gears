@@ -42,12 +42,13 @@ namespace VGears {
     /// Frames of the game in a second.
     static const float FRAME_SECONDS = 1.0f / 30.0f;
     static const size_t MAX_PARTICLES = 256;
-    /// Positions that the wake keeps (48 in ff7.exe), its quads, the half size of each one and the palette
-    /// of the sheet that it is drawn with (which one is a guess: the colours of the swamp).
+    /// Positions that the wake keeps (48 in ff7.exe), its quads and the half size of each one. They are
+    /// drawn with eight images of the texture of the Zolom (midg.tim in ff7.exe, 0x750a06): each quad uses the
+    /// palette that has the number of its image, and in that file all of them are the same.
     static const size_t WAKE_LENGTH = 48;
     static const int WAKE_QUADS = 12;
     static const float WAKE_HALF_SIZE = 300.0f / UNIT;
-    static const int WAKE_PALETTE = 4;
+    static const int WAKE_IMAGES = 8;
 
     /// Turns a vector around the vertical axis: 0 faces +Z.
     static Vector3 Turn(const Vector3& vector, const float angle){
@@ -280,6 +281,23 @@ namespace VGears {
         return name;
     }
 
+    /// Material of the wake of the Zolom: the texture of the Zolom, with the transparent colour left out.
+    static std::string WakeMaterial(){
+        const std::string name = "WorldMapWake";
+        if (!MaterialManager::getSingleton().getByName(name).isNull()) return name;
+        const std::string texture = LoadPaletteWorldMapTexture("midg", 0, 0.5f);
+        MaterialPtr material
+          = MaterialManager::getSingleton().create(name, ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
+        Pass* pass = material->getTechnique(0)->getPass(0);
+        pass->setLightingEnabled(false);
+        pass->setFog(true);
+        pass->setDepthWriteEnabled(false);
+        pass->setCullingMode(CULL_NONE);
+        pass->setSceneBlending(SBT_TRANSPARENT_ALPHA);
+        pass->createTextureUnitState(texture)->setTextureFiltering(TFO_NONE);
+        return name;
+    }
+
     /// Adds a quad of the sheet: the corners go from the one of (u0, v0) around.
     static void AddQuad(
       ManualObject* object, const std::string& material, const Vector3 (&corners)[4],
@@ -326,8 +344,9 @@ namespace VGears {
                 scene->getRootSceneNode()->createChildSceneNode("WorldMapParticlesNode")->attachObject(object_);
             }
             object_->clear();
-            // The wake: a quad every four positions. The newest one is the bow of it, then two lines, and the
-            // oldest ones are splashes (the frames of the first row of the sheet).
+            // The wake: a quad every four positions, from the oldest one to the newest, with the images 7 to 4, 3 and
+            // 3 to 0 of the texture of the Zolom (0x74c14d). The colour of each one is 0x80808080 (0x74c17b): half of
+            // the texture, and half transparent, so it is a shadow over the swamp (the texture has it done).
             for (int quad = 0; quad < WAKE_QUADS; ++ quad){
                 const int age = static_cast<int>(WAKE_LENGTH) - 4 - quad * 4;
                 if (age >= static_cast<int>(wake_.size())) continue;
@@ -342,8 +361,8 @@ namespace VGears {
                 };
                 lower(corners);
                 AddQuad(
-                  object_, SheetMaterial(WAKE_PALETTE, false), corners, image * 16 / 256.0f, 0.0f,
-                  (image * 16 + 16) / 256.0f, 16 / 256.0f, ColourValue(1, 1, 1, 1)
+                  object_, WakeMaterial(), corners, image * 16 / (16.0f * WAKE_IMAGES), 0.0f,
+                  (image * 16 + 16) / (16.0f * WAKE_IMAGES), 1.0f, ColourValue(1, 1, 1, 1)
                 );
             }
             const Vector3 camera_right = camera->getDerivedRight();

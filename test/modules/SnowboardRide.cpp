@@ -136,6 +136,29 @@ BOOST_AUTO_TEST_CASE(SnowboardRideStartsInTheMiddleOfTheFirstBlock){
     BOOST_CHECK(!ride.IsFinished());
 }
 
+BOOST_AUTO_TEST_CASE(SnowboardRideLoopsTheSoundOfItsState){
+    SnowboardCourse course;
+    MakeCourse(course);
+    SnowboardRide::Constants constants = MakeConstants();
+    constants.Set("sound_loop_air", 8);
+    constants.Set("sound_loop_shift", 3);
+    constants.Set("sound_loop_cap", 127);
+    SnowboardRide::Tables tables = MakeTables();
+    // Two states: one with no sound and one with the sound 237.
+    tables.sounds = {0, 237};
+    SnowboardRide ride;
+    BOOST_REQUIRE(ride.SetUp(course, tables, constants, MakeRider(), true));
+    ride.Start();
+    BOOST_CHECK_EQUAL(ride.GetLoopSound(), 0);
+    ride.ChangeState(1);
+    BOOST_CHECK_EQUAL(ride.GetLoopSound(), 237);
+    // The volume is the speed over 8, up to the cap, and it is never negative.
+    BOOST_CHECK_GE(ride.GetLoopVolume(), 0);
+    BOOST_CHECK_LE(ride.GetLoopVolume(), 127);
+    // Nothing is taken from a ride that has not bounced.
+    BOOST_CHECK(ride.TakeSounds().empty());
+}
+
 BOOST_AUTO_TEST_CASE(SnowboardRidePlacesThePartsWithTheTransposeOfTheRider){
     // ff7.exe turns columns with the matrix of the rider and draws with the transpose of its product with the
     // parts, so the turn of rows of the rider is the transpose of the base.

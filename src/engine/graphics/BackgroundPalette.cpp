@@ -93,6 +93,8 @@ bool BackgroundPalette::Load(const Ogre::String& name){
     for (auto& page : pages_){
         for (auto& color : page) color = reader.U16();
     }
+    bright_first_.clear();
+    for (const auto& page : pages_) bright_first_.push_back(!page.empty() && IsBrightFirstColor(page[0]));
     const uint32_t tile_count = reader.U16() | (static_cast<uint32_t>(reader.U16()) << 16);
     for (uint32_t i = 0; i < tile_count && reader.Ok(); ++ i){
         Tile tile;
@@ -125,6 +127,7 @@ void BackgroundPalette::Clear(){
     pages_.clear();
     tiles_.clear();
     dirty_.clear();
+    bright_first_.clear();
     std::fill(array_.begin(), array_.end(), 0);
 }
 
@@ -248,13 +251,19 @@ void BackgroundPalette::Rotate(int source, int destination, int shift, int count
     for (int i = 0; count - shift + i <= count; ++ i) copy(count - shift + i, i);
 }
 
+/// Biggest group of hidden pixels of empty colors that is painted, instead of hidden, as a hole (as in the installer).
+static const size_t HOLE_MAX_PIXELS = 64;
+
+/// Groups of this size or less are holes wherever they are, the bigger ones only if they don't touch the border much.
+static const size_t HOLE_SMALL_PIXELS = 8;
+
 bool BackgroundPalette::IsBrightFirstColor(uint16_t first){
     // A channel of 24 or more out of 31 (see the installer).
     return (first & 0x1F) >= 24 || ((first >> 5) & 0x1F) >= 24 || ((first >> 10) & 0x1F) >= 24;
 }
 
 void BackgroundPalette::ToRgba(
-  uint16_t color, uint16_t first, int index, bool first_hidden, uint8_t* rgba
+  uint16_t color, uint16_t first, int index, bool first_hidden, uint8_t* rgba, int bright_first
 ){
     // Strange PC version behavior, as in the installer: empty colors are replaced by the first
     // color, and the first color is hidden by a flag.
@@ -268,7 +277,7 @@ void BackgroundPalette::ToRgba(
     rgba[2] = static_cast<uint8_t>(b / 31.0f * 255.0f);
     // The empty entries that took a visible first color are hidden too (see the installer).
     if (index == 0 && first_hidden) rgba[3] = 0;
-    else if (empty && first_hidden && IsBrightFirstColor(first)) rgba[3] = 0;
+    else if (empty && first_hidden && (bright_first < 0 ? IsBrightFirstColor(first) : bright_first != 0)) rgba[3] = 0;
     else if ((color & 0x8000) && (r != 0 || g != 0 || b != 0)) rgba[3] = 127;
     else rgba[3] = 255;
 }
@@ -285,13 +294,53 @@ bool BackgroundPalette::Paint(Ogre::Image& image){
         if (static_cast<size_t>(tile.y) + tile.height > height) continue;
         const std::vector<uint16_t>& colors = pages_[tile.page];
         const uint16_t first = colors.empty() ? 0 : colors[0];
+        const int bright = tile.page < bright_first_.size() && bright_first_[tile.page] ? 1 : 0;
         for (int y = 0; y < tile.height; ++ y){
             for (int x = 0; x < tile.width; ++ x){
                 const int index = tile.indexes[static_cast<size_t>(y) * tile.width + x];
                 const uint16_t color = index < static_cast<int>(colors.size()) ? colors[index] : 0;
                 uint8_t* pixel = data + ((tile.y + y) * width + tile.x + x) * 4;
-                ToRgba(color, first, index, tile.first_hidden, pixel);
+                ToRgba(color, first, index, tile.first_hidden, pixel, bright);
             }
+        }
+        // A small group of hidden pixels that is almost all inside the tile, all of them of empty colors, is a hole of the picture, not a
+        // part that is empty, like the installer decides: it is painted with the first color.
+        if (!tile.first_hidden || bright == 0) continue;
+        const size_t size = static_cast<size_t>(tile.width) * tile.height;
+        const auto hidden = [&](size_t i){
+            return data[((tile.y + i / tile.width) * width + tile.x + i % tile.width) * 4 + 3] == 0;
+        };
+        const auto empty = [&](size_t i){
+            const int index = tile.indexes[i];
+            return index != 0 && (index >= static_cast<int>(colors.size()) || colors[index] == 0);
+        };
+        std::vector<bool> grouped(size, false);
+        for (size_t start = 0; start < size; ++ start){
+            if (grouped[start] || !hidden(start)) continue;
+            std::vector<size_t> group{start};
+            grouped[start] = true;
+            bool hole = true;
+            size_t on_border = 0;
+            for (size_t next = 0; next < group.size(); ++ next){
+                const int gx = static_cast<int>(group[next] % tile.width);
+                const int gy = static_cast<int>(group[next] / tile.width);
+                if (!empty(group[next])) hole = false;
+                if (gx == 0 || gy == 0 || gx == tile.width - 1 || gy == tile.height - 1) ++ on_border;
+                for (int dy = -1; dy <= 1; ++ dy){
+                    for (int dx = -1; dx <= 1; ++ dx){
+                        const int nx = gx + dx, ny = gy + dy;
+                        if (nx < 0 || ny < 0 || nx >= tile.width || ny >= tile.height) continue;
+                        const size_t other = static_cast<size_t>(ny) * tile.width + nx;
+                        if (grouped[other] || !hidden(other)) continue;
+                        grouped[other] = true;
+                        group.push_back(other);
+                    }
+                }
+            }
+            if (!hole || group.size() > HOLE_MAX_PIXELS) continue;
+            if (group.size() > HOLE_SMALL_PIXELS && on_border * 8 > group.size()) continue;
+            for (const size_t pixel : group)
+                ToRgba(first, first, 1, false, data + ((tile.y + pixel / tile.width) * width + tile.x + pixel % tile.width) * 4, 0);
         }
     }
     std::fill(dirty_.begin(), dirty_.end(), false);

@@ -57,6 +57,7 @@ namespace VGears{
           "close", &WorldmapModule::Close,
           "set_spawn", &WorldmapModule::SetSpawn,
           "set_speed", &WorldmapModule::SetSpeed,
+          "set_lowering", &WorldmapModule::SetLowering,
           "set_camera", &WorldmapModule::SetCamera,
           "set_fog", &WorldmapModule::SetFog,
           "set_vehicle_hidden", &WorldmapModule::SetVehicleHidden,

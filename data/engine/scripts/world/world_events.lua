@@ -116,6 +116,11 @@ local VEHICLE_TYPES = {3, 4, 19, 5, 6, 13}
 --- The types of the Chocobos of the player.
 local CHOCOBO_TYPES = {[4] = true, [19] = true}
 
+--- How fast a Chocobo that has been let go runs (the speed of the one that runs away from the player, in the function 15
+-- of its scripts), and how far from the player it is left in the world: from there it can't be seen.
+local LOOSE_CHOCOBO_SPEED = 40
+local LOOSE_CHOCOBO_DISTANCE = 2 * 8192
+
 --- The window of the texts.
 local WINDOW = "0"
 --- The model types go up to this one: a call to a bigger one is a function of the system.
@@ -580,7 +585,22 @@ local function move(thread)
     local angle = direction * 2 * math.pi / 256
     local unit = (WorldMapSettings and WorldMapSettings.scene_speed_unit) or (30 / 4096)
     local step = thread.speed * unit / 30
-    world_map_module:move_entity(name, math.sin(angle) * step, math.cos(angle) * step)
+    local moved = world_map_module:move_entity(name, math.sin(angle) * step, math.cos(angle) * step)
+    if thread.loose then
+        local entity = entity_of(thread)
+        local player = entity_manager:get_player_entity()
+        local x, _, z
+        if entity ~= nil then x, _, z = entity:get_position() end
+        if entity ~= nil and player ~= nil and game_distance(player, x, z) > LOOSE_CHOCOBO_DISTANCE then
+            -- Far away: out of sight.
+            entity:set_visible(false)
+            thread.speed, thread.loose = 0, nil
+        elseif not moved then
+            -- Something is in the way (the sea, a mountain): it turns to another direction.
+            thread.direction = math.random(0, 255)
+            world_map_module:set_model_heading(name, thread.direction)
+        end
+    end
 end
 
 --- Starts the function 2 of the entity that the player controls, if it has one that runs.
@@ -1270,13 +1290,24 @@ define("LeaveVehicle", function()
     return 0
 end)
 
+--- The active entity stops being part of the world for the scripts (0x332). ff7.exe only makes it ignore the
+-- player, and what it was doing goes on: the Chocobo that the player has got off, which its script has made run
+-- (the walking animation), runs away by itself, in any direction.
 define("RemoveActiveEntity", function()
-    local entity = entity_of(active())
+    local thread = active()
+    local entity, name = entity_of(thread)
     local player = entity_manager:get_player_entity()
     if entity ~= nil and player ~= nil and entity:get_name() ~= player:get_name() then
-        entity:set_visible(false)
         entity:set_solid(false)
         entity:set_talkable(false)
+        if CHOCOBO_TYPES[thread.type] then
+            thread.speed = LOOSE_CHOCOBO_SPEED
+            thread.direction = math.random(0, 255)
+            thread.loose = true
+            world_map_module:set_model_heading(name, thread.direction)
+        else
+            entity:set_visible(false)
+        end
     end
     return 0
 end)

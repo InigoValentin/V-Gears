@@ -19,8 +19,17 @@
 
 namespace VGears {
 
-    /// Rotation speed of the camera with L1 and R1, in radians per second.
+    /// Rotation speed of the camera of the snow map when it turns to the next pole, in radians per second.
     static const float CAMERA_ROTATION_SPEED = 1.5f;
+
+    /**
+     * How much the camera turns each frame (at 30 frames per second) with L1 and R1 and with left and right, in units
+     * of 4096 for a full turn (ff7.exe 0x745063: 2 << 3). It is doubled when the player is not moving forward or back,
+     * and each button adds its own turn.
+     */
+    static const float CAMERA_TURN_STEP = 16.0f;
+    /// What the camera that is drawn keeps of the angle that it is behind its target each frame (0x7459ca: 15 / 16).
+    static const float CAMERA_YAW_KEEP = 15.0f / 16.0f;
 
     /*
      * The camera of ff7.exe. Its units: a distance of 4096 is a world unit (a mesh is 8192), and an angle of 4096 is a

@@ -98,6 +98,13 @@ namespace VGears{
         return Ogre::Vector3(static_cast<float>(point[0]), static_cast<float>(point[1]), -static_cast<float>(point[2]));
     }
 
+    int ChocoboModule::GetPlayerDepth() const{
+        if (!race_) return 0;
+        const Ogre::Camera* camera = CameraManager::getSingleton().GetCurrentCamera();
+        const Ogre::Vector3 offset = ToEngine(race_->GetRacer(0).position) - camera->getPosition();
+        return static_cast<int>(std::max(0.0f, offset.dotProduct(camera->getRealDirection())));
+    }
+
     bool ChocoboModule::Start(const int track){
         return Show(track);
     }

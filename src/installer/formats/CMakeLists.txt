@@ -1,6 +1,7 @@
 # Sources of this folder (see vgears_sources in src/CMakeLists.txt).
 vgears_sources(
     AbFile.cpp
+    ArenaData.cpp
     BattleSceneConverter.cpp
     BattleSceneFile.cpp
     BattleSceneReader.cpp
@@ -19,6 +20,7 @@ vgears_sources(
     ChocoboTrack.cpp
     SnowboardExe.cpp
     SnowboardModels.cpp
+    SubmarineExe.cpp
     TexFile.cpp
     TmdFile.cpp
 )

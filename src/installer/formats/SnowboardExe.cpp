@@ -216,6 +216,16 @@ namespace SnowboardExe{
             {"bounce_stride", 0x72294c, BYTE},
             {"bounce_side_cells", 0x722a2d, DWORD},
             {"bounce_side_cell", 0x722a35, BYTE},
+            {"sound_bounce", 0x722a47, DWORD},
+            {"sound_bounce_slow", 0x7229de, DWORD},
+            {"sound_bounce_channel", 0x722a4c, BYTE},
+            {"sound_loop_command", 0x722b34, BYTE},
+            {"sound_loop_air", 0x722a73, BYTE},
+            {"sound_loop_shift", 0x722bb5, BYTE},
+            {"sound_loop_cap", 0x722bca, BYTE},
+            {"music_story", 0x719692, DWORD},
+            {"music_gold_saucer", 0x72015c, BYTE},
+            {"music_story_volume", 0x7196eb, DWORD},
             {"tilt_z_shift", 0x71ba7a, BYTE},
             {"tilt_x_shift", 0x71baee, BYTE},
             {"tilt_air", 0x71f1c4, BYTE},
@@ -289,6 +299,8 @@ namespace SnowboardExe{
          */
         const uint32_t REGIONS = 0x71d98a;
         const uint32_t BOUNCES = 0x7229a9;
+        /** The operand of the "mov cx, [state * 2 + table]" of the loop of the surface (0x722a86): the sound of each state. */
+        const uint32_t SURFACE_SOUNDS = 0x722a8a;
         const uint32_t BOUNCE_STRIDE = 0x72294c;
         const uint32_t CAMERA_MODES = 0x71f735;
         const uint32_t SCRIPT_BUTTONS = 0x7205a4;
@@ -615,6 +627,8 @@ namespace SnowboardExe{
             const uint32_t bounces = ReadDword(exe, BOUNCES);
             const uint32_t bounce_stride = ReadByte(exe, BOUNCE_STRIDE);
             for (uint32_t i = 0; i < states * bounce_stride; ++ i) ride.bounces.push_back(ReadByte(exe, bounces + i));
+            const uint32_t surface_sounds = ReadDword(exe, SURFACE_SOUNDS);
+            for (uint32_t i = 0; i < states; ++ i) ride.sounds.push_back(static_cast<uint16_t>(ReadShort(exe, surface_sounds + i * 2)));
             const uint32_t camera_modes = ReadDword(exe, CAMERA_MODES);
             for (uint32_t i = 0; i < states; ++ i) ride.camera_modes.push_back(ReadByte(exe, camera_modes + i));
             // The state 0 keeps its state, as do the states past the table.
@@ -679,6 +693,9 @@ namespace SnowboardExe{
             WriteBytes(out, "regions", ride.regions);
             WriteBytes(out, "bounces", ride.bounces);
             WriteBytes(out, "camera_modes", ride.camera_modes);
+            out << "        ";
+            WriteList(out, "sounds", ride.sounds, [](const int b){return std::vector<int>{b};});
+            out << ",\n";
             out << "        ";
             WriteList(out, "script_buttons", ride.script_buttons, [](const int b){return std::vector<int>{b};});
             out << ",\n        ";

@@ -50,7 +50,16 @@ void XmlFormationFile::LoadFormation(){
             bool is_arena = GetInt(node, "is_arena") == 1;
             BattleManager::getSingleton().SetArenaBattle(is_arena);
             if (is_arena){
-                // TODO: Read more info for arena battles
+                // The formations that can follow this one. The unused slots hold 0xFFFF, or 0 in the formations
+                // that are arena battles but never start a chain.
+                TiXmlNode* candidate = node->FirstChild();
+                while (candidate != nullptr){
+                    if (candidate->Type() == TiXmlNode::TINYXML_ELEMENT && candidate->ValueStr() == "next_candidate"){
+                        int id = GetInt(candidate, "id", 0);
+                        if (id > 0 && id != 0xFFFF) BattleManager::getSingleton().AddArenaCandidate(id);
+                    }
+                    candidate = candidate->NextSibling();
+                }
             }
         }
         else if (node->Type() == TiXmlNode::TINYXML_ELEMENT && node->ValueStr() == "camera"){

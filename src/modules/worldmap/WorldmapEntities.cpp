@@ -401,6 +401,10 @@ namespace VGears {
         if (name != nullptr && speed > 0.0f) speeds_[name] = speed;
     }
 
+    void WorldmapModule::SetLowering(const char* name, const float units){
+        if (name != nullptr && units >= 0.0f) lowering_[name] = units;
+    }
+
     void WorldmapModule::SetCamera(const char* name, const float distance, const float pitch_degrees){
         if (name != nullptr && distance > 0.0f) camera_settings_[name] = {distance, pitch_degrees};
     }
@@ -421,6 +425,27 @@ namespace VGears {
         const auto spawn = spawn_overrides_.find(entity_name);
         if (spawn == spawn_overrides_.end()) return default_spawn;
         return Ogre::Vector3(spawn->second.x, 0.0f, spawn->second.y);
+    }
+
+    void WorldmapModule::UpdateTerrainLowering(EntityModel* model){
+        // The submarine of the overworld has its own depth.
+        if (model == nullptr || model == submarine_entity_ || model == highwind_entity_) return;
+        using WalkType = VGears::WorldmapFileSerializer::TriangleWalkMapTypes;
+        Ogre::Vector3 surface;
+        uint8 walkability_type = 0;
+        float offset = 0.0f;
+        if (FindWalkableSurface(model->GetPosition(), surface, false, false, &walkability_type)){
+            // Units of the game, which are 1 / 4096 of a world unit each.
+            const auto lowering = [this](const char* name){
+                const auto found = lowering_.find(name);
+                return found == lowering_.end() ? 0.0f : -found->second / 4096.0f;
+            };
+            if (walkability_type == WalkType::FOREST) offset = lowering("forest");
+            else if (walkability_type == WalkType::JUNGLE) offset = lowering("jungle");
+            else if (walkability_type == WalkType::SWAMP) offset = lowering("swamp");
+            else if (walkability_type == WalkType::RIVER_CROSSING) offset = lowering("river_crossing");
+        }
+        SetModelHeightOffset(model, offset);
     }
 
     void WorldmapModule::SetModelOffset(const char* entity_name, const float y){
@@ -511,16 +536,18 @@ namespace VGears {
     float WorldmapModule::GetCameraYaw() const{return camera_yaw_;}
 
     void WorldmapModule::SetCameraYaw(const float yaw){
+        // The script puts the camera there at once (ff7.exe 0x743479).
         camera_yaw_ = yaw;
-        camera_to_north_ = false;
+        camera_yaw_drawn_ = yaw;
     }
 
     int WorldmapModule::GetCameraView() const{return camera_view_;}
 
     void WorldmapModule::SetCameraView(const int view){
         camera_view_ = view & 3;
-        // The views that look north turn back to it, but the snow map keeps turning by itself (ff7.exe 0x7435a7).
-        if (camera_view_ < 2 && map_id_ != 2) camera_to_north_ = true;
+        // The views that look north have the target on it at once, and the camera that is drawn turns back to it. The
+        // snow map keeps turning by itself (ff7.exe 0x7435a7).
+        if (camera_view_ < 2 && map_id_ != 2) camera_yaw_ = 0.0f;
     }
 
 } // namespace VGears

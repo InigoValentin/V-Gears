@@ -118,6 +118,13 @@ void XmlMapFile::LoadMap(){
               GetInt(node, "bg_area", 0), GetInt(node, "bg_state", 0)
             );
         }
+        else if (node->Type() == TiXmlNode::TINYXML_ELEMENT && node->ValueStr() == "entity_arrow"){
+            // The arrows of the help of the field: the exits (red) and the ladders (green).
+            const Ogre::String type = GetString(node, "type");
+            EntityManager::getSingleton().AddFieldArrow(
+              GetVector3(node, "position"), type == "green" ? 2 : 1
+            );
+        }
         else if (node->Type() == TiXmlNode::TINYXML_ELEMENT && node->ValueStr() == "entity_point"){
             Ogre::String name = GetString(node, "name");
             if (name == ""){

@@ -167,8 +167,68 @@ namespace VGears{
          * - 75: The backgrounds of the fields whose screen follows a diagonal of the range say so.
          * - 76: The isolated holes of the pictures of the backgrounds are painted, not hidden.
          * - 77: The kernel data has the AI scripts of the characters (Sephiroth fights by himself in the flashbacks).
+         * - 78: The small groups of hidden pixels of empty colors inside the pictures of the backgrounds are painted, not
+         *   hidden, so the dithered lights have no black noise.
+         * - 81: The empty colors of a background that take a first color that is part of the picture, like the blue of a
+         *   sky, are painted with it, so the sky has no black noise.
+         * - 82: The empty colors of the layers in front of a background that take a first color that is part of the
+         *   picture, where no sprite shows a pixel, are painted too, so the walls of some rooms have no black patches.
+         * - 83: The fields have the arrows of the help (red ones on the exits, green ones on the ladders) and the scripts
+         *   hide and show the pointer over the player (ARROW).
+         * - 84: The groups of hidden pixels of empty colors that continue in the next tile, inside a uniform area of the first
+         *   color (like a dithered line in a sky), are painted opaque, so the skies have no black noise. The groups that
+         *   also have pixels of the first color are painted too.
+         * - 85: The offsets of the models that the field scripts read from the variables are signed words, so a negative one
+         *   (65504 for -32) is not an offset far away (the character is seen over the movie of the mine cart).
+         * - 86: The frames of an animation with values that are not numbers or are far too big (the Cait Sith animation
+         *   fghe) are replaced by the previous valid frame, so the bounds of the mesh are not huge and the model is not
+         *   culled some of the time.
+         * - 87: The script that jumps to another field (MAPJUMP) does not go on while the screen fades out, as the field is
+         *   left at once in the original game, so the scripts that loop do not repeat their steps in each frame (the desert
+         *   of Corel asked "Wanna ride?" in every screen).
+         * - 88: The speed of the scripted walks (MSPED) does not depend on the scale of the field: the exe multiplies it by the
+         *   scale, as it divides the positions by it, so fields with a scale other than 512 had the party walking 8 times too
+         *   slow in the cutscenes.
+         * - 89: The status immunities of the enemies are the clear bits of their status mask, not the set ones, so the
+         *   common enemies are no longer immune to nearly everything and the bosses are immune to the harmful statuses
+         *   (Zemzelett could not be manipulated).
+         * - 90: The submarine minigame has its data: the textures of the panels, the maps, the points and the types of its
+         *   stages and the mesh of the mines, in game/minigame/submarine.
+         * - 91: The data of the submarine minigame also has the models of its ships (points, triangles and colours).
+         * - 92: The data of the submarine minigame also has what the player's ship needs to be driven: the speeds, the
+         *   tables of the controls and the numbers of its control and movement.
+         * - 93: The data of the submarine minigame also has the record that sets the player's ship up (where it starts, its
+         *   health, angles, the factor that scales its speeds, the camera and the model) and the number that is added to
+         *   the digit of a cell to get the depth of its floor.
+         * - 94: The data of the submarine minigame also has the panels that ff7.exe draws over it (the pieces of the
+         *   textures of the HUD, with their places), and its textures are in ui/images/submarine.
+         * - 95: The panels of the submarine minigame also have the pictures that the game draws with the flags of the
+         *   panels (the help, the pause, the question to quit and the messages of the end), from the texture of the
+         *   texts, and each picture says which texture it is from.
+         * - 96: The quarters of the textures of the submarine minigame are saved with all their palettes (the pictures
+         *   say which one they use), and its data has the time of a mission.
+         * - 97: The panels of the submarine minigame also have the pictures of its warning lights.
+         * - 98: The data of the submarine minigame has the numbers of the sonar and of the launchers.
+         * - 99: The data of the submarine minigame has the number of mines, the damage of the mines and of the hits, and the
+         *   shake.
+         * - 100: The data of the submarine minigame has the numbers that make the vertices and the colours of the terrain.
+         * - 101: The data of the submarine minigame has the colours and the width of the trails of the torpedoes, and the
+         *   frames between the places of a trail.
+         * - 102: The data of the submarine minigame has the colours and the size of the marks of the contacts of the sonar.
+         * - 103: The data of the submarine minigame has the numbers of the column under a mine and of the fade of the mines.
+         * - 104: The data of the submarine minigame has the five views of the camera and the numbers of its moves.
+         * - 105: The data of the submarine minigame has the numbers of the shake of the screen when the ship is hit.
+         * - 106: The data of the submarine minigame has the cones of the lock and of the aim of the enemies.
+         * - 107: The data of the submarine minigame has the palettes of the answers of the question to quit.
+         * - 108: The data of the submarine minigame has the alpha of the mines in the view of the map.
+         * - 109: The data of the submarine minigame has the sounds and the music.
+         * - 110: The data of the submarine minigame has the alarm and the changes of the music in the story.
+         * - 111: The data of the motorbike chase has the sounds of its engines, and when they stop and fade.
+         * - 112: The data of the motorbike chase has the sounds of the sword, of the collisions and of the engine of Cloud.
+         * - 113: The data of the snowboard minigame has the sounds of the surface and of the bounces, and its music.
+         * - 114: The data of the arena has the reels (battle/arena.lua) and the pictures of their symbols.
          */
-        const int DATA_VERSION = 77;
+        const int DATA_VERSION = 114;
 
         /**
          * Gets the last version of the data that changed what a part installs: the part has to be installed again

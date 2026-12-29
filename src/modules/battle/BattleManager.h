@@ -600,6 +600,23 @@ class BattleManager :
         void SetArenaBattle(const bool arena);
 
         /**
+         * Adds a formation that can follow the current arena battle.
+         *
+         * @param[in] id Formation ID. Negative values are ignored.
+         */
+        void AddArenaCandidate(const int id);
+
+        /**
+         * Tells if the current battle is an arena battle.
+         */
+        bool IsArenaBattle() const;
+
+        /**
+         * Gets the formations that can follow the current arena battle.
+         */
+        const std::vector<int>& GetArenaCandidates() const;
+
+        /**
          * Sets the initial camera.
          *
          * Can be set before configuring the camera, but if the battle starts and this index is
@@ -853,6 +870,11 @@ class BattleManager :
          * Indicates if the current battle is an arena one.
          */
         bool arena_battle_;
+
+        /**
+         * The formations that can follow the current arena battle.
+         */
+        std::vector<int> arena_candidates_;
 
         /**
          * Indicates if the victory pose must be shown at the battle end.

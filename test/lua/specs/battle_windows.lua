@@ -162,7 +162,7 @@ end)
 test("the enemies of all the formations of a battle count for its results", function()
     local env, ui = new_ui()
     local function enemy(exp, dead) return {dead = dead, money = exp * 2, exp = exp, ap = 1, status = {}} end
-    env.battle_manager = {get_enemy = function() return nil end}
+    env.battle_manager = {get_enemy = function() return nil end, get_mode = function() return 0 end}
     ui.has_status = function() return false end
     ui.enemies = {enemy(10, true), enemy(5, false)}
     ui:collect_spoils()

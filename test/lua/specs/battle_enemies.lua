@@ -6,7 +6,8 @@ local function new_ui()
         "battle/battle_formulas.lua", "battle/battle_ai_vm.lua", "battle/battle_ui.lua"})
     local shown = {}
     env.battle_manager = {set_enemy_visible = function(_, index, visible) shown[index + 1] = visible end,
-        get_enemy = function() return {is_front = function() return true end} end}
+        get_enemy = function() return {is_front = function() return true end} end,
+        get_enemy_entity_name = function() return "" end}
     return env, env.UiContainer.BattleUi, shown
 end
 

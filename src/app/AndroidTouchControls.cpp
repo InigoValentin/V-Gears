@@ -375,7 +375,9 @@ namespace VGears{
         if (debug_open_ && !KeyboardOpen()){
             for (const DebugCell& cell : DebugCells()){
                 const Ogre::Vector2 offset = position - cell.centre;
-                if (std::fabs(offset.x) > cell.half.x || std::fabs(offset.y) > cell.half.y) continue;
+                // The gaps between the cells belong to the closest cell, so a touch between two buttons is not lost.
+                const float margin = DEBUG_GAP * height / 2.0f;
+                if (std::fabs(offset.x) > cell.half.x + margin || std::fabs(offset.y) > cell.half.y + margin) continue;
                 pointer_debug_[id] = cell.row * DEBUG_COLUMNS + cell.column;
                 PressDebugKey(cell.row, cell.column);
                 return;

@@ -56,12 +56,12 @@ BOOST_AUTO_TEST_CASE(TestTextHandlerCharacterAndPartyNames){
     BOOST_CHECK_EQUAL(texts.GetCharacterName(0), "Cloud");
     texts.SetParty(0, 3, -1);
     BOOST_CHECK((texts.GetParty() == std::vector<int>{0, 3, -1}));
-    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(1), "Cloud");
-    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(2), "CHAR_3");
-    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(3), "");
-    // The position of the message is the one that the number says, which was added to the text itself.
-    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(4), "UNKNOWN_PARTY_POS_4");
-    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(0), "UNKNOWN_PARTY_POS_0");
+    // The texts write the position from 0, as the codes of the original (F3, F4 and F5).
+    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(0), "Cloud");
+    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(1), "CHAR_3");
+    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(2), "");
+    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(3), "UNKNOWN_PARTY_POS_3");
+    BOOST_CHECK_EQUAL(texts.GetPartyCharacterName(-1), "UNKNOWN_PARTY_POS_-1");
     texts.SetCharacterName(0, "CHAR_0");
 }
 
