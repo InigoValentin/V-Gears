@@ -6382,6 +6382,9 @@ UiContainer.BattleUi = {
         local x, y, z = entity:get_position()
         local distance = math.sqrt((to.x - x) ^ 2 + (to.y - y) ^ 2 + (to.z - z) ^ 2)
         local duration = math.max(0.2, distance / BattleAnimations.RUN_SPEED)
+        -- The combatant runs facing where it goes, and turns back to its place at the end of the script.
+        if q.rotation == nil then q.rotation = entity:get_rotation() end
+        self:face_direction(entity, to.x - x, to.y - y)
         q.move = {from = {x = x, y = y, z = z}, to = to, start = q.time, finish = q.time + duration}
         q.time = q.time + duration
     end,
@@ -6498,6 +6501,7 @@ UiContainer.BattleUi = {
                     -- A movement that just ended leaves the combatant exactly at its destination.
                     if q.move ~= nil and entity ~= nil then
                         entity:set_position(q.move.to.x, q.move.to.y, q.move.to.z)
+                        if q.move.restore ~= nil then entity:set_rotation(q.move.restore) end
                         q.move = nil
                     end
                     local step = q.steps[q.step]
@@ -6511,8 +6515,11 @@ UiContainer.BattleUi = {
                         if entity ~= nil and name ~= nil then length = entity:get_animation_length(name) end
                         local last = true
                         for i = q.step + 1, #q.steps do if q.steps[i].type == "anim" then last = false end end
+                        -- The animation of a run is played once and its last frame stays until the combatant arrives.
+                        local next_step = q.steps[q.step + 1]
+                        local runs = next_step ~= nil and (next_step.type == "move" or next_step.type == "return")
                         if entity ~= nil and entity:get_animation_count() > 0 then
-                            if q.stay and last then entity:play_animation_stop(name)
+                            if (q.stay and last) or runs then entity:play_animation_stop(name)
                             else entity:play_animation(name)
                             end
                         end
@@ -6555,7 +6562,11 @@ UiContainer.BattleUi = {
                             end
                         end
                     elseif step.type == "return" then
-                        if q.home ~= nil then self:start_move(q, q.home) end
+                        if q.home ~= nil then
+                            self:start_move(q, q.home)
+                            -- Back in its place, it faces where it did before running.
+                            if q.move ~= nil and not q.stay then q.move.restore = q.rotation end
+                        end
                     elseif step.type == "face_away" then
                         -- Face away from the enemies.
                         if entity ~= nil then self:face_away(q.index, entity) end
@@ -6583,10 +6594,6 @@ UiContainer.BattleUi = {
                       q.move.from.y + (q.move.to.y - q.move.from.y) * t,
                       q.move.from.z + (q.move.to.z - q.move.from.z) * t
                     )
-                    if q.last_name ~= nil and (q.loop_next == nil or now >= q.loop_next) then
-                        entity:play_animation(q.last_name)
-                        q.loop_next = now + math.max(q.last_duration or 0, 0.1)
-                    end
                 end
                 if q.step > #q.steps and now >= q.time and self.animation_queues[key] == q then
                     -- Make sure the combatant ends up where it started.
@@ -6596,6 +6603,7 @@ UiContainer.BattleUi = {
                     end
                     if entity ~= nil and q.home ~= nil and not q.stay then
                         entity:set_position(q.home.x, q.home.y, q.home.z)
+                        if q.rotation ~= nil then entity:set_rotation(q.rotation) end
                     end
                     self.animation_queues[key] = nil
                     if q.on_done ~= nil then q.on_done() end
