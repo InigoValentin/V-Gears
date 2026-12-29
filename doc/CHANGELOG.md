@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Changes since 1.2.0. Most of the work went into the battles (timing, messages, effects and the flashback), the speed and the camera of the world map, the help of the fields and the debug tools.
+Changes since 1.2.0. Most of the work went into the battles (timing, messages, effects, the flashback and the arena), the speed and the camera of the world map, the help of the fields, the new submarine game, the sounds of the minigames and the debug tools.
 
 ### Battle
 - The ATBs of the combatants start between 37.5% and 87.5% of the gauge, as in the original, and the ATBs and the timed statuses stop while the menus stop the time, as the ATB setting of the config menu says: with Recommended while a list is open, with Wait also while a target is chosen.
@@ -16,6 +16,12 @@ Changes since 1.2.0. Most of the work went into the battles (timing, messages, e
 - A party member with Frog is shown with the frog model until the status ends or they are revived, and a combatant with Small is shown at half size.
 - The status immunities of the enemies are read from the clear bits of their status mask (a set bit is a status that can hit them), as the data shows: Zemzelett and the other enemies can be manipulated, the bosses are immune to the harmful statuses, and the enemies with no immunities have none. The battle data has to be installed again.
 - The attacks of a manipulated enemy are no longer kept from the covered enemies by the short range rule, so Manipulate doesn't answer "Can't reach".
+- The battles of the arena of the Gold Saucer chain up to eight in a row. After each win a window asks if the party keeps going, and the next battle is one of the four that the formation lists, chosen at random; saying no ends the arena with a win. They all happen in the arena, and the party is restored at the end.
+- Between the arena battles there is a window with one reel for each battle won. The player stops the one that spins, and the symbol in the middle gives its Battle Points and a handicap or a bonus for the next battles: materia, accessory, weapon or armor broken, the Item command sealed, half speed or accuracy, Mini, Poison or Toad, damage for the hours played, levels down, half HP and MP, zero MP, no handicap, or half of the HP back. The text of the handicap shows in the message bar, the points go to the field script when the arena ends, and the lists of commands, magic and summons and the HP and MP numbers are drawn again when the reels change them.
+- The arena battles keep the music of the field, with no battle music, and the fanfare plays when the last enemy of each battle goes down.
+- The effect and the damage of a spell, and of an attack of an enemy that has no hit mark, start where the effect step of the animation script says, while the end of the cast and the way back go on, and not when the whole script has ended. Summons, thrown things and limits keep their timing.
+- The animation of the run to a target plays once and keeps its last frame until the combatant arrives, and the combatant runs facing where it goes (so diagonally to a target that is not in front) and turns back to its place after returning.
+- The eyes and the mouth of the characters are drawn over their skin on every device, and are no longer hidden by the face on Android.
 
 ### World map
 - Walking, the land vehicles, the flying machines and the Midgar Zolom move at the speeds of the original, which are lower than the ones used before.
@@ -42,6 +48,11 @@ Changes since 1.2.0. Most of the work went into the battles (timing, messages, e
 
 ### Minigames
 - The cloud over each chocobo in the chocobo race shows the number of that chocobo, the one of the board of bets, and goes with it as the order changes.
+- The submarine game of the Gold Saucer and the story is playable: the ship with the controls of the original (gears, turns, depth, the floor and the end of the map stop it), the six stages with their sea floor, mines and enemies, the sonar that locks the nearest enemy in front of the ship and the torpedoes that are fired at it, the enemies that shoot back, the five cameras (R2 goes through them and R1 turns to the map), the panels (depth, speed, compass, sonar, attitude, clock, target and score, the warning lamps and the launchers), the pause and the question to quit, the shake of the screen when the ship is hit, and the end of the mission by winning, by the health or by the time limit. The story and the five levels of the arcade can be started from the begin menu, and the level and the result go through the variables that the fields use. The installer reads its data, models, textures and palettes from the executable.
+- The submarine game plays the sounds and the music of the original: the sonar pulse, the launch and the hits of the torpedoes, the engines that get louder and move to the side of what is near, the alarm that the warning lights make louder, and the music that changes with the time in the story.
+- The motorbike chase plays the sounds of the original: the two engine loops, the bike of Cloud and the others, the whoosh and the hit of the sword, the collisions, the pop of the engine of Cloud, the defeat of an enemy, the Motor Ball and the brakes at the endings.
+- The chocobo race plays the sounds and the music of the original: the music of the bets, of the start and of the finishes, the bump of the player, and the sound of the results.
+- The snowboard plays the sounds and the music of the original: the loop of the surface, the landings, the objects, and the music of the story and of the other course.
 
 ### Debug tools
 - The game speed buttons go through 0, 0.5, 1, 2, 3, 4, 5 and 6, always to the next or the previous value, and the gaps between the buttons of the panel on Android belong to the closest button.

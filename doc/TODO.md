@@ -116,6 +116,12 @@ after the first one use the normal attack animation if their own is missing; the
   - Gil Plus and EXP Plus take their value in sixteenths (x1.5 at the first level). ff7.exe seems to add the
     value of Gil Plus to the sixteen it starts with, up to 32, which would double the gil at any level.
 
+## Battle: timing of the animations
+
+- `BattleAnimations.SPEED` is 0.4, a guess: the animations are converted at 30 frames per second and played at 12, while the `wait` steps of the scripts and the effects run at 15 ticks per second. If the battle runs at 15 ticks, the speed should be 0.5 (animations 20% faster). Not found in ff7.exe. It can be tried live with `script_run_string BattleAnimations.SPEED=0.5` in the console.
+- Summons start their effect after the cast pose, not at the `effect` step of the script as the spells do. Not checked whether the caster should stay in the cast pose during the sequence.
+- The run to a target plays the run animation once and keeps its last frame; not seen on the phone.
+
 ## Battle: sounds and music of the results
 
 The results screens after a victory ("Gained EXP and AP." and "Gained gil and item(s).") have no sounds but the
