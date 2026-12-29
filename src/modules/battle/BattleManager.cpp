@@ -666,18 +666,25 @@ void BattleManager::SetLocation(const int id, const Ogre::String name){
     }
     // The battles that follow another one happen where it did.
     if (continuing_) return;
+    // The arena battles all happen in the arena, wherever the formation says that it would happen.
+    int scene_id = id;
+    Ogre::String scene_name = name;
+    if ((battle_mode_ & 0x40) != 0){
+        scene_id = 37;
+        scene_name = "battle_square";
+    }
     std::string model = "";
     for (XmlBattleScenesFile::BattleScene scene : scene_model_map_){
-        if (scene.id == id){
+        if (scene.id == scene_id){
             model = "scenes/" + scene.model;
             break;
         }
     }
     if (model == ""){
-        LOG_ERROR("No 3D model assigned to battle location " + std::to_string(id));
+        LOG_ERROR("No 3D model assigned to battle location " + std::to_string(scene_id));
         return;
     }
-    EntityManager::getSingleton().SetBackground3D(name, model);
+    EntityManager::getSingleton().SetBackground3D(scene_name, model);
 }
 
 void BattleManager::SetArenaBattle(const bool arena){

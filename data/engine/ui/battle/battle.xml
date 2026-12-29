@@ -182,6 +182,55 @@
         </widget>
         <!-- The reels of the Slots of Cait Sith (ff7.exe, 0x6d833e), over the windows of the battle: three reels of 32x48 symbols, one of them
              shown, darker at the top and at the bottom. The rows are placed and cut by the script. -->
+        <!-- The reels of the arena (ff7.exe, 0x6d9a0f): seven of them side by side in the place of the status
+             window, with symbols of 40x40, one and a bit of them shown. The one in the middle is the one that counts. -->
+        <widget name="ArenaReels" x="0" y="75%" width="100%" height="25%" visible="false">
+            <widget name="Frame" x="0" y="0" width="100%" height="100%" visible="true">
+                <prototype name="Window" />
+            </widget>
+            <widget name="Reel1" x="65" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+            <widget name="Reel2" x="105" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+            <widget name="Reel3" x="145" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+            <widget name="Reel4" x="185" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+            <widget name="Reel5" x="225" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+            <widget name="Reel6" x="265" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+            <widget name="Reel7" x="305" y="8" width="40" height="61" visible="true">
+                <sprite name="Row0" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row1" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row2" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+                <sprite name="Row3" image="arena/symbol_00.png" x="0" y="0" width="40" height="40" visible="false" />
+            </widget>
+        </widget>
         <widget name="Slots" x="50%-52" y="74%" width="96" height="50" visible="false">
             <!-- A window around the reels (not in the original). -->
             <widget name="Frame" x="-8" y="-8" width="100%+16" height="100%+16" visible="true">

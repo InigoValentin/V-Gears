@@ -326,6 +326,20 @@ UiContainer.BattleUi = {
     --- Cursor of the arena question: 1 goes on to the next battle, 2 stops.
     arena_cursor = 1,
 
+    --- Reels of the arena (ff7.exe, 0x6d9a0f): the most there can be (one between each pair of battles), the side
+    -- of a symbol, the frames that the reel spins before it can be stopped, the frames of a second and the
+    -- seconds that the result stays.
+    ARENA_REEL_COUNT = 7,
+    ARENA_CELL = 40,
+    ARENA_REEL_HEIGHT = 61,
+    ARENA_REEL_MIDDLE = 10,
+    ARENA_REEL_WAIT = 10,
+    ARENA_STEPS_PER_SECOND = 30,
+    ARENA_RESULT_TIME = 1.5,
+
+    --- The run of the arena in progress: the set of reels, the symbols that came up and the points. Nil if none.
+    arena_run = nil,
+
     --- What the enemies of the formations that are over have given: {gil, exp, ap, items}. The
     -- battles that follow another one have a single results screen, at the end.
     carried = nil,
@@ -632,6 +646,9 @@ UiContainer.BattleUi = {
             end
         elseif self.window_state == "arena" then
             self:handle_arena_button(button)
+        elseif self.window_state == "arena_reels" then
+            -- There is no way back: the press stops the reel.
+            if button == Config.ACTIONS.CONFIRM and self:press_arena_reels() then audio_manager:play_sound("Cursor") end
         elseif self.window_state == "slots" then
             -- There is no way back: each press stops a reel.
             if button == Config.ACTIONS.CONFIRM and self.reels ~= nil and self:press_reels(self.reels) then
@@ -1560,7 +1577,10 @@ UiContainer.BattleUi = {
             self:update_hides(now)
             local ok, err = pcall(BattleCameraController.update, BattleCameraController, now - self.last_tick_time)
             if not ok then print("Battle camera: " .. tostring(err)) BattleCameraController:reset() end
+            -- The reels of the arena spin after the battle is over.
+            self:update_arena_reels(now - self.last_tick_time)
             self.last_tick_time = now
+            self:update_arena_fanfare(now)
             self:update_next_wave(now)
             do return end
         end
@@ -1629,6 +1649,7 @@ UiContainer.BattleUi = {
         if self.message_until ~= nil and now >= self.message_until then self:show_message("") end
         self:update_help()
         self:update_slots(delta)
+        self:update_arena_reels(delta)
         self:update_tifa_reels(delta)
         self:update_pyramids()
         self:update_action(now)
@@ -3050,10 +3071,13 @@ UiContainer.BattleUi = {
             elseif char.weapon ~= nil and Game.Items[char.weapon.id] ~= nil then
                 str = str + (Game.Items[char.weapon.id].power or 0)
             end
+            -- The weapon and the armor broken by a reel of the arena.
+            local arena = self.party[index].arena or {}
+            if arena.weapon_broken then str = math.floor(str / 2) end
             -- Defense, magic defense and the evasions include the armor (Characters.recalculate_stats).
             local result = {
                 level = char.level or 1, str = str,
-                def = stats.def or stats.vit.total or stats.vit.base or 0,
+                def = math.floor((stats.def or stats.vit.total or stats.vit.base or 0) / (arena.armor_broken and 2 or 1)),
                 mag = stats.mag.total or stats.mag.base or 1,
                 mdef = stats.mdef or stats.spr.total or stats.spr.base or 0,
                 dex = stats.dex.total or stats.dex.base or 0, eva = stats.eva or 0, meva = stats.meva or 0,
@@ -4732,6 +4756,8 @@ UiContainer.BattleUi = {
     --- Checks if a command can't be chosen because the character is a frog. Magic and W-Magic can if the
     -- character has the Toad spell.
     is_frog_blocked = function(self, index, command_id)
+        -- The Item command sealed by a reel of the arena.
+        if command_id == 4 and self.party[index].arena ~= nil and self.party[index].arena.item_sealed then return true end
         if self.FROG_COMMANDS[command_id] == true or not self:has_status(Battle.TargetGroup.PARTY, index, BattleStatus.FROG) then
             return false
         end
@@ -5403,6 +5429,11 @@ UiContainer.BattleUi = {
     -- @return {gil, exp, ap, items = item IDs}.
     collect_spoils = function(self)
         local carried = self.carried or {gil = 0, exp = 0, ap = 0, items = {}}
+        -- The battles of the arena give nothing, but the points of the reels.
+        if Battle.has_mode(Battle.Mode.ARENA) then
+            self.carried = carried
+            return carried
+        end
         for i = 1, #self.enemies do
             if self:is_defeated(i) and not self.enemies[i].gone then
                 carried.gil = carried.gil + self.enemies[i].money
@@ -5589,6 +5620,8 @@ UiContainer.BattleUi = {
     --- Leaves the battle.
     finish_battle = function(self)
         self:revert_forms()
+        self:restore_arena_party()
+        ui_manager:get_widget("BattleUi.Container.ArenaReels"):set_visible(false)
         if self.reels ~= nil then self:close_slots() end
         self.next_wave = nil
         self.carried = nil
@@ -5606,10 +5639,26 @@ UiContainer.BattleUi = {
         return #battle_manager:get_arena_candidates() > 0
     end,
 
+    --- Gives the music of the field back when the fanfare of an arena battle has ended.
+    update_arena_fanfare = function(self, now)
+        if self.arena_fanfare == nil or now < self.arena_fanfare + 1 then return end
+        if audio_manager:is_music_playing() then return end
+        self.arena_fanfare = nil
+        audio_manager:end_battle_music()
+    end,
+
     --- Asks if the party goes on to the next arena battle ("Keep goin'?").
     ask_arena_next = function(self)
+        -- It is asked once for each battle.
+        if self.window_state == "arena" or self.window_state == "arena_reels" then return end
         self.arena_wins = self.arena_wins + 1
         self.arena_cursor = 1
+        -- The fanfare plays when the last enemy goes down, over the music of the field, that goes on after it.
+        if not Battle.has_mode(Battle.Mode.NO_VICTORY_MUSIC) then
+            audio_manager:play_music_once(BattleMusic.victory)
+            self.arena_fanfare = timer:get_game_time_total()
+            self.arena_fanfare_done = true
+        end
         self:collect_spoils()
         self.current_list = "none"
         for _, name in ipairs({"Commands", "Change", "Defend", "Coin", "List", "Target"}) do
@@ -5640,13 +5689,226 @@ UiContainer.BattleUi = {
                 self:win_battle()
                 return
             end
-            -- One of the formations that can follow this one is chosen at random.
-            local candidates = battle_manager:get_arena_candidates()
-            local id = candidates[math.random(1, #candidates)]
-            print("Arena battle " .. tostring(self.arena_wins + 1) .. ": formation " .. tostring(id))
-            battle_manager:set_next_formation_id(id)
-            self:queue_next_wave()
+            if not self:open_arena_reels() then self:go_on_in_arena() end
         end
+    end,
+
+    --- Goes on to the next battle of the arena: one of the formations that can follow this one, at random.
+    go_on_in_arena = function(self)
+        local candidates = battle_manager:get_arena_candidates()
+        local id = candidates[math.random(1, #candidates)]
+        print("Arena battle " .. tostring(self.arena_wins + 1) .. ": formation " .. tostring(id))
+        battle_manager:set_next_formation_id(id)
+        self:queue_next_wave()
+    end,
+
+    --- The data of the reels of the arena (game/battle/arena.lua), or nil if it isn't installed.
+    get_arena_data = function(self)
+        if self.arena_data == nil then
+            local chunk = loadfile("game/battle/arena.lua")
+            if chunk == nil then return nil end
+            chunk()
+            self.arena_data = ArenaData
+        end
+        return self.arena_data
+    end,
+
+    --- Copies a table and the tables in it.
+    copy_table = function(self, value)
+        if type(value) ~= "table" then return value end
+        local result = {}
+        for key, entry in pairs(value) do result[key] = self:copy_table(entry) end
+        return result
+    end,
+
+    --- Keeps the data of the party as it is when the arena starts: the handicaps of the reels are not
+    -- for good (ff7.exe restores the party at the end).
+    save_arena_party = function(self)
+        if self.arena_saved ~= nil then return end
+        self.arena_saved = {}
+        for i = 1, #self.party do
+            local id = self.party[i].character
+            self.arena_saved[id] = self:copy_table(Characters[id])
+        end
+    end,
+
+    --- Gives back the data of the party that the handicaps of the reels changed.
+    restore_arena_party = function(self)
+        if self.arena_saved == nil then return end
+        for id, saved in pairs(self.arena_saved) do
+            local character = Characters[id]
+            for key in pairs(character) do character[key] = nil end
+            for key, value in pairs(saved) do character[key] = value end
+            Characters.recalculate_stats(id)
+        end
+        self.arena_saved = nil
+        self.arena_run = nil
+    end,
+
+    --- Opens the reels that are spun after a battle of the arena (one more reel for each battle won).
+    --
+    -- @return False if the reels are not installed.
+    open_arena_reels = function(self)
+        local data = self:get_arena_data()
+        if data == nil or #data.sets == 0 then return false end
+        self:save_arena_party()
+        -- The same set of reels for all the run, and the symbols that came up.
+        if self.arena_run == nil then
+            self.arena_run = {
+                set = math.random(1, #data.sets), symbols = {}, battle_symbols = {}, points = 0, positions = {}
+            }
+        end
+        local run = self.arena_run
+        local count = math.min(self.arena_wins, self.ARENA_REEL_COUNT)
+        run.count = count
+        run.current = count
+        for reel = 1, count do run.positions[reel] = run.positions[reel] or 0 end
+        run.positions[count] = 0
+        run.time = 0
+        run.wait = self.ARENA_REEL_WAIT
+        run.stopping = false
+        run.result_time = nil
+        self.arena_reels = run
+        self.reel_images = self.reel_images or {}
+        -- The reels of the battles that have been won are there, side by side, each in its place.
+        for reel = 1, self.ARENA_REEL_COUNT do
+            ui_manager:get_widget("BattleUi.Container.ArenaReels.Reel" .. reel):set_visible(reel <= count)
+        end
+        ui_manager:get_widget("BattleUi.Container.ArenaReels"):set_visible(true)
+        self.window_state = "arena_reels"
+        self:draw_arena_reels()
+        return true
+    end,
+
+    --- The cell that a reel shows in a row (0 is the first row that is drawn, 2 is the one that counts), at
+    -- a position. The strips have three symbols: ff7.exe, 0x6d9b6e.
+    get_arena_cell = function(self, reel, row, position)
+        local data = self:get_arena_data()
+        local step = math.floor(position / 8)
+        local index = math.abs(math.fmod(row - 1 - step, 3))
+        return data.sets[self.arena_run.set][index + 1][reel]
+    end,
+
+    --- Draws the reels of the arena: four symbols for each reel, moved down for each position.
+    draw_arena_reels = function(self)
+        local run = self.arena_reels
+        local cell = self.ARENA_CELL
+        for reel = 1, run.count do
+            local position = run.positions[reel] or 0
+            local offset = (position % 8) * cell / 8
+            for row = 0, 3 do
+                local symbol = self:get_arena_cell(reel, row, position)[1]
+                self:place_reel_cell(
+                  string.format("BattleUi.Container.ArenaReels.Reel%d.Row%d", reel, row),
+                  (row - 2) * cell + self.ARENA_REEL_MIDDLE + offset, cell, self.ARENA_REEL_HEIGHT,
+                  string.format("arena/symbol_%02d.png", symbol)
+                )
+            end
+        end
+    end,
+
+    --- Stops the reel that is spinning, when the first moments are over.
+    press_arena_reels = function(self)
+        local run = self.arena_reels
+        if run == nil or run.stopping or run.wait > 0 then return false end
+        run.stopping = true
+        return true
+    end,
+
+    --- Spins the reel, applies what it shows when it stops, and goes on to the next battle after it.
+    update_arena_reels = function(self, delta)
+        local run = self.arena_reels
+        if run == nil then return end
+        if self.window_state ~= "arena_reels" then
+            self.arena_reels = nil
+            return
+        end
+        if run.result_time ~= nil then
+            run.result_time = run.result_time + delta
+            if run.result_time >= self.ARENA_RESULT_TIME then self:close_arena_reels() end
+            return
+        end
+        run.time = run.time + math.min(delta, 0.2) * self.ARENA_STEPS_PER_SECOND
+        while run.time >= 1 and run.result_time == nil do
+            run.time = run.time - 1
+            if run.wait > 0 then run.wait = run.wait - 1 end
+            local position = run.positions[run.current]
+            -- It spins until it is told to stop, and then until it is in place.
+            if not run.stopping or position % 8 ~= 0 then
+                run.positions[run.current] = position + 1
+            else
+                self:finish_arena_reel()
+            end
+        end
+        self:draw_arena_reels()
+    end,
+
+    --- Applies the symbol that the reel stopped on: the points, and the handicap or bonus.
+    finish_arena_reel = function(self)
+        local run = self.arena_reels
+        local data = self:get_arena_data()
+        local cell = self:get_arena_cell(run.current, 2, run.positions[run.current])
+        local symbol, points = cell[1], cell[2]
+        run.symbols[run.current] = symbol
+        run.points = math.min(run.points + points, 65535)
+        self:apply_arena_symbol(symbol)
+        self:show_message(data.handicaps[symbol + 1] or "", false, true)
+        audio_manager:play_sound("Cursor")
+        run.result_time = 0
+    end,
+
+    --- Closes the reels and goes on to the next battle.
+    close_arena_reels = function(self)
+        ui_manager:get_widget("BattleUi.Container.ArenaReels"):set_visible(false)
+        self:show_message("")
+        self.arena_reels = nil
+        self.window_state = "wait"
+        self:go_on_in_arena()
+    end,
+
+    --- Does what a symbol of the reels does to the party (ff7.exe, 0x6da50e). The ones that change the data of
+    -- the characters are done once, when the reel stops; the others (Item sealed, weapon and armor broken, half
+    -- accuracy, the statuses and the bonus) are done to the combatants in every battle, see apply_arena_battle.
+    apply_arena_symbol = function(self, symbol)
+        for i = 1, #self.party do
+            local id = self.party[i].character
+            local character = Characters[id]
+            local stats = character.stats
+            if symbol >= 0 and symbol <= 5 then
+                -- The materia of the kind (or all of it) is broken in the weapon and in the armor.
+                local kinds = {Materia.TYPE.MAGIC, Materia.TYPE.SUMMON, Materia.TYPE.SUPPORT, Materia.TYPE.INDEPENDENT, Materia.TYPE.COMMAND}
+                for _, part in ipairs({"weapon", "armor"}) do
+                    local equipment = character[part]
+                    if equipment ~= nil and equipment.materia ~= nil then
+                        for slot, materia in pairs(equipment.materia) do
+                            local definition = Game.Materia[materia.id]
+                            if symbol == 5 or (definition ~= nil and definition.type == kinds[symbol + 1]) then
+                                equipment.materia[slot] = nil
+                            end
+                        end
+                    end
+                end
+            elseif symbol == 6 then character.accessory = nil
+            elseif symbol == 10 then stats.dex.base = math.floor(stats.dex.base / 2)
+            elseif symbol == 15 then
+                -- The hours played, 30 damage for each.
+                local hours = math.min(math.floor(timer:get_play_time() / 3600), 99)
+                stats.hp.current = math.max(1, stats.hp.current - hours * 30)
+            elseif symbol == 16 or symbol == 17 then
+                character.level = math.max(1, (character.level or 1) - (symbol == 16 and 5 or 10))
+            elseif symbol == 18 or symbol == 20 then stats.hp.base = math.floor(stats.hp.base / 2)
+            end
+            if symbol == 19 or symbol == 20 then stats.mp.base = math.floor(stats.mp.base / 2)
+            elseif symbol == 21 then stats.mp.current = 0
+            end
+            if symbol >= 0 and symbol <= 5 then self:load_party_materia(i) end
+            Characters.recalculate_stats(id)
+            stats.hp.current = math.min(stats.hp.current, self:get_stat_max(stats.hp))
+            stats.mp.current = math.min(stats.mp.current, self:get_stat_max(stats.mp))
+            -- What is done in the battles.
+            self.party[i].arena = self.party[i].arena or {}
+        end
+        table.insert(self.arena_run.battle_symbols, symbol)
     end,
 
     --- Stops the battle once the enemies of a formation are down, until the ones of the next one come.
@@ -5693,6 +5955,38 @@ UiContainer.BattleUi = {
         battle_manager:set_camera(0)
         self.start_checked = false
         self.ending = false
+        self:apply_arena_battle()
+    end,
+
+    --- Applies to the party what the reels of the arena do in the battles (ff7.exe, 0x6da62f and 0x5d0410):
+    -- the Item command sealed, the weapon, the armor and the accuracy, for the symbols of all the reels; and the
+    -- statuses and the HP that come back, for the one of the last reel.
+    apply_arena_battle = function(self)
+        local run = self.arena_run
+        if run == nil then return end
+        for i = 1, #self.party do
+            local arena = {}
+            for _, symbol in ipairs(run.battle_symbols) do
+                if symbol == 7 then arena.item_sealed = true
+                elseif symbol == 8 then arena.armor_broken = true
+                elseif symbol == 9 then arena.weapon_broken = true
+                elseif symbol == 11 then arena.accuracy_broken = true
+                end
+            end
+            self.party[i].arena = arena
+            local last = run.battle_symbols[#run.battle_symbols]
+            local status = ({[12] = BattleStatus.SMALL, [13] = BattleStatus.POISON, [14] = BattleStatus.FROG})[last]
+            if status ~= nil then self:set_status(Battle.TargetGroup.PARTY, i, status) end
+            if last == 23 then
+                -- Half the maximum HP comes back.
+                local stats = Characters[self.party[i].character].stats
+                local maximum = self:get_stat_max(stats.hp)
+                stats.hp.current = math.min(maximum, stats.hp.current + math.floor(maximum / 2))
+            end
+            -- The numbers and the lines of the HP and the MP show what the reels have changed.
+            self:update_near_death(Battle.TargetGroup.PARTY, i)
+            self:update_party_bars(i)
+        end
     end,
 
     --- Ends the battle that the party has won, with its results.
@@ -5701,11 +5995,14 @@ UiContainer.BattleUi = {
         Battle.won = true
         Battle.result = 0
         self:revert_forms()
-        if not Battle.has_mode(Battle.Mode.NO_VICTORY_MUSIC) then
+        if not Battle.has_mode(Battle.Mode.NO_VICTORY_MUSIC) and self.arena_fanfare_done ~= true then
             audio_manager:play_music_once(BattleMusic.victory)
         end
         local results = self:apply_rewards()
         local spoils = battle_manager:show_spoils() and not Battle.has_mode(Battle.Mode.NO_RESULTS)
+          and not Battle.has_mode(Battle.Mode.ARENA)
+        -- The points of the arena go to the variable that the field script reads.
+        if self.arena_run ~= nil then Banks[2][112] = self.arena_run.points end
         if spoils then
             self.results = results
             self.window_state = "victory"
@@ -9036,6 +9333,159 @@ UiContainer.BattleUi = {
         return copy
     end,
 
+    --- Reads what the materia of the weapon and the armor of a party member give: the elements and statuses,
+    -- the commands, the magic, the summons, the independent materia and the counters. It is done at the start
+    -- of the battle, and again in the arena when a reel breaks the materia.
+    load_party_materia = function(self, i)
+        -- Elements and statuses from the equipment and the linked materia.
+        self.party[i].effects = Characters.get_effects(Party[i])
+        self.party[i].attack_links = nil
+        self.party[i].command = {}
+        -- Set default "Attack" command.
+        self.party[i].command[1] = 1
+        self.party[i].magic = {}
+        self.party[i].summon = {}
+        -- What the independent materia do: Long Range, Mega All, Counter Attack, Cover, Pre-Emptive,
+        -- EXP Plus and Gil Plus.
+        self.party[i].independent = Characters.get_independent(Party[i])
+        -- Counter materia paired with a command or a magic materia.
+        self.party[i].counters = self:get_counters(Characters[Party[i]])
+        -- Counter Attack counters the physical attacks with a normal attack.
+        if self.party[i].independent.counter_attack > 0 then
+            table.insert(self.party[i].counters, {chance = self.party[i].independent.counter_attack / 100, command = 1, physical = true})
+        end
+        -- Read materia
+        local w_magic = false
+        local w_item = false
+        local w_summon = false
+        for e = 1, 2 do -- Loop for weapon, armor
+            local equip = nil
+            if e == 1 then equip = Characters[Party[i]].weapon
+            else equip = Characters[Party[i]].armor
+            end
+
+            for m = 1, 8 do -- lop for materia in weapon/armor
+                if equip.materia[m - 1] ~= nil then
+                    local materia = Game.Materia[equip.materia[m - 1].id]
+                    local ap = equip.materia[m - 1].ap
+                    local level = 0
+                    for l = 1, #materia.levels_ap do if materia.levels_ap[l] <= ap then level = l end end
+                    local links = Characters.get_materia_links(equip, m)
+                    if materia.type == 5 then -- Summon
+                        for _, given in ipairs(Characters.get_materia_summons(materia, level)) do
+                            local summon = {
+                                id = given.id,
+                                times = given.times,
+                                all = links.all,
+                                all_group = e .. ":" .. m,
+                                quadra = links.quadra,
+                                mp_turbo = links.mp_turbo,
+                                mp_absorb = links.mp_absorb,
+                                hp_absorb = links.hp_absorb,
+                                sneak_attack = 0,
+                                final_attack = 0,
+                                added_cut = links.added_cut,
+                                steal_as_well = links.steal_as_well
+                            }
+                            self:add_spell(self.party[i].summon, summon)
+                        end
+                    elseif materia.type == 1 then -- Magic
+                        for _, spell in ipairs(Characters.get_materia_spells(materia, level)) do
+                            local magic = {
+                                id = spell,
+                                all = links.all,
+                                all_group = e .. ":" .. m,
+                                quadra = links.quadra,
+                                mp_turbo = links.mp_turbo,
+                                mp_absorb = links.mp_absorb,
+                                hp_absorb = links.hp_absorb,
+                                sneak_attack = 0,
+                                final_attack = 0,
+                                added_cut = links.added_cut,
+                                steal_as_well = links.steal_as_well
+                            }
+                            self:add_spell(self.party[i].magic, magic)
+                        end
+                    elseif materia.type == 3 then -- Command
+                        -- Pick only the highest level command available
+                        local command_id = nil
+                        for lv, cmd in ipairs(materia.command) do if level >= lv then command_id = cmd end end
+                        if command_id ~= nil then
+                            -- The links of the materia that gives the Attack command (Steal as well).
+                            if command_id ~= 20 and (command_id == 1 or command_id == 24 or command_id == 25 or command_id == 26 or command_id == 27) then
+                                self.party[i].attack_links = links
+                            end
+                            if command_id == 1 or command_id == 20 or command_id == 24 or command_id == 25 or command_id == 26 or command_id == 27 then
+                                -- Attack substitutes, index 1
+                                -- TODO: Handle priorities
+                                -- 1: Attack, 20: Limit, 24: Slash-all,
+                                -- 25: 2x-Cut, 26: Flash, 27: 4x-Cut
+                                self.party[i].command[1] = command_id
+                            else
+                                -- A command appears once, however many materia give it.
+                                local present = false
+                                for _, existing in ipairs(self.party[i].command) do
+                                    if existing == command_id then present = true end
+                                end
+                                if not present then self.party[i].command[#self.party[i].command + 1] = command_id end
+                            end
+                            if command_id == 21 then w_magic = true end
+                            if command_id == 22 then w_summon = true end
+                            if command_id == 23 then w_item = true end
+                        end
+                    end
+                    -- TODO: Independent materia
+                    -- TODO: Linked materia
+                end
+            end
+        end
+
+        -- Enable Item command if W-Item is disabled
+        if w_item == false then self.party[i].command[#self.party[i].command + 1] = 4 end
+
+        -- Enable Magic command if any magic is available and W-Magic is disabled.
+        if #self.party[i].magic > 0 and w_magic == false then self.party[i].command[#self.party[i].command + 1] = 2 end
+        -- Enable Summon command if any magic is available and W-Summon is disabled.
+        if #self.party[i].summon > 0 and w_summon == false then self.party[i].command[#self.party[i].command + 1] = 3 end
+        -- TODO: Sort commands/magic/summons
+        table.sort(
+          self.party[i].command,
+          function(l, r)
+              -- Attack substitutes always go first. The order has to be strict (an element is
+              -- never before itself, and two substitutes don't go before each other), or the
+              -- sort fails with "invalid order function".
+              local function substitute(id) return id == 1 or id == 20 or (id >= 24 and id <= 27) end
+              if substitute(l) ~= substitute(r) then return substitute(l) end
+              return l < r
+          end
+        )
+
+        -- The spells go in the groups and order of the magic menu.
+        local ids, spells = {}, {}
+        for _, spell in ipairs(self.party[i].magic) do
+            ids[#ids + 1] = spell.id
+            spells[spell.id] = spell
+        end
+        local sorted = {}
+        for _, group in ipairs(Characters.group_magic(ids)) do
+            for _, id in ipairs(group) do
+                spells[id].group = Characters.magic_family(id)
+                sorted[#sorted + 1] = spells[id]
+            end
+        end
+        self.party[i].magic = sorted
+        if #self.party[i].summon > 1 then table.sort(self.party[i].summon, function(l, r) return l.id < r.id end) end
+        -- The first command is the Attack one (or its replacement), and the Limit one takes its place when
+        -- the limit bar is full.
+        self.party[i].attack_command = self.party[i].command[1]
+        -- The Item command, or W-Item, that a frog turns back into Item.
+        for slot, command_id in ipairs(self.party[i].command) do
+            if command_id == 4 or command_id == 23 then
+                self.party[i].item_slot, self.party[i].item_command = slot, command_id
+            end
+        end
+    end,
+
     -- Reads materia, calculates stats, computes attacks...
     -- TODO: Move most of this code to Characters.recalculate_stats()
     load_party_members = function(self)
@@ -9057,21 +9507,11 @@ UiContainer.BattleUi = {
                         self.party[i].status[id] = {next_tick = timer:get_game_time_total() + BattleStatus.TICK}
                     end
                 end
-                -- Elements and statuses from the equipment and the linked materia.
-                self.party[i].effects = Characters.get_effects(Party[i])
                 self.party[i].acting = false
                 self.party[i].summon_used = {}
                 self.party[i].all_used = {}
                 self.party[i].quadra_used = {}
                 self.party[i].atb = math.random(0, 255)
-                self.party[i].command = {}
-                -- Set default "Attack" command.
-                self.party[i].command[1] = 1
-                self.party[i].magic = {}
-                self.party[i].summon = {}
-                -- What the independent materia do: Long Range, Mega All, Counter Attack, Cover, Pre-Emptive,
-                -- EXP Plus and Gil Plus.
-                self.party[i].independent = Characters.get_independent(Party[i])
                 self.party[i].defending = false
                 self.party[i].targetable = true
                 self.party[i].form = nil
@@ -9094,142 +9534,8 @@ UiContainer.BattleUi = {
                 local width_percent = math.min(18, 18 * Characters[self.party[i].character].limit.bar / 255)
                 local width_fixed = math.max(-6, -6 * width_percent / 18)
                 ui_manager:get_widget("BattleUi.Container.Bottom.Character" .. tostring(i) .. ".Right.LimitFill"):set_width(width_percent, width_fixed)
-                -- Counter materia paired with a command or a magic materia.
-                self.party[i].counters = self:get_counters(Characters[Party[i]])
-                -- Counter Attack counters the physical attacks with a normal attack.
-                if self.party[i].independent.counter_attack > 0 then
-                    table.insert(self.party[i].counters, {chance = self.party[i].independent.counter_attack / 100, command = 1, physical = true})
-                end
-                -- Read materia
-                local w_magic = false
-                local w_item = false
-                local w_summon = false
-                for e = 1, 2 do -- Loop for weapon, armor
-                    local equip = nil
-                    if e == 1 then equip = Characters[Party[i]].weapon
-                    else equip = Characters[Party[i]].armor
-                    end
-
-                    for m = 1, 8 do -- lop for materia in weapon/armor
-                        if equip.materia[m - 1] ~= nil then
-                            local materia = Game.Materia[equip.materia[m - 1].id]
-                            local ap = equip.materia[m - 1].ap
-                            local level = 0
-                            for l = 1, #materia.levels_ap do if materia.levels_ap[l] <= ap then level = l end end
-                            local links = Characters.get_materia_links(equip, m)
-                            if materia.type == 5 then -- Summon
-                                for _, given in ipairs(Characters.get_materia_summons(materia, level)) do
-                                    local summon = {
-                                        id = given.id,
-                                        times = given.times,
-                                        all = links.all,
-                                        all_group = e .. ":" .. m,
-                                        quadra = links.quadra,
-                                        mp_turbo = links.mp_turbo,
-                                        mp_absorb = links.mp_absorb,
-                                        hp_absorb = links.hp_absorb,
-                                        sneak_attack = 0,
-                                        final_attack = 0,
-                                        added_cut = links.added_cut,
-                                        steal_as_well = links.steal_as_well
-                                    }
-                                    self:add_spell(self.party[i].summon, summon)
-                                end
-                            elseif materia.type == 1 then -- Magic
-                                for _, spell in ipairs(Characters.get_materia_spells(materia, level)) do
-                                    local magic = {
-                                        id = spell,
-                                        all = links.all,
-                                        all_group = e .. ":" .. m,
-                                        quadra = links.quadra,
-                                        mp_turbo = links.mp_turbo,
-                                        mp_absorb = links.mp_absorb,
-                                        hp_absorb = links.hp_absorb,
-                                        sneak_attack = 0,
-                                        final_attack = 0,
-                                        added_cut = links.added_cut,
-                                        steal_as_well = links.steal_as_well
-                                    }
-                                    self:add_spell(self.party[i].magic, magic)
-                                end
-                            elseif materia.type == 3 then -- Command
-                                -- Pick only the highest level command available
-                                local command_id = nil
-                                for lv, cmd in ipairs(materia.command) do if level >= lv then command_id = cmd end end
-                                if command_id ~= nil then
-                                    -- The links of the materia that gives the Attack command (Steal as well).
-                                    if command_id ~= 20 and (command_id == 1 or command_id == 24 or command_id == 25 or command_id == 26 or command_id == 27) then
-                                        self.party[i].attack_links = links
-                                    end
-                                    if command_id == 1 or command_id == 20 or command_id == 24 or command_id == 25 or command_id == 26 or command_id == 27 then
-                                        -- Attack substitutes, index 1
-                                        -- TODO: Handle priorities
-                                        -- 1: Attack, 20: Limit, 24: Slash-all,
-                                        -- 25: 2x-Cut, 26: Flash, 27: 4x-Cut
-                                        self.party[i].command[1] = command_id
-                                    else
-                                        -- A command appears once, however many materia give it.
-                                        local present = false
-                                        for _, existing in ipairs(self.party[i].command) do
-                                            if existing == command_id then present = true end
-                                        end
-                                        if not present then self.party[i].command[#self.party[i].command + 1] = command_id end
-                                    end
-                                    if command_id == 21 then w_magic = true end
-                                    if command_id == 22 then w_summon = true end
-                                    if command_id == 23 then w_item = true end
-                                end
-                            end
-                            -- TODO: Independent materia
-                            -- TODO: Linked materia
-                        end
-                    end
-                end
-
-                -- Enable Item command if W-Item is disabled
-                if w_item == false then self.party[i].command[#self.party[i].command + 1] = 4 end
-
-                -- Enable Magic command if any magic is available and W-Magic is disabled.
-                if #self.party[i].magic > 0 and w_magic == false then self.party[i].command[#self.party[i].command + 1] = 2 end
-                -- Enable Summon command if any magic is available and W-Summon is disabled.
-                if #self.party[i].summon > 0 and w_summon == false then self.party[i].command[#self.party[i].command + 1] = 3 end
-                -- TODO: Sort commands/magic/summons
-                table.sort(
-                  self.party[i].command,
-                  function(l, r)
-                      -- Attack substitutes always go first. The order has to be strict (an element is
-                      -- never before itself, and two substitutes don't go before each other), or the
-                      -- sort fails with "invalid order function".
-                      local function substitute(id) return id == 1 or id == 20 or (id >= 24 and id <= 27) end
-                      if substitute(l) ~= substitute(r) then return substitute(l) end
-                      return l < r
-                  end
-                )
-
-                -- The spells go in the groups and order of the magic menu.
-                local ids, spells = {}, {}
-                for _, spell in ipairs(self.party[i].magic) do
-                    ids[#ids + 1] = spell.id
-                    spells[spell.id] = spell
-                end
-                local sorted = {}
-                for _, group in ipairs(Characters.group_magic(ids)) do
-                    for _, id in ipairs(group) do
-                        spells[id].group = Characters.magic_family(id)
-                        sorted[#sorted + 1] = spells[id]
-                    end
-                end
-                self.party[i].magic = sorted
-                if #self.party[i].summon > 1 then table.sort(self.party[i].summon, function(l, r) return l.id < r.id end) end
-                -- The first command is the Attack one (or its replacement), and the Limit one takes its place when
-                -- the limit bar is full.
-                self.party[i].attack_command = self.party[i].command[1]
-                -- The Item command, or W-Item, that a frog turns back into Item.
-                for slot, command_id in ipairs(self.party[i].command) do
-                    if command_id == 4 or command_id == 23 then
-                        self.party[i].item_slot, self.party[i].item_command = slot, command_id
-                    end
-                end
+                -- What the materia give: the commands, the magic, the summons and the rest.
+                self:load_party_materia(i)
             end
         end
     end,
@@ -9258,6 +9564,9 @@ UiContainer.BattleUi = {
         self.next_wave = nil
         self.carried = nil
         self.arena_wins = 0
+        self.arena_fanfare, self.arena_fanfare_done = nil, nil
+        self.arena_run = nil
+        self.arena_reels = nil
         self.current_action = nil
         self.animation_queues = {}
         self.pending_hides = {}
@@ -9305,8 +9614,9 @@ UiContainer.BattleUi = {
             end
         end
         BattleMusic.next = nil
-        if music_locked then
-            -- The field locked its music (MULCK): the battle goes on with it, and nothing restarts when it ends.
+        if music_locked or (Battle.has_mode(Battle.Mode.ARENA) and battle_manager:is_arena()) then
+            -- The field locked its music (MULCK), or the battle is in the arena: the battle goes on with the music of
+            -- the field, and nothing restarts when it ends.
             audio_manager:set_resume_music("")
         else
             audio_manager:play_music(track or BattleMusic.battle)

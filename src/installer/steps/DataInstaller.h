@@ -584,6 +584,11 @@ class DataInstaller{
         void ConvertSubmarine();
 
         /**
+         * Converts the reels of the arena of the battle square: the symbols and the table of the reels.
+         */
+        void ConvertArena();
+
+        /**
          * Converts the tracks of the chocobo race.
          */
         void ConvertChocoboRace();
