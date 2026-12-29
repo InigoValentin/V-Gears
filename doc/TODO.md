@@ -380,6 +380,8 @@ known.
 the closed eyes that the installer takes from `flevel.lgp` (the field models have to be installed again). Not tried
 in the game. The frames are taken as 30 in a second. The last operand of `EYETX` is not used.
 
+The eyes and the mouth of a model are pieces of the head with a texture, drawn on the same surface as the skin. Which of the two is drawn last depends on the renderer (the order it gives to the materials), so on some devices (seen on Android, in the fields and in the battles) the skin covers them and the eyes are not seen. The fix is a small bias in the depth of those pieces (`FACE_DEPTH_BIAS` in `EntityModel.cpp`), which brings them forward whatever the order is. `FindEyes` does it for the pieces named `head/<number>` of the field models, and, since 2026-12-29, for the pieces of the battle models that have a texture and a part 0 without one on the same bone. If the eyes are still hidden in some model, check that its face pieces get the bias: the names of its pieces, and that they have a texture. The battle characters don't blink.
+
 ## Field: colour fades of the models
 
 `LIGHT` and `KAWIW` are converted: `LIGHT` fades the colour added to a model, as ff7.exe runs it (0x64eef0). Not tried
@@ -776,7 +778,12 @@ The installer reads the status mask of each enemy (the 32 bits at offset 0xB0 of
 
 ## Field: Gold Saucer arena battles
 
-The battles of the arena of the Gold Saucer have to be fixed (they were not checked in the game and are known not to work).
+The battles of the arena of the Gold Saucer chain up to eight in a row: after each win a "Keep goin'?" window asks if the party goes on ("Of course!" starts a random one of the four formations that the formation lists as `next_candidate`, "No way!" ends the arena with a win). The first battle is chosen by the field script (clsin2_1), with a single party member. Not done yet:
+
+- The reels between the battles work (data version 114): after "Of course!" a window shows one reel for each battle won, the player stops the one that spins with confirm, and the symbol in the middle gives its Battle Points and its handicap or bonus (the table is in `data/battle/co.bin`: 128 sets of 3 rows of 7 reels, one set at random for each run, read by the installer into `game/battle/arena.lua` with the pictures of the symbols). Done: materia of a kind or all of it broken, accessory broken, Item command sealed, armor and weapon broken (half defense and attack), half speed, Mini, Poison, Toad, time x30 damage (30 for each hour played), 5 and 10 levels down, half HP, half MP, half HP and MP, zero MP, no handicap and the bonus that restores half the HP. The party is restored when the arena ends, the battles give no EXP, AP nor gil, and the points go to `Banks[2][112]` for the field script. Not done: symbol 11 (half accuracy) never comes up in the data so it does nothing; the original draws the reels bigger and the window in another place; a defeat gives no points (assumed, not read from the exe); the sounds of the window.
+- Music: the arena battles keep the music of the field (no battle music), and the fanfare plays when the last enemy of each battle goes down, after which the music of the field goes on (the mode opcode has no bit for this, so it is decided by the arena bit). Not checked by ear.
+- Battle Points: the "Current Battle Points" window and the prize at the end (the points of the reels are given).
+- The rest of the exe's rules in 0x431800 (state machine of the end of the battle).
 
 ## Fonts: possible improvements
 

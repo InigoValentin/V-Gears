@@ -596,6 +596,29 @@ void EntityModel::FindEyes(){
         const size_t number = part.first.find_last_of('/');
         head[Ogre::StringConverter::parseInt(part.first.substr(number + 1))] = part.second;
     }
+    // The models of the battles have no parts of the head with that name: the parts are called
+    // <bone>/<piece>/<number>, and the face is the pieces that have a texture over a part 0 with none. They
+    // are on the same surface as the skin and need the same bias, or the eyes are hidden by it.
+    if (head.empty()){
+        const auto& parts = model_->getMesh()->getSubMeshNameMap();
+        for (const auto& face : parts){
+            const size_t number = face.first.find_last_of('/');
+            if (number == Ogre::String::npos || Ogre::StringConverter::parseInt(face.first.substr(number + 1), 0) < 1)
+                continue;
+            if (parts.find(face.first.substr(0, number) + "/0") == parts.end()) continue;
+            const Ogre::MaterialPtr material = model_->getSubEntity(face.second)->getMaterial();
+            if (
+              material->getNumTechniques() == 0 || material->getTechnique(0)->getNumPasses() == 0
+              || material->getTechnique(0)->getPass(0)->getNumTextureUnitStates() == 0
+            ) continue;
+            for (unsigned short t = 0; t < material->getNumTechniques(); ++ t){
+                Ogre::Technique* technique = material->getTechnique(t);
+                for (unsigned short p = 0; p < technique->getNumPasses(); ++ p)
+                    technique->getPass(p)->setDepthBias(FACE_DEPTH_BIAS, FACE_DEPTH_BIAS);
+            }
+        }
+        return;
+    }
     // As ff7.exe does (0x649620), the left eye is the first part of the head with a texture,
     // and the right one is the next part.
     auto part = head.begin();

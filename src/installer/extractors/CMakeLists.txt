@@ -1,5 +1,6 @@
 # Sources of this folder (see vgears_sources in src/CMakeLists.txt).
 vgears_sources(
+    ArenaInstaller.cpp
     BattleDataInstaller.cpp
     BattleEffectInstaller.cpp
     BattleMeshExporter.cpp

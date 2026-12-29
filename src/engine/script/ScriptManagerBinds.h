@@ -299,6 +299,7 @@ void ScriptManager::InitBinds(){
       "get_battle_track_id", &AudioManager::ScriptGetBattleTrack,
       "set_battle_track_id", &AudioManager::ScriptSetBattleTrack,
       "play_music_once", &AudioManager::ScriptPlayMusicOnce,
+      "end_battle_music", &AudioManager::EndBattleMusic,
       "change_music", &AudioManager::ScriptChangeMusic,
       "stop_music", &AudioManager::MusicStop,
       "is_music_playing", &AudioManager::ScriptIsMusicPlaying,
