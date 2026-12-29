@@ -6336,6 +6336,8 @@ UiContainer.BattleUi = {
         -- Only for this script, even if there is nothing to play.
         local on_effect = self.next_effect_start
         self.next_effect_start = nil
+        local on_trigger = self.next_trigger
+        self.next_trigger = nil
         local show_name = self.next_name
         self.next_name = nil
         if script == nil then return false end
@@ -6365,7 +6367,7 @@ UiContainer.BattleUi = {
         self.animation_queues[key] = {
             side = side, index = index, steps = steps, step = 1, time = timer:get_game_time_total(),
             stay = stay, on_hit = on_hit, on_done = on_done, target = target, home = home, tag = tag,
-            on_effect = on_effect, show_name = show_name,
+            on_effect = on_effect, on_trigger = on_trigger, show_name = show_name,
         }
         return true
     end,
@@ -6527,7 +6529,9 @@ UiContainer.BattleUi = {
                     elseif step.type == "name" then
                         if q.show_name ~= nil then self:show_message(q.show_name) end
                     elseif step.type == "effect" then
-                        if q.on_effect ~= nil then q.on_effect() end
+                        if q.on_effect ~= nil then q.on_effect()
+                        elseif q.on_trigger ~= nil then q.on_trigger()
+                        end
                     elseif step.type == "camera" or step.type == "view" then
                         -- Nothing replaces the camera of the victory.
                         if self.ending ~= true then
@@ -7301,6 +7305,21 @@ UiContainer.BattleUi = {
         end
         -- The effects of the limits start where their scripts say, with the animations.
         if late ~= nil and action.limit ~= nil then self.next_effect_start = start_late end
+        -- The scripts of the spells and of the attacks of the enemies mark with the effect step when the effect starts
+        -- and the damage lands, while the animations go on (the end of the cast, the way back). Summons and thrown
+        -- things have their own timing, and the limits start their effects as said above.
+        if action.limit == nil and not summon and not throw and type(script) == "number" then
+            local steps = BattleAnimations.get_scripts(self:get_model_name(actor_side, action.actor))[script]
+            local has_effect, has_hit = false, false
+            for _, step in ipairs(steps or {}) do
+                if step.type == "effect" then has_effect = true elseif step.type == "hit" then has_hit = true end
+            end
+            if has_effect and not has_hit then
+                self.next_trigger = function()
+                    if late then reach_late() else self:apply_action_hit() end
+                end
+            end
+        end
         if name_in_script then self.next_name = attack.name end
         local played = self:play_script(
           actor_side, action.actor, script, action.no_atb == true and action.limit ~= nil and action.limit.chain == true,
