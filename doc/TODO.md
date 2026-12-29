@@ -776,7 +776,11 @@ The installer reads the status mask of each enemy (the 32 bits at offset 0xB0 of
 
 ## Field: Gold Saucer arena battles
 
-The battles of the arena of the Gold Saucer have to be fixed (they were not checked in the game and are known not to work).
+The battles of the arena of the Gold Saucer chain up to eight in a row: after each win a "Keep goin'?" window asks if the party goes on ("Of course!" starts a random one of the four formations that the formation lists as `next_candidate`, "No way!" ends the arena with a win). The first battle is chosen by the field script (clsin2_1), with a single party member. Not done yet:
+
+- The reels between the battles. The data is `data/battle/co.bin` of the disc: after the 2 gzip chunks (a TIM image of the arena graphics and the reel table), the table is 128 sets x 3 rows x 7 reels, one reel for each pair of battles. Each value is `(symbol << 24) | number`, with 23 symbols that are the handicaps of the exe ("Magic materia is broken" ... "Yesss! No handicapp!"). How a set is chosen, what the stopped symbols and numbers do exactly, and the handicap effects are not decoded (see the notes in the memory file).
+- Battle Points: the points earned by each win, the "Current Battle Points" and "Earned Battle Points" windows, and the prize at the end.
+- The rest of the exe's rules in 0x431800 (state machine of the end of the battle).
 
 ## Fonts: possible improvements
 

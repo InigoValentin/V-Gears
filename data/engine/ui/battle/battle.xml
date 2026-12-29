@@ -75,6 +75,17 @@
                 <text_area name="Text" x="10" y="4" width="100%-5" height="100%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
                 <sprite name="Cursor" image="icons/cursor.png" x="-15" y="5" width="24" height="16" visible="true" />
             </widget>
+            <!-- Arena: asks if the party goes on to the next battle. -->
+            <widget name="Arena" x="32%" y="5%" width="150" height="62%" visible="false">
+                <prototype name="Window" />
+                <text_area name="Title" x="10" y="0%+5" width="100%-5" height="30%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
+                <text_area name="Yes" x="30" y="30%+5" width="100%-5" height="30%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
+                <text_area name="No" x="30" y="60%+5" width="100%-5" height="30%" font="FFVIIFont" text_name="BattleUiHp" visible="true" />
+                <sprite name="Cursor" image="icons/cursor.png" x="8" y="30%+7" width="24" height="16" visible="true">
+                    <animation name="Position1" length="0" x="0:8" y="0:30%+7" />
+                    <animation name="Position2" length="0" x="0:8" y="0:60%+7" />
+                </sprite>
+            </widget>
             <!-- Coin: window to choose the gil to throw. -->
             <widget name="Coin" x="32%" y="5%" width="150" height="62%" visible="false">
                 <prototype name="Window" />

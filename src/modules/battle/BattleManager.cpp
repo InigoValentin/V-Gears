@@ -686,6 +686,19 @@ void BattleManager::SetArenaBattle(const bool arena){
         return;
     }
     arena_battle_ = arena;
+    arena_candidates_.clear();
+}
+
+void BattleManager::AddArenaCandidate(const int id){
+    if (id >= 0) arena_candidates_.push_back(id);
+}
+
+bool BattleManager::IsArenaBattle() const{
+    return arena_battle_;
+}
+
+const std::vector<int>& BattleManager::GetArenaCandidates() const{
+    return arena_candidates_;
 }
 
 int BattleManager::ScriptSetCamera(const int index){

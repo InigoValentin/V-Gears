@@ -317,6 +317,15 @@ UiContainer.BattleUi = {
     --- The enemies of the next formation are about to come: {time = game time, at the earliest}.
     next_wave = nil,
 
+    --- Arena battles won in a row, in the current chain of battles.
+    arena_wins = 0,
+
+    --- The most arena battles in a chain.
+    ARENA_BATTLES = 8,
+
+    --- Cursor of the arena question: 1 goes on to the next battle, 2 stops.
+    arena_cursor = 1,
+
     --- What the enemies of the formations that are over have given: {gil, exp, ap, items}. The
     -- battles that follow another one have a single results screen, at the end.
     carried = nil,
@@ -621,6 +630,8 @@ UiContainer.BattleUi = {
             if button == Config.ACTIONS.CONFIRM and self.tifa_reels ~= nil and self:press_tifa_reels(self.tifa_reels) then
                 audio_manager:play_sound("Cursor")
             end
+        elseif self.window_state == "arena" then
+            self:handle_arena_button(button)
         elseif self.window_state == "slots" then
             -- There is no way back: each press stops a reel.
             if button == Config.ACTIONS.CONFIRM and self.reels ~= nil and self:press_reels(self.reels) then
@@ -5586,6 +5597,58 @@ UiContainer.BattleUi = {
         Battle.finish()
     end,
 
+    --- Tells if the battle that was just won is an arena one, with another battle to go on to.
+    --
+    -- The chain ends after ARENA_BATTLES wins, or when the formation has no formation to follow it.
+    is_arena_chain = function(self)
+        if not Battle.has_mode(Battle.Mode.ARENA) or not battle_manager:is_arena() then return false end
+        if self.arena_wins + 1 >= self.ARENA_BATTLES then return false end
+        return #battle_manager:get_arena_candidates() > 0
+    end,
+
+    --- Asks if the party goes on to the next arena battle ("Keep goin'?").
+    ask_arena_next = function(self)
+        self.arena_wins = self.arena_wins + 1
+        self.arena_cursor = 1
+        self:collect_spoils()
+        self.current_list = "none"
+        for _, name in ipairs({"Commands", "Change", "Defend", "Coin", "List", "Target"}) do
+            ui_manager:get_widget("BattleUi.Container.Bottom." .. name):set_visible(false)
+        end
+        self:show_message("")
+        local base = "BattleUi.Container.Bottom.Arena."
+        ui_manager:get_widget(base .. "Title"):set_text("Keep goin'?")
+        ui_manager:get_widget(base .. "Yes"):set_text("Of course!")
+        ui_manager:get_widget(base .. "No"):set_text("No way!")
+        ui_manager:get_widget(base .. "Cursor"):set_default_animation("Position1")
+        ui_manager:get_widget("BattleUi.Container.Bottom.Arena"):set_visible(true)
+        self.window_state = "arena"
+    end,
+
+    --- Handles the buttons of the arena question.
+    handle_arena_button = function(self, button)
+        local cursor = ui_manager:get_widget("BattleUi.Container.Bottom.Arena.Cursor")
+        if button == Config.CONTROLS.UP or button == Config.CONTROLS.DOWN then
+            audio_manager:play_sound("Cursor")
+            self.arena_cursor = self.arena_cursor == 1 and 2 or 1
+            cursor:set_default_animation("Position" .. tostring(self.arena_cursor))
+        elseif button == Config.ACTIONS.CONFIRM then
+            audio_manager:play_sound("Cursor")
+            ui_manager:get_widget("BattleUi.Container.Bottom.Arena"):set_visible(false)
+            if self.arena_cursor == 2 then
+                self.window_state = "wait"
+                self:win_battle()
+                return
+            end
+            -- One of the formations that can follow this one is chosen at random.
+            local candidates = battle_manager:get_arena_candidates()
+            local id = candidates[math.random(1, #candidates)]
+            print("Arena battle " .. tostring(self.arena_wins + 1) .. ": formation " .. tostring(id))
+            battle_manager:set_next_formation_id(id)
+            self:queue_next_wave()
+        end
+    end,
+
     --- Stops the battle once the enemies of a formation are down, until the ones of the next one come.
     queue_next_wave = function(self)
         self:collect_spoils()
@@ -5878,6 +5941,7 @@ UiContainer.BattleUi = {
         if not enemies_alive and party_alive then
             -- Some battles are followed by another one, in the same place and with the same results.
             if battle_manager:get_next_formation_id() >= 0 then self:queue_next_wave()
+            elseif self:is_arena_chain() then self:ask_arena_next()
             else self:win_battle()
             end
             return true
@@ -9193,6 +9257,7 @@ UiContainer.BattleUi = {
         self.hidden_menus = {}
         self.next_wave = nil
         self.carried = nil
+        self.arena_wins = 0
         self.current_action = nil
         self.animation_queues = {}
         self.pending_hides = {}
