@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 Changes since 1.2.0. Most of the work went into the battles (timing, messages, effects, the flashback and the arena), the speed and the camera of the world map, the help of the fields, the new submarine game, the sounds of the minigames and the debug tools.
 
