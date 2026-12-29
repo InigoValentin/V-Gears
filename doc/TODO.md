@@ -380,6 +380,8 @@ known.
 the closed eyes that the installer takes from `flevel.lgp` (the field models have to be installed again). Not tried
 in the game. The frames are taken as 30 in a second. The last operand of `EYETX` is not used.
 
+The eyes and the mouth of a model are pieces of the head with a texture, drawn on the same surface as the skin. Which of the two is drawn last depends on the renderer (the order it gives to the materials), so on some devices (seen on Android, in the fields and in the battles) the skin covers them and the eyes are not seen. The fix is a small bias in the depth of those pieces (`FACE_DEPTH_BIAS` in `EntityModel.cpp`), which brings them forward whatever the order is. `FindEyes` does it for the pieces named `head/<number>` of the field models, and, since 2026-12-29, for the pieces of the battle models that have a texture and a part 0 without one on the same bone. If the eyes are still hidden in some model, check that its face pieces get the bias: the names of its pieces, and that they have a texture. The battle characters don't blink.
+
 ## Field: colour fades of the models
 
 `LIGHT` and `KAWIW` are converted: `LIGHT` fades the colour added to a model, as ff7.exe runs it (0x64eef0). Not tried
